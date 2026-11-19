@@ -70,6 +70,59 @@ func (h *handler) authorizedPluginInstallParamsView(rCtx restserver.IContext, wo
 	return nil
 }
 
+func (h *handler) authorizedPluginOperationHistoryView(rCtx restserver.IContext, operationIDs []string) error {
+	operations, _, err := h.storageWorkflow.ListOperationByOperationID(rCtx, operationIDs...)
+	if err != nil {
+		logger.G.Biz(rCtx).WithErr(err).Error("failed to check operation history view permission, failed to list operations")
+		return resterrf.ErrWrap(resterrf.DBExecCmdFailed, err)
+	}
+
+	triggerByOperationID := make(map[string]string, len(operations))
+	for _, op := range operations {
+		triggerByOperationID[op.OperationID] = op.TriggerID
+	}
+	for _, operationID := range operationIDs {
+		if _, exists := triggerByOperationID[operationID]; !exists {
+			logger.G.Biz(rCtx).With("operation-id", operationID).Error("failed to check operation history view permission, operation not found")
+			return resterrf.ErrWrap(resterrf.DBExecCmdFailed, fmt.Errorf("operation not found for operation_id: %s", operationID))
+		}
+	}
+
+	// Workflow collections are tenant-scoped, unlike the operation collection.
+	workflows, _, err := h.daoPluginWorkflow.ListPluginWorkflow(rCtx, types.UnlimitedPage())
+	if err != nil {
+		logger.G.Biz(rCtx).WithErr(err).Error("failed to check operation history view permission, failed to list workflows")
+		return resterrf.ErrWrap(resterrf.DBExecCmdFailed, err)
+	}
+
+	workflowByTriggerID := make(map[string]string, len(workflows))
+	for _, workflow := range workflows {
+		if workflow.TriggerID == "" {
+			continue
+		}
+		workflowByTriggerID[workflow.TriggerID] = workflow.WorkflowID
+	}
+
+	checkedWorkflowIDs := make(map[string]struct{}, len(operationIDs))
+	for _, operationID := range operationIDs {
+		triggerID := triggerByOperationID[operationID]
+		workflowID, exists := workflowByTriggerID[triggerID]
+		if !exists {
+			logger.G.Biz(rCtx).With("trigger-id", triggerID).Error("failed to check operation history view permission, workflow not found")
+			return resterrf.ErrWrap(resterrf.DBExecCmdFailed, fmt.Errorf("workflow not found for trigger_id: %s", triggerID))
+		}
+		if _, checked := checkedWorkflowIDs[workflowID]; checked {
+			continue
+		}
+		if err := h.authorizedPluginHistoryView(rCtx, workflowID); err != nil {
+			return err
+		}
+		checkedWorkflowIDs[workflowID] = struct{}{}
+	}
+
+	return nil
+}
+
 func (h *handler) authorizedPluginOperate(rCtx restserver.IContext, workflowID string) error {
 	pluginWorkflow, err := h.daoPluginWorkflow.GetPluginWorkflow(rCtx, workflowID)
 	if err != nil {
