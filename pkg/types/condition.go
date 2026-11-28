@@ -486,6 +486,7 @@ type OperationCondition struct {
 // NodeWorkflowExactFields defines the node workflow exact fields.
 type NodeWorkflowExactFields struct {
 	WorkflowID      []string
+	TriggerID       []string
 	Type            []NodeWorkflowType
 	BizID           []int64
 	Status          []NodeWorkflowStatus
@@ -551,6 +552,7 @@ type ApplicationNodeOperationListCondition struct {
 // PluginWorkflowExactFields defines the plugin workflow exact fields.
 type PluginWorkflowExactFields struct {
 	WorkflowID      []string
+	TriggerID       []string
 	Type            []PluginWorkflowType
 	HostID          []int64
 	BizID           []int64

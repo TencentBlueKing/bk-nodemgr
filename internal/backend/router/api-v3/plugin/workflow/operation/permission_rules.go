@@ -26,6 +26,7 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
 	resterrf "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/errf"
 	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
 
@@ -36,6 +37,10 @@ func (h *handler) authorizedPluginHistoryView(rCtx restserver.IContext, workflow
 		return resterrf.ErrWrap(resterrf.BackendOperateFailed, err)
 	}
 
+	return h.authorizedPluginWorkflowHistoryView(rCtx, pluginWorkflow)
+}
+
+func (h *handler) authorizedPluginWorkflowHistoryView(rCtx restserver.IContext, pluginWorkflow *types.PluginWorkflow) error {
 	resources := authRouter.BuildBizResources(pluginWorkflow.BizIDs...)
 	if authErr := h.authorizer.Check(rCtx, auth.ActionPluginHistoryView, resources); authErr != nil {
 		logger.G.Biz(rCtx).WithErr(authErr).Error("failed to check workflow history view permission, permission denied")
@@ -81,43 +86,48 @@ func (h *handler) authorizedPluginOperationHistoryView(rCtx restserver.IContext,
 	for _, op := range operations {
 		triggerByOperationID[op.OperationID] = op.TriggerID
 	}
+	triggerIDs := make([]string, 0, len(operationIDs))
 	for _, operationID := range operationIDs {
-		if _, exists := triggerByOperationID[operationID]; !exists {
+		triggerID, exists := triggerByOperationID[operationID]
+		if !exists {
 			logger.G.Biz(rCtx).With("operation-id", operationID).Error("failed to check operation history view permission, operation not found")
 			return resterrf.ErrWrap(resterrf.DBExecCmdFailed, fmt.Errorf("operation not found for operation_id: %s", operationID))
 		}
+		triggerIDs = append(triggerIDs, triggerID)
 	}
+	triggerIDs = conv.SliceUnique(triggerIDs)
 
 	// Workflow collections are tenant-scoped, unlike the operation collection.
-	workflows, _, err := h.daoPluginWorkflow.ListPluginWorkflow(rCtx, types.UnlimitedPage())
+	workflows, _, err := h.daoPluginWorkflow.ListPluginWorkflow(rCtx, types.UnlimitedPage(),
+		&types.PluginWorkflowCondition{ExactInclude: &types.PluginWorkflowExactFields{TriggerID: triggerIDs}})
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to check operation history view permission, failed to list workflows")
 		return resterrf.ErrWrap(resterrf.DBExecCmdFailed, err)
 	}
 
-	workflowByTriggerID := make(map[string]string, len(workflows))
+	workflowByTriggerID := make(map[string]*types.PluginWorkflow, len(workflows))
 	for _, workflow := range workflows {
 		if workflow.TriggerID == "" {
 			continue
 		}
-		workflowByTriggerID[workflow.TriggerID] = workflow.WorkflowID
+		workflowByTriggerID[workflow.TriggerID] = workflow
 	}
 
 	checkedWorkflowIDs := make(map[string]struct{}, len(operationIDs))
 	for _, operationID := range operationIDs {
 		triggerID := triggerByOperationID[operationID]
-		workflowID, exists := workflowByTriggerID[triggerID]
+		workflow, exists := workflowByTriggerID[triggerID]
 		if !exists {
 			logger.G.Biz(rCtx).With("trigger-id", triggerID).Error("failed to check operation history view permission, workflow not found")
 			return resterrf.ErrWrap(resterrf.DBExecCmdFailed, fmt.Errorf("workflow not found for trigger_id: %s", triggerID))
 		}
-		if _, checked := checkedWorkflowIDs[workflowID]; checked {
+		if _, checked := checkedWorkflowIDs[workflow.WorkflowID]; checked {
 			continue
 		}
-		if err := h.authorizedPluginHistoryView(rCtx, workflowID); err != nil {
+		if err := h.authorizedPluginWorkflowHistoryView(rCtx, workflow); err != nil {
 			return err
 		}
-		checkedWorkflowIDs[workflowID] = struct{}{}
+		checkedWorkflowIDs[workflow.WorkflowID] = struct{}{}
 	}
 
 	return nil

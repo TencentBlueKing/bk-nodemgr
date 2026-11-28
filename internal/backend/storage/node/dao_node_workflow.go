@@ -232,6 +232,7 @@ func (s *Storage) convertNodeWorkflowConditionsToOptions(
 
 		opts = append(opts,
 			daoNodeWorkflow.WithWorkflowID(condition.ExactInclude.WorkflowID...),
+			daoNodeWorkflow.WithTriggerID(condition.ExactInclude.TriggerID...),
 			daoNodeWorkflow.WithBizID(condition.ExactInclude.BizID...),
 			daoNodeWorkflow.WithNodeRole(condition.ExactInclude.NodeRole...),
 			daoNodeWorkflow.WithDeployPolicyID(condition.ExactInclude.DeployPolicyIDs...),
