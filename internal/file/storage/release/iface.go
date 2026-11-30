@@ -217,6 +217,9 @@ type IDaoPlugin interface {
 	// GetReleasePluginDefaultVersion gets the default plugin version.
 	GetReleasePluginDefaultVersion(nCtx contextx.IContext, name string, gen types.Generation, plat platform.Platform) (string, error)
 
+	// ExistReleasePluginDefaultVersion checks if a plugin release default version exists.
+	ExistReleasePluginDefaultVersion(nCtx contextx.IContext, name string, gen types.Generation, plat platform.Platform) (bool, error)
+
 	// DistinctNameReleasePlugin gets distinct plugin release names.
 	DistinctNameReleasePlugin(nCtx contextx.IContext, conditions ...*types.ReleaseCondition) ([]string, error)
 

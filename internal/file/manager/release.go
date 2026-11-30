@@ -19,6 +19,7 @@
 package manager
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
@@ -359,8 +360,14 @@ func (m *Manager) DistinctReleasePlugin(nCtx contextx.IContext, field types.Rele
 }
 
 // GetReleasePluginDefaultVersion gets the default plugin version.
-func (m *Manager) GetReleasePluginDefaultVersion(
-	nCtx contextx.IContext, name string, gen types.Generation, plat platfmt.Platform) (string, error) {
+func (m *Manager) GetReleasePluginDefaultVersion(nCtx contextx.IContext, name string, gen types.Generation, plat platfmt.Platform) (string, error) {
+	exist, err := m.storageRelease.ExistReleasePluginDefaultVersion(nCtx, name, gen, plat)
+	if err != nil {
+		return "", fmt.Errorf("failed to check release plugin default exist: %w", err)
+	}
+	if !exist {
+		return "", fmt.Errorf("release plugin default not found, name(%s), generation(%d), platform(%s)", name, gen, plat.String())
+	}
 
 	return m.storageRelease.GetReleasePluginDefaultVersion(nCtx, name, gen, plat)
 }

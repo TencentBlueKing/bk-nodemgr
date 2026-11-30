@@ -80,21 +80,22 @@ const (
 	metricOperationListReleasePluginBinTool         = "list_release_plugin_bintool"
 	metricOperationDistinctNameReleasePluginBinTool = "distinct_name_release_plugin_bintool"
 
-	metricOperationExistReleasePlugin             = "exist_release_plugin"
-	metricOperationUpsertManyReleasePlugin        = "upsert_many_release_plugin"
-	metricOperationGetReleasePlugin               = "get_release_plugin"
-	metricOperationListReleasePlugin              = "list_release_plugin"
-	metricOperationEnableReleasePlugin            = "enable_release_plugin"
-	metricOperationDisableReleasePlugin           = "disable_release_plugin"
-	metricOperationSetAsDefaultReleasePlugin      = "set_as_default_release_plugin"
-	metricOperationCancelAsDefaultReleasePlugin   = "cancel_as_default_release_plugin"
-	metricOperationDeleteReleasePlugin            = "delete_release_plugin"
-	metricOperationSetHiddenReleasePlugin         = "set_hidden_release_plugin"
-	metricOperationCancelHiddenReleasePlugin      = "cancel_hidden_release_plugin"
-	metricOperationCountReleasePlugin             = "count_release_plugin"
-	metricOperationDistinctReleasePlugin          = "distinct_release_plugin"
-	metricOperationGetReleasePluginDefaultVersion = "get_release_plugin_default_version"
-	metricOperationDistinctNameReleasePlugin      = "distinct_name_release_plugin"
+	metricOperationExistReleasePlugin               = "exist_release_plugin"
+	metricOperationUpsertManyReleasePlugin          = "upsert_many_release_plugin"
+	metricOperationGetReleasePlugin                 = "get_release_plugin"
+	metricOperationListReleasePlugin                = "list_release_plugin"
+	metricOperationEnableReleasePlugin              = "enable_release_plugin"
+	metricOperationDisableReleasePlugin             = "disable_release_plugin"
+	metricOperationSetAsDefaultReleasePlugin        = "set_as_default_release_plugin"
+	metricOperationCancelAsDefaultReleasePlugin     = "cancel_as_default_release_plugin"
+	metricOperationDeleteReleasePlugin              = "delete_release_plugin"
+	metricOperationSetHiddenReleasePlugin           = "set_hidden_release_plugin"
+	metricOperationCancelHiddenReleasePlugin        = "cancel_hidden_release_plugin"
+	metricOperationCountReleasePlugin               = "count_release_plugin"
+	metricOperationDistinctReleasePlugin            = "distinct_release_plugin"
+	metricOperationGetReleasePluginDefaultVersion   = "get_release_plugin_default_version"
+	metricOperationExistReleasePluginDefaultVersion = "exist_release_plugin_default_version"
+	metricOperationDistinctNameReleasePlugin        = "distinct_name_release_plugin"
 )
 
 // NewStorage creates a new release storage.
@@ -934,6 +935,25 @@ func (s *Storage) GetReleasePluginDefaultVersion(nCtx contextx.IContext, name st
 	})
 
 	return version, err
+}
+
+// ExistReleasePluginDefaultVersion checks if release plugin default version exists by name, generation and platform.
+func (s *Storage) ExistReleasePluginDefaultVersion(nCtx contextx.IContext, name string, gen types.Generation, plat platform.Platform) (bool, error) {
+	var (
+		exist bool
+		err   error
+	)
+
+	err = s.WrapFn(nCtx, metricOperationExistReleasePluginDefaultVersion, func(nCtx contextx.IContext) error {
+		exist, err = s.existReleaseDefaultVersion(nCtx, types.ReleaseTypePlugin, gen, plat, name)
+		if err != nil {
+			return err
+		}
+
+		return nil
+	})
+
+	return exist, err
 }
 
 // DistinctNameReleasePlugin gets distinct plugin release names.
