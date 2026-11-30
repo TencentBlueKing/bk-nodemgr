@@ -928,6 +928,10 @@ const handleConfirm = async () => {
             login_port: Number.isFinite(portNum) && portNum > 0 ? portNum : defaultPort,
           };
         })() : {}),
+        ...(form.method === 'manual' ? {
+          login_user: rowLoginUser,
+          login_port: Number(rowLoginPort),
+        } : {}),
       };
     });
     previewData.value = {
