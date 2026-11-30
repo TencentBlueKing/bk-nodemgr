@@ -250,6 +250,23 @@ func (s *Storage) getReleaseDefaultVersion(
 	return rls.Version, nil
 }
 
+// existReleaseDefaultVersion checks if a release default version exists.
+func (s *Storage) existReleaseDefaultVersion(
+	nCtx contextx.IContext, releaseType types.ReleaseType, gen types.Generation, plat platfmt.Platform, name string) (bool, error) {
+
+	exist, err := s.daoRelease.Exist(nCtx, releaseType,
+		release.WithName(name),
+		release.WithGeneration(gen),
+		release.WithPlatform(plat),
+		release.WithAsDefault(true),
+	)
+	if err != nil {
+		return false, fmt.Errorf("failed to check release default exist: %w", err)
+	}
+
+	return exist, nil
+}
+
 func convertReleaseConditionsToOptions(conditions ...*types.ReleaseCondition) ([]release.OptFn, error) {
 	opts := make([]release.OptFn, 0)
 	for _, condition := range conditions {

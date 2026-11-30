@@ -286,6 +286,15 @@ func (cs *CachedStorage) GetReleasePluginDefaultVersion(
 		func() (string, error) { return cs.IStorage.GetReleasePluginDefaultVersion(nCtx, name, gen, plat) }, name, gen, plat)
 }
 
+// ExistReleasePluginDefaultVersion checks cached plugin release default version existence.
+func (cs *CachedStorage) ExistReleasePluginDefaultVersion(
+	nCtx contextx.IContext, name string, gen types.Generation, plat platfmt.Platform,
+) (bool, error) {
+
+	return cachedQuery(cs, nCtx, releaseGroupPlugin, "plugin-default-version-exist",
+		func() (bool, error) { return cs.IStorage.ExistReleasePluginDefaultVersion(nCtx, name, gen, plat) }, name, gen, plat)
+}
+
 // DistinctNameReleasePlugin gets cached distinct release names.
 func (cs *CachedStorage) DistinctNameReleasePlugin(nCtx contextx.IContext, conditions ...*types.ReleaseCondition) ([]string, error) {
 	return cachedQuery(cs, nCtx, releaseGroupPlugin, "plugin-distinct-name",
