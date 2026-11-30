@@ -39,6 +39,7 @@ description: Use when writing or reviewing bk-nodemgr changelog, release notes, 
 - 纯版本字段对齐或发布准备，交给 `release-version-alignment`；只有需要编写 changelog 时才组合使用
 - Helm 打包/推送、GitHub Release 创建或 tag 操作；编写发布说明不授权执行发布、push 或移动 tag
 - changelog API / Frontend 功能实现；本 skill 只维护 Markdown 内容，不修改消费链路
+- 从完整版本日志初始化或增量维护 `support-files/changelog/{zh,en}/overview/<base_version>.md` 大版本概览，使用 `bk-nodemgr-version-overview`
 
 ## Source Anchors
 
@@ -333,5 +334,6 @@ Full Changelog: [from-tag...to-tag](https://github.com/TencentBlueKing/bk-nodemg
 ## Cross-References
 
 - `bk-nodemgr-audience-boundary`：读者正文与编写者核验事项分流；不静默改写已发布历史文档。
+- `bk-nodemgr-version-overview`：基于完整明细日志初始化或增量更新 `support-files/changelog/{zh,en}/overview/<base_version>.md` 大版本概览。
 - `bk-nodemgr-agent-information-architecture`：changelog、docs、API reference 与 agent workflow 的承载边界。
 - `release-version-alignment`：完整发布版本字段及本地双语 changelog 的一致性检查；缺失内容由本 skill 补齐后交回，不代替用户确认。

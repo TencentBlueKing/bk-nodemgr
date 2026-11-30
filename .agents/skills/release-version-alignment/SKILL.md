@@ -11,7 +11,7 @@ Use this skill when preparing a new bk-nodemgr version release or verifying that
 
 This skill handles two scenarios:
 
-1. **Primary (complete release PR)**: prepare a new version release by aligning Helm versions, API Gateway release metadata, versioned changelog files, API Gateway resources only when resources changed, and PR metadata.
+1. **Primary (complete release PR)**: prepare a new version release by aligning Helm versions, API Gateway release metadata, versioned changelog files, conditional base-version overview updates, API Gateway resources only when resources changed, and PR metadata.
 2. **Secondary (Helm-only follow-up)**: verify or fix missing Helm release-alignment fields for an already identified version.
 
 ## When to Use
@@ -58,6 +58,7 @@ Do not use this skill for tag surgery, CI/CD debugging, unrelated Helm configura
    - `install/helm/bk-nodemgr/values.yaml`: `image.tag`, `apiManagerImage.tag`; for complete release PRs, `apigwSync.config.release.version` and `apigwSync.config.release.comment`
    - for complete release PRs, `apigw/definition.yaml`: `release.version`, `release.comment`
    - `support-files/changelog/{en,zh}/`: add the target version file only
+   - for complete release PRs, `support-files/changelog/{en,zh}/overview/<base_version>.md`: conditional incremental update (or initialization from all `<base_version>` detail logs when absent) via `bk-nodemgr-version-overview`; leave untouched when no new overview-worthy highlights exist
 
 4. **Separate API Gateway release metadata from API Gateway resource sync.**
    For complete release PRs, always align `apigw/definition.yaml release.version/comment` and `apigwSync.config.release.version/comment` to the target system version without the leading `v`. For example, target `v3.0.1-alpha.65` means all four API Gateway metadata values are `3.0.1-alpha.65`. `apigw/resources.yaml` remains conditional and changes only when gateway-visible API resources changed.
@@ -124,6 +125,12 @@ If you cannot extract the target version, mode, or expected field set from evide
 - `install/helm/bk-nodemgr/values.yaml`
 - `support-files/changelog/en/<version>_<YYYY-MM-DD>.md`
 - `support-files/changelog/zh/<version>_<YYYY-MM-DD>.md`
+
+Conditional version overview files (base version `<base_version>`, stripping `-.*` suffix from target version):
+
+- `support-files/changelog/en/overview/<base_version>.md`
+- `support-files/changelog/zh/overview/<base_version>.md`
+- Update both locales together via `bk-nodemgr-version-overview` when the release introduces overview-worthy highlights or changes existing overview statements (or initialize from all `<base_version>` detail changelogs when absent); leave untouched when no new highlights exist.
 
 Conditional API Gateway files:
 
@@ -232,6 +239,8 @@ The verifier checks:
    support-files/changelog/zh/<target-version>_*.md
    ```
 
+   If base-version overview files (`support-files/changelog/{en,zh}/overview/<base_version>.md`) are touched, both `en` and `zh` must be updated together. Leaving both unchanged is valid when the release adds no new overview-worthy highlights.
+
    `release.md` is historical and is not the default changelog target for this skill.
 
 5. **Gateway resource sync check**
@@ -255,9 +264,9 @@ If any check fails:
 
 Do not over-expand verification into unrelated Helm template analysis unless edited files themselves show a real problem.
 
-### Step 7 - Handle missing changelog
+### Step 7 - Handle changelog and base-version overview
 
-If Step 6 Check 4 fails for a complete release PR:
+If Step 6 Check 4 fails because target-version changelog files are missing for a complete release PR:
 
 1. Stop the current workflow; do not proceed to PR creation.
 2. Delegate changelog generation:
@@ -273,7 +282,23 @@ If Step 6 Check 4 fails for a complete release PR:
    ```
 
 3. Wait for user confirmation of the generated changelog.
-4. Resume from Step 6 and re-run verification.
+
+Once the localized detail changelogs for `{TARGET_VERSION}` exist (whether generated above or already present in the working tree), evaluate the base-version overview (`<base_version>` = `{TARGET_VERSION}` without `-.*` suffix):
+
+1. Delegate overview evaluation and conditional update using `bk-nodemgr-version-overview`:
+
+   ```text
+   task(
+     category="writing",
+     load_skills=["bk-nodemgr-version-overview"],
+     run_in_background=false,
+     description="Evaluate and update base version overview",
+     prompt="Using the bk-nodemgr-version-overview skill, evaluate {TARGET_VERSION}'s zh/en detail changelogs against support-files/changelog/{zh,en}/overview/{BASE_VERSION}.md. Initialize from all {BASE_VERSION} detail changelogs if the overview does not exist yet, incrementally update in place if new overview-worthy highlights exist, or leave the overview untouched if none exist."
+   )
+   ```
+
+2. If `overview/{BASE_VERSION}.md` is created or updated, wait for user confirmation of the bilingual overview changes. If no update is needed, record the skip reason for the final report.
+3. Resume from Step 6 and re-run verification.
 
 ### Step 8 - API Gateway metadata and resource sync
 
@@ -355,13 +380,14 @@ Report at least:
 5. whether `apiManagerImage.tag` was checked or changed
 6. which API Gateway files and fields were changed, if any
 7. which changelog files were created or verified
-8. which backend swagger files changed, whether they require an `apigw/resources.yaml` sync check, the result, and whether the sync was completed
-9. whether a clean branch was created
-10. the commit list
-11. the final branch name
-12. the PR title / base / head
-13. the PR URL
-14. whether the issue reference uses `refs` or `closes`
+8. whether `support-files/changelog/{en,zh}/overview/<base_version>.md` was initialized, incrementally updated, or left unchanged (and why)
+9. which backend swagger files changed, whether they require an `apigw/resources.yaml` sync check, the result, and whether the sync was completed
+10. whether a clean branch was created
+11. the commit list
+12. the final branch name
+13. the PR title / base / head
+14. the PR URL
+15. whether the issue reference uses `refs` or `closes`
 
 ## When Not to Use
 
@@ -385,4 +411,5 @@ Read these as needed:
 - `.github/workflows/pr-title-lint.yml` - PR title regex and English-subject requirement
 - `.github/labeler.yml` - auto-label expectations for `install/**/*`
 - `references/tag-workflow.md` - tag timing, landing order, and tag-move caution
+- `bk-nodemgr-version-overview/SKILL.md` - base-version overview initialization and incremental update workflow
 - `bk-nodemgr-create-github-pr/SKILL.md` - broader PR workflow when the fast path no longer fits

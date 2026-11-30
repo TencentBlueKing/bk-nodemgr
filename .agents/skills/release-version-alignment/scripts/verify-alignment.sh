@@ -36,6 +36,7 @@ if [ -z "$TARGET_VERSION" ]; then
 fi
 
 TARGET_VERSION_NO_V="${TARGET_VERSION#v}"
+BASE_VERSION="${TARGET_VERSION%%-*}"
 
 PRIMARY_FILES=(
 	"apigw/definition.yaml"
@@ -67,6 +68,13 @@ is_in_list() {
 is_changelog_file() {
 	local file=$1
 	[[ "$file" =~ ^support-files/changelog/(en|zh)/${TARGET_VERSION}_[0-9]{4}-[0-9]{2}-[0-9]{2}\.md$ ]]
+}
+
+is_overview_file() {
+	local file=$1
+	[[ "$BASE_VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 1
+	[ "$file" = "support-files/changelog/en/overview/${BASE_VERSION}.md" ] ||
+		[ "$file" = "support-files/changelog/zh/overview/${BASE_VERSION}.md" ]
 }
 
 has_changed_file() {
@@ -170,7 +178,7 @@ SCOPE_ERRORS=0
 while IFS= read -r file; do
 	[ -z "$file" ] && continue
 	if [ "$MODE" = "complete-release" ]; then
-		if ! is_in_list "$file" "${PRIMARY_FILES[@]}" && ! is_changelog_file "$file"; then
+		if ! is_in_list "$file" "${PRIMARY_FILES[@]}" && ! is_changelog_file "$file" && ! is_overview_file "$file"; then
 			echo -e "${RED}Unexpected complete-release file: $file${NC}"
 			SCOPE_ERRORS=$((SCOPE_ERRORS + 1))
 		fi
@@ -265,6 +273,7 @@ echo ""
 
 # Check 4: Changelog check
 echo "Check 4: Changelog"
+OVERVIEW_STATUS="skipped for Helm-only follow-up"
 if [ "$MODE" = "complete-release" ]; then
 	EN_CHANGELOG=$(find support-files/changelog/en -maxdepth 1 -type f -name "${TARGET_VERSION}_*.md" | head -1)
 	ZH_CHANGELOG=$(find support-files/changelog/zh -maxdepth 1 -type f -name "${TARGET_VERSION}_*.md" | head -1)
@@ -284,6 +293,33 @@ if [ "$MODE" = "complete-release" ]; then
 	if ! grep -q "## \[Version: $TARGET_VERSION\]" "$ZH_CHANGELOG"; then
 		echo -e "${RED}Changelog check failed: missing heading in $ZH_CHANGELOG${NC}"
 		exit 4
+	fi
+
+	EN_OVERVIEW_PATH="support-files/changelog/en/overview/${BASE_VERSION}.md"
+	ZH_OVERVIEW_PATH="support-files/changelog/zh/overview/${BASE_VERSION}.md"
+	EN_OVERVIEW_CHANGED=false
+	ZH_OVERVIEW_CHANGED=false
+	if has_changed_file "$EN_OVERVIEW_PATH"; then
+		EN_OVERVIEW_CHANGED=true
+	fi
+	if has_changed_file "$ZH_OVERVIEW_PATH"; then
+		ZH_OVERVIEW_CHANGED=true
+	fi
+
+	if [ "$EN_OVERVIEW_CHANGED" != "$ZH_OVERVIEW_CHANGED" ]; then
+		echo -e "${RED}Changelog check failed: localized overview files for $BASE_VERSION must be updated together${NC}"
+		echo "Expected both or neither:"
+		echo "  $EN_OVERVIEW_PATH"
+		echo "  $ZH_OVERVIEW_PATH"
+		exit 4
+	fi
+
+	if [ "$EN_OVERVIEW_CHANGED" = true ]; then
+		OVERVIEW_STATUS="localized overview files updated for $BASE_VERSION"
+		echo -e "${GREEN}Version overview updated for $BASE_VERSION (en/zh)${NC}"
+	else
+		OVERVIEW_STATUS="unchanged for $BASE_VERSION (confirm no new overview-worthy highlights)"
+		echo -e "${YELLOW}No overview change for $BASE_VERSION; confirm whether $TARGET_VERSION adds overview-worthy highlights${NC}"
 	fi
 
 	echo -e "${GREEN}Changelog check passed${NC}"
@@ -331,6 +367,7 @@ echo "  Mode: $MODE"
 echo "  Changed files:"
 echo "$CHANGED_FILES" | sed 's/^/    - /'
 echo "  Changelog: $([ "$MODE" = "complete-release" ] && echo "localized version files checked" || echo "skipped for Helm-only follow-up")"
+echo "  Overview: $OVERVIEW_STATUS"
 echo "  Gateway resource sync: checked according to mode"
 echo ""
 echo "Ready to commit and create PR."

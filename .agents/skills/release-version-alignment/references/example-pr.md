@@ -20,6 +20,10 @@ Expected touched files:
 - `support-files/changelog/en/vX.Y.Z-alpha.N_YYYY-MM-DD.md`
 - `support-files/changelog/zh/vX.Y.Z-alpha.N_YYYY-MM-DD.md`
 
+Conditional version overview files:
+
+- `support-files/changelog/en/overview/vX.Y.Z.md` and `support-files/changelog/zh/overview/vX.Y.Z.md` when `bk-nodemgr-version-overview` determines the release initializes or incrementally updates the base-version overview (must be updated as a zh/en pair; omitted when no new overview-worthy highlights exist).
+
 Conditional API Gateway files:
 
 - `apigw/resources.yaml` only when gateway-visible resources changed.
@@ -144,6 +148,8 @@ closes #1502
 | Current branch has unrelated commits relative to `origin/master`      | Create a clean branch from `origin/master`                                         |
 | Helm-only follow-up only needs `apiManagerImage.tag`                  | Touch only that field                                                              |
 | Complete release needs localized changelog                            | Use `support-files/changelog/{en,zh}/vX.Y.Z-alpha.N_YYYY-MM-DD.md`                 |
+| Complete release adds overview-worthy highlights                      | Update `support-files/changelog/{en,zh}/overview/vX.Y.Z.md` via `bk-nodemgr-version-overview` |
+| Complete release has no new overview-worthy highlights                | Leave `support-files/changelog/{en,zh}/overview/vX.Y.Z.md` untouched               |
 | Complete release has no `apigw/resources.yaml` change                 | Align API Gateway metadata to `vX.Y.Z-alpha.N` without `v`; do not touch resources |
 | `apigw/resources.yaml` changed in the release window                  | Update resources and align API Gateway metadata to `vX.Y.Z-alpha.N` without `v`    |
 | User says do not close the issue                                      | Use `refs #...`                                                                    |
