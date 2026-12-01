@@ -33,7 +33,7 @@
 |Conventions:do not proactively deliver tests unless user asks|regression/behavior tests require concrete scenarios and must not be invented from thin air
 |Conventions:write regression/behavior tests when a real new requirement or bugfix provides the acceptance scenario|avoid high-maintenance tests that mirror implementation steps instead of protecting stable behavior/user-visible outcomes
 |Conventions:use pkg/logger for structured logging
-|Conventions:frontend package manager=pnpm@9.8.0|eslint extends @blueking/eslint-config-bk/tsvue3 with import sorting and type-import rules
+|Conventions:frontend package manager=pnpm@9.15.0|eslint extends @blueking/eslint-config-bk/tsvue3 with import sorting and type-import rules
 |Conventions:assumption discipline=do not silently choose among materially different interpretations; after retrieval, ask one precise question if ambiguity affects API/behavior/data model
 |Conventions:simplicity first=minimum code that satisfies requested behavior; no speculative features/configuration/abstractions; if implementation grows unexpectedly, simplify before expanding
 |Conventions:surgical changes=every changed line must trace to the request; do not refactor/reformat adjacent code; only remove unused code introduced by current change
