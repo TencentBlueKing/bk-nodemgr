@@ -721,11 +721,3 @@ func (params *PluginDebugParams) ToWindowsScript() (string, string, error) {
 
 	return scriptName, cmdStr, nil
 }
-
-func shellSingleQuote(value string) string {
-	return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
-}
-
-func powerShellSingleQuote(value string) string {
-	return "'" + strings.ReplaceAll(value, "'", "''") + "'"
-}
