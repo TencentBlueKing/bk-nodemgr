@@ -35,8 +35,6 @@ type PluginDeployment struct {
 
 // NewPluginDeployment new a plugin deployment.
 func NewPluginDeployment(info *PluginDeploymentInfo, conf *PluginDeploymentPluginConf) *PluginDeployment {
-	// New deployments always carry explicit empty requirement selections;
-	// requirement options preselected by the caller are preserved.
 	if info.RequirementOptions.ApplyRequirementIDs == nil {
 		info.RequirementOptions.ApplyRequirementIDs = []string{}
 	}
@@ -196,13 +194,11 @@ type PluginDeploymentTransferOptions struct {
 	DisableInstaller bool
 }
 
-// PluginDeploymentRequirementOptions selects the dependency files to distribute or remove.
-// check_plugin_requirements fills ApplyRequirementIDs and RemoveRequirementIDs; empty slices
-// mean nothing to distribute or remove.
+// PluginDeploymentRequirementOptions selects the dependency files to apply or remove.
 type PluginDeploymentRequirementOptions struct {
-	// ApplyRequirementIDs lists the dependency file record IDs selected for distribution.
+	// ApplyRequirementIDs are the dependency file IDs to distribute.
 	ApplyRequirementIDs []string
-	// RemoveRequirementIDs lists the dependency file record IDs selected for removal from the host.
+	// RemoveRequirementIDs are the dependency file IDs to remove from the host.
 	RemoveRequirementIDs []string
 	// ApplyAll distributes every applicable dependency file without comparing against
 	// the applied process records. It defaults to false.
