@@ -88,7 +88,7 @@ cd proto && make clean && make all
 
 ## front/ — 前端工程
 
-Vue3 + TypeScript + Vite，包管理器为 pnpm@9.8.0。
+Vue3 + TypeScript + Vite，包管理器为 pnpm@9.15.0。
 
 | 目录                   | 说明                                |
 | ---------------------- | ----------------------------------- |

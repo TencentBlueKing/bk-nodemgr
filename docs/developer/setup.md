@@ -86,7 +86,7 @@ protoc --version
 
 ### Node.js 和 pnpm
 
-前端开发必需工具。项目使用 pnpm@9.8.0 作为包管理器。
+前端开发必需工具。项目使用 pnpm@9.15.0 作为包管理器。
 
 **安装 Node.js（推荐使用 nvm）：**
 
@@ -110,7 +110,7 @@ npm --version
 
 ```bash
 # 使用 npm 安装 pnpm
-npm install -g pnpm@9.8.0
+npm install -g pnpm@9.15.0
 
 # 初始化 pnpm 全局环境
 pnpm setup

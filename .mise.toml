@@ -2,9 +2,10 @@
 # project depand binary
 go = "1.26.10"
 node = "24.18.0"
-pnpm = "9.8.0"
+pnpm = "9.15.0"
 upx = { version = "5.1.0", os = ["linux", "windows"] }
 helm = "3.21.3"
+helmfile = "1.8.0"
 protoc = "29.3"
 clang-format = "latest"
 
@@ -21,7 +22,7 @@ clang-format = "latest"
 "npm:@vue/language-server" = "latest"
 "npm:yaml-language-server" = "latest"
 "npm:bash-language-server" = "latest"
-"npm:pyright" = "latest"
+"npm:basedpyright" = "latest"
 
 [tasks.install-skills]
 description = "Install business skills from the upstream master branch"
@@ -39,4 +40,18 @@ set -eu
 # installs its golang.org/dl launcher and downloads the matching Go SDK.
 make pre
 make -C tools pre
+'''
+
+[tasks.install-helm-diff]
+description = "Install the helm-diff plugin required by install/helmfile/bk-nodemgr/deploy.sh diff"
+run = '''
+set -eu
+
+# Keep the version in sync with HELM_DIFF_VERSION in
+# install/helmfile/bk-nodemgr/bin/install-tools.sh.
+if helm plugin list | awk 'NR > 1 {print $1}' | grep -qx diff; then
+  echo "helm-diff plugin already installed"
+else
+  helm plugin install https://github.com/databus23/helm-diff --version v3.15.13
+fi
 '''

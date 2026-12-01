@@ -184,7 +184,7 @@ go vet ./path/to/package/...
 - 导出的 Go 函数/类型是否有英文文档注释？
 - 是否使用 `pkg/logger` 记录日志？
 - 是否优先扩展已有 code path 而非新建平行实现？
-- 前端代码是否遵循 `pnpm@9.8.0` + `@blueking/eslint-config-bk/tsvue3` 规范？
+- 前端代码是否遵循 `pnpm@9.15.0` + `@blueking/eslint-config-bk/tsvue3` 规范？
 
 **然后根据文件类型和模块，参考相应的规范文档：**
 
