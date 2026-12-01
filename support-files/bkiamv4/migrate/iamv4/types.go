@@ -89,6 +89,8 @@ type ResourceType struct {
 	ID        string   `json:"id"`
 	Name      string   `json:"name"`
 	Ancestors []string `json:"ancestors"`
+	// Empty omits the tenant restriction and lets IAM apply its creation defaults.
+	TenantID string `json:"tenant_id,omitempty"`
 }
 
 // ResourceTypeFields preserves omitted fields separately from explicit updates.

@@ -41,31 +41,46 @@ func validateResourceType(data map[string]json.RawMessage) error {
 		return fmt.Errorf("invalid resource type ID %q", resource.ID)
 	}
 	for field, raw := range data {
-		if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
-			return fmt.Errorf("data.%s must not be null; omit it to preserve the remote value", field)
-		}
-		switch field {
-		case fieldID:
-			// Already validated above.
-		case fieldName:
-			if err := json.Unmarshal(raw, &resource.Name); err != nil {
-				return fmt.Errorf("data.name must be a string: %w", err)
-			}
-			if strings.TrimSpace(resource.Name) == "" {
-				return fmt.Errorf("data.name must not be empty")
-			}
-		case "ancestors":
-			if err := json.Unmarshal(raw, &resource.Ancestors); err != nil {
-				return fmt.Errorf("data.ancestors must be a string array: %w", err)
-			}
-		default:
-			return fmt.Errorf("unknown resource type field %q", field)
+		if err := validateResourceTypeField(field, raw, &resource); err != nil {
+			return err
 		}
 	}
 	for index, ancestor := range resource.Ancestors {
 		if !idPattern.MatchString(ancestor) || ancestor == resource.ID || slices.Contains(resource.Ancestors[:index], ancestor) {
 			return fmt.Errorf("invalid or repeated ancestor %q for resource type %s", ancestor, resource.ID)
 		}
+	}
+
+	return nil
+}
+
+func validateResourceTypeField(field string, raw json.RawMessage, resource *iamv4.ResourceType) error {
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return fmt.Errorf("data.%s must not be null; omit it to preserve the remote value", field)
+	}
+	switch field {
+	case fieldID:
+		// Already validated by validateResourceType.
+	case fieldName:
+		if err := json.Unmarshal(raw, &resource.Name); err != nil {
+			return fmt.Errorf("data.name must be a string: %w", err)
+		}
+		if strings.TrimSpace(resource.Name) == "" {
+			return fmt.Errorf("data.name must not be empty")
+		}
+	case "ancestors":
+		if err := json.Unmarshal(raw, &resource.Ancestors); err != nil {
+			return fmt.Errorf("data.ancestors must be a string array: %w", err)
+		}
+	case "tenant_id":
+		if err := json.Unmarshal(raw, &resource.TenantID); err != nil {
+			return fmt.Errorf("data.tenant_id must be a string: %w", err)
+		}
+		if strings.TrimSpace(resource.TenantID) == "" {
+			return fmt.Errorf("data.tenant_id must not be empty; omit it to use IAM defaults")
+		}
+	default:
+		return fmt.Errorf("unknown resource type field %q", field)
 	}
 
 	return nil
@@ -87,7 +102,11 @@ func (item migration) executeResourceType(
 		if _, supplied := op.Data["ancestors"]; supplied && !slices.Equal(resource.Ancestors, current.Ancestors) {
 			return fmt.Errorf("resource type %s ancestors differ from remote state; automatic topology changes are not supported", resource.ID)
 		}
+		if _, supplied := op.Data["tenant_id"]; supplied && resource.TenantID != current.TenantID {
+			return fmt.Errorf("resource type %s tenant_id differs from remote state; automatic tenant changes are not supported", resource.ID)
+		}
 		resource.Ancestors = current.Ancestors
+		resource.TenantID = current.TenantID
 		if _, supplied := op.Data[fieldName]; !supplied {
 			resource.Name = current.Name
 		}
