@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/deployconstant"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/criteria"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
@@ -39,6 +40,10 @@ func (x *TopoNetworkUnitCreateReq) Validate() error {
 
 	if err := types.Generation(x.GetGeneration()).Validate(); err != nil {
 		return fmt.Errorf("invalid generation, generation(%d): %w", x.GetGeneration(), err)
+	}
+
+	if err := validateCustomDeployDirs(x.GetCustomDeployConfig()); err != nil {
+		return err
 	}
 
 	return normalizeCustomDeployFirewalls(x.GetCustomDeployConfig())
@@ -248,6 +253,10 @@ func (x *TopoNetworkUnitUpdateReq) Validate() error {
 	}
 
 	if x.GetFields().GetCustomDeployConfig() {
+		if err := validateCustomDeployDirs(x.GetNetworkunit().GetCustomDeployConfig()); err != nil {
+			return err
+		}
+
 		return normalizeCustomDeployFirewalls(x.GetNetworkunit().GetCustomDeployConfig())
 	}
 
@@ -941,6 +950,25 @@ func normalizeCustomDeployFirewalls(configs map[string]*CustomDeployConfig) erro
 		}
 
 		config.InstallerRuntime.Firewall = convertFirewallFromTypes(&normalized)
+	}
+
+	return nil
+}
+
+func validateCustomDeployDirs(configs map[string]*CustomDeployConfig) error {
+	for osType, config := range configs {
+		targetOS := criteria.OSType(osType)
+		if err := deployconstant.ValidateDeployDir(targetOS, config.GetInstallerRuntime().GetBaseWorkDir()); err != nil {
+			return fmt.Errorf("invalid custom_deploy_config[%s].installer_runtime.base_work_dir: %w", osType, err)
+		}
+
+		if err := deployconstant.ValidateDeployDir(targetOS, config.GetNodeRuntime().GetBaseDeployDir()); err != nil {
+			return fmt.Errorf("invalid custom_deploy_config[%s].node_runtime.base_deploy_dir: %w", osType, err)
+		}
+
+		if err := deployconstant.ValidateDeployDir(targetOS, config.GetPluginRuntime().GetBaseDeployDir()); err != nil {
+			return fmt.Errorf("invalid custom_deploy_config[%s].plugin_runtime.base_deploy_dir: %w", osType, err)
+		}
 	}
 
 	return nil

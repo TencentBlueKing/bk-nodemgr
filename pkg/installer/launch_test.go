@@ -24,6 +24,8 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf16"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestRenderLaunchScriptOutput(t *testing.T) {
@@ -36,7 +38,11 @@ func TestRenderLaunchScriptOutput(t *testing.T) {
 	}{
 		{
 			name: "unix", workDir: "/workspace", scriptName: "install.sh", render: RenderUnixLaunchScript,
-			want: `mkdir -p /workspace && cd /workspace && echo "installer --token $TOKEN" > install.sh && sh install.sh`,
+			want: `mkdir -p -- '/workspace' && cd -- '/workspace' && echo "installer --token $TOKEN" > install.sh && sh install.sh`,
+		},
+		{
+			name: "unix with space", workDir: "/work dir", scriptName: "install.sh", render: RenderUnixLaunchScript,
+			want: `mkdir -p -- '/work dir' && cd -- '/work dir' && echo "installer --token $TOKEN" > install.sh && sh install.sh`,
 		},
 		{
 			name: "windows batch", workDir: `C:\work dir`, scriptName: "install.bat", render: RenderWindowsLaunchScript,
@@ -87,9 +93,60 @@ func TestUnixWorkspaceCommandOutput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `mkdir -p /workspace && cd /workspace && echo "installer --token $TOKEN" > install.sh && sh install.sh`
+	want := `mkdir -p -- '/workspace' && cd -- '/workspace' && echo "installer --token $TOKEN" > install.sh && sh install.sh`
 	if command != want {
 		t.Errorf("command = %q, want %q", command, want)
+	}
+}
+
+func TestUnixWorkspaceCommandNeutralizesShellMetacharacters(t *testing.T) {
+	const script = `echo "ok"`
+	tests := []struct {
+		name    string
+		workDir string
+		want    string
+	}{
+		{
+			name:    "command substitution",
+			workDir: "/tmp/$(id)",
+			want:    `mkdir -p -- '/tmp/$(id)' && cd -- '/tmp/$(id)' && echo "ok"`,
+		},
+		{
+			name:    "backtick substitution",
+			workDir: "/tmp/`id`",
+			want:    "mkdir -p -- '/tmp/`id`' && cd -- '/tmp/`id`' && echo \"ok\"",
+		},
+		{
+			name:    "variable expansion",
+			workDir: "/tmp/$TOKEN",
+			want:    `mkdir -p -- '/tmp/$TOKEN' && cd -- '/tmp/$TOKEN' && echo "ok"`,
+		},
+		{
+			name:    "single quote escape",
+			workDir: "/tmp/it's",
+			want:    `mkdir -p -- '/tmp/it'\''s' && cd -- '/tmp/it'\''s' && echo "ok"`,
+		},
+		{
+			name:    "backslash and double quote",
+			workDir: `foo\" ; id #`,
+			want:    `mkdir -p -- 'foo\" ; id #' && cd -- 'foo\" ; id #' && echo "ok"`,
+		},
+		{
+			name:    "leading hyphen",
+			workDir: "-rf",
+			want:    `mkdir -p -- '-rf' && cd -- '-rf' && echo "ok"`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			command, err := UnixWorkspaceCommand(tt.workDir, script)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if command != tt.want {
+				t.Errorf("command = %q, want %q", command, tt.want)
+			}
+		})
 	}
 }
 
@@ -135,7 +192,7 @@ func TestWindowsShellLaunchCommandOutput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `cd "C:/work dir" && sh "install.sh"`
+	want := `cd -- 'C:/work dir' && sh 'install.sh'`
 	if command != want {
 		t.Errorf("command = %q, want %q", command, want)
 	}
@@ -161,7 +218,11 @@ func TestInstallerTransportCommandOutput(t *testing.T) {
 	}{
 		{
 			name: "cygwin directory", path: "C:/work dir", render: EnsureWindowsShellWorkDirCommand,
-			want: `mkdir -p "C:/work dir"`,
+			want: `mkdir -p -- 'C:/work dir'`,
+		},
+		{
+			name: "cygwin backslash directory", path: `C:\tmp\bknm\`, render: EnsureWindowsShellWorkDirCommand,
+			want: `mkdir -p -- 'C:/tmp/bknm'`,
 		},
 		{
 			name: "unix executable", path: "/work/installer", render: UnixMakeExecutableCommand,
@@ -207,4 +268,50 @@ func decodeLaunchPowerShell(t *testing.T, command string) string {
 	}
 
 	return string(utf16.Decode(codeUnits))
+}
+
+func TestLaunchCommandsRejectEmptyWorkDir(t *testing.T) {
+	calls := []struct {
+		name string
+		fn   func(workDir string) (string, error)
+	}{
+		{
+			name: "UnixWorkspaceCommand",
+			fn:   func(workDir string) (string, error) { return UnixWorkspaceCommand(workDir, "echo ok") },
+		},
+		{
+			name: "RenderUnixLaunchScript",
+			fn: func(workDir string) (string, error) {
+				return RenderUnixLaunchScript(workDir, func() (string, string, error) {
+					return "install.sh", "echo ok", nil
+				})
+			},
+		},
+		{
+			name: "WindowsShellLaunchCommand",
+			fn:   func(workDir string) (string, error) { return WindowsShellLaunchCommand(workDir, "install.sh") },
+		},
+		{
+			name: "EnsureWindowsShellWorkDirCommand",
+			fn:   EnsureWindowsShellWorkDirCommand,
+		},
+		{
+			name: "WindowsSSHLaunchCommand",
+			fn:   func(workDir string) (string, error) { return WindowsSSHLaunchCommand(workDir, `C:\work\install.bat`) },
+		},
+		{
+			name: "EnsureWindowsWorkDirCommand",
+			fn:   EnsureWindowsWorkDirCommand,
+		},
+	}
+
+	for _, call := range calls {
+		for _, emptyWorkDir := range []string{"", "   ", "\t"} {
+			t.Run(call.name+"_"+emptyWorkDir, func(t *testing.T) {
+				command, err := call.fn(emptyWorkDir)
+				require.ErrorContains(t, err, "installer work dir is empty")
+				require.Empty(t, command)
+			})
+		}
+	}
 }

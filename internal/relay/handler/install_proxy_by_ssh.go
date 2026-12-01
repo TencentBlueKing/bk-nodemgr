@@ -26,6 +26,7 @@ import (
 	"io"
 	"net/http"
 	"path"
+	"strings"
 	"time"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
@@ -69,6 +70,12 @@ func (h *handler) InstallProxyBySSH(nCtx contextx.IContext, payload []byte) {
 
 	if err := json.Unmarshal(payload, &event); err != nil {
 		logger.G.Biz(nCtx).AssignWhenLogging(&errMsg).WithErr(err).Error("failed to unmarshal install proxy by ssh event")
+
+		return
+	}
+
+	if strings.TrimSpace(event.InstallerWorkDir) == "" {
+		logger.G.Biz(nCtx).AssignWhenLogging(&errMsg).Error("installer work dir is empty")
 
 		return
 	}

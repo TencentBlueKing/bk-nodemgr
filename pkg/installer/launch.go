@@ -20,6 +20,7 @@ package installer
 
 import (
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"strings"
 	"unicode/utf16"
@@ -50,7 +51,13 @@ func RenderUnixScript(render func() (string, string, error)) (string, error) {
 // UnixWorkspaceCommand creates and enters a workspace before executing command.
 // The command must be a trusted command already rendered by this package, not raw input.
 func UnixWorkspaceCommand(workDir, command string) (string, error) {
-	return fmt.Sprintf("mkdir -p %s && cd %s && %s", workDir, workDir, command), nil
+	if strings.TrimSpace(workDir) == "" {
+		return "", errors.New("installer work dir is empty")
+	}
+
+	quotedWorkDir := shellSingleQuote(workDir)
+
+	return fmt.Sprintf("mkdir -p -- %s && cd -- %s && %s", quotedWorkDir, quotedWorkDir, command), nil
 }
 
 // RenderWindowsLaunchScript renders an installer batch script and wraps its workspace, write, and launch commands.
@@ -77,34 +84,50 @@ func RenderWindowsCommand(workDir string, render func() (string, string, error))
 
 // WindowsSSHLaunchCommand starts a transferred installer batch script asynchronously through PowerShell.
 func WindowsSSHLaunchCommand(workDir, scriptPath string) (string, error) {
+	if strings.TrimSpace(workDir) == "" {
+		return "", errors.New("installer work dir is empty")
+	}
+
 	argumentList := fmt.Sprintf("/c \"%s\"", strings.ReplaceAll(scriptPath, "\"", "\"\""))
 
 	return encodedPowerShellCommand(fmt.Sprintf(
 		"Start-Process -FilePath %s -ArgumentList %s -WorkingDirectory %s",
-		launchPowerShellSingleQuote("cmd.exe"),
-		launchPowerShellSingleQuote(argumentList),
-		launchPowerShellSingleQuote(workDir),
+		powerShellSingleQuote("cmd.exe"),
+		powerShellSingleQuote(argumentList),
+		powerShellSingleQuote(workDir),
 	)), nil
 }
 
 // WindowsShellLaunchCommand starts a transferred installer script through Cygwin sh.
 func WindowsShellLaunchCommand(workDir, scriptName string) (string, error) {
-	return fmt.Sprintf("cd %s && sh %s",
-		launchShellDoubleQuote(winpath.ToSlash(winpath.Clean(workDir))),
-		launchShellDoubleQuote(scriptName)), nil
+	if strings.TrimSpace(workDir) == "" {
+		return "", errors.New("installer work dir is empty")
+	}
+
+	return fmt.Sprintf("cd -- %s && sh %s",
+		shellSingleQuote(winpath.ToSlash(winpath.Clean(workDir))),
+		shellSingleQuote(scriptName)), nil
 }
 
 // EnsureWindowsWorkDirCommand creates the installer workspace through an encoded PowerShell command.
 func EnsureWindowsWorkDirCommand(workDir string) (string, error) {
+	if strings.TrimSpace(workDir) == "" {
+		return "", errors.New("installer work dir is empty")
+	}
+
 	return encodedPowerShellCommand(fmt.Sprintf(
 		"New-Item -ItemType Directory -Force -Path %s | Out-Null",
-		launchPowerShellSingleQuote(workDir),
+		powerShellSingleQuote(workDir),
 	)), nil
 }
 
 // EnsureWindowsShellWorkDirCommand creates a Windows installer workspace through Cygwin sh.
 func EnsureWindowsShellWorkDirCommand(workDir string) (string, error) {
-	return fmt.Sprintf("mkdir -p %s", launchShellDoubleQuote(workDir)), nil
+	if strings.TrimSpace(workDir) == "" {
+		return "", errors.New("installer work dir is empty")
+	}
+
+	return fmt.Sprintf("mkdir -p -- %s", shellSingleQuote(winpath.ToSlash(winpath.Clean(workDir)))), nil
 }
 
 func encodedPowerShellCommand(script string) string {
@@ -121,12 +144,4 @@ func encodedPowerShellCommand(script string) string {
 
 	return "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " +
 		base64.StdEncoding.EncodeToString(encoded)
-}
-
-func launchPowerShellSingleQuote(value string) string {
-	return "'" + strings.ReplaceAll(value, "'", "''") + "'"
-}
-
-func launchShellDoubleQuote(value string) string {
-	return "\"" + strings.ReplaceAll(value, "\"", "\\\"") + "\""
 }

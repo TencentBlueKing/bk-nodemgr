@@ -22,6 +22,9 @@ package deployconstant
 import (
 	"errors"
 	"fmt"
+	"path"
+	"regexp"
+	"strings"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/format/tool"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/criteria"
@@ -119,4 +122,77 @@ func (conf DeployConf) GenerateWorkDir(workDirKey string) string {
 	}
 
 	return tool.JoinPath(conf.OsType, conf.BaseWorkDir, system.GetEnv(), workDirKey)
+}
+
+const deployDirMaxLen = 255
+
+var (
+	// unixDeployDirPattern allows absolute Unix paths using shell-safe characters.
+	unixDeployDirPattern = regexp.MustCompile(`^/[A-Za-z0-9._/-]*$`)
+	// windowsDeployDirPattern allows Windows drive-absolute paths using shell-safe characters.
+	windowsDeployDirPattern = regexp.MustCompile(`^[A-Za-z]:[/\\][A-Za-z0-9._/\\-]*$`)
+	// windowsReservedNamePattern matches Windows reserved device names, bare or before a dot extension.
+	windowsReservedNamePattern = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)`)
+)
+
+// ValidateDeployDir checks a custom deploy directory for the target OS before persistence; empty inherits defaults.
+func ValidateDeployDir(osType criteria.OSType, dir string) error {
+	if dir == "" {
+		return nil
+	}
+
+	if len(dir) > deployDirMaxLen {
+		return fmt.Errorf("length exceeds %d characters", deployDirMaxLen)
+	}
+
+	if osType == criteria.OSWindows {
+		if !windowsDeployDirPattern.MatchString(dir) {
+			return errors.New(`must be a windows drive-absolute path using only [A-Za-z0-9._/\\-] characters`)
+		}
+
+		return validateWindowsDeployDirSegments(dir[2:])
+	}
+
+	if !unixDeployDirPattern.MatchString(dir) {
+		return errors.New("must be an absolute path starting with / using only [A-Za-z0-9._/-] characters")
+	}
+
+	if hasParentTraversal(dir) {
+		return errors.New(`path traversal segment ".." is not allowed`)
+	}
+
+	if path.Clean(dir) == "/" {
+		return errors.New(`root directory "/" is not allowed`)
+	}
+
+	return nil
+}
+
+func validateWindowsDeployDirSegments(pathWithoutDrive string) error {
+	for _, segment := range strings.FieldsFunc(pathWithoutDrive, func(r rune) bool { return r == '/' || r == '\\' }) {
+		if segment == ".." {
+			return errors.New(`path traversal segment ".." is not allowed`)
+		}
+		if segment == "." {
+			continue
+		}
+		if strings.HasSuffix(segment, ".") {
+			return errors.New("windows path segment must not end with a dot")
+		}
+		if windowsReservedNamePattern.MatchString(segment) {
+			return errors.New("windows reserved device name is not allowed")
+		}
+	}
+
+	return nil
+}
+
+func hasParentTraversal(dir string) bool {
+	for _, segment := range strings.FieldsFunc(dir, func(r rune) bool { return r == '/' || r == '\\' }) {
+		if segment == ".." {
+			return true
+		}
+	}
+
+	return false
 }

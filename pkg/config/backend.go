@@ -435,8 +435,8 @@ func NewBackendService() *BackendService {
 			{
 				Generation:    defaultGseDeployConfWindowsGeneration,
 				OsType:        defaultGseDeployConfWindowsOsType,
-				BaseWorkDir:   defaultGseDeployConfWindowsBaseDeployDir,
-				BaseDeployDir: defaultGseDeployConfWindowsBaseWorkDir,
+				BaseWorkDir:   defaultGseDeployConfWindowsBaseWorkDir,
+				BaseDeployDir: defaultGseDeployConfWindowsBaseDeployDir,
 			},
 		},
 		InstallerFileGroup: FileGroup{

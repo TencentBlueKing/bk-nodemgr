@@ -176,6 +176,16 @@ func (act *actionInjectPluginBaseRuntimeV2) Do(ctx *action.InstanceContext) (err
 		pluginV2Constant.BaseWorkDir = std.DeployInfo().InstallerRuntime.BaseWorkDir
 	}
 
+	if err := deployconstant.ValidateDeployDir(host.Dynamic.NodeOsType, pluginV2Constant.BaseWorkDir); err != nil {
+		return fmt.Errorf("invalid installer base_work_dir: %w", err)
+	}
+	if err := deployconstant.ValidateDeployDir(host.Dynamic.NodeOsType, pluginV2Constant.BaseDeployDir); err != nil {
+		return fmt.Errorf("invalid plugin base_deploy_dir: %w", err)
+	}
+	if err := deployconstant.ValidateDeployDir(host.Dynamic.NodeOsType, nodeConstant.BaseDeployDir); err != nil {
+		return fmt.Errorf("invalid node base_deploy_dir: %w", err)
+	}
+
 	// installer workdir priority: user specified in info > network unit custom deploy config > deploy constant default.
 	std.DeployInfo().InstallerRuntime.BaseWorkDir = pluginV2Constant.BaseWorkDir
 	// plugin operations always run through the GSE channel, so the workdir is isolated
