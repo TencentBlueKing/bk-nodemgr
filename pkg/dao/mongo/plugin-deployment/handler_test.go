@@ -599,8 +599,9 @@ func TestConvertPluginDeploymentInfoRequirementsRoundTrip(t *testing.T) {
 		MD5:            "d41d8cd98f00b204e9800998ecf8427e",
 	}}
 	options := types.PluginDeploymentRequirementOptions{
-		RequirementIDs: []string{requirements[0].RequirementID},
-		ApplyAll:       true,
+		ApplyRequirementIDs:  []string{requirements[0].RequirementID},
+		RemoveRequirementIDs: []string{"1c7f0f18-6f1f-4c88-9d3f-2a4f1f3d1a22"},
+		ApplyAll:             true,
 	}
 	info := &types.PluginDeploymentInfo{
 		Process:            types.Process{Requirements: requirements},
@@ -637,8 +638,11 @@ func TestConvertPluginDeploymentInfoRequirementsRoundTrip(t *testing.T) {
 	if !reflect.DeepEqual(empty.Process.Requirements, []types.ProcessRequirement{}) {
 		t.Fatalf("nil requirements should normalize to empty slice, got %+v", empty.Process.Requirements)
 	}
-	if len(empty.RequirementOptions.RequirementIDs) != 0 {
-		t.Fatalf("nil requirement ids should stay empty, got %+v", empty.RequirementOptions.RequirementIDs)
+	if len(empty.RequirementOptions.ApplyRequirementIDs) != 0 {
+		t.Fatalf("nil apply requirement ids should stay empty, got %+v", empty.RequirementOptions.ApplyRequirementIDs)
+	}
+	if len(empty.RequirementOptions.RemoveRequirementIDs) != 0 {
+		t.Fatalf("nil remove requirement ids should stay empty, got %+v", empty.RequirementOptions.RemoveRequirementIDs)
 	}
 }
 

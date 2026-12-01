@@ -116,7 +116,7 @@ func (act *actionApplyPluginRequirements) Do(ctx *action.InstanceContext) (err e
 
 	deploy := std.DeployInfo()
 	process := &deploy.Process
-	if len(deploy.RequirementOptions.RequirementIDs) == 0 {
+	if len(deploy.RequirementOptions.ApplyRequirementIDs) == 0 {
 		std.InstanceData().Log().
 			Zh("无待下发依赖文件, 跳过下发, plugin-name(%s), host-id(%d)", process.PluginName, process.HostID).
 			En("no dependency files to apply, skip transfer, plugin-name(%s), host-id(%d)", process.PluginName, process.HostID).
@@ -152,7 +152,7 @@ func (act *actionApplyPluginRequirements) Do(ctx *action.InstanceContext) (err e
 func (act *actionApplyPluginRequirements) selectedRequirements(std *pluginUtils.PluginActionStandarder) (
 	[]*types.PluginRequirementFileRecord, error) {
 
-	ids := std.DeployInfo().RequirementOptions.RequirementIDs
+	ids := std.DeployInfo().RequirementOptions.ApplyRequirementIDs
 	records := make([]*types.PluginRequirementFileRecord, 0, len(ids))
 	for _, id := range ids {
 		record, err := act.fileHandler.GetPluginRequirement(std.Context(), id)
