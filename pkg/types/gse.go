@@ -356,9 +356,7 @@ func NewGSEVersionFormatter(version string) GSEVersionFormatter {
 		return GSEVersionFormatter{valid: false}
 	}
 	if len(results) >= 7 && results[6] != "" { // nolint: mnd
-		if data.mark, err = strconv.Atoi(results[6]); err != nil {
-			return GSEVersionFormatter{valid: false}
-		}
+		data.mark = results[6]
 	}
 
 	return data
@@ -373,7 +371,7 @@ type GSEVersionFormatter struct {
 	minorVer int
 	tag      string
 	patch    int
-	mark     int
+	mark     string
 }
 
 // ArchVer returns the arch version.
@@ -402,7 +400,7 @@ func (formatter GSEVersionFormatter) Patch() int {
 }
 
 // Mark returns the mark.
-func (formatter GSEVersionFormatter) Mark() int {
+func (formatter GSEVersionFormatter) Mark() string {
 	return formatter.mark
 }
 
