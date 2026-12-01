@@ -614,13 +614,14 @@
       <VxeColgroup
         :title="$t('components.installTable.loginInfo')"
         align="center"
-        v-if="type !== 'manual' && type !== 'offline'"
+        v-if="type !== 'offline' && (type !== 'manual' || showManualLogin)"
       >
         <VxeColumn
           field="login_ip"
           :title="$t('components.installTable.loginIP')"
           :min-width="150"
           :visible="settings.checked.includes('login_ip')"
+          v-if="type !== 'manual'"
           :edit-render="{ name: 'VxeInput' }"
         >
           <template #header>
@@ -776,6 +777,7 @@
           :min-width="110"
           field="is_sudo"
           :visible="settings.checked.includes('is_sudo')"
+          v-if="type !== 'manual'"
           :edit-render="{ name: 'VxeInput' }"
         >
           <template #header>
@@ -828,6 +830,7 @@
           field="login_mode"
           :min-width="120"
           :visible="settings.checked.includes('login_mode')"
+          v-if="type !== 'manual'"
           :edit-render="{ name: 'VxeInput' }"
         >
           <template #header>
@@ -872,6 +875,7 @@
           field="credit"
           :min-width="200"
           :visible="settings.checked.includes('credit')"
+          v-if="type !== 'manual'"
           :edit-render="{ name: 'VxeInput' }"
         >
           <template #header>
@@ -935,6 +939,7 @@
           field="install_method"
           :min-width="120"
           :visible="settings.checked.includes('install_method')"
+          v-if="type !== 'manual'"
           :edit-render="{ name: 'VxeInput' }"
         >
           <template #header>
@@ -1350,6 +1355,8 @@ const businessMap = computed(() => {
 const type = computed(() => (props.releaseType === 'proxy'
   ? mainStore.proxySetupType
   : mainStore.agentSetupType));
+
+const showManualLogin = computed(() => type.value === 'manual' && props.releaseType === 'proxy' && !props.isReinstall);
 
 const { getError, setError, clearError, clearAllErrors, shiftErrors } = useTableErrors();
 
@@ -1776,12 +1783,12 @@ const tableValidate = async () => {
       setError(i, 'cpu_arch', t('validate.required')); rowValid = false;
     }
 
-    if (type.value !== 'manual' && type.value !== 'offline') {
-      if (props.requireInstallMethod && !row.install_method) {
+    if ((type.value !== 'manual' && type.value !== 'offline') || showManualLogin.value) {
+      if (type.value !== 'manual' && props.requireInstallMethod && !row.install_method) {
         setError(i, 'install_method', t('validate.required'));
         rowValid = false;
       }
-      if (settings.checked.includes('login_ip')) {
+      if (type.value !== 'manual' && settings.checked.includes('login_ip')) {
         if (!row.login_ip) { setError(i, 'login_ip', t('validate.required')); rowValid = false; }
         else if (!validateItemData(row.login_ip, rules.login_ip)) { setError(i, 'login_ip', rules.login_ip[0].message); rowValid = false; }
       }
@@ -1790,8 +1797,8 @@ const tableValidate = async () => {
         else if (!validateItemData(row.login_port, rules.login_port)) { setError(i, 'login_port', rules.login_port[0].message); rowValid = false; }
       }
       if (settings.checked.includes('login_user') && !row.login_user) { setError(i, 'login_user', t('validate.required')); rowValid = false; }
-      if (settings.checked.includes('login_mode') && !row.login_mode) { setError(i, 'login_mode', t('validate.required')); rowValid = false; }
-      if (settings.checked.includes('credit') && row.login_mode !== 'password_vault') {
+      if (type.value !== 'manual' && settings.checked.includes('login_mode') && !row.login_mode) { setError(i, 'login_mode', t('validate.required')); rowValid = false; }
+      if (type.value !== 'manual' && settings.checked.includes('credit') && row.login_mode !== 'password_vault') {
         if (!row.login_credit_valid && !row.credit) { setError(i, 'credit', t('validate.required')); rowValid = false; }
       }
     }
