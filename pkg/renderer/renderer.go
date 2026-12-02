@@ -28,12 +28,12 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
 
-// IHandler defines the interface for jinja2 template rendering handlers.
+// IHandler is the template rendering handler interface.
 type IHandler interface {
 	Render(tmpl string, context map[string]any) (string, error)
 }
 
-// NewRenderer create a new template renderer based on the specified type.
+// NewRenderer creates a renderer for the given type.
 func NewRenderer(renderType types.TemplateRendererType) (IHandler, error) {
 	switch renderType {
 	case types.TemplateRendererTypeJinja2:
@@ -56,13 +56,19 @@ func RenderWithContext(nCtx contextx.IContext, handler IHandler, tmpl string, co
 	return handler.Render(tmpl, content)
 }
 
-// RenderNestedMap renders every template string nested in nested with context and keeps other values as is.
+// RenderNestedMap renders nested template strings, keeping other values as is.
 func RenderNestedMap(handler IHandler, nested, context map[string]any) (map[string]any, error) {
 	return RenderNestedMapWithContext(contextx.Background(), handler, nested, context)
 }
 
-// RenderNestedMapWithContext renders nested template strings with the caller's context.
+// RenderNestedMapWithContext renders nested strings, delegating to the handler's own nested model when present.
 func RenderNestedMapWithContext(nCtx contextx.IContext, handler IHandler, nested, context map[string]any) (map[string]any, error) {
+	if nestedRenderer, ok := handler.(interface {
+		RenderNestedMapWithContext(nCtx contextx.IContext, nested, context map[string]any) (map[string]any, error)
+	}); ok {
+		return nestedRenderer.RenderNestedMapWithContext(nCtx, nested, context)
+	}
+
 	rendered := make(map[string]any, len(nested))
 	for key, value := range nested {
 		renderedValue, err := renderNestedValue(nCtx, handler, value, context, key)
@@ -76,7 +82,7 @@ func RenderNestedMapWithContext(nCtx contextx.IContext, handler IHandler, nested
 	return rendered, nil
 }
 
-// renderNestedValue renders the template strings inside a single value, the path locates the value in error messages.
+// renderNestedValue renders template strings in one value; path locates it in error messages.
 func renderNestedValue(nCtx contextx.IContext, handler IHandler, value any, context map[string]any, path string) (any, error) {
 	switch typedValue := value.(type) {
 	case string:

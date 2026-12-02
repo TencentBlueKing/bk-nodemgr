@@ -176,11 +176,9 @@ func (act *actionRenderPluginConfig) renderPluginConf(std *pluginUtils.PluginAct
 		return fmt.Errorf("failed to create template renderer: %w", err)
 	}
 
-	// the custom context may reference system context values, so it is rendered before merging into
-	// the render context that config templates are rendered with.
-	customValueContext := make(map[string]any, len(systemContext)+len(customContext))
+	// Render custom context against system context before merging.
+	customValueContext := make(map[string]any, len(systemContext))
 	maps.Copy(customValueContext, systemContext)
-	maps.Copy(customValueContext, customContext)
 
 	renderedCustomContext, err := renderer.RenderNestedMapWithContext(std.Context(), renderHandler, customContext, customValueContext)
 	if err != nil {

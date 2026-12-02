@@ -4,10 +4,11 @@
 
 本包为 bk-nodemgr 项目提供 Jinja2 模板渲染能力，解决 Go 程序中需要复杂模板语法（特别是配置文件生成场景）的问题。
 
-## 功能边界
+## 功能
 
-1. 此包负责：Jinja2 模板渲染、支持自定义循环语法、内嵌渲染进程管理
-2. 此包不负责：Jinja2 引擎的具体实现、模板语法的标准化
+- **模板字符串渲染**：`Render` / `Handler.Render` 按标准 Jinja2 语法渲染模板字符串。
+- **上下文循环展开（二次渲染）**：`Handler.RenderNestedMapWithContext`（见 `nested.go`）把渲染上下文（字典数据）里的 `$for`/`$item`/`$body` 结构逐项展开成列表：`$for` 指向上下文中的数组路径，`$item` 是绑定到每个元素的变量名，`$body` 是逐项渲染的模板体，三者齐全才展开。`pkg/renderer.RenderNestedMapWithContext` 经由此方法完成上下文展开。
+- **内嵌渲染进程管理**：按需启动并复用内嵌 Jinja2 HTTP Server。
 
 ## 运行方式
 
