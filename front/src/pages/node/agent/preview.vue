@@ -1,7 +1,7 @@
 <template>
   <Sideslider
     v-model:is-show="isShow"
-    :width="1200"
+    :width="1366"
     :title="$t('platform.nodeMan.preview.title')"
     render-directive="if"
     :before-close="handleBeforeClose"
@@ -296,6 +296,8 @@ import useTableSetting from '@/composables/use-table-setting';
 import { useMainStore } from '@/stores/main';
 
 const isShow = defineModel('isShow', { type: Boolean });
+
+const emit = defineEmits(['close']);
 
 const props = defineProps({
   data: {
@@ -651,6 +653,7 @@ const handleSetup = async () => {
       },
     });
     isShow.value = false;
+    emit('close');
   }
 };
 // 定义排序优先级

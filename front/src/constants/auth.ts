@@ -60,7 +60,7 @@ export const PAGE_AUTH_CONFIG: PageAuthItem[] = [
   // nodeManager — biz-scoped pages
   { id: 'agent_view', action: 'agent_view', resourceType: 'biz', routes: ['agent'] },
   { id: 'proxy_view', action: 'proxy_view', resourceType: 'biz', routes: ['proxy'] },
-  { id: 'agent_operate', action: 'agent_operate', resourceType: 'biz', routes: ['agentSetup', 'agentEdit', 'assignUnit'] },
+  { id: 'agent_operate', action: 'agent_operate', resourceType: 'biz', routes: ['assignUnit'] },
   { id: 'plugin_view', action: 'plugin_view', resourceType: 'biz', routes: ['plugin'] },
   { id: 'agent_history_view', action: 'agent_history_view', resourceType: 'biz', routes: ['history', 'taskDetail', 'log', 'opsHistoryDetail'], activeScopes: ['agent'] },
   { id: 'proxy_history_view', action: 'proxy_history_view', resourceType: 'biz', routes: ['history', 'taskDetail', 'log'], activeScopes: ['proxy'] },

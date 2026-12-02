@@ -359,6 +359,12 @@
     v-model:is-show="showCopyProxyInstall"
     :install-prefill="proxyInstallPrefill"
   />
+  <AgentSetup
+    v-if="showCopyAgentInstall && agentInstallPrefill"
+    :key="agentInstallPrefill.items.map(item => item.operation_id).join(',')"
+    v-model:is-show="showCopyAgentInstall"
+    :install-prefill="agentInstallPrefill"
+  />
 </template>
 <script setup lang="ts">
 import {
@@ -405,6 +411,7 @@ import { TopoService } from '@/api/modules/topo';
 import { formatTimeByTimezone } from '@/common/util';
 import useInterval from '@/composables/use-interval';
 import useTableSetting from '@/composables/use-table-setting';
+import AgentSetup from '@/pages/node/agent/setup.vue';
 import InstallProxy from '@/pages/topo/install-proxy/install-proxy.vue';
 import { useMainStore } from '@/stores/main';
 import { useNodeManageStore } from '@/stores/node-manage';
@@ -1438,6 +1445,8 @@ const clearCrossPageAllOperations = () => {
 const copyInstallLoading = ref(false);
 const showCopyProxyInstall = ref(false);
 const proxyInstallPrefill = ref<HistoricalInstallPrefill | null>(null);
+const showCopyAgentInstall = ref(false);
+const agentInstallPrefill = ref<HistoricalInstallPrefill | null>(null);
 const handleCopyInstall = async () => {
   if (copyInstallLoading.value || !hasSelection.value) return;
   copyInstallLoading.value = true;
@@ -1457,8 +1466,8 @@ const handleCopyInstall = async () => {
     }
     if (!prefill.items.length) return;
     if (prefill.type === 'install_agent') {
-      nodeManageStore.saveInstallPrefill(prefill);
-      await router.push({ name: 'agentSetup' });
+      agentInstallPrefill.value = prefill;
+      showCopyAgentInstall.value = true;
     } else if (prefill.type === 'install_proxy') {
       proxyInstallPrefill.value = prefill;
       showCopyProxyInstall.value = true;

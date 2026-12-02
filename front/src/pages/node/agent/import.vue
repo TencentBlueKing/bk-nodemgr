@@ -1,109 +1,125 @@
 <template>
-  <div class="setup pt-[24px] pb-[48px]">
-    <setup-tip @show-setting="handleShowSetting"></setup-tip>
-    <div class="m-[24px]">
-      <Form ref="formRef" :model="formData" :rules="rules">
-        <Form.FormItem
-          :label="$t('platform.nodeMan.installAgentPage.type')"
-          required
-        >
-          <install-type currentNodeType="agent" @change="handleChange"></install-type>
-        </Form.FormItem>
-        <Form.FormItem
-          :label="$t('platform.nodeMan.installAgentPage.info')"
-          required
-        >
-          <Loading :loading="loading">
-            <install-table
-              ref="installTableRef"
-              v-model:data="formData.info"
-              :is-reinstall="true"
-              :current-settings="tableSetting"
-              :max-height="640"
-            ></install-table>
-          </Loading>
-        </Form.FormItem>
-        <Form.FormItem>
-          <Button
-            text
-            theme="primary"
-            class="text-[14px]"
-            @click="isShow = !isShow"
+  <Sideslider
+    v-model:is-show="isShow"
+    :title="$t('route.installReinstallAgent')"
+    width="1366"
+    render-directive="if"
+    :before-close="handleBeforeClose"
+  >
+    <div class="py-[20px] px-[40px]">
+      <setup-tip @show-setting="handleShowSetting"></setup-tip>
+      <div class="mt-[24px]">
+        <Form ref="formRef" :model="formData" :rules="rules">
+          <Form.FormItem
+            :label="$t('platform.nodeMan.installAgentPage.type')"
+            label-width="100"
+            required
           >
-            <span class="mr-[8.5px] text-[14px]">{{ $t('platform.nodeMan.installAgentPage.AdvancedOptions') }}</span>
-            <angle-double-down-line
-              :class="['text-[14px]', { 'transform rotate-180': isShow }]"
-            />
-          </Button>
-        </Form.FormItem>
-        <Form.FormItem :label="$t('platform.nodeMan.installAgentPage.version')" required v-if="isShow">
-          <div class="w-[568px]">
-            <Table
-              :data="systemData"
-              :border="true"
-              width="568"
-              empty-text="$t('platform.nodeMan.installAgentPage.noAvailableVersion')">
-              <TableColumn
-                field="os"
-                :title="$t('platform.nodeMan.installAgentPage.osArch')"
-                width="200"
-              >
-                <template #default="{ row }">
-                  {{ row.os?.replace('_', '/') }}
-                </template>
-              </TableColumn>
-              <TableColumn field="version" :title="$t('platform.nodeMan.installAgentPage.packageVersion')" width="368">
-                <template #header>
-                  <span class="mr-[2px]">{{ $t('platform.nodeMan.installAgentPage.packageVersion') }}</span>
-                  <span class="mr-[10px] w-[14px] text-[#ea3636]">*</span>
-                  <Button text @click="handleBatchEditVersion">
-                    <i class="nodeman-icon nc-bulk-edit cursor-pointer"></i>
-                  </Button>
-                </template>
-                <template #default="{ row }">
-                  <Validate
-                    :value="row.version"
-                    required
-                    :ref="(el) => setInputRef(row.os, el)"
-                  >
-                    <Input
-                      :model-value="row.version"
-                      :placeholder="$t('platform.nodeMan.installAgentPage.placeholder.select')"
-                      @click="handleChooseVersion(row)"
-                    />
-                  </Validate>
-                </template>
-              </TableColumn>
-            </Table>
-          </div>
-        </Form.FormItem>
-      </Form>
+            <install-type current-node-type="agent" @change="handleChange"></install-type>
+          </Form.FormItem>
+          <Form.FormItem
+            :label="$t('platform.nodeMan.installAgentPage.info')"
+            label-width="100"
+            required
+          >
+            <Loading :loading="loading">
+              <install-table
+                ref="installTableRef"
+                v-model:data="formData.info"
+                :is-reinstall="true"
+                :current-settings="tableSetting"
+                :max-height="640"
+              ></install-table>
+            </Loading>
+          </Form.FormItem>
+          <Form.FormItem label-width="100">
+            <Button
+              text
+              theme="primary"
+              class="text-[14px]"
+              @click="isAdvancedShow = !isAdvancedShow"
+            >
+              <span class="mr-[8.5px] text-[14px]">{{ $t('platform.nodeMan.installAgentPage.AdvancedOptions') }}</span>
+              <angle-double-down-line
+                :class="['text-[14px]', { 'transform rotate-180': isAdvancedShow }]"
+              />
+            </Button>
+          </Form.FormItem>
+          <Form.FormItem
+            v-if="isAdvancedShow"
+            :label="$t('platform.nodeMan.installAgentPage.version')"
+            label-width="100"
+            required
+          >
+            <div class="w-[568px]">
+              <Table
+                :data="systemData"
+                :border="true"
+                width="568"
+                empty-text="$t('platform.nodeMan.installAgentPage.noAvailableVersion')">
+                <TableColumn
+                  field="os"
+                  :title="$t('platform.nodeMan.installAgentPage.osArch')"
+                  width="200"
+                >
+                  <template #default="{ row }">
+                    {{ row.os?.replace('_', '/') }}
+                  </template>
+                </TableColumn>
+                <TableColumn
+                  field="version"
+                  :title="$t('platform.nodeMan.installAgentPage.packageVersion')"
+                  width="368"
+                >
+                  <template #header>
+                    <span class="mr-[2px]">{{ $t('platform.nodeMan.installAgentPage.packageVersion') }}</span>
+                    <span class="mr-[10px] w-[14px] text-[#ea3636]">*</span>
+                    <Button text @click="handleBatchEditVersion">
+                      <i class="nodeman-icon nc-bulk-edit cursor-pointer"></i>
+                    </Button>
+                  </template>
+                  <template #default="{ row }">
+                    <Validate
+                      :value="row.version"
+                      required
+                      :ref="(el) => setInputRef(row.os, el)"
+                    >
+                      <Input
+                        :model-value="row.version"
+                        :placeholder="$t('platform.nodeMan.installAgentPage.placeholder.select')"
+                        @click="handleChooseVersion(row)"
+                      />
+                    </Validate>
+                  </template>
+                </TableColumn>
+              </Table>
+            </div>
+          </Form.FormItem>
+        </Form>
+      </div>
     </div>
-    <div
-      :class="[
-        'h-[48px] w-full flex items-center pl-[174px]',
-        { 'fixed bottom-[0] bg-[#fff] z-[100]': isAtBottom },
-      ]"
-      ref="footerRef"
-    >
-      <Button
-        class="w-[100px] mr-[8px]"
-        theme="primary"
-        @click="handlePreview"
-      >
-        <span>{{ $t("platform.nodeMan.installAgentPage.button.install") }}</span>
-        <span
-          class="mx-[8px] px-[6px] bg-[#e1ecff] rounded-[8px] text-[#3a84ff] text-[12px] h-[16px] leading-[16px]"
+    <template #footer>
+      <div class="flex mt-[32px] ml-[115px]">
+        <Button
+          class="w-[100px] mr-[8px]"
+          theme="primary"
+          @click="handlePreview"
         >
-          {{ formData.info.length }}
-        </span>
-      </Button>
-      <Button class="w-[88px]" @click="handleCancel">{{ $t("action.cancel") }}</Button>
-    </div>
+          <span>{{ $t("platform.nodeMan.installAgentPage.button.install") }}</span>
+          <span
+            class="mx-[8px] px-[6px] bg-[#e1ecff] rounded-[8px] text-[#3a84ff] text-[12px] h-[16px] leading-[16px]"
+          >
+            {{ formData.info.length }}
+          </span>
+        </Button>
+        <Button class="w-[88px]" @click="handleBeforeClose">{{ $t("action.cancel") }}</Button>
+      </div>
+    </template>
     <preview
       v-model:is-show="previewData.isShow"
       :data="previewData.data"
       :is-manual="activeInstallType === 'manual'"
+      @close="isShow = false"
     ></preview>
     <choose-version-dialog
       v-model:is-show="isShowDialog"
@@ -112,15 +128,15 @@
       :release-type="'agent'"
       @confirm="handleConfirmVersion"
     ></choose-version-dialog>
-  </div>
+  </Sideslider>
 </template>
 <script lang="ts" setup>
-import { Button, Form, Input, Loading, Select, Upload } from 'bkui-vue';
+import { Button, Form, InfoBox, Input, Loading, Select, Sideslider, Upload } from 'bkui-vue';
 import { AngleDoubleDownLine } from 'bkui-vue/lib/icon';
-import { cloneDeep, debounce  } from 'lodash';
-import { computed, onMounted, onUnmounted, reactive, ref, watch  } from 'vue';
+import { cloneDeep } from 'lodash';
+import type { PropType } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
 
 import { Table, TableColumn } from '@blueking/table';
 
@@ -132,12 +148,24 @@ import { encrypt, initPublicKey } from '@/common/crypto';
 import { getDefaultLoginMode, resolveLoginMode, scrollToFirstErrorByClassNames } from '@/common/util';
 import Validate from '@/components/validate.vue';
 import { useMainStore } from '@/stores/main';
-import { useNodeManageStore } from '@/stores/node-manage';
 
+const isShow = defineModel<boolean>('isShow', { default: false });
+const props = defineProps({
+  data: {
+    type: Array as PropType<Host[]>,
+    default: [],
+  },
+  isCrossPageSelection: {
+    type: Boolean,
+    default: false,
+  },
+  params: {
+    type: Object,
+    default: () => ({}),
+  },
+});
 const { t } = useI18n();
-const router = useRouter();
 const mainStore = useMainStore();
-const nodeManageStore = useNodeManageStore();
 const showRightPanel = ref(false);
 const initData = {
   login_credit_valid: false,
@@ -173,8 +201,7 @@ const previewData = reactive({
   data: null,
 });
 const rules = {};
-const isShow = ref(false);
-const isAtBottom = ref(false);
+const isAdvancedShow = ref(false);
 // 安装方式
 const activeInstallType = computed(() => mainStore.agentSetupType);
 
@@ -270,7 +297,7 @@ const handleBatchEditVersion = () => {
 };
 const handleConfirmVersion = (data: any[]) => {
   systemData.value.forEach((sys: { version: string; os: string }) => {
-    const find = data.find((item) => sys.os === `${item.os_type}_${item.cpu_arch}`);
+    const find = data.find(item => sys.os === `${item.os_type}_${item.cpu_arch}`);
     if (find) {
       sys.version = find.version;
     }
@@ -298,16 +325,13 @@ const systemValidate = async () => {
   return result.every(item => item);
 };
 
-const handleCancel = () => {
-  router.push({ name: 'agent' });
-};
 const formRef = ref(null);
 const installTableRef = ref(null);
 const handlePreview = async () => {
   const result = await Promise.all([
     formRef.value?.validate().catch(() => false),
     installTableRef.value?.tableValidate(),
-    isShow.value ? systemValidate() : true,
+    isAdvancedShow.value ? systemValidate() : true,
   ]);
   // 合并多重Promise
   if (Array.isArray(result[2])) {
@@ -343,7 +367,7 @@ const handlePreview = async () => {
         : Number(item.bk_networkunit_id);
       delete item.credit;
     }
-    if (isShow.value) {
+    if (isAdvancedShow.value) {
       previewData.data.target_version = systemData.value
         .filter((item: any) => !!item.version)
         .map((item) => {
@@ -367,91 +391,78 @@ const handlePreview = async () => {
 const handleShowSetting = () => {
   installTableRef.value?.showSetting();
 };
-const footerRef = ref<Element | null>(null);
-const checkIfAtBottom = () => {
-  if (footerRef.value) {
-    let { bottom } = footerRef.value.getBoundingClientRect();
-    if (isShow.value) {
-      bottom += 224;
-    } else {
-      bottom -= 224;
-    }
-    isAtBottom.value = bottom >= window.innerHeight;
-  }
-};
-const debouncedCheck = debounce(checkIfAtBottom, 100);
-watch(
-  () => isShow.value,
-  (val: boolean) => {
-    checkIfAtBottom();
-  },
-);
-onMounted(async () => {
-  await initPublicKey();
-  if (footerRef.value) {
-    window.addEventListener('resize', debouncedCheck);
-    checkIfAtBottom();
-  }
-  // 使用TopoService.HostList接口进行切片查询获取数据
-  if (nodeManageStore.agentEditParams.isCrossPageSelection) {
-    // 跨页全选模式：使用HostList接口分页获取所有数据
-    const allHosts = [];
-    const pageSize = 1000; // 每页大小
-    let offset = 0;
-    let hasMore = true;
-    loading.value = true;
+const handleBeforeClose = (): Promise<boolean> => new Promise((resolve, reject) => {
+  InfoBox({
+    title: t('dialog.confirmClose'),
+    infoType: 'warning',
+    onConfirm: () => {
+      resolve(true);
+      isShow.value = false;
+    },
+    onCancel: () => reject(),
+  });
+});
 
-    while (hasMore) {
-      const hostListData = await TopoService.HostList({
-        page: { offset, limit: pageSize },
-        only_count: false,
-        exact_include_conditions: nodeManageStore.agentEditParams.queryParams.exact_include_conditions || {},
-        exact_exclude_conditions: nodeManageStore.agentEditParams.queryParams.exact_exclude_conditions || {},
-        fuzzy_include_conditions: nodeManageStore.agentEditParams.queryParams.fuzzy_include_conditions || {},
-      }).catch(() => ({ total: 0, items: [] }));
+watch(() => isShow.value, async () => {
+  if (isShow.value && props.data.length) {
+    isAdvancedShow.value = false;
+    // 使用TopoService.HostList接口进行切片查询获取数据
+    if (props.isCrossPageSelection) {
+      // 跨页全选模式：使用HostList接口分页获取所有数据
+      const allHosts = [];
+      const pageSize = 1000; // 每页大小
+      let offset = 0;
+      let hasMore = true;
+      loading.value = true;
 
-      if (hostListData.items && hostListData.items.length > 0) {
-        allHosts.push(...hostListData.items);
-        offset += pageSize;
+      while (hasMore) {
+        const hostListData = await TopoService.HostList({
+          page: { offset, limit: pageSize },
+          only_count: false,
+          ...props.params,
+        }).catch(() => ({ total: 0, items: [] }));
 
-        // 如果返回的数据少于pageSize，说明没有更多数据了
-        if (hostListData.items.length < pageSize) {
+        if (hostListData.items && hostListData.items.length > 0) {
+          allHosts.push(...hostListData.items);
+          offset += pageSize;
+
+          // 如果返回的数据少于pageSize，说明没有更多数据了
+          if (hostListData.items.length < pageSize) {
+            hasMore = false;
+          }
+        } else {
           hasMore = false;
         }
-      } else {
-        hasMore = false;
       }
-    }
 
-    formData.info = allHosts.map((host: any) => ({
-      ...initData,
-      ...host.state,
-      ...host.info,
-      ...host,
-      bk_networkunit_id: normalizeNetworkUnitId(host.info.bk_networkunit_id),
-      bk_host_innerip: host.info.bk_host_innerip_list?.join(','),
-      bk_host_innerip_v6: host.info.bk_host_innerip_v6_list?.join(','),
-      login_ip: host.info?.login_ip || host.login_ip || host.info?.bk_host_innerip_list?.[0] || '',
-      login_mode: resolveLoginMode(host.info?.login_mode),
-    }));
-    loading.value = false;
-  } else {
-    // 本页选择模式：使用原有数据
-    formData.info = nodeManageStore.agentEditParams.tableData.map(({ info, state, ...rest }) => ({
-      ...initData,
-      target_version: state?.node_version,
-      ...rest,
-      bk_networkunit_id: normalizeNetworkUnitId(info.bk_networkunit_id),
-      bk_host_innerip: info.bk_host_innerip_list?.[0],
-      bk_host_innerip_v6: info.bk_host_innerip_v6_list?.[0],
-      login_ip: info?.login_ip || info?.bk_host_innerip_list?.[0] || '',
-      login_mode: resolveLoginMode(rest.login_mode || info?.login_mode),
-    }));
+      formData.info = allHosts.map((host: any) => ({
+        ...initData,
+        ...host.state,
+        ...host.info,
+        ...host,
+        bk_networkunit_id: normalizeNetworkUnitId(host.info.bk_networkunit_id),
+        bk_host_innerip: host.info.bk_host_innerip_list?.join(','),
+        bk_host_innerip_v6: host.info.bk_host_innerip_v6_list?.join(','),
+        login_ip: host.info?.login_ip || host.login_ip || host.info?.bk_host_innerip_list?.[0] || '',
+        login_mode: resolveLoginMode(host.info?.login_mode),
+      }));
+      loading.value = false;
+    } else {
+      // 本页选择模式：使用原有数据
+      formData.info = props.data.map(({ info, state, ...rest }: any) => ({
+        ...initData,
+        target_version: state?.node_version,
+        ...rest,
+        bk_networkunit_id: normalizeNetworkUnitId(info.bk_networkunit_id),
+        bk_host_innerip: info.bk_host_innerip_list?.[0],
+        bk_host_innerip_v6: info.bk_host_innerip_v6_list?.[0],
+        login_ip: info?.login_ip || info?.bk_host_innerip_list?.[0] || '',
+        login_mode: resolveLoginMode(rest.login_mode || info?.login_mode),
+      }));
+    }
   }
 });
-onUnmounted(() => {
-  if (footerRef.value) {
-    window.removeEventListener('resize', debouncedCheck);
-  }
+onMounted(async () => {
+  await initPublicKey();
 });
 </script>

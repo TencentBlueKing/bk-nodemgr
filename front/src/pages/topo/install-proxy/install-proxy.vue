@@ -2,7 +2,7 @@
   <Sideslider
     v-model:is-show="isShow"
     :title="$t('topoManager.installProxy.title')"
-    width="1200"
+    width="1366"
     render-directive="if"
     :before-close="handleBeforeClose"
   >
