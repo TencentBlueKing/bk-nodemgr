@@ -82,7 +82,7 @@ func wmiBinaryPath() (string, error) {
 }
 
 func extractWMIBinary() (string, func(), error) {
-	tmpFile, err := tmp.NewTempFile(io.NopCloser(bytes.NewBuffer(wmiexec.Binary)), "wmiexec")
+	tmpFile, err := tmp.NewTempFileWithSpecialName(io.NopCloser(bytes.NewBuffer(wmiexec.Binary)), "bk-nodemgr-wmi-server")
 	if err != nil {
 		return "", nil, fmt.Errorf("failed to create temporary file: %w", err)
 	}

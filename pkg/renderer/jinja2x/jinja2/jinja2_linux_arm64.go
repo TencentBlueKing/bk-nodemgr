@@ -24,5 +24,5 @@ import _ "embed"
 
 // Binary is the embedded binary for jinja2 on Linux arm64.
 //
-//go:embed binaries/jinja2_exec_arm64
+//go:embed binaries/bk-nodemgr-jinja2-server_arm64
 var Binary []byte

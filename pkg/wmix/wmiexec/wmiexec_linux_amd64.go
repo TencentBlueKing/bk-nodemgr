@@ -24,5 +24,5 @@ import _ "embed"
 
 // Binary is the embedded binary for wmiexec on Linux amd64.
 //
-//go:embed binaries/wmiexec-amd64
+//go:embed binaries/bk-nodemgr-wmi-server-amd64
 var Binary []byte

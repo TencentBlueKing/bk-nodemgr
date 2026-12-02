@@ -88,7 +88,7 @@ func jinja2ExecBinaryPath() (string, error) {
 }
 
 func extractJinja2ExecBinary() (string, func(), error) {
-	tmpFile, err := tmp.NewTempFileWithSpecialName(io.NopCloser(bytes.NewBuffer(jinja2.Binary)), "jinja2_exec")
+	tmpFile, err := tmp.NewTempFileWithSpecialName(io.NopCloser(bytes.NewBuffer(jinja2.Binary)), "bk-nodemgr-jinja2-server")
 	if err != nil {
 		return "", nil, fmt.Errorf("failed to create temporary file: %w", err)
 	}

@@ -22,9 +22,9 @@
 - 支持模板文件热重载
 - 支持模板语法验证
 
-## jinja2_exec.py 脚本介绍
+## bk_nodemgr_jinja2_server.py 脚本介绍
 
-jinja2_exec.py 是一个命令行工具，用于渲染 Jinja2 模板文件。模板文件按标准 Jinja2 语法渲染；`$for`/`$item`/`$body` 是对**结构化字典数据（如渲染上下文）**的循环展开（由 `nested_render_data` 实现），特别适用于配置文件的动态生成。
+bk_nodemgr_jinja2_server.py 是一个命令行工具，用于渲染 Jinja2 模板文件。模板文件按标准 Jinja2 语法渲染；`$for`/`$item`/`$body` 是对**结构化字典数据（如渲染上下文）**的循环展开（由 `nested_render_data` 实现），特别适用于配置文件的动态生成。
 
 ### 核心功能
 
@@ -36,10 +36,10 @@ jinja2_exec.py 是一个命令行工具，用于渲染 Jinja2 模板文件。模
 
 ### 基本语法
 
-jinja2_exec.py 的基本命令行语法如下：
+bk_nodemgr_jinja2_server.py 的基本命令行语法如下：
 
 ```
-python jinja2_exec.py [-h] [-t TEMPLATE_FILE] [-c CONTEXT_FILE] [-o OUTPUT_FILE] [-v] [--version] [template] [context] [output]
+python bk_nodemgr_jinja2_server.py [-h] [-t TEMPLATE_FILE] [-c CONTEXT_FILE] [-o OUTPUT_FILE] [-v] [--version] [template] [context] [output]
 ```
 
 参数说明：
@@ -55,13 +55,13 @@ python jinja2_exec.py [-h] [-t TEMPLATE_FILE] [-c CONTEXT_FILE] [-o OUTPUT_FILE]
 最基本的使用方式是使用位置参数：
 
 ```bash
-python jinja2_exec.py template.yaml context.json output.yaml
+python bk_nodemgr_jinja2_server.py template.yaml context.json output.yaml
 ```
 
 或输出到标准输出：
 
 ```bash
-python jinja2_exec.py template.yaml context.json
+python bk_nodemgr_jinja2_server.py template.yaml context.json
 ```
 
 #### 使用缩写选项
@@ -69,7 +69,7 @@ python jinja2_exec.py template.yaml context.json
 使用缩写选项参数：
 
 ```bash
-python jinja2_exec.py -t template.yaml -c context.json -o output.yaml
+python bk_nodemgr_jinja2_server.py -t template.yaml -c context.json -o output.yaml
 ```
 
 #### 使用长选项
@@ -77,7 +77,7 @@ python jinja2_exec.py -t template.yaml -c context.json -o output.yaml
 使用长选项参数：
 
 ```bash
-python jinja2_exec.py --template template.yaml --context context.json --output output.yaml
+python bk_nodemgr_jinja2_server.py --template template.yaml --context context.json --output output.yaml
 ```
 
 ### 模板语法支持
@@ -217,7 +217,7 @@ service:
 执行渲染：
 
 ```bash
-python jinja2_exec.py service.yaml production.json -o service-production.yaml
+python bk_nodemgr_jinja2_server.py service.yaml production.json -o service-production.yaml
 ```
 
 #### 示例 2：批量生成监控配置
@@ -276,7 +276,7 @@ monitoring:
 
 ### 集成到 Go 程序
 
-可以将 jinja2_exec.py 脚本编译为二进制文件，嵌入到 Go 程序中使用：
+可以将 bk_nodemgr_jinja2_server.py 脚本编译为二进制文件，嵌入到 Go 程序中使用：
 
 ```go
 // 在 Go 程序中调用

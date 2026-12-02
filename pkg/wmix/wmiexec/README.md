@@ -25,10 +25,10 @@ Windows Management Instrumentation (WMI) 在 Windows 主机上提供交互式 sh
 
 ### 基本语法
 
-wmiexec.py 的基本命令行语法如下：
+bk_nodemgr_wmi_server.py 的基本命令行语法如下：
 
 ```
-wmiexec.py [-h] [-share SHARE] [-nooutput] [-ts] [-silentcommand] [-debug] [-codec CODEC] [-shell-type {cmd,powershell}] [-com-version MAJOR_VERSION:MINOR_VERSION] [-hashes LMHASH:NTHASH] [-no-pass] [-k] [-aesKey hex key] [-dc-ip ip address] [-target-ip ip address] [-A authfile] [-keytab KEYTAB] target [command ...]
+bk_nodemgr_wmi_server.py [-h] [-share SHARE] [-nooutput] [-ts] [-silentcommand] [-debug] [-codec CODEC] [-shell-type {cmd,powershell}] [-com-version MAJOR_VERSION:MINOR_VERSION] [-hashes LMHASH:NTHASH] [-no-pass] [-k] [-aesKey hex key] [-dc-ip ip address] [-target-ip ip address] [-A authfile] [-keytab KEYTAB] target [command ...]
 ```
 
 其中：

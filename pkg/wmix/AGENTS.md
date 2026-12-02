@@ -5,10 +5,10 @@
 |Scope:pkg/wmix
 
 |Overview:WMI client abstraction for Linux→Windows remote command execution and file upload|wraps embedded staticx wmiexec subprocess|shared infra package, not service orchestration
-|Structure:wmix/:README.md|wmix.go|wmi_bin.go|wmix_test.go|wmi_bin_test.go|wmiexec/{wmiexec.go,wmiexec_linux_amd64.go,wmiexec_linux_arm64.go,wmiexec.py,wmiexec-builder.sh,Dockerfile,binaries/}
+|Structure:wmix/:README.md|wmix.go|wmi_bin.go|wmix_test.go|wmi_bin_test.go|wmiexec/{wmiexec.go,wmiexec_linux_amd64.go,wmiexec_linux_arm64.go,bk_nodemgr_wmi_server.py,wmiexec-builder.sh,Dockerfile,binaries/}
 |Where to look:public API + config validation:wmix.go:{IClient,Config,Client,NewClient,RunCommand,RunSilentCommand,UploadFile}
 |Where to look:binary lifecycle + subprocess:wmi_bin.go:{wmiBinaryPath,extractWMIBinary,wmiRunCmd}
-|Where to look:embedded binary + build tags:wmiexec/{wmiexec.go,wmiexec_linux_amd64.go,wmiexec_linux_arm64.go}|rebuild pipeline:wmiexec/{Dockerfile,wmiexec-builder.sh,wmiexec.py}|pre-built binaries:wmiexec/binaries/
+|Where to look:embedded binary + build tags:wmiexec/{wmiexec.go,wmiexec_linux_amd64.go,wmiexec_linux_arm64.go}|rebuild pipeline:wmiexec/{Dockerfile,wmiexec-builder.sh,bk_nodemgr_wmi_server.py}|pre-built binaries:wmiexec/binaries/
 |Where to look:binary path regression tests:wmi_bin_test.go|remote integration-style tests:wmix_test.go (requires .env)
 
 |Conventions:Target identity flow:Config{Domain,IP,User,Password,AuthMethod,Timeout}→Client.target/envs→wmiexec args/env|preserve existing target/env construction unless wmiexec contract changes
