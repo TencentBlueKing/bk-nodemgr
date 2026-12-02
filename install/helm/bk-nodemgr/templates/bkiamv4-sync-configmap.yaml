@@ -21,4 +21,6 @@ data:
   vars.yaml: |
     system:
       {{- $system | toYaml | nindent 6 }}
+    platform_resource:
+      tenant_id: {{ ternary "default" "system" (eq .Values.backend.config.tenantMode "single") | quote }}
 {{- end }}
