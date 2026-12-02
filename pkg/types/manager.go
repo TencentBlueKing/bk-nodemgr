@@ -156,6 +156,7 @@ type ApplyPluginRequirementsParam struct {
 	HostIDs           []int64
 	BizIDs            []int64
 	Operator          string
+	DeployPolicyIDs   []int64
 	PluginDeployments []*PluginDeployment
 }
 

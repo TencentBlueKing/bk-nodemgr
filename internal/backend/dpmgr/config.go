@@ -24,6 +24,7 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/plugin"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/topo"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/cmdb"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/file"
 )
 
 // Config defines the config of dstrategy.
@@ -32,9 +33,11 @@ type Config struct {
 	DaoProcessConfig        plugin.IDaoProcessConfig
 	DaoPlugin               plugin.IDaoPlugin
 	DaoHost                 topo.IStorageHost
+	DaoDomainGse            topo.IStorageDomainGse
 	DomainDeployPolicyMgr   deploypolicy.IDomainDeployPolicyMgr
 	DaoDeployPolicyWorkflow deploypolicy.IDaoDeployPolicyWorkflow
 	CmdbHandler             cmdb.IHandler
+	FileHandler             file.IPluginRequirementHandler
 	NodeManager             managerIface.INodeManager
 	PluginManager           managerIface.IPluginManager
 }

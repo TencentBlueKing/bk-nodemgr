@@ -25,6 +25,7 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/topo"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/file"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
 
@@ -40,6 +41,8 @@ type Analyzer struct {
 	daoProcess       pluginStg.IDaoProcess
 	daoProcessConfig pluginStg.IDaoProcessConfig
 	daoHost          topo.IStorageHost
+	daoDomainGse     topo.IStorageDomainGse
+	fileHandler      file.IPluginRequirementHandler
 }
 
 // AnalyzerConfig defines the config of analyzer.
@@ -47,6 +50,8 @@ type AnalyzerConfig struct {
 	DaoProcess       pluginStg.IDaoProcess
 	DaoProcessConfig pluginStg.IDaoProcessConfig
 	DaoHost          topo.IStorageHost
+	DaoDomainGse     topo.IStorageDomainGse
+	FileHandler      file.IPluginRequirementHandler
 }
 
 // Analyze analyzes the deploy units and design the change tasks.
@@ -81,6 +86,8 @@ func NewAnalyzer(conf *AnalyzerConfig) *Analyzer {
 		daoProcess:       conf.DaoProcess,
 		daoProcessConfig: conf.DaoProcessConfig,
 		daoHost:          conf.DaoHost,
+		daoDomainGse:     conf.DaoDomainGse,
+		fileHandler:      conf.FileHandler,
 	}
 }
 
@@ -144,6 +151,11 @@ func (analyzer *Analyzer) analyzeSpecifyPlugin(nCtx contextx.IContext, params *A
 		return nil, err
 	}
 
+	requirementsChangedMap, err := analyzer.listPluginRequirementsChangedMap(nCtx, processMap)
+	if err != nil {
+		return nil, err
+	}
+
 	changeTasks := make([]*ChangeTask, 0)
 	for _, target := range params.Targets {
 		//  Only one process with the same name will be used on a host.
@@ -181,6 +193,18 @@ func (analyzer *Analyzer) analyzeSpecifyPlugin(nCtx contextx.IContext, params *A
 			changeTasks = append(changeTasks, &ChangeTask{
 				DeployPolicyID: params.DeployPolicyID,
 				Action:         ChangeActionPluginApplyConfig,
+				Spec:           params.Spec,
+				Target:         target,
+				ConfigSource:   target,
+			})
+
+			continue
+		}
+
+		if requirementsChangedMap[genProcessUniqueID(target.Host.HostID, param.PluginName)] {
+			changeTasks = append(changeTasks, &ChangeTask{
+				DeployPolicyID: params.DeployPolicyID,
+				Action:         ChangeActionPluginApplyRequirements,
 				Spec:           params.Spec,
 				Target:         target,
 				ConfigSource:   target,

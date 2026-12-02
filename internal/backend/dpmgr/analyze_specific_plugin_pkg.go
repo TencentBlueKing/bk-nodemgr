@@ -64,6 +64,11 @@ func (analyzer *Analyzer) analyzeSpecifyPluginPkg(nCtx contextx.IContext, params
 		return nil, err
 	}
 
+	requirementsChangedMap, err := analyzer.listPluginRequirementsChangedMap(nCtx, processMap)
+	if err != nil {
+		return nil, err
+	}
+
 	changeTasks := make([]*ChangeTask, 0)
 	for _, target := range params.Targets {
 		pluginName := genPluginNameForSpecifyPluginPkg(param.PluginPkgName, params.DeployPolicyID, target.ServiceInstance.ModuleID)
@@ -103,6 +108,18 @@ func (analyzer *Analyzer) analyzeSpecifyPluginPkg(nCtx contextx.IContext, params
 			changeTasks = append(changeTasks, &ChangeTask{
 				DeployPolicyID: params.DeployPolicyID,
 				Action:         ChangeActionPluginApplyConfig,
+				Spec:           params.Spec,
+				Target:         target,
+				ConfigSource:   target,
+			})
+
+			continue
+		}
+
+		if requirementsChangedMap[genProcessUniqueID(target.Host.HostID, pluginName)] {
+			changeTasks = append(changeTasks, &ChangeTask{
+				DeployPolicyID: params.DeployPolicyID,
+				Action:         ChangeActionPluginApplyRequirements,
 				Spec:           params.Spec,
 				Target:         target,
 				ConfigSource:   target,
