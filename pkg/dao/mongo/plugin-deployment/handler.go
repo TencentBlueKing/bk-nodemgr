@@ -427,8 +427,9 @@ func convertPluginDeploymentInfoToTypes(info *Info) (*types.PluginDeploymentInfo
 			DisableInstaller:      info.TransferOptions.DisableInstaller,
 		},
 		RequirementOptions: types.PluginDeploymentRequirementOptions{
-			RequirementIDs: info.RequirementOptions.RequirementIDs,
-			ApplyAll:       info.RequirementOptions.ApplyAll,
+			ApplyRequirementIDs:  info.RequirementOptions.ApplyRequirementIDs,
+			RemoveRequirementIDs: info.RequirementOptions.RemoveRequirementIDs,
+			ApplyAll:             info.RequirementOptions.ApplyAll,
 		},
 	}
 
@@ -562,8 +563,9 @@ func convertPluginDeploymentInfoFromTypes(info *types.PluginDeploymentInfo) (*In
 			RenewSubConfig:          info.InstallOptions.RenewSubConfig,
 		},
 		RequirementOptions: requirementOptions{
-			RequirementIDs: info.RequirementOptions.RequirementIDs,
-			ApplyAll:       info.RequirementOptions.ApplyAll,
+			ApplyRequirementIDs:  info.RequirementOptions.ApplyRequirementIDs,
+			RemoveRequirementIDs: info.RequirementOptions.RemoveRequirementIDs,
+			ApplyAll:             info.RequirementOptions.ApplyAll,
 		},
 	}
 

@@ -133,7 +133,7 @@ func (act *actionCheckPluginRequirements) Do(ctx *action.InstanceContext) (err e
 			selected = append(selected, record.RequirementFileID)
 		}
 	}
-	deploy.RequirementOptions.RequirementIDs = selected
+	deploy.RequirementOptions.ApplyRequirementIDs = selected
 
 	std.InstanceData().Log().
 		Zh("依赖文件检查完成, plugin-name(%s), host-id(%d), 适用(%d), 待下发(%d)",

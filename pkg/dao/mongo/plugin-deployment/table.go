@@ -51,8 +51,9 @@ type Info struct {
 }
 
 type requirementOptions struct {
-	RequirementIDs []string `json:"requirement_ids,omitempty" bson:"requirement_ids,omitempty"`
-	ApplyAll       bool     `json:"apply_all,omitempty" bson:"apply_all,omitempty"`
+	ApplyRequirementIDs  []string `json:"apply_requirement_ids,omitempty" bson:"apply_requirement_ids,omitempty"`
+	RemoveRequirementIDs []string `json:"remove_requirement_ids,omitempty" bson:"remove_requirement_ids,omitempty"`
+	ApplyAll             bool     `json:"apply_all,omitempty" bson:"apply_all,omitempty"`
 }
 
 type applyPluginSubConfigOptions struct {
