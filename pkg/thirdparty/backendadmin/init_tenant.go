@@ -56,6 +56,7 @@ func (c *cli) initTenant(nCtx contextx.IContext, tenantID string) (*InitTenantRe
 		WithContext(nCtx).
 		WithHeaders(header).
 		Body(&initTenantReq{TenantID: tenantID}).
+		EnableLogBody().
 		Do().Into(resp)
 	if err != nil {
 		return nil, err

@@ -36,6 +36,7 @@ func (c *cli) getProcOperateResultV2(nCtx contextx.IContext, req *getProcOperate
 		WithContext(nCtx).
 		WithHeaders(header).
 		Body(req).
+		EnableLogBody().
 		Do().Into(resp)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get proc operate result v2: %w", err)

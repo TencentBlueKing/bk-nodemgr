@@ -93,6 +93,7 @@ func (c *cli) listAgentInfo(nCtx contextx.IContext, req *ListAgentInfoReq) (List
 		WithContext(nCtx).
 		WithHeaders(header).
 		Body(req).
+		EnableLogBody().
 		Do().Into(resp)
 	if err != nil {
 		return nil, err
@@ -118,6 +119,7 @@ func (c *cli) listAgentState(nCtx contextx.IContext, req *ListAgentStateReq) (Li
 		WithContext(nCtx).
 		WithHeaders(header).
 		Body(req).
+		EnableLogBody().
 		Do().Into(resp)
 	if err != nil {
 		return nil, err
@@ -171,6 +173,7 @@ func (c *cli) getExecuteScriptResult(nCtx contextx.IContext, req *GetExecuteScri
 		WithContext(nCtx).
 		WithHeaders(header).
 		Body(req).
+		EnableLogBody().
 		Do().Into(resp)
 	if err != nil {
 		return nil, err
@@ -280,6 +283,7 @@ func (c *cli) getTransferFileResult(nCtx contextx.IContext, req *GetTransferFile
 		WithContext(nCtx).
 		WithHeaders(header).
 		Body(req).
+		EnableLogBody().
 		Do().Into(resp)
 	if err != nil {
 		return nil, err

@@ -62,6 +62,7 @@ func (c *cli) syncUnassignedAgentNetworkUnit(
 		WithContext(nCtx).
 		WithHeaders(header).
 		Body(&syncUnassignedNetworkUnitReq{BKBizID: bizIDs}).
+		EnableLogBody().
 		Do().Into(resp)
 	if err != nil {
 		return nil, err
