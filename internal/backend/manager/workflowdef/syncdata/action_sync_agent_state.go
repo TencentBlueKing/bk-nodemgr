@@ -99,6 +99,7 @@ func (act *actionSyncAgentState) Queue() action.Queue {
 }
 
 // Do the action.
+// nolint: gocognit
 func (act *actionSyncAgentState) Do(ctx *action.InstanceContext) error {
 	param := new(ActionParamSyncAgentState)
 	err := conv.MapToStruct(ctx.Data.Content, param)
@@ -139,27 +140,48 @@ func (act *actionSyncAgentState) Do(ctx *action.InstanceContext) error {
 		return err
 	}
 
+	upsertStatuses := make([]*types.Host, 0, len(param.Hosts))
 	upsertHosts := make([]*types.Host, 0, len(param.Hosts))
 	touchHostIDs := make([]int64, 0, len(param.Hosts))
 	lastSyncAt := time.Now()
 	for _, host := range param.Hosts {
-		agentState, ok := agentStates[host.AgentID]
-		if !ok {
-			continue
-		}
+		agentState, updateNodeStatusOnly := resolveAgentState(host.AgentID, agentStates)
 
-		if !shouldSyncAgentStateHost(host, agentState, param.CompareCurrentState) {
+		if !shouldSyncAgentStateHost(host, agentState, param.CompareCurrentState, updateNodeStatusOnly) {
 			touchHostIDs = append(touchHostIDs, host.HostID)
+
 			continue
 		}
 
-		upsertHosts = append(upsertHosts, newHostWithAgentState(host.HostID, agentState, lastSyncAt))
+		newHost := newHostWithAgentState(host.HostID, agentState, lastSyncAt)
+
+		if updateNodeStatusOnly {
+			upsertStatuses = append(upsertStatuses, newHost)
+
+			continue
+		}
+
+		upsertHosts = append(upsertHosts, newHost)
 	}
 
-	if len(upsertHosts) == 0 && len(touchHostIDs) == 0 {
+	if len(upsertStatuses) == 0 && len(upsertHosts) == 0 && len(touchHostIDs) == 0 {
 		logger.G.Sys().Ctx(std.Context()).Info("no hosts to upsert")
 
 		return nil
+	}
+
+	if len(upsertStatuses) > 0 {
+		err = batchHandleHosts(std.Context(), upsertStatuses, func(hosts ...*types.Host) error {
+			return act.topoStg.UpdateHostDynamicFields(std.Context(), types.HostDynamicFields{
+				NodeStatus: true,
+				LastSyncAt: true,
+			}, hosts...)
+		})
+		if err != nil {
+			logger.G.Sys().Ctx(std.Context()).WithErr(err).Error("failed to update host dynamic")
+
+			return err
+		}
 	}
 
 	if len(upsertHosts) > 0 {
@@ -193,7 +215,24 @@ func (act *actionSyncAgentState) Do(ctx *action.InstanceContext) error {
 	return nil
 }
 
-func shouldSyncAgentStateHost(host *HostIDAgentID, agentState *types.AgentState, compareCurrentState bool) bool {
+// resolveAgentState resolves the agent state for a host, and reports whether
+// only the node status (not the full agent snapshot) should be synced.
+//
+//   - empty agent id: host has no agent bound, state is unknown.
+//   - agent id present but missing from GSE's response: agent is damaged.
+func resolveAgentState(agentID string, agentStates map[string]*types.AgentState) (*types.AgentState, bool) {
+	if agentID == "" {
+		return &types.AgentState{NodeStatus: types.NodeStatusUnknown}, true
+	}
+
+	if agentState, ok := agentStates[agentID]; ok {
+		return agentState, false
+	}
+
+	return &types.AgentState{NodeStatus: types.NodeStatusDamaged}, true
+}
+
+func shouldSyncAgentStateHost(host *HostIDAgentID, agentState *types.AgentState, compareCurrentState, updateNodeStatusOnly bool) bool {
 	if !compareCurrentState {
 		return true
 	}
@@ -201,6 +240,10 @@ func shouldSyncAgentStateHost(host *HostIDAgentID, agentState *types.AgentState,
 		host.CurrentNodeGeneration == nil {
 
 		return true
+	}
+
+	if updateNodeStatusOnly {
+		return *host.CurrentNodeStatus != agentState.NodeStatus
 	}
 
 	return *host.CurrentNodeRole != agentState.NodeRole ||

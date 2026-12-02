@@ -22,8 +22,13 @@ import (
 	"testing"
 	"time"
 
+	syncDataUtils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/syncdata/utils"
+	topoStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/topo"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/gse"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/action"
 )
 
 func TestShouldSyncAgentStateHost(t *testing.T) {
@@ -39,10 +44,11 @@ func TestShouldSyncAgentStateHost(t *testing.T) {
 	}
 
 	tests := []struct {
-		name                string
-		host                *HostIDAgentID
-		compareCurrentState bool
-		expected            bool
+		name                 string
+		host                 *HostIDAgentID
+		compareCurrentState  bool
+		updateNodeStatusOnly bool
+		expected             bool
 	}{
 		{
 			name:                "legacy mode always syncs",
@@ -82,11 +88,35 @@ func TestShouldSyncAgentStateHost(t *testing.T) {
 			compareCurrentState: true,
 			expected:            true,
 		},
+		{
+			name: "update-status-only mode with matching status only touches sync time",
+			host: &HostIDAgentID{
+				CurrentNodeRole:       &nodeRole,
+				CurrentNodeStatus:     &nodeStatus,
+				CurrentNodeVersion:    &nodeVersion,
+				CurrentNodeGeneration: &nodeGeneration,
+			},
+			compareCurrentState:  true,
+			updateNodeStatusOnly: true,
+			expected:             false,
+		},
+		{
+			name: "update-status-only mode with different status syncs state",
+			host: &HostIDAgentID{
+				CurrentNodeRole:       &nodeRole,
+				CurrentNodeStatus:     ptr(types.NodeStatusDamaged),
+				CurrentNodeVersion:    &nodeVersion,
+				CurrentNodeGeneration: &nodeGeneration,
+			},
+			compareCurrentState:  true,
+			updateNodeStatusOnly: true,
+			expected:             true,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			actual := shouldSyncAgentStateHost(tt.host, agentState, tt.compareCurrentState)
+			actual := shouldSyncAgentStateHost(tt.host, agentState, tt.compareCurrentState, tt.updateNodeStatusOnly)
 			if actual != tt.expected {
 				t.Fatalf("shouldSyncAgentStateHost() = %v, want %v", actual, tt.expected)
 			}
@@ -186,5 +216,128 @@ func TestHostIDAgentIDWorkflowPayloadCompatibility(t *testing.T) {
 	}
 	if decoded.CurrentNodeGeneration == nil || *decoded.CurrentNodeGeneration != nodeGeneration {
 		t.Fatalf("decoded current node generation = %v, want %d", decoded.CurrentNodeGeneration, nodeGeneration)
+	}
+}
+
+// fakeGSEHandlerForAgentState is a minimal gse.IHandler fake that only
+// overrides ListAgentState; all other methods panic via the nil-embedded
+// interface if ever called.
+type fakeGSEHandlerForAgentState struct {
+	gse.IHandler
+
+	listAgentStateFn func(nCtx contextx.IContext, agentIDList ...string) ([]*types.AgentState, error)
+}
+
+func (f *fakeGSEHandlerForAgentState) ListAgentState(nCtx contextx.IContext, agentIDList ...string) (
+	[]*types.AgentState, error) {
+
+	return f.listAgentStateFn(nCtx, agentIDList...)
+}
+
+// updateHostDynamicFieldsCall records a single UpdateHostDynamicFields invocation.
+type updateHostDynamicFieldsCall struct {
+	fields types.HostDynamicFields
+	hosts  []*types.Host
+}
+
+// fakeStorageHostForAgentState is a minimal topoStg.IStorageHost fake that only
+// overrides UpdateHostDynamicFields; all other methods panic via the
+// nil-embedded interface if ever called.
+type fakeStorageHostForAgentState struct {
+	topoStg.IStorageHost
+
+	calls []updateHostDynamicFieldsCall
+}
+
+func (f *fakeStorageHostForAgentState) UpdateHostDynamicFields(
+	_ contextx.IContext, fields types.HostDynamicFields, hosts ...*types.Host) error {
+
+	f.calls = append(f.calls, updateHostDynamicFieldsCall{
+		fields: fields,
+		hosts:  append([]*types.Host{}, hosts...),
+	})
+
+	return nil
+}
+
+// TestActionSyncAgentStateDoMarksMissingAgentStateAsDamaged covers the regression
+// scenario: 2 hosts are given to Do(), but GSE's ListAgentState only returns a
+// result for 1 of them. The host missing from GSE's response must be persisted
+// as NodeStatusDamaged with a refreshed LastSyncAt, guarding against the early
+// return accidentally skipping the missing-agent-state write path.
+func TestActionSyncAgentStateDoMarksMissingAgentStateAsDamaged(t *testing.T) {
+	agentState := &types.AgentState{
+		AgentID:        "agent-1",
+		NodeRole:       types.NodeRoleAgent,
+		NodeStatus:     types.NodeStatusRunning,
+		Version:        "2.0.1",
+		NodeGeneration: types.Generation2,
+	}
+
+	gseHandler := &fakeGSEHandlerForAgentState{
+		listAgentStateFn: func(_ contextx.IContext, agentIDList ...string) ([]*types.AgentState, error) {
+			states := make([]*types.AgentState, 0, len(agentIDList))
+			for _, agentID := range agentIDList {
+				if agentID == agentState.AgentID {
+					states = append(states, agentState)
+				}
+			}
+
+			return states, nil
+		},
+	}
+	topo := &fakeStorageHostForAgentState{}
+
+	act := &actionSyncAgentState{
+		gseHandler: gseHandler,
+		topoStg:    topo,
+	}
+
+	param := &ActionParamSyncAgentState{
+		SyncDataActionStandardParam: syncDataUtils.SyncDataActionStandardParam{
+			TenantID: "tenant-1",
+			Operator: "tester",
+		},
+		Hosts: []*HostIDAgentID{
+			{HostID: 1, AgentID: "agent-1"},
+			{HostID: 2, AgentID: "agent-2"},
+		},
+	}
+	content, err := conv.StructToMap(param)
+	if err != nil {
+		t.Fatalf("failed to convert param to map: %v", err)
+	}
+
+	beforeDo := time.Now()
+	err = act.Do(&action.InstanceContext{
+		Ctx:  contextx.Background(),
+		Data: &action.InstanceData{Content: content},
+	})
+	if err != nil {
+		t.Fatalf("Do() returned error: %v", err)
+	}
+
+	missingFields := types.HostDynamicFields{NodeStatus: true, LastSyncAt: true}
+	var missingHost *types.Host
+	for _, call := range topo.calls {
+		if call.fields != missingFields {
+			continue
+		}
+		for _, host := range call.hosts {
+			if host.HostID == 2 {
+				missingHost = host
+			}
+		}
+	}
+
+	if missingHost == nil {
+		t.Fatalf("expected UpdateHostDynamicFields to be called with host(2) under fields(%+v), calls(%+v)",
+			missingFields, topo.calls)
+	}
+	if missingHost.Dynamic.NodeStatus != types.NodeStatusDamaged {
+		t.Fatalf("missing-agent-state host NodeStatus = %s, want %s", missingHost.Dynamic.NodeStatus, types.NodeStatusDamaged)
+	}
+	if missingHost.Dynamic.LastSyncAt.Before(beforeDo) {
+		t.Fatalf("missing-agent-state host LastSyncAt = %s, want refreshed after %s", missingHost.Dynamic.LastSyncAt, beforeDo)
 	}
 }
