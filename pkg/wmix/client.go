@@ -124,6 +124,7 @@ func (cli *httpClient) request(ctx context.Context, method, path string, body []
 	case http.MethodGet:
 		req = cli.rest.Get()
 	case http.MethodPost:
+		// The request body contains the Windows password; never record it in logs or traces.
 		// POST is not retried: a lost response does not imply a command was not executed.
 		req = cli.rest.Post().BodyReader(bytes.NewReader(body))
 	default:
