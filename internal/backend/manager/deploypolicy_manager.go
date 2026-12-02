@@ -43,9 +43,11 @@ func (mgr *Manager) newDeployPolicyHandler() *dpmgr.Handler {
 		DaoProcessConfig:        mgr.conf.StoragePlugin,
 		DaoPlugin:               mgr.conf.StoragePlugin,
 		DaoHost:                 mgr.conf.StorageTopo,
+		DaoDomainGse:            mgr.conf.StorageTopo,
 		DomainDeployPolicyMgr:   mgr.conf.StorageDeployPolicy,
 		DaoDeployPolicyWorkflow: mgr.conf.StorageDeployPolicy,
 		CmdbHandler:             mgr.conf.CmdbHandler,
+		FileHandler:             mgr.conf.FileHandler,
 		NodeManager:             mgr,
 		PluginManager:           mgr,
 	})
