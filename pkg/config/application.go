@@ -38,6 +38,7 @@ const (
 	defaultApplicationTenantMode = tenant.ModeSingle
 
 	// front config default values.
+	defaultApplicationFrontBKSiteURL                     = "/"
 	defaultApplicationFrontPasswordVaultSwitch           = false
 	defaultApplicationFrontPasswordVaultName             = "password_vault"
 	defaultApplicationFrontBKAppNavOpenSourceURL         = "https://github.com/TencentBlueKing/bk-nodemgr"
@@ -181,6 +182,7 @@ func NewApplicationService() *ApplicationService {
 			},
 		},
 		Front: Front{
+			BKSiteURL:                  defaultApplicationFrontBKSiteURL,
 			PasswordVaultSwitch:        defaultApplicationFrontPasswordVaultSwitch,
 			PasswordVaultName:          defaultApplicationFrontPasswordVaultName,
 			BKAppNavOpenSourceURL:      defaultApplicationFrontBKAppNavOpenSourceURL,

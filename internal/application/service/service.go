@@ -217,6 +217,7 @@ func (svc *Service) initialCapability() error {
 	// initial front setting.
 	svc.Cap.FrontSetting, err = frontsetting.NewFrontSetting(
 		frontsetting.Option{
+			BKSiteURL:                  svc.conf.Front.BKSiteURL,
 			BKLoginURL:                 svc.bkloginHandler.GetLoginURL(),
 			BKRequestIDHeaderKEy:       bksaasheader.KeyBKRequestID,
 			BKPassAnalyticsScript:      svc.conf.BKPaas.AnalysisScript,
