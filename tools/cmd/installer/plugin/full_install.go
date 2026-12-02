@@ -27,7 +27,6 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/tools/cmd/installer/plugin/persistent"
 	"github.com/TencentBlueKing/bk-nodemgr/tools/cmd/installer/plugin/step"
 	pluginInstaller "github.com/TencentBlueKing/bk-nodemgr/tools/internal/installer/plugin"
-	"github.com/TencentBlueKing/bk-nodemgr/tools/internal/installer/plugin/configfetcher"
 	"github.com/TencentBlueKing/bk-nodemgr/tools/internal/installer/plugin/datareporter"
 	"github.com/TencentBlueKing/bk-nodemgr/tools/internal/installer/plugin/filedownloader"
 	"github.com/TencentBlueKing/bk-nodemgr/tools/internal/installer/plugin/plugininstaller"
@@ -160,23 +159,7 @@ func NewFullInstall() *cobra.Command {
 			}
 
 			// fetch configs.
-			if !skipCallback {
-				callbackSvrAddrs = utils.SplitServerAddrs(callbackSvrAddr)
-				if len(callbackSvrAddrs) == 0 {
-					return fmt.Errorf("callback server address is empty or invalid")
-				}
-
-				if err := configfetcher.NewStep(configfetcher.StepArgs{
-					CallbackSvrAddr: callbackSvrAddrs,
-					PluginGroup:     persistentVars.PluginGroup,
-					PluginName:      persistentVars.PluginName,
-					PluginPkgName:   persistentVars.PluginPkgName,
-					DeployToken:     deployToken,
-					ConfigSavedDir:  persistentVars.ConfigDir,
-				}).Run(cmd.Context()); err != nil {
-					return err
-				}
-			}
+			// never fetch configs in plugin installer.
 
 			// uninstall plugin, the sub config dir of the plugin is kept by default.
 			if err := pluginuninstaller.NewStep(pluginuninstaller.StepArgs{

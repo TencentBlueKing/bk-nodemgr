@@ -27,7 +27,6 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/tools/cmd/installer/pluginv2/persistent"
 	"github.com/TencentBlueKing/bk-nodemgr/tools/cmd/installer/pluginv2/step"
 	pluginv2Installer "github.com/TencentBlueKing/bk-nodemgr/tools/internal/installer/pluginv2"
-	"github.com/TencentBlueKing/bk-nodemgr/tools/internal/installer/pluginv2/configfetcher"
 	"github.com/TencentBlueKing/bk-nodemgr/tools/internal/installer/pluginv2/datareporter"
 	"github.com/TencentBlueKing/bk-nodemgr/tools/internal/installer/pluginv2/filedownloader"
 	"github.com/TencentBlueKing/bk-nodemgr/tools/internal/installer/pluginv2/plugininstaller"
@@ -160,23 +159,7 @@ func NewFullInstall() *cobra.Command {
 			}
 
 			// fetch configs.
-			if !skipCallback {
-				callbackSvrAddrs = utils.SplitServerAddrs(callbackSvrAddr)
-				if len(callbackSvrAddrs) == 0 {
-					return fmt.Errorf("callback server address is empty or invalid")
-				}
-
-				if err := configfetcher.NewStep(configfetcher.StepArgs{
-					CallbackSvrAddr: callbackSvrAddrs,
-					PluginGroup:     persistentVars.PluginGroup,
-					PluginName:      persistentVars.PluginName,
-					PluginPkgName:   persistentVars.PluginPkgName,
-					DeployToken:     deployToken,
-					ConfigSavedDir:  persistentVars.ConfigDir,
-				}).Run(cmd.Context()); err != nil {
-					return err
-				}
-			}
+			// never fetch configs in plugin installer.
 
 			// purge the plugin files before installing, the sub config dir of the plugin is kept by
 			// default because the sub configs are user data.

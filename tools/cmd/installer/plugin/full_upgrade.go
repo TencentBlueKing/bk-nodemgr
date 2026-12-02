@@ -27,7 +27,6 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/tools/cmd/installer/plugin/persistent"
 	"github.com/TencentBlueKing/bk-nodemgr/tools/cmd/installer/plugin/step"
 	pluginInstaller "github.com/TencentBlueKing/bk-nodemgr/tools/internal/installer/plugin"
-	"github.com/TencentBlueKing/bk-nodemgr/tools/internal/installer/plugin/configfetcher"
 	"github.com/TencentBlueKing/bk-nodemgr/tools/internal/installer/plugin/datareporter"
 	"github.com/TencentBlueKing/bk-nodemgr/tools/internal/installer/plugin/filedownloader"
 	"github.com/TencentBlueKing/bk-nodemgr/tools/internal/installer/plugin/pluginupgrader"
@@ -159,18 +158,7 @@ func NewFullUpgrade() *cobra.Command {
 			}
 
 			// fetch configs.
-			if !skipCallback {
-				if err := configfetcher.NewStep(configfetcher.StepArgs{
-					CallbackSvrAddr: callbackSvrAddrs,
-					PluginGroup:     persistentVars.PluginGroup,
-					PluginName:      persistentVars.PluginName,
-					PluginPkgName:   persistentVars.PluginPkgName,
-					DeployToken:     deployToken,
-					ConfigSavedDir:  persistentVars.ConfigDir,
-				}).Run(cmd.Context()); err != nil {
-					return err
-				}
-			}
+			// never fetch configs in plugin installer.
 
 			// upgrade plugin, the sub config dir of the plugin is kept by default.
 			if err := pluginupgrader.NewStep(pluginupgrader.StepArgs{
