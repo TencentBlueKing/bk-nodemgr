@@ -45,6 +45,7 @@ func (c *cli) getNetworkUnitSegmentRules(nCtx contextx.IContext) (types.NetworkU
 		WithContext(nCtx).
 		WithHeaders(header).
 		Body(req).
+		EnableLogBody().
 		Do().Into(resp)
 	if err != nil {
 		return nil, err
@@ -92,6 +93,7 @@ func (c *cli) upsertNetworkUnitSegmentRules(nCtx contextx.IContext, cfg types.Ne
 		WithContext(nCtx).
 		WithHeaders(header).
 		Body(req).
+		EnableLogBody().
 		Do().Into(resp)
 	if err != nil {
 		return err

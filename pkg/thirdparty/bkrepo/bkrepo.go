@@ -223,6 +223,7 @@ func (c *cli) CopyNode(nCtx contextx.IContext, req *CopyNodeReq) (*CopyNodeResp,
 		WithContext(nCtx).
 		WithHeaders(c.getCommonHeader()).
 		Body(req).
+		EnableLogBody().
 		Do().Into(resp)
 	if err != nil {
 		return nil, fmt.Errorf("copy node failed: %w", err)

@@ -383,6 +383,7 @@ func (c *cli) downloadReleaseAgent(nCtx contextx.IContext, tenantID string, req 
 		WithContext(nCtx).
 		WithHeaders(header).
 		Body(req).
+		EnableLogBody().
 		Do()
 	reader, err := result.RawStream()
 	if err != nil {
@@ -431,6 +432,7 @@ func (c *cli) downloadReleaseProxy(nCtx contextx.IContext, tenantID string, req 
 		WithContext(nCtx).
 		WithHeaders(header).
 		Body(req).
+		EnableLogBody().
 		Do()
 	reader, err := result.RawStream()
 	if err != nil {
@@ -455,6 +457,7 @@ func (c *cli) downloadReleasePlugin(nCtx contextx.IContext, tenantID string, req
 		WithContext(nCtx).
 		WithHeaders(header).
 		Body(req).
+		EnableLogBody().
 		Do()
 	reader, err := result.RawStream()
 	if err != nil {
@@ -479,6 +482,7 @@ func (c *cli) downloadReleaseCert(nCtx contextx.IContext, tenantID string, req *
 		WithContext(nCtx).
 		WithHeaders(header).
 		Body(req).
+		EnableLogBody().
 		Do()
 	reader, err := result.RawStream()
 	if err != nil {
@@ -503,6 +507,7 @@ func (c *cli) downloadReleaseBinTool(nCtx contextx.IContext, tenantID string, re
 		WithContext(nCtx).
 		WithHeaders(header).
 		Body(req).
+		EnableLogBody().
 		Do()
 	reader, err := result.RawStream()
 	if err != nil {
@@ -529,6 +534,7 @@ func (c *cli) downloadReleasePluginBinTool(nCtx contextx.IContext, tenantID stri
 		WithContext(nCtx).
 		WithHeaders(header).
 		Body(req).
+		EnableLogBody().
 		Do()
 	reader, err := result.RawStream()
 	if err != nil {
@@ -553,6 +559,7 @@ func (c *cli) downloadInstaller(nCtx contextx.IContext, tenantID string, req *pr
 		WithContext(nCtx).
 		WithHeaders(header).
 		Body(req).
+		EnableLogBody().
 		Do()
 	reader, err := result.RawStream()
 	if err != nil {

@@ -4116,6 +4116,7 @@ func (c *cli) getPluginWorkflowInstallParams(
 		WithContext(ctx).
 		WithHeaders(c.getHeader(ctx)).
 		Body(req).
+		EnableLogBody().
 		Do().Into(resp)
 	if err != nil {
 		// Into errors may contain the raw response body, including custom configuration values.
