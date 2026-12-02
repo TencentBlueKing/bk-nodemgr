@@ -4,10 +4,11 @@
 
 本包基于 Python 的 Jinja2 模板引擎，为 Go 程序提供灵活的配置文件模板渲染支持，专门用于蓝鲸节点管理系统中的动态配置生成。
 
-## 功能边界
+## 功能
 
-1. 此包负责：Jinja2 模板渲染、支持自定义循环语法、文件参数处理
-2. 此包不负责：Jinja2 引擎的具体实现、模板语法的标准化
+1. Jinja2 模板渲染
+2. 上下文字典数据的 `$for` 循环展开
+3. 文件参数处理
 
 ## 使用限制
 
@@ -23,12 +24,12 @@
 
 ## jinja2_exec.py 脚本介绍
 
-jinja2_exec.py 是一个命令行工具，用于渲染 Jinja2 模板文件。它支持标准的 Jinja2 语法以及自定义的循环语法，特别适用于配置文件的动态生成。
+jinja2_exec.py 是一个命令行工具，用于渲染 Jinja2 模板文件。模板文件按标准 Jinja2 语法渲染；`$for`/`$item`/`$body` 是对**结构化字典数据（如渲染上下文）**的循环展开（由 `nested_render_data` 实现），特别适用于配置文件的动态生成。
 
 ### 核心功能
 
 - **模板渲染**: 支持字符串和结构化数据的递归渲染
-- **自定义循环语法**: 支持 `$for`、`$item`、`$body` 的循环结构
+- **上下文循环展开**: 对字典数据支持 `$for`、`$item`、`$body` 循环结构
 - **模板缓存**: 内置模板缓存机制提高性能
 - **安全沙箱**: 使用 Jinja2 的 SandboxedEnvironment
 - **错误处理**: 渲染失败时返回原始数据并输出错误信息
@@ -98,9 +99,11 @@ Features:
 {% endif %}
 ```
 
-#### 自定义循环语法
+#### 上下文循环展开（`$for`）
 
-支持自定义的循环语法，用于结构化数据模板：
+`$for`/`$item`/`$body` 用于展开**结构化字典数据**（例如渲染上下文）：`$for` 指向上下文中的数组路径，`$item` 是绑定到每个元素的变量名，`$body` 是逐项渲染的模板体。三者齐全才展开，结果是列表。此行为由 `nested_render_data` 的字典分支实现。
+
+下面的 YAML / JSON 是**待展开的上下文数据**：
 
 ```yaml
 servers:
@@ -109,7 +112,7 @@ servers:
   $body:
     name: "{{ server.name }}"
     ip: "{{ server.ip }}"
-    port: {{ server.port }}
+    port: { { server.port } }
     enabled: true
 ```
 
@@ -190,11 +193,11 @@ servers:
 
 ```yaml
 service:
-  name: {{ service_name }}
-  version: {{ version }}
-  host: {{ host.ip }}
-  port: {{ host.port }}
-  environment: {{ environment }}
+  name: { { service_name } }
+  version: { { version } }
+  host: { { host.ip } }
+  port: { { host.port } }
+  environment: { { environment } }
 ```
 
 上下文文件 `production.json`：
@@ -219,7 +222,9 @@ python jinja2_exec.py service.yaml production.json -o service-production.yaml
 
 #### 示例 2：批量生成监控配置
 
-模板文件 `monitor.yaml`：
+`$for` 作用于**字典数据**。下例把循环结构放在上下文数据中，展开后得到列表，模板文件再用标准 Jinja2 引用该列表。
+
+待展开的上下文数据（`monitoring.services` 为 `$for` 结构）：
 
 ```yaml
 monitoring:
@@ -233,7 +238,7 @@ monitoring:
       interval: 60
 ```
 
-上下文文件 `services.json`：
+上下文中的源数组 `services`（`services.json`）：
 
 ```json
 {
@@ -252,20 +257,17 @@ monitoring:
 }
 ```
 
-执行渲染：
-
-```bash
-python jinja2_exec.py monitor.yaml services.json -o monitor-config.yaml
-```
+展开发生在字典数据上：在 Go 服务中，jinja2x 的 `Handler.RenderNestedMapWithContext`（`pkg/renderer/jinja2x/nested.go`）先对渲染上下文做二次渲染、把 `$for` 结构展开成列表，再用标准 Jinja2 渲染配置模板字符串；`pkg/renderer.RenderNestedMapWithContext` 经由此方法完成上下文展开。CLI 按标准 Jinja2 语法渲染模板文件。
 
 ### 核心实现说明
 
 #### nested_render_data 函数
 
 这是核心的渲染函数，支持：
+
 - 字符串模板渲染
 - 字典数据递归处理
-- 自定义循环语法解析
+- 上下文字典 `$for` 循环展开
 - 列表数据遍历渲染
 
 #### find_element 函数

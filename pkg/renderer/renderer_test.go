@@ -23,6 +23,8 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/renderer/gotemplate"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/renderer/jinja2x"
 )
@@ -154,4 +156,45 @@ func TestRenderNestedMapSinglePass(t *testing.T) {
 	if !reflect.DeepEqual(rendered, want) {
 		t.Errorf("RenderNestedMap() = %v, want %v", rendered, want)
 	}
+}
+
+// TestRenderNestedMapGoTemplateNoContextLoop checks go-template keeps context data plain: a $for dict is
+// not a loop definition for go-template, it renders in place. go-template loops are native {{ range }}.
+func TestRenderNestedMapGoTemplateNoContextLoop(t *testing.T) {
+	nested := map[string]any{
+		"labels": map[string]any{
+			"$for":  "servers",
+			"$item": "server",
+			"$body": map[string]any{"name": "{{ .server.name }}", "region": "{{ .region }}"},
+		},
+	}
+	context := map[string]any{
+		"region":  "cn",
+		"servers": []any{map[string]any{"name": "web"}},
+	}
+
+	rendered, err := RenderNestedMap(gotemplate.New(), nested, context)
+	require.NoError(t, err)
+	require.Equal(t, map[string]any{
+		"$for":  "servers",
+		"$item": "server",
+		"$body": map[string]any{"name": "<no value>", "region": "cn"},
+	}, rendered["labels"])
+}
+
+// TestRenderNestedMapGoTemplateNativeRange checks the go-template-style loop: native {{ range }} in the template.
+func TestRenderNestedMapGoTemplateNativeRange(t *testing.T) {
+	nested := map[string]any{
+		"hosts": "{{ range .servers }}{{ .name }}:{{ .port }} {{ end }}",
+	}
+	context := map[string]any{
+		"servers": []any{
+			map[string]any{"name": "web", "port": 80},
+			map[string]any{"name": "api", "port": 8080},
+		},
+	}
+
+	rendered, err := RenderNestedMap(gotemplate.New(), nested, context)
+	require.NoError(t, err)
+	require.Equal(t, "web:80 api:8080 ", rendered["hosts"])
 }
