@@ -462,17 +462,17 @@ const goIpPage = (page: number) => {
 
 // 当前选中的子任务（从列表当前页查找；跳转进入时通过路由带入的 IP 搜索条件保证目标在结果中）
 const currentOperate = ref<any>(null);
+// 判断列表项是否为路由选中的主机（插件维度用 hostId_pluginName 组合定位）
+const isCurrentOperate = (item: any): boolean => (isNode.value
+  ? Number(item.bk_host_id) === Number(route.params.hostId ?? '')
+  : `${item.bk_host_id}_${item.plugin_name}` === String(route.params.hostId ?? ''));
 // 定位当前选中子任务：hostId 在当前页内（IP 搜索过滤后结果极少，目标必在列表）
 const locateCurrentOperate = () => {
-  const hostIdParam = String(route.params.hostId ?? '');
-  if (!hostIdParam) {
+  if (!String(route.params.hostId ?? '')) {
     currentOperate.value = null;
     return;
   }
-  const matches = (item: any): boolean => (isNode.value
-    ? Number(item.bk_host_id) === Number(hostIdParam)
-    : `${item.bk_host_id}_${item.plugin_name}` === hostIdParam);
-  currentOperate.value = operateList.value.find(matches) ?? null;
+  currentOperate.value = operateList.value.find(isCurrentOperate) ?? null;
 };
 // 轻量刷新选中子任务的 state（launched/init 期间防抖调用，只请求该 operation 的实例）
 const refreshCurrentOperateState = async () => {
@@ -1058,6 +1058,13 @@ const getOperateList = async () => {
       operation_id: item.operation_id,
     };
   });
+  // 列表刷新后同步选中子任务的最新状态快照：currentOperate 只在挂载/切换路由时定位，
+  // 不跟随 operateList 更新会永久停留在旧的 running 状态，使 isInterval 一直为 true，
+  // 任务进入终态后仍持续轮询 log/get
+  const latestCurrent = operateList.value.find(isCurrentOperate);
+  if (latestCurrent) {
+    currentOperate.value = latestCurrent;
+  }
 };
 
 const instanceLoading = ref(false);

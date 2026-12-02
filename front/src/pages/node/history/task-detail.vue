@@ -1599,8 +1599,6 @@ const updataCurrentTaskInfo = async () => {
   if (findItem) {
     // 在任务list中找到当前任务，并更新任务信息和任务状态
     nodeManageStore.updateCurrentRowData(findItem);
-    // 任务状态优先于子任务状态
-    subTasksStatus.value = [findItem.status];
   }
 };
 const getParams = () => {
@@ -1843,11 +1841,6 @@ watch(
     if (!needInterval.value) {
       stop();
       await updataCurrentTaskInfo();
-      // updataCurrentTaskInfo 会用父任务状态覆盖 subTasksStatus，
-      // 若两接口数据不同步导致 needInterval 回弹，需重新启动轮询
-      if (needInterval.value) {
-        start();
-      }
     } else {
       start();
     }
