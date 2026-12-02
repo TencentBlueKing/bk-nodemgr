@@ -22,6 +22,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -909,6 +910,9 @@ type GSEPlugin struct {
 
 // Front the config of front.
 type Front struct {
+	// BKSiteURL is the externally visible site root path, not an API or static-resource prefix.
+	BKSiteURL string `yaml:"bkSiteURL" usage:"externally visible site root path"`
+
 	// PasswordVault Options.
 	PasswordVaultSwitch bool   `yaml:"passwordVaultSwitch" usage:"switch of password vault"`
 	PasswordVaultName   string `yaml:"passwordVaultName" usage:"name of password vault"`
@@ -954,6 +958,27 @@ type Front struct {
 
 // Validate validates the config.
 func (front *Front) Validate() error {
+	// An empty value keeps the default root-path deployment.
+	if front.BKSiteURL == "" {
+		return nil
+	}
+
+	parsed, err := url.ParseRequestURI(front.BKSiteURL)
+	if err != nil {
+		return fmt.Errorf("front.bkSiteURL must be a site root path: %w", err)
+	}
+	if !strings.HasPrefix(front.BKSiteURL, "/") || parsed.IsAbs() || parsed.Host != "" ||
+		strings.ContainsAny(front.BKSiteURL, "?#") || strings.ContainsAny(parsed.Path, "\\\\ \t\r\n") ||
+		strings.Contains(parsed.Path, "//") {
+
+		return fmt.Errorf("front.bkSiteURL must be an absolute path without a host, query, fragment or empty segments")
+	}
+	for segment := range strings.SplitSeq(parsed.Path, "/") {
+		if segment == "." || segment == ".." {
+			return fmt.Errorf("front.bkSiteURL must not contain dot segments")
+		}
+	}
+
 	return nil
 }
 

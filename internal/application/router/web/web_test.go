@@ -34,6 +34,7 @@ import (
 
 type testFrontSetting struct{}
 
+func (testFrontSetting) BKSiteURL() string                    { return "/" }
 func (testFrontSetting) BKLoginURL() string                   { return "https://bklogin.example.com" }
 func (testFrontSetting) BKRequestIDHeaderKey() string         { return "X-Request-Id" }
 func (testFrontSetting) BKPassAnalyticsScript() template.HTML { return "" }

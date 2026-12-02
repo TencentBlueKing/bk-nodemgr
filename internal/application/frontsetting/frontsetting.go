@@ -38,6 +38,9 @@ const (
 
 // IFrontSetting front setting.
 type IFrontSetting interface {
+	// BKSiteURL returns the externally visible site root path with a trailing slash.
+	BKSiteURL() string
+
 	// BKLoginURL the front setting field.
 	BKLoginURL() string
 
@@ -103,6 +106,7 @@ var _ IFrontSetting = &FrontSetting{}
 
 // FrontSetting front setting.
 type FrontSetting struct {
+	bkSiteURL             string
 	bkloginURL            string
 	bkRequestIDHeaderKEy  string
 	bkPassAnalyticsScript string
@@ -133,6 +137,9 @@ type FrontSetting struct {
 
 // Option front setting option.
 type Option struct {
+	// BKSiteURL is the validated externally visible site root path; empty means root.
+	BKSiteURL string
+
 	BKLoginURL            string
 	BKRequestIDHeaderKEy  string
 	BKPassAnalyticsScript string
@@ -209,6 +216,7 @@ func NewFrontSetting(opt Option) (*FrontSetting, error) {
 	}
 
 	return &FrontSetting{
+		bkSiteURL:               strings.TrimRight(opt.BKSiteURL, "/") + "/",
 		bkloginURL:              normalizeFrontValue(opt.BKLoginURL, frontValueKindURL),
 		bkRequestIDHeaderKEy:    opt.BKRequestIDHeaderKEy,
 		bkPassAnalyticsScript:   opt.BKPassAnalyticsScript,
@@ -293,6 +301,11 @@ func normalizeHost(raw string) string {
 	}
 
 	return strings.TrimRight(host, "/")
+}
+
+// BKSiteURL returns the externally visible site root path with a trailing slash.
+func (setting *FrontSetting) BKSiteURL() string {
+	return setting.bkSiteURL
 }
 
 // BKLoginURL get bk login url.

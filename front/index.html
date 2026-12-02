@@ -6,18 +6,8 @@
     <link rel="shortcut icon" href="/favicon.png" type="image/x-icon" />
     <title>Loading</title>
     <script>
-      ;(function () {
-        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
-        const setting = localStorage.getItem('vueuse-color-scheme') || 'auto'
-        if (setting === 'dark' || (prefersDark && setting !== 'light'))
-          document.documentElement.classList.toggle('dark', true)
-      })()
-    </script>
-  </head>
-  <body class="font-sans">
-    <div id="app"></div>
-    <script>
       window.PROJECT_CONFIG = (function () {
+        const BK_SITE_URL = '{{ .BK_SITE_URL }}'                               // Externally visible site root path
         const BK_API_PREFIX = '{{ .BK_API_PREFIX }}'                           // API 前缀
         const BK_SHARED_RES_BASE_JS_URL = '{{ .BK_SHARED_RES_BASE_JS_URL }}'   // 统一配置的平台资源url（logo，标题，footer，版本号等）
         const BK_LOGIN_URL = '{{ .BK_LOGIN_URL }}'                             // 登录地址
@@ -46,6 +36,7 @@
         const BK_USERNAME = '{{ .BK_USERNAME }}'                                // BK_USERNAME
         const USER_EMAIL = '{{ .USER_EMAIL }}'                                  // 邮箱
         return {
+          BK_SITE_URL,
           BK_API_PREFIX,
           BK_SHARED_RES_BASE_JS_URL,
           BK_LOGIN_URL,
@@ -76,6 +67,17 @@
         }
       })()
     </script>
+    <script>
+      ;(function () {
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+        const setting = localStorage.getItem('vueuse-color-scheme') || 'auto'
+        if (setting === 'dark' || (prefersDark && setting !== 'light'))
+          document.documentElement.classList.toggle('dark', true)
+      })()
+    </script>
+  </head>
+  <body class="font-sans">
+    <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
     <noscript> This website requires JavaScript to function properly. Please enable JavaScript to continue. </noscript>
     {{ .BK_PASS_ANALYTICS_SCRIPT }}
