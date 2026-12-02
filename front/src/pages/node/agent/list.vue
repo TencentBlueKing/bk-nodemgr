@@ -460,6 +460,15 @@
       :node="currentAgent"
     ></processSideslider>
   </div>
+  <agent-setup
+    v-model:is-show="isShowAgentSetup"
+  ></agent-setup>
+  <agent-import
+    v-model:is-show="isShowAgentReinstall"
+    :data="reinstallData"
+    :is-cross-page-selection="isCrossPageSelection"
+    :params="crossPageQueryParams"
+  ></agent-import>
 </template>
 <script setup lang="ts">
 import { Button, Checkbox, Dropdown, InfoBox, Loading, Message, SearchSelect } from 'bkui-vue';
@@ -472,6 +481,8 @@ import { Table, TableColumn } from '@blueking/table';
 
 import processSideslider from '../plugin/process-sideslider.vue';
 
+import AgentImport from './import.vue';
+import AgentSetup from './setup.vue';
 import UpgradeSideslider from './upgrade-sideslider.vue';
 
 import type { TopoHostDistinctRespData } from '@/@types/topo';
@@ -570,6 +581,9 @@ const dropdownShow = ref(false);
 const operateData = ref<Host[]>([]);
 const topo = ref([]);
 const upgradePreviewData = reactive({ isShow: false, hosts: [] as Host[] });
+const isShowAgentSetup = ref(false);
+const isShowAgentReinstall = ref(false);
+const reinstallData = ref<Host[]>([]);
 
 const assignUnitDisabledState = computed(() => {
   const selected = selection.value;
@@ -1553,8 +1567,8 @@ const triggerHandler = (type: string, setupType = 'setup') => {
       handleOperate(type, selection.value, true);
       break;
     case 'setup':
-      router.push({ name: 'agentSetup' });
       mainStore.updateAgentSetupType(setupType);
+      isShowAgentSetup.value = true;
       break;
   }
 };
@@ -1670,14 +1684,8 @@ const handleOperate = async (type: string, data: Host[], batch = false) => {
       return;
   }
   if (type !== 'reinstall') return;
-  const params = {
-    tableData: operateData.map((item: any) => ({ ...item })),
-    type: 'reinstall',
-    isCrossPageSelection: isCrossPageSelection.value,
-    queryParams: crossPageQueryParams.value,
-  };
-  nodeManageStore.updateAgentEditRowData(params);
-  router.push({ name: 'agentEdit' });
+  reinstallData.value = operateData.map((item: any) => ({ ...item }));
+  isShowAgentReinstall.value = true;
 };
 const handleSelectChange = ({ checked, row }: { checked: boolean; row: any }) => {
   if (row) setRowCheckedByHostId(row.bk_host_id, checked);

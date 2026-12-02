@@ -1,7 +1,7 @@
 <template>
   <Sideslider
     v-model:is-show="isShow"
-    :width="1200"
+    :width="1366"
     :title="releaseType === 'proxy'
       ? $t('topoManager.workAreaDetail.dropdown.upgrade')
       : $t('platform.nodeMan.agentStatus.agentUpgrade')"

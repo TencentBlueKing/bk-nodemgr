@@ -17,10 +17,8 @@ import { i18n } from '@/modules/i18n';
 import Forbidden from '@/pages/app/403.vue';
 import NotFound from '@/pages/app/404.vue';
 import AssignUnit from '@/pages/node/agent/assign-unit.vue';
-import AgentImport from '@/pages/node/agent/import.vue';
 import AgentManager from '@/pages/node/agent/list.vue';
 import OpsSetting from '@/pages/node/agent/ops-setting.vue';
-import AgentSetup from '@/pages/node/agent/setup.vue';
 import TaskHistory from '@/pages/node/history/history.vue';
 import Log from '@/pages/node/history/log.vue';
 import OpsHistoryDetail from '@/pages/node/history/ops-detail.vue';
@@ -80,29 +78,6 @@ const routes = setupLayouts([
               subTitle: i18n.global.t('route.proxyStatusSubtitle'),
               back: false,
               mainMenu: 'nodeManager',
-            },
-          },
-          {
-            name: 'agentSetup',
-            path: 'setup',
-            component: AgentSetup,
-            meta: {
-              title: i18n.global.t('route.installAgent'),
-              back: true,
-              mainMenu: 'nodeManager',
-              parentName: 'agent', // 增加父路由节点名字，用来显示当前菜单
-            },
-          },
-          {
-            name: 'agentEdit',
-            path: 'edit',
-            props: true,
-            component: AgentImport,
-            meta: {
-              title: i18n.global.t('route.installReinstallAgent'),
-              back: true,
-              mainMenu: 'nodeManager',
-              parentName: 'agent',
             },
           },
           {

@@ -1,7 +1,7 @@
 <template>
   <Sideslider
     v-model:is-show="isShow"
-    :width="1200"
+    :width="1366"
     :title="$t('platform.nodeMan.preview.title')"
     render-directive="if"
     :before-close="handleBeforeClose"

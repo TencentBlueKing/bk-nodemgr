@@ -2,7 +2,7 @@
   <Sideslider
     v-model:is-show="isShow"
     :title="$t('topoManager.installProxy.reinstall')"
-    width="1200"
+    width="1366"
     render-directive="if"
     :before-close="handleBeforeClose"
   >
@@ -151,7 +151,7 @@
           </div>
         </Form.FormItem>
       </Form>
-      <div class="flex mt-[32px] ml-[90px]">
+      <div class="flex mt-[32px] ml-[110px]">
         <Button
           theme="primary"
           class="mr-[8px] w-[120px]"
