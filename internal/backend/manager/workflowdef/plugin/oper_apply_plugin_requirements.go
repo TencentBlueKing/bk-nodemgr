@@ -27,11 +27,11 @@ import (
 )
 
 const (
-	// OperDefNameApplyPluginRequirements applies dependency files and restarts a process.
+	// OperDefNameApplyPluginRequirements stops the process, updates dependency files, and starts the process.
 	OperDefNameApplyPluginRequirements = "apply_plugin_requirements"
 )
 
-// NewOperApplyPluginRequirements creates an operation to apply dependencies and restart a process.
+// NewOperApplyPluginRequirements creates an operation to stop a process, update dependencies, and start it.
 func NewOperApplyPluginRequirements(param OperParamApplyPluginRequirements) operation.Definition {
 	return &operApplyPluginRequirements{param: param}
 }
@@ -54,11 +54,13 @@ func (oper *operApplyPluginRequirements) Name() string {
 func (oper *operApplyPluginRequirements) ActionDefNames() []string {
 	return []string{
 		ActionNameFetchPluginProcess,
+		ActionNameCheckPluginProcessAlive,
 		ActionNameInjectPluginCustomDeployConfig,
 		ActionNameCheckPluginRequirements,
+		ActionNameStopProcess,
+		ActionNameRemovePluginRequirements,
 		ActionNameApplyPluginRequirements,
-		ActionNameRestartProcess,
-		ActionNameCheckPluginProcessAlive,
+		ActionNameStartProcess,
 		ActionNameUpdateProcess,
 	}
 }
@@ -70,11 +72,13 @@ func (oper *operApplyPluginRequirements) DefaultParameters() operation.Param {
 		InitContent: conv.StructToMapIgnoreError(oper.param),
 		RetryStartPoint: map[string]bool{
 			ActionNameFetchPluginProcess:             true,
+			ActionNameCheckPluginProcessAlive:        true,
 			ActionNameInjectPluginCustomDeployConfig: true,
 			ActionNameCheckPluginRequirements:        true,
+			ActionNameStopProcess:                    true,
+			ActionNameRemovePluginRequirements:       true,
 			ActionNameApplyPluginRequirements:        true,
-			ActionNameRestartProcess:                 true,
-			ActionNameCheckPluginProcessAlive:        true,
+			ActionNameStartProcess:                   true,
 			ActionNameUpdateProcess:                  true,
 		},
 	}
