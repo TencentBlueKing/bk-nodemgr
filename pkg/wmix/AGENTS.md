@@ -24,3 +24,4 @@
 |Anti-patterns:adding service-specific Windows/WMI policy here|service orchestration belongs in internal/\*, wmix stays shared transport wrapper
 |Anti-patterns:bypassing wmiBinaryPath cache/self-heal path or calling wmiexec binary paths directly|do not duplicate binary extraction helpers
 |Anti-patterns:logging credentials or embedding password/domain/user in stable log messages|errors may carry operational context only when needed and must not expose secrets
+|Conventions:Request body privacy:client.go WMI POST body contains the Windows password|never record the body in logs, Trace attributes, or events|preserve BodyReader and do not enable request body logging or tracing
