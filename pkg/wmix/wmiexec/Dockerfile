@@ -43,29 +43,29 @@ RUN pip3 install staticx
 # 安装impacket
 RUN pip3 install impacket
 
-COPY wmiexec.py /app/
+COPY bk_nodemgr_wmi_server.py /app/
 
 # 使用PyInstaller构建可执行文件
-RUN pyinstaller --onefile --clean --strip --noupx --copy-metadata impacket wmiexec.py
+RUN pyinstaller --onefile --clean --strip --noupx --copy-metadata impacket --name bk-nodemgr-wmi-server bk_nodemgr_wmi_server.py
 
 # 根据不同架构使用不同的库路径
 RUN if [ "$TARGETARCH" = "amd64" ]; then \
-        staticx --strip dist/wmiexec dist/wmiexec-static \
+        staticx --strip dist/bk-nodemgr-wmi-server dist/bk-nodemgr-wmi-server-static \
             -l /lib/x86_64-linux-gnu/libnss_dns.so.2 \
             -l /lib/x86_64-linux-gnu/libresolv.so.2 \
             -l /lib/x86_64-linux-gnu/libgcc_s.so.1; \
     elif [ "$TARGETARCH" = "arm64" ]; then \
-        staticx --strip dist/wmiexec dist/wmiexec-static \
+        staticx --strip dist/bk-nodemgr-wmi-server dist/bk-nodemgr-wmi-server-static \
             -l /lib/aarch64-linux-gnu/libnss_dns.so.2 \
             -l /lib/aarch64-linux-gnu/libresolv.so.2 \
             -l /lib/aarch64-linux-gnu/libgcc_s.so.1; \
     elif [ "$TARGETARCH" = "arm" ]; then \
-        staticx --strip dist/wmiexec dist/wmiexec-static \
+        staticx --strip dist/bk-nodemgr-wmi-server dist/bk-nodemgr-wmi-server-static \
             -l /lib/arm-linux-gnueabihf/libnss_dns.so.2 \
             -l /lib/arm-linux-gnueabihf/libresolv.so.2 \
             -l /lib/arm-linux-gnueabihf/libgcc_s.so.1; \
     else \
-        staticx --strip dist/wmiexec dist/wmiexec-static \
+        staticx --strip dist/bk-nodemgr-wmi-server dist/bk-nodemgr-wmi-server-static \
             -l /lib/x86_64-linux-gnu/libnss_dns.so.2 \
             -l /lib/x86_64-linux-gnu/libresolv.so.2 \
             -l /lib/x86_64-linux-gnu/libgcc_s.so.1; \
