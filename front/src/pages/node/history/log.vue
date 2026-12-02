@@ -153,7 +153,7 @@
                     height="12.25px"
                   />
                   <span class="nodeman-icon nc-unknown status-icon" v-else></span>
-                  <div :class="['ml-[5px]', 'min-w-0']">
+                  <div :class="['ml-[5px]', 'min-w-0', 'break-words']">
                     <div v-if="showOfflineGuideButton(row)">
                       {{ $t('platform.nodeMan.log.waitOfflineOperation') }}
                       <Button class="ml-[2px]" text theme="primary" @click="handleOfflineGuide">
@@ -223,6 +223,7 @@
                   v-if="row.state === 'running'"
                   text
                   theme="primary"
+                  class="shrink-0"
                   @click="handleTerminate">
                   {{ $t('platform.nodeMan.log.terminate') }}
                 </Button>
@@ -544,38 +545,38 @@ const last_oper_inst_step_key = computed(() => {
 });
 const statusMap = computed(() => ({
   running: {
-    text: '执行中',
+    text: t('platform.nodeMan.log.state.running'),
   },
   failed: {
-    text: '执行失败',
+    text: t('platform.nodeMan.log.state.failed'),
     icon: 'failed',
   },
   timeout: {
-    text: '超时',
+    text: t('platform.nodeMan.log.state.timeout'),
     icon: 'timeout',
   },
   success: {
-    text: '执行成功',
+    text: t('platform.nodeMan.log.state.success'),
     icon: 'success',
   },
   skipped: {
-    text: '跳过',
+    text: t('platform.nodeMan.log.state.skipped'),
     icon: 'unknown',
   },
   pending: {
-    text: '等待执行',
+    text: t('platform.nodeMan.log.state.pending'),
     icon: 'unknown',
   },
   terminated: {
-    text: '终止',
+    text: t('platform.nodeMan.log.state.terminated'),
     icon: 'terminated',
   },
   launched: {
-    text: '等待执行',
+    text: t('platform.nodeMan.log.state.launched'),
     icon: 'incomplete',
   },
   init: {
-    text: '初始化',
+    text: t('platform.nodeMan.log.state.init'),
     icon: 'incomplete',
   },
 }));

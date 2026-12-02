@@ -767,3 +767,11 @@ onMounted(async () => {
   await initPublicKey();
 });
 </script>
+
+<style lang="postcss" scoped>
+/* Long English labels should wrap within the fixed label-width instead of overflowing
+   and visually overlapping the form content next to it. */
+:deep(.bk-form-label) {
+  word-break: break-word;
+}
+</style>

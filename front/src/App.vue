@@ -5,6 +5,7 @@
       class="flex-1"
       navigation-type="top-bottom"
       default-open
+      :hover-width="220"
       :need-menu="!!subMenuData?.length"
     >
       <template #side-header>
@@ -668,6 +669,11 @@ body {
 }
 .bk-navigation .navigation-container {
   max-width: none !important;
+}
+/* 左上角 logo 区域宽度需与左侧导航栏展开宽度（:hover-width="220"）保持一致，
+   库默认 flex: 0 0 260px 与导航栏宽度脱节 */
+.bk-navigation-title {
+  flex: 0 0 220px !important;
 }
 
 .filterTable {

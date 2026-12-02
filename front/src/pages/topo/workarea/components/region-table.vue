@@ -106,7 +106,7 @@
         :label="$t('topoManager.workArea.table.workareaId')"
         field="bk_networkarea_id"
         show-overflow="tooltip"
-        :min-width="240">
+        :width="160">
         <template #default="{ row }">
           <span>
             {{ row.bk_networkarea_id || row.bk_networkarea_id === 0 ? `#${row.bk_networkarea_id}` : '--' }}
@@ -134,7 +134,7 @@
         field="networkunit_count"
         show-overflow="tooltip"
         :filter="unitCountFilter"
-        :min-width="240">
+        :min-width="130">
         <template #default="{ row }">
           <span>
             {{ !isNaN(row.networkunit_count) ? row.networkunit_count : '--' }}
@@ -145,7 +145,7 @@
         :label="$t('topoManager.workArea.table.proxyCount')"
         field="proxy_count"
         show-overflow="tooltip"
-        :min-width="180">
+        :min-width="130">
         <template #default="{ row }">
           <span
             class="text-[#3A84FF] cursor-pointer"
@@ -158,7 +158,7 @@
         :label="$t('topoManager.workArea.table.agentCount')"
         field="agent_count"
         show-overflow="tooltip"
-        :min-width="180">
+        :min-width="130">
         <template #default="{ row }">
           <span
             class="text-[#3A84FF] cursor-pointer"

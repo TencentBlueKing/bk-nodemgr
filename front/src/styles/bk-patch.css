@@ -65,6 +65,15 @@
   z-index: 3100 !important;
 }
 
+/* 全局表格字号统一为 12px（覆盖 @blueking/vxe-table 默认 14px/13px），
+   含插件、历史记录、管控区域、部署策略、操作记录、包管理等页面及抽屉栏内的安装/升级/check/带外/分配单元等表格 */
+:root {
+  --vxe-ui-font-size-default: 12px;
+  --vxe-ui-font-size-medium: 12px;
+  --vxe-ui-font-size-small: 12px;
+  --vxe-ui-font-size-mini: 12px;
+}
+
 /* ========== IP选择器空状态居中 ========== */
 .bk-ip-selector-box,
 .bk-ip-selector {

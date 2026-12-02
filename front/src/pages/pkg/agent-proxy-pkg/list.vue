@@ -246,7 +246,7 @@
           <TableColumn
             field="as_default"
             :title="t('agentProxyPkg.defaultVersion')"
-            :min-width="80"
+            :min-width="115"
             :filter="filterOptionSource.as_default"
           >
             <template #default="{ row }">
@@ -708,7 +708,6 @@ const { isShowSetting, settings, handleSettingChange } = useTableSetting({
     'version',
     'os_type',
     'cpu_arch',
-    'labels',
     'operator',
     'updated_at',
     'host',
