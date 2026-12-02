@@ -299,6 +299,7 @@ func (mgr *Manager) registerDefPlugin() error {
 		plugin.NewActionStopProcess(pluginCap),
 		plugin.NewActionRestartProcess(pluginCap),
 		plugin.NewActionCheckPluginRequirements(pluginCap),
+		plugin.NewActionRemovePluginRequirements(pluginCap),
 		plugin.NewActionApplyPluginRequirements(pluginCap),
 		plugin.NewActionReloadProcess(pluginCap),
 		plugin.NewActionTrusteeshipProcess(pluginCap),

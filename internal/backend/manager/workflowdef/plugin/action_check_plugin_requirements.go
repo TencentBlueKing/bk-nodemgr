@@ -28,8 +28,6 @@ import (
 
 	pluginUtils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/plugin/utils"
 	pluginStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/plugin"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/pageexecutor"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/file"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
@@ -37,16 +35,11 @@ import (
 )
 
 const (
-	// ActionNameCheckPluginRequirements selects the dependency files that need distribution.
+	// ActionNameCheckPluginRequirements selects the dependency files to apply or remove.
 	ActionNameCheckPluginRequirements = "check_plugin_requirements"
-
-	// requirementListPageSize bounds each dependency file list request.
-	requirementListPageSize = 500
-	// requirementListTimeout bounds the whole paginated dependency file listing.
-	requirementListTimeout = 1 * time.Minute
 )
 
-// NewActionCheckPluginRequirements creates an action to select dependency files for distribution.
+// NewActionCheckPluginRequirements creates an action to select dependency files to apply or remove.
 func NewActionCheckPluginRequirements(capability *Capability) action.Definition {
 	return &actionCheckPluginRequirements{
 		daoPluginDeployment: capability.StoragePlugin,
@@ -71,7 +64,7 @@ func (act *actionCheckPluginRequirements) Version() string {
 
 // Description returns the action description.
 func (act *actionCheckPluginRequirements) Description() string {
-	return "select plugin dependency files to distribute"
+	return "select plugin dependency files to apply or remove"
 }
 
 // Timeout returns the dependency file check timeout.
@@ -99,9 +92,7 @@ func (act *actionCheckPluginRequirements) DelayFn(attempt int) func() {
 	return action.DefaultBackoffDelayFn(act, attempt)
 }
 
-// Do selects applicable dependency files that are missing or changed on the process and
-// records their IDs in the deployment requirement options for apply_plugin_requirements.
-// When ApplyAll is set, every applicable file is selected without comparing process records.
+// Do selects the dependency files to apply and remove into the deployment requirement options.
 func (act *actionCheckPluginRequirements) Do(ctx *action.InstanceContext) (err error) {
 	param := new(pluginUtils.PluginActionStandardParam)
 	if err = conv.MapToStruct(ctx.Data.Content, param); err != nil {
@@ -125,21 +116,23 @@ func (act *actionCheckPluginRequirements) Do(ctx *action.InstanceContext) (err e
 		return err
 	}
 
-	selected := make([]string, 0, len(requirements))
-	for _, record := range requirements {
-		if deploy.RequirementOptions.ApplyAll ||
-			requirementNeedsApply(record, deploy.Process.Requirements, deploy.BaseRuntime.ConfigDir) {
-
-			selected = append(selected, record.RequirementFileID)
-		}
+	if (len(requirements) > 0 || len(deploy.Process.Requirements) > 0) && deploy.BaseRuntime.ConfigDir == "" {
+		return fmt.Errorf("plugin configuration directory is empty, host-id(%d), plugin-name(%s)", deploy.Process.HostID, deploy.Process.PluginName)
 	}
-	deploy.RequirementOptions.ApplyRequirementIDs = selected
+
+	applyIDs, removeIDs := diffPluginRequirements(
+		requirements, deploy.Process.Requirements,
+		deploy.BaseRuntime.ConfigDir,
+		deploy.RequirementOptions.ApplyAll,
+	)
+	deploy.RequirementOptions.ApplyRequirementIDs = applyIDs
+	deploy.RequirementOptions.RemoveRequirementIDs = removeIDs
 
 	std.InstanceData().Log().
-		Zh("依赖文件检查完成, plugin-name(%s), host-id(%d), 适用(%d), 待下发(%d)",
-			deploy.Process.PluginName, deploy.Process.HostID, len(requirements), len(selected)).
-		En("dependency files checked, plugin-name(%s), host-id(%d), applicable(%d), to-apply(%d)",
-			deploy.Process.PluginName, deploy.Process.HostID, len(requirements), len(selected)).
+		Zh("依赖文件检查完成, plugin-name(%s), host-id(%d), 适用(%d), 待下发(%d), 待删除(%d)",
+			deploy.Process.PluginName, deploy.Process.HostID, len(requirements), len(applyIDs), len(removeIDs)).
+		En("dependency files checked, plugin-name(%s), host-id(%d), applicable(%d), to-apply(%d), to-remove(%d)",
+			deploy.Process.PluginName, deploy.Process.HostID, len(requirements), len(applyIDs), len(removeIDs)).
 		Info()
 
 	return nil
@@ -148,44 +141,12 @@ func (act *actionCheckPluginRequirements) Do(ctx *action.InstanceContext) (err e
 func (act *actionCheckPluginRequirements) applicableRequirements(std *pluginUtils.PluginActionStandarder) (
 	[]*types.PluginRequirementFileRecord, error) {
 
-	process := &std.DeployInfo().Process
-	nCtx := std.Context()
-
-	condition := &types.PluginRequirementFileCondition{
-		ExactInclude: &types.PluginRequirementFileExactFields{
-			PluginName: []string{process.PluginName},
-		},
-	}
-	executor := pageexecutor.NewPageExecutor[*types.PluginRequirementFileRecord](requirementListPageSize, requirementListTimeout)
-	fn := func(nCtx contextx.IContext, page types.Page) ([]*types.PluginRequirementFileRecord, error) {
-		records, _, err := act.fileHandler.ListPluginRequirements(nCtx, page, condition)
-
-		return records, err
-	}
-	pageResult, err := executor.Execute(nCtx, types.UnlimitedPage(), fn)
+	requirements, err := act.fileHandler.ListApplicablePluginRequirements(std.Context(), &std.DeployInfo().Process)
 	if err != nil {
-		return nil, fmt.Errorf("failed to list dependency files, plugin-name(%s): %w", process.PluginName, err)
-	}
-	records := pageResult.Items
-
-	requirements := make([]*types.PluginRequirementFileRecord, 0, len(records))
-	for _, record := range records {
-		if record == nil {
-			return nil, fmt.Errorf("dependency file list contains nil record, plugin-name(%s)", process.PluginName)
-		}
-
-		if record.PluginName != process.PluginName {
-			return nil, fmt.Errorf("dependency file plugin name mismatch, requirement-file-id(%s), file-plugin-name(%s), plugin-name(%s)",
-				record.RequirementFileID, record.PluginName, process.PluginName)
-		}
-
-		if !record.AppliesTo(process.Platform, process.Info.Version) {
-			continue
-		}
-
-		requirements = append(requirements, record)
+		return nil, err
 	}
 
+	process := &std.DeployInfo().Process
 	slices.SortFunc(requirements, func(left, right *types.PluginRequirementFileRecord) int {
 		return cmp.Or(cmp.Compare(left.TargetFileName, right.TargetFileName), cmp.Compare(left.RequirementFileID, right.RequirementFileID))
 	})
@@ -197,8 +158,7 @@ func (act *actionCheckPluginRequirements) applicableRequirements(std *pluginUtil
 		}
 		destination := strings.ToLower(record.TargetFileName)
 		if _, exists := destinations[destination]; exists {
-			return nil, fmt.Errorf("duplicate dependency file destination, plugin-name(%s), target-file-name(%s)",
-				process.PluginName, destination)
+			return nil, fmt.Errorf("duplicate dependency file destination, plugin-name(%s), target-file-name(%s)", process.PluginName, destination)
 		}
 		destinations[destination] = struct{}{}
 	}
@@ -213,20 +173,61 @@ func (act *actionCheckPluginRequirements) applicableRequirements(std *pluginUtil
 	return requirements, nil
 }
 
-// requirementNeedsApply reports whether the record must be distributed: no applied entry
-// exists for it, or the applied content or destination differs from the current record.
-func requirementNeedsApply(record *types.PluginRequirementFileRecord, applied []types.ProcessRequirement, targetDir string) bool {
+// diffPluginRequirements returns the dependency file IDs to apply and to remove.
+func diffPluginRequirements(requirements []*types.PluginRequirementFileRecord, applied []types.ProcessRequirement, targetDir string, applyAll bool) (
+	[]string, []string) {
+
+	applicableByID := make(map[string]*types.PluginRequirementFileRecord, len(requirements))
+	for _, record := range requirements {
+		applicableByID[record.RequirementFileID] = record
+	}
+
+	appliedByID := make(map[string]types.ProcessRequirement, len(applied))
+	appliedCount := make(map[string]int, len(applied))
 	for _, item := range applied {
-		if item.RequirementID != record.RequirementFileID {
+		appliedByID[item.RequirementID] = item
+		appliedCount[item.RequirementID]++
+	}
+
+	applyIDs := make([]string, 0, len(requirements))
+	removeIDs := make([]string, 0, len(applied))
+	removeSet := make(map[string]struct{}, len(applied))
+
+	for _, item := range applied {
+		if _, exists := applicableByID[item.RequirementID]; exists {
+			continue
+		}
+		if _, added := removeSet[item.RequirementID]; added {
+			continue
+		}
+		removeSet[item.RequirementID] = struct{}{}
+		removeIDs = append(removeIDs, item.RequirementID)
+	}
+
+	for _, record := range requirements {
+		item, exists := appliedByID[record.RequirementFileID]
+		if !exists {
+			applyIDs = append(applyIDs, record.RequirementFileID)
 			continue
 		}
 
-		return !strings.EqualFold(item.MD5, record.MD5) ||
-			item.TargetFileName != record.TargetFileName ||
-			item.TargetPath != targetDir
+		if !applyAll &&
+			appliedCount[record.RequirementFileID] == 1 &&
+			strings.EqualFold(item.MD5, record.MD5) &&
+			item.TargetFileName == record.TargetFileName &&
+			item.TargetPath == targetDir {
+
+			continue
+		}
+
+		if _, added := removeSet[record.RequirementFileID]; !added {
+			removeSet[record.RequirementFileID] = struct{}{}
+			removeIDs = append(removeIDs, record.RequirementFileID)
+		}
+		applyIDs = append(applyIDs, record.RequirementFileID)
 	}
 
-	return true
+	return applyIDs, removeIDs
 }
 
 // DisplayNameZh returns the Chinese display name.
