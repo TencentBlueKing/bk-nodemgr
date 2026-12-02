@@ -20,12 +20,22 @@ package file
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	fileiface "github.com/TencentBlueKing/bk-nodemgr/pkg/filex/iface"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/pageexecutor"
 	protoFile "github.com/TencentBlueKing/bk-nodemgr/pkg/proto/file/api/v3"
 	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
+)
+
+const (
+	// requirementListPageSize bounds one dependency-file list request.
+	requirementListPageSize = 500
+
+	// requirementListTimeout bounds the complete dependency-file listing.
+	requirementListTimeout = 1 * time.Minute
 )
 
 // IPluginRequirementHandler manages and transfers plugin requirement files.
@@ -46,6 +56,9 @@ type IPluginRequirementHandler interface {
 	// ListPluginRequirements retrieves one page of file records using exact filters.
 	ListPluginRequirements(nCtx contextx.IContext, page types.Page, condition *types.PluginRequirementFileCondition) (
 		[]*types.PluginRequirementFileRecord, int64, error)
+
+	// ListApplicablePluginRequirements lists the plugin's dependency files applicable to the process.
+	ListApplicablePluginRequirements(nCtx contextx.IContext, process *types.Process) ([]*types.PluginRequirementFileRecord, error)
 
 	// GetPluginRequirement retrieves a stored file record by ID.
 	GetPluginRequirement(nCtx contextx.IContext, id string) (*types.PluginRequirementFileRecord, error)
@@ -139,6 +152,63 @@ func (h *handler) ListPluginRequirements(nCtx contextx.IContext, page types.Page
 	}
 
 	return resp.GetData().ConvertFilesToTypes(), resp.GetData().GetTotal(), nil
+}
+
+// ListApplicablePluginRequirements lists the plugin's dependency files applicable to the process platform and version.
+func (h *handler) ListApplicablePluginRequirements(nCtx contextx.IContext, process *types.Process) ([]*types.PluginRequirementFileRecord, error) {
+	if err := nCtx.CheckTenantID(); err != nil {
+		return nil, err
+	}
+
+	if process == nil {
+		return nil, fmt.Errorf("process is nil")
+	}
+	if process.PluginName == "" {
+		return nil, fmt.Errorf("process plugin name is empty")
+	}
+
+	condition := &types.PluginRequirementFileCondition{
+		ExactInclude: &types.PluginRequirementFileExactFields{
+			PluginName: []string{process.PluginName},
+		},
+	}
+	req := &protoFile.PluginRequirementListReq{
+		Page:       new(protoFile.Page),
+		Conditions: protoFile.ConvertPluginRequirementFileConditionsFromTypes(condition),
+	}
+	executor := pageexecutor.NewPageExecutor[*types.PluginRequirementFileRecord](requirementListPageSize, requirementListTimeout)
+	fn := func(nCtx contextx.IContext, page types.Page) ([]*types.PluginRequirementFileRecord, error) {
+		req.GetPage().ConvertFromTypes(page)
+		resp, err := h.cli.listPluginRequirements(nCtx, req)
+		if err != nil {
+			return nil, err
+		}
+
+		return resp.GetData().ConvertFilesToTypes(), nil
+	}
+
+	result, err := executor.Execute(nCtx, types.UnlimitedPage(), fn)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list plugin requirement files, plugin-name(%s): %w", process.PluginName, err)
+	}
+
+	applicable := make([]*types.PluginRequirementFileRecord, 0, len(result.Items))
+	for _, record := range result.Items {
+		if record == nil {
+			return nil, fmt.Errorf("dependency file list contains nil record, plugin-name(%s)", process.PluginName)
+		}
+		if record.PluginName != process.PluginName {
+			return nil, fmt.Errorf("dependency file plugin name mismatch, requirement-file-id(%s), file-plugin-name(%s), plugin-name(%s)",
+				record.RequirementFileID, record.PluginName, process.PluginName)
+		}
+		if !record.AppliesTo(process.Platform, process.Info.Version) {
+			continue
+		}
+
+		applicable = append(applicable, record)
+	}
+
+	return applicable, nil
 }
 
 // GetPluginRequirement retrieves a stored file record by ID.
