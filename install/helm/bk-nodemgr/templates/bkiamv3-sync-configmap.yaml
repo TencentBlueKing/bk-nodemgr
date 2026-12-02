@@ -20,6 +20,10 @@ data:
     system:
       {{- .Values.iamV3.system | toYaml | nindent 6 }}
 
+    # Platform instance selection visibility
+    platform_resource:
+      tenant_id: {{ ternary "default" "system" (eq .Values.backend.config.tenantMode "single") | quote }}
+
     # Provider configuration for IAM callbacks
     provider:
       {{- .Values.iamV3.provider | toYaml | nindent 6 }}
