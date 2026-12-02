@@ -14,3 +14,7 @@ system:
     - "bk-nodemgr"
   callback_url: "https://bk-nodemgr.example.com/api/v3/iam/v4/resource"
   # Managers are optional and omitted from the default migration.
+
+platform_resource:
+  # Use "default" in single-tenant mode and "system" in multi-tenant mode.
+  tenant_id: "default"

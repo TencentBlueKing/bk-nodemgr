@@ -98,7 +98,7 @@ iamV4:
 
 ConfigMap 将 `provider.host` 和 `provider.path` 拼为 `system.callback_url`，连接处保留一个 `/`；host 为空则输出空字符串，不做 Helm 必填校验。空值仍可能被 CLI 或 IAM 拒绝。复用的 `appSecret` 仅通过 V4 Job 的 `BK_APP_SECRET` 环境变量传给工具，不进入变量文件或 shell 参数，但仍存在于 Helm release 和 Job 配置中，应限制读取权限。
 
-Job 在 `post-install,post-upgrade` 执行，weight 为 `10`，先渲染再按 System → ResourceType → Action → Role 迁移。租户遵循 V3 Job：`backend.config.tenantMode=single` 使用 `default`，其他模式使用 `system`，不遍历租户。
+Job 在 `post-install,post-upgrade` 执行，weight 为 `10`，先渲染再按 System → ResourceType → Action → Role 迁移。调用租户遵循 V3 Job：`backend.config.tenantMode=single` 使用 `default`，其他模式使用 `system`，不遍历租户。ConfigMap 同时按该模式生成变量 `platform_resource.tenant_id`，使平台资源类型在单租户模式归属 `default`，多租户模式仅归属 `system`；其他资源类型不设置归属租户。Helmfile 沿用 `global.tenantMode` 到 `backend.config.tenantMode` 的映射，无需额外配置。
 
 `iamV4.option.allowActionReplace` 默认 `false`；确认允许绑定冲突的 Action 自动删除重建时设为 `true`，Job 会传入 `--allow-action-replace`。自动替换以 `cascade: ["role"]` 清理角色中的旧 Action 成员，后续角色同步恢复模板中声明的成员；不级联清理 RBAC/ABAC 授权，旧授权不会自动迁移。显式 `replace_action` 未提供 `cascade` 时仍不级联。启用需要同时使用包含角色级联清理逻辑的工具镜像。
 
@@ -110,13 +110,14 @@ Job 在 `post-install,post-upgrade` 执行，weight 为 `10`，先渲染再按 S
 
 变量由 `vars.yaml` 提供，示例值不是工具自动补充的默认值。
 
-| 变量路径              | 说明                                                        | 示例值                                                  |
-| --------------------- | ----------------------------------------------------------- | ------------------------------------------------------- |
-| `system.id`           | IAM 系统标识，不是应用编码                                  | `bk_nodemgr`                                            |
-| `system.name`         | 系统显示名称                                                | `BlueKing Node Manager`                                 |
-| `system.description`  | 系统说明                                                    | 节点管理系统的功能说明                                  |
-| `system.clients`      | 可调用该系统的应用编码数组，必须包含本次调用的 `--app-code` | `["bk-nodemgr"]`                                        |
-| `system.callback_url` | IAM 可访问的 V4 资源回调完整地址                            | `https://bk-nodemgr.example.com/api/v3/iam/v4/resource` |
+| 变量路径                      | 说明                                                          | 示例值                                                  |
+| ----------------------------- | ------------------------------------------------------------- | ------------------------------------------------------- |
+| `system.id`                   | IAM 系统标识，不是应用编码                                    | `bk_nodemgr`                                            |
+| `system.name`                 | 系统显示名称                                                  | `BlueKing Node Manager`                                 |
+| `system.description`          | 系统说明                                                      | 节点管理系统的功能说明                                  |
+| `system.clients`              | 可调用该系统的应用编码数组，必须包含本次调用的 `--app-code`   | `["bk-nodemgr"]`                                        |
+| `system.callback_url`         | IAM 可访问的 V4 资源回调完整地址                              | `https://bk-nodemgr.example.com/api/v3/iam/v4/resource` |
+| `platform_resource.tenant_id` | 平台资源类型的归属租户，单租户填 `default`，多租户填 `system` | `default`                                               |
 
 注意区分 `bk_nodemgr`（system ID）和 `bk-nodemgr`（app code）。默认模板不包含可选字段 `managers`；如需设置，应在模板的 `data` 中显式添加字符串数组。
 
@@ -163,7 +164,9 @@ Job 在 `post-install,post-upgrade` 执行，weight 为 `10`，先渲染再按 S
 
 `data` 仅接受 `id`、`name`、`ancestors`、`tenant_id`。ID 最长 32 字符，以小写字母开头，只含小写字母、数字、`_`、`-`；`ancestors` 为从根到直接父级的 ID 数组，不得重复或包含自身。
 
-`tenant_id` 是创建资源类型时可选的归属租户配置，显式提供时必须为非空、非纯空白字符串，不能为 `null`；省略时请求体不发送该字段，保留 IAM 默认语义。它与 CLI 的 `--tenant-id` 不同：后者设置调用的租户请求头，不会自动填入资源类型的 `tenant_id`。全租户系统中，运营租户省略该字段时创建全租户有效的资源类型，也可指定普通租户；普通租户省略时创建当前租户有效的资源类型，不可指定其他租户。默认模板不设置该字段。
+`tenant_id` 是创建资源类型时可选的归属租户配置，显式提供时必须为非空、非纯空白字符串，不能为 `null`；省略时请求体不发送该字段，保留 IAM 默认语义。它与 CLI 的 `--tenant-id` 不同：后者设置调用的租户请求头，不会自动填入资源类型的 `tenant_id`。全租户系统中，运营租户省略该字段时创建全租户有效的资源类型，也可指定普通租户；普通租户省略时创建当前租户有效的资源类型，不可指定其他租户。默认模板仅对 `platform_resource` 设置该字段，取自变量 `platform_resource.tenant_id`，其他资源类型仍省略该字段。手动渲染时须在变量文件中补齐该变量，不能只修改 CLI 的 `--tenant-id`。
+
+升级已有模型前，先确认远端 `platform_resource` 的归属租户与目标配置一致。已有资源类型为全租户有效、归属其他租户，或查询未返回 `tenant_id` 时，迁移工具会报冲突停止，可能阻塞 Helm 发布；不会自动改归属或删除重建。存量模型归属调整需单独处理，且应检查关联 Action、Role 和授权，不能通过省略该变量绕过限制。
 
 例如，在自定义迁移文件的 `operations` 中声明：
 
