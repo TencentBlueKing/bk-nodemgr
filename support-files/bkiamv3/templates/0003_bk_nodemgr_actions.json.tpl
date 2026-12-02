@@ -14,6 +14,31 @@
       }
     },
     {
+      "operation": "upsert_action",
+      "data": {
+        "id": "platform_manage",
+        "name": "平台管理",
+        "name_en": "Platform Management",
+        "description": "管理所选平台资源对应的功能",
+        "description_en": "Manage capabilities associated with the selected platform resources",
+        "type": "manage",
+        "related_actions": ["system_access"],
+        "related_resource_types": [
+          {
+            "system_id": "{{ .system.id }}",
+            "id": "platform_resource",
+            "selection_mode": "instance",
+            "related_instance_selections": [
+              {
+                "system_id": "{{ .system.id }}",
+                "id": "platform_instance_selection"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
        "operation": "upsert_action",
        "data": {
          "id": "biz_access",

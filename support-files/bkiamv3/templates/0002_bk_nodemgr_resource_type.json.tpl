@@ -69,6 +69,20 @@
       }
     },
     {
+      "operation": "upsert_resource_type",
+      "data": {
+        "id": "platform_resource",
+        "name": "平台资源",
+        "name_en": "Platform Resource",
+        "description": "平台管理功能的固定枚举资源",
+        "description_en": "Fixed enumerated resources for platform management capabilities",
+        "parents": [],
+        "provider_config": {
+          "path": "{{ .provider.path }}"
+        }
+      }
+    },
+    {
       "operation": "upsert_instance_selection",
       "data": {
         "id": "networkarea_instance_selection",
@@ -128,6 +142,20 @@
           {
             "system_id": "{{ .system.id }}",
             "id": "package"
+          }
+        ]
+      }
+    },
+    {
+      "operation": "upsert_instance_selection",
+      "data": {
+        "id": "platform_instance_selection",
+        "name": "平台资源",
+        "name_en": "Platform Resource",
+        "resource_type_chain": [
+          {
+            "system_id": "{{ .system.id }}",
+            "id": "platform_resource"
           }
         ]
       }

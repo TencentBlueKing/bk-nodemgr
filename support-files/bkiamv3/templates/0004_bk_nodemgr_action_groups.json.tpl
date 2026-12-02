@@ -14,6 +14,15 @@
           ]
         },
         {
+          "name": "平台管理",
+          "name_en": "Platform Management",
+          "actions": [
+            {
+              "id": "platform_manage"
+            }
+          ]
+        },
+        {
           "name": "业务",
           "name_en": "Business",
           "actions": [

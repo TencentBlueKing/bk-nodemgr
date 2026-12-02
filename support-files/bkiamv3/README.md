@@ -38,11 +38,11 @@ python do_migrate.py \
 
 ## 系统访问权限
 
-`system_access` 直接包含在现有模型模板中。先同步 `0003`、`0004` 和 `0006`，最后同步 `0005`；`0005` 的“平台管理员”组合依赖 `0006` 注册的 `platform_manage`，尚未注册该操作的环境不能直接按文件名顺序执行全目录迁移：
+`system_access` 和 `platform_manage` 直接包含在现有模型模板中，按 `0002`、`0003`、`0004`、`0005` 的顺序同步：
 
-- `templates/0003_bk_nodemgr_actions.json.tpl` 注册无资源绑定的 `system_access`（系统访问），`related_resource_types` 为 `[]`。该权限仅用于系统准入，不替代具体功能和资源权限。原有 32 个 Action 均增加 `system_access` 依赖，保留已有依赖；除下述 `package_history_view` 改绑外，其余资源绑定不变。
-- `templates/0004_bk_nodemgr_action_groups.json.tpl` 增加“系统”操作分组，保留原有分组及成员。
-- `templates/0006_bk_nodemgr_20261121-0259_iam.json.tpl` 将 `platform_manage` 放入独立的“平台管理”（Platform Management）一级分组；“系统”分组仅保留 `system_access`，其他分组及成员不变。已同步该模板的环境需重新执行以更新分组；分组更新为全量覆盖，重跑 `0004` 后须再次执行 `0006`。此调整不改变 Action、资源绑定或已有授权。
+- `templates/0002_bk_nodemgr_resource_type.json.tpl` 注册 `platform_resource` 资源类型及 `platform_instance_selection` 实例选择器。
+- `templates/0003_bk_nodemgr_actions.json.tpl` 注册无资源绑定的 `system_access`（系统访问），`related_resource_types` 为 `[]`。该权限仅用于系统准入，不替代具体功能和资源权限。`platform_manage`（平台管理）绑定 `platform_resource`，使用 `platform_instance_selection`，并依赖 `system_access`。原有 32 个 Action 均增加 `system_access` 依赖，保留已有依赖；除下述 `package_history_view` 改绑外，其余资源绑定不变。
+- `templates/0004_bk_nodemgr_action_groups.json.tpl` 包含“系统”及独立的“平台管理”（Platform Management）一级分组，分别包含 `system_access` 和 `platform_manage`，保留其他分组及成员。分组更新为全量覆盖；重跑该模板即可同步完整分组，无需额外执行 `0006`。此调整不改变 Action、资源绑定或已有授权。
 - `templates/0005_bk_nodemgr_common_actions.json.tpl` 的全部五个常用操作组合均包含 `system_access`。新增“平台管理员”（Platform Manager）组合，仅包含 `system_access` 和 `platform_manage`，保留其余四个组合及其原有成员。
 
 已完成历史同步的环境也需重新执行上述模板，使远端模型包含 `system_access` 及其依赖、分组和常用操作配置。
