@@ -334,6 +334,16 @@ platform:
       step: 步骤
       costTime: 耗时
       executionStatus: 执行情况
+      state:
+        running: 执行中
+        failed: 执行失败
+        timeout: 超时
+        success: 执行成功
+        skipped: 跳过
+        pending: 等待执行
+        terminated: 终止
+        launched: 等待执行
+        init: 初始化
       waitManualOperation: 等待手动操作，查看
       operationGuide: 操作指引
       waitOfflineOperation: 等待离线安装结果，查看

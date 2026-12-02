@@ -213,7 +213,7 @@
           </div>
         </template>
 
-        <TableColumn width="80" fixed="left">
+        <TableColumn width="55" fixed="left">
           <template #header>
             <Button text class="flex items-center justify-start">
               <Checkbox
@@ -253,7 +253,7 @@
         <TableColumn
           field="bk_host_innerip"
           :title="t('platform.nodeMan.inner_ip')"
-          :min-width="150"
+          :width="120"
           fixed="left"
         ></TableColumn>
         <TableColumn
@@ -273,7 +273,7 @@
         <TableColumn
           field="bk_agent_id"
           :title="t('platform.nodeMan.agentId')"
-          :min-width="320"
+          :width="213"
         ></TableColumn>
         <TableColumn
           field="bk_biz_id"
@@ -318,7 +318,7 @@
           field="os_type"
           :title="t('platform.nodeMan.os_type')"
           :filter="filterOptionSource.os_type"
-          :min-width="120"
+          :width="110"
         ></TableColumn>
         <TableColumn
           show-overflow
@@ -330,7 +330,7 @@
         <TableColumn
           field="node_status"
           :title="t('platform.nodeMan.status')"
-          :min-width="150"
+          :width="115"
           :filter="filterOptionSource.node_status"
         >
           <template #default="{ row }">
@@ -358,7 +358,7 @@
         <TableColumn
           field="action"
           :title="t('platform.nodeMan.operate')"
-          :min-width="100"
+          :width="95"
           fixed="right"
         >
           <template #default="{ row }">
@@ -771,9 +771,7 @@ const searchSelectData = computed(() => [
 const { isShowSetting, settings, handleSettingChange } = useTableSetting({
   checked: [
     'bk_host_innerip',
-    'bk_host_innerip_v6',
     'bk_biz_id',
-    'dept_name',
     'bk_agent_id',
     'bk_networkarea_id',
     'bk_networkunit_id',

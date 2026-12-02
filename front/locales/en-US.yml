@@ -334,6 +334,16 @@ platform:
       step: Step
       costTime: Duration
       executionStatus: Status
+      state:
+        running: Running
+        failed: Failed
+        timeout: Timeout
+        success: Success
+        skipped: Skipped
+        pending: Pending
+        terminated: Terminated
+        launched: Pending
+        init: Initialization
       waitManualOperation: Waiting for manual operation, view
       operationGuide: Operation Guide
       waitOfflineOperation: Waiting for offline install result, view

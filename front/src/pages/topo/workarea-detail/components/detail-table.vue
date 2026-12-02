@@ -46,7 +46,7 @@
             </template>
           </div>
         </template>
-        <TableColumn width="80" fixed="left">
+        <TableColumn width="55" fixed="left">
           <template #header>
             <Button text class="flex items-center justify-start">
               <Checkbox
@@ -88,7 +88,7 @@
           field="bk_host_innerip"
           show-overflow="tooltip"
           fixed="left"
-          :min-width="150">
+          :width="120">
         </TableColumn>
         <TableColumn
           :label="$t('topoManager.workAreaDetail.table.ipv6')"
@@ -164,7 +164,7 @@
           label="Agent ID"
           field="bk_agent_id"
           show-overflow="tooltip"
-          :min-width="300">
+          :width="200">
         </TableColumn>
         <TableColumn
           :label="$t('topoManager.workAreaDetail.table.proxyVersion')"
@@ -178,7 +178,7 @@
           field="node_status"
           show-overflow="tooltip"
           :filter="filterOptionSource.node_status"
-          :min-width="130">
+          :width="115">
           <template #default="{ row }">
             <div class="flex items-center" v-if="row.node_status">
               <i :class="getStatusIconClass(row.node_status)"></i>
@@ -235,7 +235,7 @@
           field="action"
           fixed="right"
           show-overflow="tooltip"
-          :min-width="140">
+          :width="95">
           <template #default="{ row }">
             <div class="flex">
               <!-- 编辑按钮：有权限正常，无权限置灰+hover带锁+点击申请 -->
@@ -448,14 +448,12 @@ const handleProxyRowAuthMouseMove = (row: Host, e: MouseEvent) => {
 const { isShowSetting, settings, handleSettingChange } = useTableSetting({
   checked: [
     'bk_host_innerip',
-    'bk_host_innerip_v6',
     'export_ip',
     'advertise_ip',
     'login_ip',
     'bk_biz_id',
     'bk_networkarea_id',
     'bk_networkunit_id',
-    'dept_name',
     'bk_agent_id',
     'node_version',
     'node_status',
