@@ -1505,7 +1505,7 @@ installProxy:
   serviceIPTooltip: 用于提供给下游GSE Agent连接的服务IP，默认不填写则为内网IP
   loginIP: 登录 IP
   businessName: 所属业务
-  proxyTags: proxy 服务
+  proxyTags: Proxy 服务
   pluginNum: 插件数
   authMethod: 认证方式
   passwordKey: 密码 / 密钥
