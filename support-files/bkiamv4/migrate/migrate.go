@@ -56,6 +56,7 @@ const (
 	operationUpsertRole         = "upsert_role"
 	fieldName                   = "name"
 	fieldID                     = "id"
+	fieldTenantID               = "tenant_id"
 )
 
 type options struct {

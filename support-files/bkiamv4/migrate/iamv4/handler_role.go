@@ -65,7 +65,9 @@ func (h *Handler) ListRoles(ctx contextx.IContext, systemID string) ([]Role, err
 			for _, action := range role.Actions {
 				members = append(members, RoleAction{ID: action.ID, ResourceTypeID: *action.ResourceTypeID})
 			}
-			items = append(items, Role{ID: role.ID, Name: role.Name, Description: role.Description, Actions: members})
+			items = append(items, Role{
+				ID: role.ID, Name: role.Name, Description: role.Description, Actions: members, TenantID: role.TenantID,
+			})
 		}
 
 		return items, nil

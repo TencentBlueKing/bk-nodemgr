@@ -138,6 +138,8 @@ type Action struct {
 	ID             string `json:"id"`
 	Name           string `json:"name"`
 	ResourceTypeID string `json:"resource_type_id"`
+	// Empty omits ownership from creation requests and uses IAM defaults.
+	TenantID string `json:"tenant_id,omitempty"`
 }
 
 // ActionResp preserves a missing or null resource binding for response validation.
@@ -145,6 +147,7 @@ type ActionResp struct {
 	ID             string  `json:"id"`
 	Name           string  `json:"name"`
 	ResourceTypeID *string `json:"resource_type_id"`
+	TenantID       string  `json:"tenant_id"`
 }
 
 // ListActionsReq identifies one page of a system's actions.
@@ -196,6 +199,8 @@ type Role struct {
 	Name        string       `json:"name"`
 	Description string       `json:"description,omitempty"`
 	Actions     []RoleAction `json:"actions"`
+	// Empty omits ownership from creation requests and uses IAM defaults.
+	TenantID string `json:"tenant_id,omitempty"`
 }
 
 // RoleAction identifies a member action; an empty resource type ID means no resource binding.
@@ -216,6 +221,7 @@ type RoleResp struct {
 	Name        string           `json:"name"`
 	Description string           `json:"description"`
 	Actions     []RoleActionResp `json:"actions"`
+	TenantID    string           `json:"tenant_id"`
 }
 
 // RoleFields preserves omitted fields separately from explicit empty updates.

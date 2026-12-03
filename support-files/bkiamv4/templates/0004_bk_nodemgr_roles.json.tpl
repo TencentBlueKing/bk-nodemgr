@@ -7,6 +7,7 @@
         "id": "platform_manager",
         "name": "平台管理员",
         "description": "支持平台管理；资源范围以授权为准。",
+        "tenant_id": {{ .role.platform_manager.tenant_id | toJson }},
         "actions": [
           {"id": "system_access", "resource_type_id": ""},
           {"id": "platform_manage", "resource_type_id": "platform_resource"}

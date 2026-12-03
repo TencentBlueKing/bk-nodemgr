@@ -98,7 +98,7 @@ iamV4:
 
 ConfigMap 将 `provider.host` 和 `provider.path` 拼为 `system.callback_url`，连接处保留一个 `/`；host 为空则输出空字符串，不做 Helm 必填校验。空值仍可能被 CLI 或 IAM 拒绝。复用的 `appSecret` 仅通过 V4 Job 的 `BK_APP_SECRET` 环境变量传给工具，不进入变量文件或 shell 参数，但仍存在于 Helm release 和 Job 配置中，应限制读取权限。
 
-Job 在 `post-install,post-upgrade` 执行，weight 为 `10`，先渲染再按 System → ResourceType → Action → Role 迁移。调用租户遵循 V3 Job：`backend.config.tenantMode=single` 使用 `default`，其他模式使用 `system`，不遍历租户。ConfigMap 同时按该模式生成变量 `platform_resource.tenant_id`，使平台资源类型在单租户模式归属 `default`，多租户模式仅归属 `system`；其他资源类型不设置归属租户。Helmfile 沿用 `global.tenantMode` 到 `backend.config.tenantMode` 的映射，无需额外配置。
+Job 在 `post-install,post-upgrade` 执行，weight 为 `10`，先渲染再按 System → ResourceType → Action → Role 迁移。调用租户遵循 V3 Job：`backend.config.tenantMode=single` 使用 `default`，其他模式使用 `system`，不遍历租户。ConfigMap 同时按该模式分别生成 `resource_type.platform_resource.tenant_id`、`action.platform_manage.tenant_id` 和 `role.platform_manager.tenant_id`，使这三个平台模型在单租户模式归属 `default`，多租户模式仅归属 `system`；其他模型不设置归属租户。Helmfile 沿用 `global.tenantMode` 到 `backend.config.tenantMode` 的映射，无需额外配置。
 
 `iamV4.option.allowActionReplace` 默认 `false`；确认允许绑定冲突的 Action 自动删除重建时设为 `true`，Job 会传入 `--allow-action-replace`。自动替换以 `cascade: ["role"]` 清理角色中的旧 Action 成员，后续角色同步恢复模板中声明的成员；不级联清理 RBAC/ABAC 授权，旧授权不会自动迁移。显式 `replace_action` 未提供 `cascade` 时仍不级联。启用需要同时使用包含角色级联清理逻辑的工具镜像。
 
@@ -108,16 +108,18 @@ Job 在 `post-install,post-upgrade` 执行，weight 为 `10`，先渲染再按 S
 
 ## 变量配置
 
-变量由 `vars.yaml` 提供，示例值不是工具自动补充的默认值。
+变量由 `vars.yaml` 提供，示例值不是工具自动补充的默认值。模型补充配置按类型（`resource_type`、`action`、`role`）和具体 ID 分组，每个模型的归属独立配置，不互相继承。标准部署中三项归属均设为单租户 `default`、多租户 `system`；Helm 会按租户模式自动填入，独立工具则按变量原值渲染，不推导其他模型的归属。已有变量文件需按 `vars.yaml.example` 迁移到分组结构；旧的顶层 `platform_resource` 不再被模板读取。
 
-| 变量路径                      | 说明                                                          | 示例值                                                  |
-| ----------------------------- | ------------------------------------------------------------- | ------------------------------------------------------- |
-| `system.id`                   | IAM 系统标识，不是应用编码                                    | `bk_nodemgr`                                            |
-| `system.name`                 | 系统显示名称                                                  | `BlueKing Node Manager`                                 |
-| `system.description`          | 系统说明                                                      | 节点管理系统的功能说明                                  |
-| `system.clients`              | 可调用该系统的应用编码数组，必须包含本次调用的 `--app-code`   | `["bk-nodemgr"]`                                        |
-| `system.callback_url`         | IAM 可访问的 V4 资源回调完整地址                              | `https://bk-nodemgr.example.com/api/v3/iam/v4/resource` |
-| `platform_resource.tenant_id` | 平台资源类型的归属租户，单租户填 `default`，多租户填 `system` | `default`                                               |
+| 变量路径                                    | 说明                                                        | 示例值                                                  |
+| ------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------- |
+| `system.id`                                 | IAM 系统标识，不是应用编码                                  | `bk_nodemgr`                                            |
+| `system.name`                               | 系统显示名称                                                | `BlueKing Node Manager`                                 |
+| `system.description`                        | 系统说明                                                    | 节点管理系统的功能说明                                  |
+| `system.clients`                            | 可调用该系统的应用编码数组，必须包含本次调用的 `--app-code` | `["bk-nodemgr"]`                                        |
+| `system.callback_url`                       | IAM 可访问的 V4 资源回调完整地址                            | `https://bk-nodemgr.example.com/api/v3/iam/v4/resource` |
+| `resource_type.platform_resource.tenant_id` | ResourceType `platform_resource` 的归属租户                 | `default`                                               |
+| `action.platform_manage.tenant_id`          | Action `platform_manage` 的归属租户                         | `default`                                               |
+| `role.platform_manager.tenant_id`           | Role `platform_manager` 的归属租户                          | `default`                                               |
 
 注意区分 `bk_nodemgr`（system ID）和 `bk-nodemgr`（app code）。默认模板不包含可选字段 `managers`；如需设置，应在模板的 `data` 中显式添加字符串数组。
 
@@ -164,9 +166,11 @@ Job 在 `post-install,post-upgrade` 执行，weight 为 `10`，先渲染再按 S
 
 `data` 仅接受 `id`、`name`、`ancestors`、`tenant_id`。ID 最长 32 字符，以小写字母开头，只含小写字母、数字、`_`、`-`；`ancestors` 为从根到直接父级的 ID 数组，不得重复或包含自身。
 
-`tenant_id` 是创建资源类型时可选的归属租户配置，显式提供时必须为非空、非纯空白字符串，不能为 `null`；省略时请求体不发送该字段，保留 IAM 默认语义。它与 CLI 的 `--tenant-id` 不同：后者设置调用的租户请求头，不会自动填入资源类型的 `tenant_id`。全租户系统中，运营租户省略该字段时创建全租户有效的资源类型，也可指定普通租户；普通租户省略时创建当前租户有效的资源类型，不可指定其他租户。默认模板仅对 `platform_resource` 设置该字段，取自变量 `platform_resource.tenant_id`，其他资源类型仍省略该字段。手动渲染时须在变量文件中补齐该变量，不能只修改 CLI 的 `--tenant-id`。
+`tenant_id` 是创建资源类型时可选的归属租户配置，显式提供时必须为非空、非纯空白字符串，不能为 `null`；省略时请求体不发送该字段，保留 IAM 默认语义。它与 CLI 的 `--tenant-id` 不同：后者设置调用的租户请求头，不会自动填入资源类型的 `tenant_id`。全租户系统中，运营租户省略该字段时创建全租户有效的资源类型，也可指定普通租户；普通租户省略时创建当前租户有效的资源类型，不可指定其他租户。默认模板分别从 `resource_type.platform_resource.tenant_id`、`action.platform_manage.tenant_id`、`role.platform_manager.tenant_id` 读取对应模型的归属；其他资源类型、Action 和 Role 仍省略该字段。手动渲染时须在变量文件中分别补齐这三项，不能只修改 CLI 的 `--tenant-id`。
 
-升级已有模型前，先确认远端 `platform_resource` 的归属租户与目标配置一致。已有资源类型为全租户有效、归属其他租户，或查询未返回 `tenant_id` 时，迁移工具会报冲突停止，可能阻塞 Helm 发布；不会自动改归属或删除重建。存量模型归属调整需单独处理，且应检查关联 Action、Role 和授权，不能通过省略该变量绕过限制。
+**能力边界：迁移工具仅在创建 ResourceType 时设置归属租户，不负责变更存量 ResourceType 的归属。** IAM 创建接口支持 `tenant_id`，更新接口仅支持 `name`、`ancestors`，不支持修改归属。显式提供的 `tenant_id` 与远端值不一致（包括查询未返回该字段）时，工具报错停止，不发送归属更新请求，也不删除重建 ResourceType 或处理其依赖。`--allow-action-replace`（Helm 对应 `iamV4.option.allowActionReplace=true`）只控制 Action 绑定替换，不会放行 ResourceType 归属冲突；省略 `tenant_id` 时保留远端归属，并不代表归属已调整。
+
+升级已有模型前，应由运维确认远端 `platform_resource` 的归属与目标配置一致；不一致可能阻塞 Helm 发布。确需调整归属时，由运维评估并处理依赖、删除重建和授权恢复：ResourceType 的子资源类型、绑定 Action、角色授权维度和实例视图属于不可级联的结构依赖；删除 Action 或角色条目又可能涉及 RBAC/ABAC 授权，不能仅凭 `cascade=role` 保证完成。授权清理可能导致权限立即失效，后台清理期间恢复角色条目还可能返回 `ORPHAN_CLEANUP_PENDING`。操作前应备份模型及授权，完成后确认目标归属、恢复模型关系并验证实际权限，再重新运行同步；迁移工具不提供这些运维操作的自动化或回滚。
 
 例如，在自定义迁移文件的 `operations` 中声明：
 
@@ -217,7 +221,9 @@ flowchart TD
 
 `0003` 模板包含 30 个操作：保留 V3 中除 `deploy_policy_*` 外的 29 个操作 ID 和名称，并增加系统访问操作 `system_access`。13 个业务操作绑定本系统的 `biz`，15 个操作保持其他本地资源绑定，`system_access` 和 `networkarea_create` 的 `resource_type_id` 为 `""`，表示无资源绑定。`networkunit_create` 仍绑定父资源 `networkarea`，`package_type_upload` 仍绑定 `package_type`。移除模板中的 Action 不会自动删除 IAM 中已注册的 Action。
 
-`data` 仅接受 `id`、`name`、`resource_type_id`；ID 格式与 ResourceType 一致，显式提供的 `name` 不得为空或仅含空白，所有字段都不接受 `null`。
+`data` 仅接受 `id`、`name`、`resource_type_id`、`tenant_id`；ID 格式与 ResourceType 一致，显式提供的 `name` 和 `tenant_id` 不得为空或仅含空白，所有字段都不接受 `null`。
+
+`tenant_id` 仅用于创建时指定归属，省略时沿用 IAM 创建默认值；更新存量 Action 时省略则保留远端归属，显式值不一致则报错停止。该检查先于绑定替换，即使开启 `--allow-action-replace` 或使用显式 `replace_action`，也不会自动变更归属。模板中的 `platform_manage` 独立读取 `action.platform_manage.tenant_id`；存量冲突由运维处理依赖、重建与授权恢复。
 
 | 场景                                 | 处理方式                                                                      |
 | ------------------------------------ | ----------------------------------------------------------------------------- |
@@ -241,7 +247,7 @@ flowchart TD
 
 需要固定预期旧绑定或显式声明级联范围时，单独准备迁移文件，使用 `replace_action` 声明预期旧绑定和目标绑定；显式操作不受上述开关限制。该操作可能清除已有权限，执行前确认目标系统、租户、受影响角色和授权范围；旧授权不会自动转换到新维度。
 
-`data` 必须提供 `id`、`name`、`resource_type_id`（目标绑定）和 `expected_resource_type_id`（预期旧绑定）；无资源绑定用 `""` 表示，旧绑定与目标绑定必须不同。可选 `cascade` 是去重的字符串数组，默认不级联，只允许下列值，不支持 `all`：
+`data` 必须提供 `id`、`name`、`resource_type_id`（目标绑定）和 `expected_resource_type_id`（预期旧绑定）；无资源绑定用 `""` 表示，旧绑定与目标绑定必须不同。可选 `tenant_id` 在 Action 已存在时必须与远端一致，省略时保留原归属并用于重建请求；Action 不存在时用于创建。它不能用于修改已有 Action 的归属。可选 `cascade` 是去重的字符串数组，默认不级联，只允许下列值，不支持 `all`：
 
 | cascade 值           | 删除影响                                                                                                             |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -325,7 +331,9 @@ JSON
 
 **插件与策略角色拆分：** 模板先注册 `plugin_manager`、`plugin_viewer` 和 `config_policy_viewer`，再从 Agent/Proxy 管理角色移除插件权限，从 Agent/Proxy 只读角色移除插件、配置策略和部署策略权限。已有授权不会自动迁移到新角色；仍需这些权限的用户需要另行获得新角色及对应资源范围的授权。成员移除失败时迁移立即停止，已创建的新角色不会回滚。
 
-`data` 仅接受 `id`、`name`、`description`、`actions`。每次 upsert 都必须提供完整、非空的 `actions` 数组；每个成员必须显式提供 `id` 和 `resource_type_id`，不允许重复 Action ID、未知字段或 `null`。名称非空，描述允许空字符串。
+`data` 仅接受 `id`、`name`、`description`、`actions`、`tenant_id`。每次 upsert 都必须提供完整、非空的 `actions` 数组；每个成员必须显式提供 `id` 和 `resource_type_id`，不允许重复 Action ID、未知字段或 `null`。名称非空，描述允许空字符串；显式 `tenant_id` 必须为非空、非纯空白字符串。
+
+`tenant_id` 仅用于创建时指定归属，省略时沿用 IAM 创建默认值；存量 Role 省略时保留远端归属，显式值不一致则在修改成员或元数据前报错停止，不自动更新归属或删除重建。模板中的 `platform_manager` 独立读取 `role.platform_manager.tenant_id`；存量冲突由运维处理，不能通过重新同步角色成员完成归属变更。
 
 模板成员保持 Action 当前直接资源绑定，包括 `networkunit_create → networkarea` 和无资源的 `networkarea_create → ""`。工具也支持 IAM 允许的祖先维度；非空维度必须是 Action 绑定或其祖先，所引用的 Action 和 ResourceType 必须在远端或前序计划中存在。
 

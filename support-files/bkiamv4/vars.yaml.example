@@ -15,6 +15,17 @@ system:
   callback_url: "https://bk-nodemgr.example.com/api/v3/iam/v4/resource"
   # Managers are optional and omitted from the default migration.
 
-platform_resource:
-  # Use "default" in single-tenant mode and "system" in multi-tenant mode.
-  tenant_id: "default"
+# Supplemental model settings are grouped by model type and then model ID.
+# Ownership is independent for each model; iam-render does not infer one from another.
+# For the standard deployment, use "default" in single-tenant mode and "system" in multi-tenant mode.
+resource_type:
+  platform_resource:
+    tenant_id: "default"
+
+action:
+  platform_manage:
+    tenant_id: "default"
+
+role:
+  platform_manager:
+    tenant_id: "default"

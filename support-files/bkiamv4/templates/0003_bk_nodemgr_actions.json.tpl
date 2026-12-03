@@ -246,7 +246,8 @@
       "data": {
         "id": "platform_manage",
         "name": "平台管理",
-        "resource_type_id": "platform_resource"
+        "resource_type_id": "platform_resource",
+        "tenant_id": {{ .action.platform_manage.tenant_id | toJson }}
       }
     }
   ]

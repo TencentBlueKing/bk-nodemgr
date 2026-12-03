@@ -40,29 +40,45 @@ func validateAction(data map[string]json.RawMessage) error {
 		return fmt.Errorf("invalid action ID %q", action.ID)
 	}
 	for field, raw := range data {
-		if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
-			return fmt.Errorf("data.%s must not be null; omit it to preserve the remote value", field)
+		if err := validateActionField(field, raw, &action); err != nil {
+			return err
 		}
-		switch field {
-		case fieldID:
-			// Already validated above.
-		case fieldName:
-			if err := json.Unmarshal(raw, &action.Name); err != nil {
-				return fmt.Errorf("data.name must be a string: %w", err)
-			}
-			if strings.TrimSpace(action.Name) == "" {
-				return fmt.Errorf("data.name must not be empty")
-			}
-		case "resource_type_id":
-			if err := json.Unmarshal(raw, &action.ResourceTypeID); err != nil {
-				return fmt.Errorf("data.resource_type_id must be a string: %w", err)
-			}
-			if action.ResourceTypeID != "" && !idPattern.MatchString(action.ResourceTypeID) {
-				return fmt.Errorf("invalid resource type ID %q", action.ResourceTypeID)
-			}
-		default:
-			return fmt.Errorf("unknown action field %q", field)
+	}
+
+	return nil
+}
+
+func validateActionField(field string, raw json.RawMessage, action *iamv4.Action) error {
+	idPattern := regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return fmt.Errorf("data.%s must not be null; omit it to preserve the remote value", field)
+	}
+	switch field {
+	case fieldID:
+		// Already validated above.
+	case fieldName:
+		if err := json.Unmarshal(raw, &action.Name); err != nil {
+			return fmt.Errorf("data.name must be a string: %w", err)
 		}
+		if strings.TrimSpace(action.Name) == "" {
+			return fmt.Errorf("data.name must not be empty")
+		}
+	case "resource_type_id":
+		if err := json.Unmarshal(raw, &action.ResourceTypeID); err != nil {
+			return fmt.Errorf("data.resource_type_id must be a string: %w", err)
+		}
+		if action.ResourceTypeID != "" && !idPattern.MatchString(action.ResourceTypeID) {
+			return fmt.Errorf("invalid resource type ID %q", action.ResourceTypeID)
+		}
+	case fieldTenantID:
+		if err := json.Unmarshal(raw, &action.TenantID); err != nil {
+			return fmt.Errorf("data.tenant_id must be a string: %w", err)
+		}
+		if strings.TrimSpace(action.TenantID) == "" {
+			return fmt.Errorf("data.tenant_id must not be empty; omit it to use IAM defaults")
+		}
+	default:
+		return fmt.Errorf("unknown action field %q", field)
 	}
 
 	return nil
@@ -149,6 +165,10 @@ func prepareAction(op operation, actions map[string]iamv4.Action) (iamv4.Action,
 	action := op.action
 	current, exists := actions[action.ID]
 	if exists {
+		if err := validateActionOwnership(action, current, op.Data); err != nil {
+			return action, err
+		}
+		action.TenantID = current.TenantID
 		if _, supplied := op.Data["resource_type_id"]; supplied && action.ResourceTypeID != current.ResourceTypeID {
 			return action, fmt.Errorf("action %s resource binding differs from remote state; "+
 				"use --allow-action-replace to allow deletion and recreation with cascading role membership cleanup, or use explicit replace_action", action.ID)
@@ -165,6 +185,16 @@ func prepareAction(op operation, actions map[string]iamv4.Action) (iamv4.Action,
 	}
 
 	return action, nil
+}
+
+func validateActionOwnership(action, current iamv4.Action, data map[string]json.RawMessage) error {
+	if _, supplied := data[fieldTenantID]; supplied && action.TenantID != current.TenantID {
+		return fmt.Errorf("action %s tenant_id differs from remote state (remote=%q, target=%q); "+
+			"tenant ownership changes require manual operations; automatic updates and recreation are not supported",
+			action.ID, current.TenantID, action.TenantID)
+	}
+
+	return nil
 }
 
 func validateActionCreation(

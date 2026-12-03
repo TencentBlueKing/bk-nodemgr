@@ -47,7 +47,7 @@
         "id": "platform_resource",
         "name": "平台资源",
         "ancestors": [],
-        "tenant_id": {{ .platform_resource.tenant_id | toJson }}
+        "tenant_id": {{ .resource_type.platform_resource.tenant_id | toJson }}
       }
     }
   ]
