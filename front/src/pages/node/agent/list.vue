@@ -160,7 +160,6 @@
           :unique-select="true"
           :placeholder="$t('platform.nodeMan.agentSearchPlaceholder')"
           @update:model-value="handleSearchSelectChange"
-          @paste.native="handleNativePaste"
         >
         </SearchSelect>
       </div>
@@ -1332,26 +1331,6 @@ const detectInputType = (text: string): { type: 'ip' | 'area_ip' | 'agent_id' | 
   }
   
   return { type: null, value: text };
-};
-
-/**
- * 拦截原生 paste 事件，将空格分隔符转换为组件能识别的逗号
- */
-const handleNativePaste = (event: ClipboardEvent) => {
-  const text = event.clipboardData?.getData('text');
-  if (!text) return;
-
-  // 如果包含空格但不包含组件默认分隔符，则替换空格为逗号
-  if (text.includes(' ') && !/[|,、\r\n\n]/.test(text)) {
-    event.preventDefault();
-    const normalizedText = text.replace(/\s+/g, ',');
-
-    // 手动触发粘贴
-    const target = event.target as HTMLElement;
-    if (target && target.isContentEditable) {
-      document.execCommand('insertText', false, normalizedText);
-    }
-  }
 };
 
 /**

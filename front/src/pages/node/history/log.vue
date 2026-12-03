@@ -14,7 +14,6 @@
             ? $t('platform.nodeMan.historySearchPlaceholder')
             : $t('platform.nodeMan.log.searchPlugin')"
           @update:model-value="handleSearchSelectChange"
-          @paste.native="handleNativePaste"
         >
         </SearchSelect>
       </div>
@@ -737,22 +736,6 @@ const detectInputType = (text: string): { type: 'ip' | null; value: string } => 
   if (IPV4_REG.test(text)) return { type: 'ip', value: text };
   if (IPV6_REG.test(text)) return { type: 'ip', value: text };
   return { type: null, value: text };
-};
-
-/**
- * 拦截原生 paste 事件，将空格分隔符转换为组件能识别的逗号
- */
-const handleNativePaste = (event: ClipboardEvent) => {
-  const text = event.clipboardData?.getData('text');
-  if (!text) return;
-  if (text.includes(' ') && !/[|,、\r\n\n]/.test(text)) {
-    event.preventDefault();
-    const normalizedText = text.replace(/\s+/g, ',');
-    const target = event.target as HTMLElement;
-    if (target && target.isContentEditable) {
-      document.execCommand('insertText', false, normalizedText);
-    }
-  }
 };
 
 /**
