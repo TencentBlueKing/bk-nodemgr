@@ -3,6 +3,8 @@
  * 在无权限节点 hover 时显示锁图标跟随鼠标，替代 useAuthLock（G6 节点无法使用 Vue composable）
  */
 
+import { siteAssetURL } from '@/common/site';
+
 class AuthCursor {
   private cursorElement: HTMLDivElement | null = null;
 
@@ -20,11 +22,11 @@ class AuthCursor {
       width: 12px;
       height: 16px;
       display: none;
-      mask-image: url(/images/lock.svg);
+      mask-image: url(${siteAssetURL('/images/lock.svg')});
       mask-size: contain;
       mask-repeat: no-repeat;
       mask-position: center;
-      -webkit-mask-image: url(/images/lock.svg);
+      -webkit-mask-image: url(${siteAssetURL('/images/lock.svg')});
       -webkit-mask-size: contain;
       -webkit-mask-repeat: no-repeat;
       -webkit-mask-position: center;

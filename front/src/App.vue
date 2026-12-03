@@ -187,6 +187,7 @@ import { useHead } from '@vueuse/head';
 
 import { TopoService } from '@/api/modules/topo';
 import { logout } from '@/common/auth';
+import { siteAssetURL } from '@/common/site';
 import { userStorage } from '@/common/storage';
 import { parseCookies } from '@/common/util';
 import BizSelector from '@/components/biz-selector.vue';
@@ -531,7 +532,7 @@ watch(appName, () => {
       {
         rel: 'icon',
         type: 'image/svg+xml',
-        href: () => '/favicon.png',
+        href: () => siteAssetURL('/favicon.png'),
       },
     ],
   });

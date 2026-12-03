@@ -1,12 +1,14 @@
 import { defineStore } from 'pinia';
 
+import { siteAssetURL } from '@/common/site';
+
 export const usePlatformConfigStore = defineStore('platform-config', {
   state: () => ({
     bkAppCode: '', // appcode
     name: '蓝鲸节点管理', // 站点的名称，通常显示在页面左上角，也会出现在网页title中
     nameEn: 'bk-nodemgr', // 站点的名称-英文
     appLogo: '', // 站点logo
-    favicon: '/static/images/favicon.icon', // 站点favicon
+    favicon: siteAssetURL('/static/images/favicon.icon'), // 站点favicon
     helperText: '',
     helperTextEn: '',
     helperLink: '',

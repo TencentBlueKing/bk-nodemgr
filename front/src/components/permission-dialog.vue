@@ -7,7 +7,7 @@
     :z-index="9000"
     @closed="permissionStore.hideDialog()"
   >
-    <img class="no-permission-img" src="/images/403.png" alt="403">
+    <img class="no-permission-img" :src="siteAssetURL('/images/403.png')" alt="403">
     <div class="no-permission-text">{{ t('components.permission.noPermission') }}</div>
     <Table
       class="mt20 no-permission-table"
@@ -39,6 +39,7 @@ import { computed, h } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
+import { siteAssetURL } from '@/common/site';
 import type { PermissionAction } from '@/stores/permission';
 import { usePermissionStore } from '@/stores/permission';
 import { useAuthStore } from '@/stores/auth';

@@ -13,7 +13,7 @@ export default ({ mode }: { mode: string }) => {
   const env = loadEnv(mode, process.cwd(), 'BK_');
 
   return defineConfig({
-    base: env.BK_STATIC_URL,
+    base: env.BK_STATIC_URL || './',
 
     server: {
       host: env.BK_APP_HOST,
@@ -52,6 +52,17 @@ export default ({ mode }: { mode: string }) => {
     },
 
     plugins: [
+      {
+        name: 'fill-project-config-inputs',
+        apply: 'serve',
+        transformIndexHtml(html) {
+          return html.replace(/\{\{\s*\.(\w+)\s*\}\}/g, (_match, key: string) => {
+            if (key === 'BK_SITE_URL') return `${(env.BK_SITE_URL || '/').replace(/\/+$/, '')}/`;
+            return env[key] ?? '';
+          });
+        },
+      },
+
       // https://github.com/vitejs/vite-plugin-vue/tree/main/packages/plugin-vue
       Vue({
         template: {
