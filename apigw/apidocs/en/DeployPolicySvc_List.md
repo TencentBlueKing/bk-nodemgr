@@ -1,10 +1,11 @@
 ### Description
 
 - API Version: v3.0.1+
-- Required Permission:
+- Version Changes: `v3.0.1-alpha.83+` returns saved ensure_absent values; `v3.0.1-alpha.107+` supports cleanup execution for four Spec types.
+- Required Permission: system_access (System Access)
 - Function: Query deploy policy list with pagination and filtering support.
 
-**Unreleased:** Backend list returns the saved [ensure_absent](../../../docs/concepts/deploy_policy/ensure_absent.md) value. The current executor ignores it, so execution remains unchanged rather than enforcing absence.
+The list returns saved declarations, not deployment results. `ensure_absent` selects forward deployment or policy-owned artifact cleanup for subsequent execution; see [Execute](DeployPolicySvc_Execute.md) for supported types and cleanup boundaries. Listing does not execute a policy.
 
 ### URL
 
@@ -12,29 +13,28 @@ POST /api/v3/deploy_policy/list
 
 ### Request Parameters
 
-| Parameter                | Type   | Required | Description                                            |
-| ------------------------ | ------ | -------- | ------------------------------------------------------ |
-| page                     | object | No       | Pagination configuration                               |
-| only_count               | bool   | No       | Whether to return only the total count without details |
-| exact_include_conditions | object | No       | Exact match include conditions                         |
-| fuzzy_include_conditions | object | No       | Fuzzy match include conditions                         |
-| exact_exclude_conditions | object | No       | Exact match exclude conditions                         |
-| fuzzy_exclude_conditions | object | No       | Fuzzy match exclude conditions                         |
-| executed_time_range      | object | No       | Execution time range                                   |
+| Parameter                | Type   | Required    | Description                                                      |
+| ------------------------ | ------ | ----------- | ---------------------------------------------------------------- |
+| page                     | object | Conditional | Valid pagination is required when only_count is false or omitted |
+| only_count               | bool   | No          | Whether to return only the total count without details           |
+| exact_include_conditions | object | No          | Exact match include conditions                                   |
+| fuzzy_include_conditions | object | No          | Fuzzy match include conditions                                   |
+| exact_exclude_conditions | object | No          | Exact match exclude conditions                                   |
+| fuzzy_exclude_conditions | object | No          | Fuzzy match exclude conditions                                   |
+| executed_time_range      | object | No          | Execution time range                                             |
 
 #### page
 
-| Parameter | Type   | Required | Description                            |
-| --------- | ------ | -------- | -------------------------------------- |
-| count     | bool   | Yes      | Whether to return total record count   |
-| start     | uint32 | No       | Record start position, starting from 0 |
-| limit     | uint32 | No       | Records per page, maximum 500          |
-| sort      | string | No       | Sort field                             |
-| order     | string | No       | Sort order (ASC, DESC)                 |
+| Parameter | Type  | Required    | Description                                                                                                                                                            |
+| --------- | ----- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| offset    | int32 | No          | Record offset; defaults to 0 and must be non-negative                                                                                                                  |
+| limit     | int32 | Conditional | Must be in (0, 1000] when only_count is false or omitted. Count-only queries skip this range conversion, so it may be omitted or 0, but negative values remain invalid |
+
+The page object does not support count, start, sort or order. Use the top-level `only_count` field for count-only queries.
 
 #### exact_include_conditions
 
-Exact match include conditions. Matches if any condition is met.
+Different fields are combined with AND; values within a field use OR. Empty arrays impose no restriction. All include, exclude and execution-time filters apply together.
 
 | Parameter          | Type         | Required | Description             |
 | ------------------ | ------------ | -------- | ----------------------- |
@@ -46,7 +46,7 @@ Exact match include conditions. Matches if any condition is met.
 
 #### fuzzy_include_conditions
 
-Fuzzy match include conditions. Matches if any condition is met.
+Different fields use AND; any matching value within a field is sufficient. Matching is case-insensitive literal substring matching, not user-supplied regular expressions.
 
 | Parameter          | Type         | Required | Description                           |
 | ------------------ | ------------ | -------- | ------------------------------------- |
@@ -76,23 +76,22 @@ Fuzzy match exclude conditions. Excludes if any condition is met.
 
 #### executed_time_range
 
-| Parameter | Type   | Required | Description                              |
-| --------- | ------ | -------- | ---------------------------------------- |
-| start     | string | No       | Start time, format: 2006-01-02T15:04:05Z |
-| end       | string | No       | End time, format: 2006-01-02T15:04:05Z   |
+Filters the execution timestamp stored on the policy. Omit the entire object for no time restriction. When provided, use non-negative Unix timestamps in seconds with start no later than end; both boundaries are inclusive. Do not use date strings or millisecond values.
+
+| Parameter           | Type  | Required | Description                               |
+| ------------------- | ----- | -------- | ----------------------------------------- |
+| start_timestamp_sec | int64 | Yes      | Start time as a Unix timestamp in seconds |
+| end_timestamp_sec   | int64 | Yes      | End time as a Unix timestamp in seconds   |
 
 ### Request Example
 
-Query enabled deploy policies, sorted by creation time in descending order.
+Query enabled deploy policies and return the first 10 records with the matching total.
 
 ```json
 {
   "page": {
-    "count": true,
-    "start": 0,
-    "limit": 10,
-    "sort": "created_at",
-    "order": "DESC"
+    "offset": 0,
+    "limit": 10
   },
   "exact_include_conditions": {
     "enabled": [true]
@@ -190,12 +189,12 @@ Query enabled deploy policies, sorted by creation time in descending order.
 
 #### data.items[n].specs[n]
 
-Deploy specifications define the desired final state.
+Deploy specifications define the desired final state. The tables below describe saved parameters. See [Create Deploy Policy](DeployPolicySvc_Create.md) for all type parameters, template naming rules and execution support. A type appearing in list responses does not imply execution support.
 
-| Parameter | Type   | Description                                                                     |
-| --------- | ------ | ------------------------------------------------------------------------------- |
-| type      | string | Spec type (enum: specify_plugin, specify_plugin_pkg, specify_plugin_sub_config) |
-| param     | object | Spec parameters, structure depends on type field                                |
+| Parameter | Type   | Description                                                                                                                                                                                                      |
+| --------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| type      | string | Spec type: specify_agent, specify_proxy, specify_plugin, specify_plugin_pkg, project_plugin_pkg_to_hosts, project_plugin_config_template_to_hosts, specify_plugin_sub_config, specify_plugin_sub_config_template |
+| param     | object | Spec parameters, structure depends on type field                                                                                                                                                                 |
 
 **When type is specify_plugin, param structure:**
 
@@ -223,11 +222,14 @@ Deploy specifications define the desired final state.
 
 **config_files_detail[n] structure:**
 
-| Parameter      | Type   | Description                               |
-| -------------- | ------ | ----------------------------------------- |
-| name           | string | Configuration file name                   |
-| content        | string | Configuration file content                |
-| is_main_config | bool   | Whether it is the main configuration file |
+| Parameter      | Type   | Description                                                  |
+| -------------- | ------ | ------------------------------------------------------------ |
+| name           | string | Configuration file name                                      |
+| content        | string | Configuration file content                                   |
+| is_main_config | bool   | Whether it is the main configuration file                    |
+| template_name  | string | Configuration template name; falls back to name when omitted |
+
+`specify_plugin_sub_config_template` has the same parameter fields as `specify_plugin_sub_config`. `project_plugin_pkg_to_hosts` adds `placement_host_ids` (int64 array) to the package parameters. `specify_agent` and `specify_proxy` contain `node_version` (string). `project_plugin_config_template_to_hosts` contains `plugin_name`, `config_files_detail` and `custom_config_context`. See [Create](DeployPolicySvc_Create.md) for field constraints.
 
 #### data.items[n].scopes[n]
 

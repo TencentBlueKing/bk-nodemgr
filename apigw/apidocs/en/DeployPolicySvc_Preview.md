@@ -1,7 +1,7 @@
 ### Description
 
 - Available since: v3.0.1-alpha.91+
-- Required permissions: no additional IAM action; existing authentication and tenant isolation apply.
+- Required permissions: system_access (System Access); existing authentication and tenant isolation apply.
 - Synchronously previews an enabled deploy policy and returns each Target’s identity and satisfied, unsatisfied or unmanaged status for each original Spec.
 - Initially available on Backend only.
 
@@ -11,14 +11,14 @@ POST /api/v3/deploy_policy/preview
 
 ### Request parameters
 
-| Name | Type | Required | Description |
-| --- | --- | --- | --- |
-| deploy_policy_id | int64 | Yes | Non-negative policy ID in the current tenant. Zero identifies a specific policy; it does not select all policies. |
+| Name             | Type  | Required | Description                                                                                                       |
+| ---------------- | ----- | -------- | ----------------------------------------------------------------------------------------------------------------- |
+| deploy_policy_id | int64 | Yes      | Non-negative policy ID in the current tenant. Zero identifies a specific policy; it does not select all policies. |
 
 ### Request example
 
 ```json
-{"deploy_policy_id": 1001}
+{ "deploy_policy_id": 1001 }
 ```
 
 ### Response example
@@ -88,32 +88,34 @@ POST /api/v3/deploy_policy/preview
 
 ### Response fields
 
-| Name | Type | Description |
-| --- | --- | --- |
-| code | int32 | Status code; zero means success |
-| message | string | Request message |
-| request_id | string | Request ID |
-| error | object | Error details |
-| permission | object | Permission details |
-| data | object | Complete calculation result |
-| data.items | array | Items in the requested policy's original Spec order; empty Specs produce an empty array |
-| data.items[].spec | object | Original type and param, using the same definition as policy list responses |
-| data.items[].results | array | Unified target result list; [] when there are no targets |
-| data.items[].results[].target | object | Target identity from the current Scope calculation |
-| data.items[].results[].target.host | object | Host identity, present for both host and service instance targets |
-| data.items[].results[].target.host.bk_host_id | int64 | CMDB host ID |
-| data.items[].results[].target.service_instance | object/null | Service instance identity; null for host targets |
-| data.items[].results[].target.service_instance.id | int64 | CMDB service instance ID |
-| data.items[].results[].target.service_instance.bk_module_id | int64 | CMDB module ID of the service instance |
-| data.items[].results[].status | string | satisfied: retained with no change task for this Spec; unsatisfied: retained with a change task for this Spec; unmanaged: excluded by existing policy conflict resolution |
+| Name                                                        | Type        | Description                                                                                                                                                               |
+| ----------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| code                                                        | int32       | Status code; zero means success                                                                                                                                           |
+| message                                                     | string      | Request message                                                                                                                                                           |
+| request_id                                                  | string      | Request ID                                                                                                                                                                |
+| error                                                       | object      | Error details                                                                                                                                                             |
+| permission                                                  | object      | Permission details                                                                                                                                                        |
+| data                                                        | object      | Complete calculation result                                                                                                                                               |
+| data.items                                                  | array       | Items in the requested policy's original Spec order; empty Specs produce an empty array                                                                                   |
+| data.items[].spec                                           | object      | Original type and param, using the same definition as policy list responses                                                                                               |
+| data.items[].results                                        | array       | Unified target result list; [] when there are no targets                                                                                                                  |
+| data.items[].results[].target                               | object      | Identity from this direction's calculation: Scope targets for forward policies, policy-owned artifact cleanup targets for cleanup policies                                |
+| data.items[].results[].target.host                          | object      | Host identity, present for both host and service instance targets                                                                                                         |
+| data.items[].results[].target.host.bk_host_id               | int64       | CMDB host ID                                                                                                                                                              |
+| data.items[].results[].target.service_instance              | object/null | Service instance identity; null for host targets                                                                                                                          |
+| data.items[].results[].target.service_instance.id           | int64       | CMDB service instance ID                                                                                                                                                  |
+| data.items[].results[].target.service_instance.bk_module_id | int64       | CMDB module ID of the service instance                                                                                                                                    |
+| data.items[].results[].status                               | string      | satisfied: retained with no change task for this Spec; unsatisfied: retained with a change task for this Spec; unmanaged: excluded by existing policy conflict resolution |
 
 ### Semantics and limits
 
-- Every request reruns related-policy discovery, Scope calculation, conflict resolution and analysis. There is no pagination or reuse of historical execution results.
-- Related policies participate in calculation, but only the requested policy is returned. All Specs in a policy share its resolved target set.
-- Satisfaction uses execute's existing change-task decisions, including skipped cases. No additional configuration-content, process-health or on-host file checks are introduced.
-- Target sets retain existing Scope calculation and deduplication semantics. Each Spec's results are sorted by host ID, then module ID; empty lists serialize as []. Identity fields come directly from this calculation, without additional CC queries.
-- Only targets in the current calculated Scope appear. Cleanup tasks for targets outside this Scope do not add response instances.
+- Every request rediscovers related policies and computes forward or cleanup results according to each saved `ensure_absent` value. There is no pagination or reuse of execution history. Related policies participate, but only the requested policy is returned.
+- Forward policies retain Scope calculation, deduplication, conflict resolution and analysis. All Specs in a policy share the target set. Cleanup tasks generated outside a forward policy's Scope do not add response targets.
+- Cleanup policies (`v3.0.1-alpha.107+`) do not reselect their cleanup range from Scope. Targets are the union of hosts with actual policy-owned plugin or sub-configuration cleanup tasks matching the policy's Specs, including former Scope or placement hosts. With no matching artifacts, every Spec has empty results rather than satisfied entries for all original Scope hosts.
+- Cleanup Specs share this host set, but status follows tasks assigned to each Spec. Duplicate artifact matches belong only to the first matching Spec, so satisfied for one Spec does not mean another Spec has no cleanup tasks. Cleanup targets have host identity and null service_instance.
+- Satisfaction uses execute's existing task decisions, including skips and deduplication, without extra configuration-content, process-health or on-host file checks. Unsatisfied indicates pending work, not guaranteed task success or host convergence.
+- Each Spec's results are sorted by host ID, then module ID; empty lists serialize as []. Identity fields come from the calculation; response construction makes no additional CC queries.
+- The four supported cleanup types, policy-ownership filters, absence of current scope/version/running-status filters and sub-configuration deletion limits match [Execute](DeployPolicySvc_Execute.md). There is no cross-direction conflict arbitration; do not configure opposing directions for the same artifact.
 - The query does not execute change tasks, create triggers, operations or workflows, or update execution timestamps or dsu_id.
 - Invalid input, missing or disabled policies, discovery errors, CC failures and analysis errors fail the entire request without partial results.
 - Results reflect existing data sources at query time without active host probing or an atomic cross-source snapshot. Runtime depends on Scope size, related policies and dependencies; existing request cancellation and timeout limits apply.
