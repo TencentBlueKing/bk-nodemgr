@@ -169,6 +169,7 @@ import NoPermission from '@/components/no-permission.vue';
 import type { Release } from '@/@types/common.d';
 import { PackageService } from '@/api/modules/pkg';
 import { PACKAGE_GENERATION } from '@/common/const';
+import { resolveApiURL } from '@/common/site';
 import { formatTimestamp } from '@/common/util';
 import { translateOperatorItems } from '@/common/user-display';
 import usePage from '@/composables/use-page';
@@ -232,7 +233,7 @@ const isShow = ref(false);
 const loading = ref(false);
 const packageList = ref<Release[]>([]);
 const originPackageList = ref<Release[]>([]);
-const downloadUrl = computed(() => `${location.origin}/api/v3/package/release/${currentType.value}/download`);
+const downloadUrl = computed(() => resolveApiURL(`/api/v3/package/release/${currentType.value}/download`));
 // 分页
 const {
   pagination,

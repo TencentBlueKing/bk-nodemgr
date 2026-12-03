@@ -225,6 +225,7 @@ import { OFFLINE_PACKAGE_DOWNLOAD_PATH } from './offline-package';
 import type { Config } from '@/api/interceptors';
 import { fetch as httpFetch } from '@/api/interceptors';
 import { NodeWorkflowService } from '@/api/modules/node_workflow';
+import { resolveApiURL } from '@/common/site';
 
 // types for manual install solution.
 interface IStep {
@@ -368,8 +369,7 @@ const handleDownloadPackage = async () => {
   if (!props.data.operation_id) return;
   isDownloading.value = true;
   try {
-    const prefix = import.meta.env.BK_API_PREFIX ?? '';
-    const url = `${prefix}${OFFLINE_PACKAGE_DOWNLOAD_PATH}`;
+    const url = resolveApiURL(OFFLINE_PACKAGE_DOWNLOAD_PATH);
     const response = (await httpFetch(url, {
       method: 'POST',
       credentials: 'include',

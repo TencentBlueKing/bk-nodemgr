@@ -99,6 +99,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 
 import { PACKAGE_GENERATION } from '@/common/const';
+import { resolveApiURL } from '@/common/site';
 import { bytesToMegabytes, capitalizeFirstLetter } from '@/common/util';
 
 const props = defineProps({
@@ -135,7 +136,7 @@ const url = computed(() => {
       type = currentType.value;
       break;
   }
-  return `${location.origin}/api/v3/package/upload/origin/${type}`;
+  return resolveApiURL(`/api/v3/package/upload/origin/${type}`);
 });
 const curFile = reactive({
   file: null as File | null,

@@ -4,6 +4,7 @@ import { isObject, merge } from 'lodash';
 import { type Config, fetch, interceptors  } from './interceptors';
 
 import { loginModal } from '@/common/auth';
+import { resolveApiURL } from '@/common/site';
 import { usePermissionStore } from '@/stores/permission';
 
 type HttpMethods = 'GET' | 'POST' | 'PATCH' | 'DELETE' | 'PUT';
@@ -167,7 +168,7 @@ export default class ConsoleFetch {
       config || {},
     );
     let body;
-    const parseData = this.parseUrlAndParams(`${fetchConfig.prefix}${url}`, isObject(params) ? params : {});
+    const parseData = this.parseUrlAndParams(resolveApiURL(url, fetchConfig.prefix), isObject(params) ? params : {});
     // GET请求参数放URL，其余请求放在body里面
     if (method === 'GET') {
       const query = new URLSearchParams(parseData.params || {}).toString();
