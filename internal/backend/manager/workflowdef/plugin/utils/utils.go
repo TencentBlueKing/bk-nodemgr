@@ -289,10 +289,6 @@ func generateInDirectServerEndpoints(nCtx contextx.IContext, hostID int64, netwo
 			continue
 		}
 
-		if host.HostID == hostID {
-			continue
-		}
-
 		if host.Dynamic.RelayCallbackPort <= 0 {
 			continue
 		}
