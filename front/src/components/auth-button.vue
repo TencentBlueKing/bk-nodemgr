@@ -10,7 +10,7 @@
     <Button v-bind="$attrs" :disabled="true">
       <slot />
     </Button>
-    <i class="auth-lock-icon" />
+    <i class="auth-lock-icon" :style="lockIconStyle" />
   </span>
   <Button v-else v-bind="$attrs">
     <slot />
@@ -22,12 +22,20 @@ import { Button } from 'bkui-vue';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { siteAssetURL } from '@/common/site';
+
 const props = defineProps<{
   hasPermission: boolean;
   actionName?: string;
 }>();
 
 const { t } = useI18n();
+
+const lockIconURL = `url('${siteAssetURL('/images/lock.svg')}')`;
+const lockIconStyle = {
+  maskImage: lockIconURL,
+  WebkitMaskImage: lockIconURL,
+};
 
 const tooltipContent = computed(() => {
   if (props.actionName) {
@@ -56,11 +64,9 @@ const tooltipContent = computed(() => {
   width: 14px;
   height: 14px;
   transform: translateY(-50%);
-  mask-image: url('/images/lock.svg');
   mask-size: contain;
   mask-repeat: no-repeat;
   mask-position: center;
-  -webkit-mask-image: url('/images/lock.svg');
   -webkit-mask-size: contain;
   -webkit-mask-repeat: no-repeat;
   -webkit-mask-position: center;

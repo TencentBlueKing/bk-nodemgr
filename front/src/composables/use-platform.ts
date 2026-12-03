@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n';
 
 import { getPlatformConfig, setDocumentTitle, setShortcutIcon } from '@blueking/platform-config';
 
+import { siteAssetURL } from '@/common/site';
 import { usePlatformConfigStore } from '@/stores/platform-config';
 export default function usePlatform() {
   const platformConfig = usePlatformConfigStore();
@@ -22,12 +23,12 @@ export default function usePlatform() {
     const defaults = {
       name: '节点管理',
       nameEn: 'Nodemgr',
-      appLogo: '/nodeman.png',
+      appLogo: siteAssetURL('/nodeman.png'),
       brandName: '蓝鲸智云',
       brandNameEn: 'Tencent BlueKing',
       productName: '蓝鲸节点管理',
       productNameEn: 'BK Nodemgr',
-      favicon: '/favicon.png',
+      favicon: siteAssetURL('/favicon.png'),
       helperLink: 'wxwork://message?uin=8444252571319680',
       helperText: t('platform.onCall'),
       footerInfoHTML: '',

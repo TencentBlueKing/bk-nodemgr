@@ -162,6 +162,45 @@ func TestBKLogin_ValidateRequiresBackendEndpoints(t *testing.T) {
 	require.ErrorContains(t, err, "endpoints of bkLogin is empty")
 }
 
+func TestFront_Validate(t *testing.T) {
+	t.Parallel()
+
+	const pathErrMsg = "front.bkSiteURL must be an absolute path without a host, query, fragment or empty segments"
+	cases := []struct {
+		name    string
+		siteURL string
+		errMsg  string
+	}{
+		{name: "empty keeps root deployment", siteURL: ""},
+		{name: "root", siteURL: "/"},
+		{name: "single segment", siteURL: "/nodemgr"},
+		{name: "trailing slash", siteURL: "/nodemgr/"},
+		{name: "nested segments", siteURL: "/ops/nodemgr"},
+		{name: "relative path", siteURL: "nodemgr", errMsg: `front.bkSiteURL must be a site root path: parse "nodemgr": invalid URI for request`},
+		{name: "absolute url", siteURL: "https://paas.example.com/nodemgr", errMsg: pathErrMsg},
+		{name: "query", siteURL: "/nodemgr?x=1", errMsg: pathErrMsg},
+		{name: "fragment", siteURL: "/nodemgr#top", errMsg: pathErrMsg},
+		{name: "empty segment", siteURL: "/nodemgr//ops", errMsg: pathErrMsg},
+		{name: "space", siteURL: "/node mgr", errMsg: pathErrMsg},
+		{name: "backslash", siteURL: "/node\\mgr", errMsg: pathErrMsg},
+		{name: "dot segment", siteURL: "/nodemgr/./ops", errMsg: "front.bkSiteURL must not contain dot segments"},
+		{name: "double dot segment", siteURL: "/nodemgr/../ops", errMsg: "front.bkSiteURL must not contain dot segments"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			front := Front{BKSiteURL: tc.siteURL}
+			err := front.Validate()
+			if tc.errMsg == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.EqualError(t, err, tc.errMsg)
+		})
+	}
+}
+
 func TestTracing_ValidateTraceSampleRate(t *testing.T) {
 	tests := []struct {
 		name            string

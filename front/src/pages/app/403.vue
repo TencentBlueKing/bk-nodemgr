@@ -1,6 +1,6 @@
 <template>
   <div class="forbidden-page">
-    <img class="forbidden-img" src="/images/403.png" alt="403">
+    <img class="forbidden-img" :src="siteAssetURL('/images/403.png')" alt="403">
     <div class="forbidden-title">{{ t('components.permission.noPermission') }}</div>
     <Table
       v-if="displayActions.length"
@@ -32,6 +32,7 @@ import { computed, h } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
+import { siteAssetURL } from '@/common/site';
 import { useAuthStore } from '@/stores/auth';
 import { usePermissionStore } from '@/stores/permission';
 

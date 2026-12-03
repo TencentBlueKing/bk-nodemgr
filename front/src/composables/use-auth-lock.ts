@@ -1,5 +1,6 @@
 import { computed, onUnmounted, ref } from 'vue';
 
+import { siteAssetURL } from '@/common/site';
 import { useAuthStore } from '@/stores/auth';
 import { usePermissionStore } from '@/stores/permission';
 
@@ -47,11 +48,12 @@ export default function useAuthLock(
     lockElement.style.height = '16px';
     lockElement.style.display = 'none';
     // 使用 mask-image 实现锁图标，颜色由 backgroundColor 控制
-    lockElement.style.maskImage = 'url(/images/lock.svg)';
+    const lockImageURL = `url(${siteAssetURL('/images/lock.svg')})`;
+    lockElement.style.maskImage = lockImageURL;
     lockElement.style.maskSize = 'contain';
     lockElement.style.maskRepeat = 'no-repeat';
     lockElement.style.maskPosition = 'center';
-    lockElement.style.webkitMaskImage = 'url(/images/lock.svg)';
+    lockElement.style.webkitMaskImage = lockImageURL;
     lockElement.style.webkitMaskSize = 'contain';
     lockElement.style.webkitMaskRepeat = 'no-repeat';
     lockElement.style.webkitMaskPosition = 'center';

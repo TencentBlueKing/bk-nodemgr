@@ -62,7 +62,7 @@ func TestNewFrontSettingNormalizesURLs(t *testing.T) {
 		BKRequestIDHeaderKEy:  "X-Request-Id",
 		BKUserWebURL:          "https://user.example.com/",
 		BKDomain:              "https://domain.example.com///",
-		BKDocsCenterURL: "https://docs.example.com/",
+		BKDocsCenterURL:       "https://docs.example.com/",
 		BKSharedResBaseJSURL:  "https://shared-res.example.com/base.js/",
 		BKAppNavOpenSourceURL: "https://github.com/TencentBlueKing/bk-nodemgr/",
 	})
@@ -74,4 +74,33 @@ func TestNewFrontSettingNormalizesURLs(t *testing.T) {
 	require.Equal(t, "https://docs.example.com", setting.BKDocsCenterURL())
 	require.Equal(t, "https://shared-res.example.com/base.js", setting.BKSharedResBaseJSURL())
 	require.Equal(t, "https://github.com/TencentBlueKing/bk-nodemgr", setting.BKAppNavOpenSourceURL())
+}
+
+func TestNewFrontSettingSiteURL(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name    string
+		siteURL string
+		want    string
+	}{
+		{name: "empty means root", siteURL: "", want: "/"},
+		{name: "root", siteURL: "/", want: "/"},
+		{name: "without trailing slash", siteURL: "/nodemgr", want: "/nodemgr/"},
+		{name: "with trailing slash", siteURL: "/nodemgr/", want: "/nodemgr/"},
+		{name: "nested root", siteURL: "/ops/nodemgr", want: "/ops/nodemgr/"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			setting, err := NewFrontSetting(Option{
+				BKLoginURL:           "https://login.example.com/",
+				BKRequestIDHeaderKEy: "X-Request-Id",
+				BKSiteURL:            tc.siteURL,
+			})
+			require.NoError(t, err)
+			require.Equal(t, tc.want, setting.BKSiteURL())
+		})
+	}
 }
