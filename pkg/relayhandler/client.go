@@ -227,6 +227,7 @@ func (m *clientMessager) RequestCallback(nCtx contextx.IContext, method, urlPath
 	}
 	messageID := identifier.GenMessageID()
 	ch := m.newSyncronousData(messageID)
+	defer m.deleteSynchronousData(messageID)
 
 	req := &protoRelay.CallbackReq{
 		Base: protoRelay.Base{
@@ -296,6 +297,8 @@ func (m *clientMessager) ClientPushReq(nCtx contextx.IContext, callbackURL strin
 
 	if callbackURL == "" {
 		resultChan <- errors.New("invalid url")
+		close(resultChan)
+
 		return resultChan
 	}
 
@@ -311,6 +314,8 @@ func (m *clientMessager) ClientPushReq(nCtx contextx.IContext, callbackURL strin
 	reqData, err := json.Marshal(req)
 	if err != nil {
 		resultChan <- fmt.Errorf("marshal request failed: %w", err)
+		close(resultChan)
+
 		return resultChan
 	}
 
@@ -393,6 +398,15 @@ func (m *clientMessager) setSynchronousData(messageID string, content []byte) {
 	}
 
 	data.content <- content
+}
+
+// deleteSynchronousData removes the synchronous data entry for messageID, releasing
+// the pending channel so it does not leak once the caller stops waiting for it.
+func (m *clientMessager) deleteSynchronousData(messageID string) {
+	m.messagesMutex.Lock()
+	defer m.messagesMutex.Unlock()
+
+	delete(m.messages, messageID)
 }
 
 type synchronousData struct {
