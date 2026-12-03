@@ -42,6 +42,52 @@ type networkUnitOSKey struct {
 	osType        criteria.OSType
 }
 
+// pluginRequirementsCandidate is a running process that passed the install, upgrade and main config
+// checks and therefore may need an independent requirements change task.
+type pluginRequirementsCandidate struct {
+	processKey   string
+	process      *types.Process
+	target       *types.Target
+	configSource *types.Target
+}
+
+// buildPluginRequirementsChangeTasks checks requirements only for candidate processes, so a file query
+// failure cannot block the install, upgrade or main config tasks decided before this check.
+func (analyzer *Analyzer) buildPluginRequirementsChangeTasks(
+	nCtx contextx.IContext, params *AnalyzeParams, candidates []*pluginRequirementsCandidate) (
+	[]*ChangeTask, error) {
+
+	if len(candidates) == 0 {
+		return nil, nil
+	}
+
+	candidateProcessMap := make(map[string]*types.Process, len(candidates))
+	for _, candidate := range candidates {
+		candidateProcessMap[candidate.processKey] = candidate.process
+	}
+
+	changedMap, err := analyzer.listPluginRequirementsChangedMap(nCtx, candidateProcessMap)
+	if err != nil {
+		return nil, err
+	}
+
+	changeTasks := make([]*ChangeTask, 0)
+	for _, candidate := range candidates {
+		if !changedMap[candidate.processKey] {
+			continue
+		}
+		changeTasks = append(changeTasks, &ChangeTask{
+			DeployPolicyID: params.DeployPolicyID,
+			Action:         ChangeActionPluginApplyRequirements,
+			Spec:           params.Spec,
+			Target:         candidate.target,
+			ConfigSource:   candidate.configSource,
+		})
+	}
+
+	return changeTasks, nil
+}
+
 func (analyzer *Analyzer) listPluginRequirementsChangedMap(nCtx contextx.IContext, processMap map[string]*types.Process) (
 	map[string]bool, error) {
 
