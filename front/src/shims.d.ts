@@ -32,6 +32,10 @@ declare interface Window {
     BK_USERNAME: string,
     USER_EMAIL: string,
   }
+  PROJECT_STORAGE: {
+    site: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
+    user: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
+  }
   loginModal: Object
 }
 

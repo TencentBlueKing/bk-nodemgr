@@ -4,26 +4,20 @@ import type { PiniaPluginContext, Store } from 'pinia';
 import { createPinia } from 'pinia';
 
 import { STORAGE_KEY, STORAGE_VERSION } from '@/common/const';
+import type { PrivateStorage } from '@/common/storage';
+import { userStorage } from '@/common/storage';
 import type { UserModule } from '@/types.ts';
-
-// 缓存接口定义
-interface Storage {
-  getItem: (key: string) => any;
-  setItem: (key: string, value: any) => void;
-  removeItem: (key: string) => void;
-  clear: () => void;
-}
 // 本地缓存配置信息
 interface Options {
   key: string;
-  storage: Storage;
+  storage: PrivateStorage;
   paths: string[];
   ids: string[];
   version: string;
   reducer: (state: Store, paths: string[]) => object;
-  getState: (key: string, storage: Storage) => any;
-  setState: (key: string, state: object, storage: Storage) => void;
-  assertStorage?: (storage: Storage) => void | Error;
+  getState: (key: string, storage: PrivateStorage) => any;
+  setState: (key: string, state: object, storage: PrivateStorage) => void;
+  assertStorage?: (storage: PrivateStorage) => void | Error;
 }
 
 function reducer(state: Store, paths: string[]) {
@@ -32,7 +26,7 @@ function reducer(state: Store, paths: string[]) {
     : state;
 }
 // 获取缓存数据
-function getState(key = '_pina_', storage: Storage = window.localStorage) {
+function getState(key = '_pina_', storage: PrivateStorage = userStorage) {
   const value = storage.getItem(key);
 
   try {
@@ -42,13 +36,14 @@ function getState(key = '_pina_', storage: Storage = window.localStorage) {
   return undefined;
 }
 // 设置缓存状态
-function setState(key = '_pina_', state: object, storage: Storage) {
+function setState(key = '_pina_', state: object, storage: PrivateStorage) {
   return storage.setItem(key, JSON.stringify(state));
 }
 // 校验缓存是否可用
-function assertStorage(storage: Storage = window.localStorage) {
-  storage.setItem('@@', 1);
-  storage.removeItem('@@');
+function assertStorage(storage: PrivateStorage = userStorage) {
+  const key = `@@-${Date.now()}-${Math.random()}`;
+  storage.setItem(key, '1');
+  storage.removeItem(key);
 }
 
 function installPiniaStorage(opt: Partial<Options> = {}) {
@@ -56,7 +51,7 @@ function installPiniaStorage(opt: Partial<Options> = {}) {
     key: '_pina_',
     version: '',
     overwrite: false,
-    storage: window.localStorage,
+    storage: userStorage,
     paths: [],
     ids: [],
     reducer,

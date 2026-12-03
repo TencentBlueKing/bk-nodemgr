@@ -68,9 +68,61 @@
       })()
     </script>
     <script>
+      // Initialize before the first paint; application modules use the same storage adapters.
+      window.PROJECT_STORAGE = (function () {
+        const STORAGE_NAMESPACE = 'nodemgr'
+        const STORAGE_SCOPE_SITE = 'site'
+        const STORAGE_SCOPE_USER = 'user'
+
+        function configuredValue(value) {
+          return typeof value === 'string' && !/\{\{/.test(value) ? value.trim() : ''
+        }
+
+        function storageKey(scope, key) {
+          const config = window.PROJECT_CONFIG
+          const site = configuredValue(config.BK_SITE_URL)
+          // Missing configuration must not silently share the root deployment's data.
+          if (!site.startsWith('/') || site.startsWith('//')) return null
+          const parts = [STORAGE_NAMESPACE, site.replace(/\/+$/, '') + '/', scope]
+          if (scope === STORAGE_SCOPE_USER) {
+            const tenant = configuredValue(config.BK_TENANT)
+            const username = configuredValue(config.LOGIN_NAME)
+            // Unknown identities never fall back to site-wide or unscoped user data.
+            if (!tenant || !username) return null
+            parts.push(tenant, username)
+          }
+          parts.push(key)
+          return parts.map(encodeURIComponent).join(':')
+        }
+
+        function scopedStorage(scope) {
+          return {
+            getItem(key) {
+              const name = storageKey(scope, key)
+              return name === null ? null : localStorage.getItem(name)
+            },
+            setItem(key, value) {
+              const name = storageKey(scope, key)
+              if (name !== null) localStorage.setItem(name, value)
+            },
+            removeItem(key) {
+              const name = storageKey(scope, key)
+              if (name !== null) localStorage.removeItem(name)
+            },
+          }
+        }
+
+        return { site: scopedStorage(STORAGE_SCOPE_SITE), user: scopedStorage(STORAGE_SCOPE_USER) }
+      })()
+
       ;(function () {
         const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
-        const setting = localStorage.getItem('vueuse-color-scheme') || 'auto'
+        let setting = 'auto'
+        try {
+          setting = window.PROJECT_STORAGE.site.getItem('vueuse-color-scheme') || 'auto'
+        } catch {
+          // Storage may be disabled; the first paint still follows the system preference.
+        }
         if (setting === 'dark' || (prefersDark && setting !== 'light'))
           document.documentElement.classList.toggle('dark', true)
       })()
