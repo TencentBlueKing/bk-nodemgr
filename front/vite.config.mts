@@ -11,6 +11,12 @@ import VueJsx from '@vitejs/plugin-vue-jsx';
 
 export default ({ mode }: { mode: string }) => {
   const env = loadEnv(mode, process.cwd(), 'BK_');
+  const trimmedSite = (env.BK_SITE_URL || '').trim().replace(/^\/+|\/+$/g, '');
+  const siteURL = trimmedSite ? `/${trimmedSite}/` : '/';
+  const sitePrefix = trimmedSite ? `/${trimmedSite}` : '';
+  const stripSitePrefix = sitePrefix
+    ? (reqPath: string) => reqPath.slice(sitePrefix.length) || '/'
+    : undefined;
 
   return defineConfig({
     base: env.BK_STATIC_URL || './',
@@ -21,16 +27,18 @@ export default ({ mode }: { mode: string }) => {
       // https: {},
       open: true,
       proxy: {
-        '/wiki': {
+        [`${sitePrefix}/wiki`]: {
           target: env.BK_API_BASE_URL,
           changeOrigin: true,
           secure: true,
+          ...(stripSitePrefix ? { rewrite: stripSitePrefix } : {}),
         },
-        '/api': {
+        [`${sitePrefix}/api`]: {
           target: env.BK_API_BASE_URL,
           changeOrigin: true,
           secure: true,
           toProxy: true,
+          ...(stripSitePrefix ? { rewrite: stripSitePrefix } : {}),
           headers: {
             referer: env.BK_API_BASE_URL,
           },
@@ -57,7 +65,7 @@ export default ({ mode }: { mode: string }) => {
         apply: 'serve',
         transformIndexHtml(html) {
           return html.replace(/\{\{\s*\.(\w+)\s*\}\}/g, (_match, key: string) => {
-            if (key === 'BK_SITE_URL') return `${(env.BK_SITE_URL || '/').replace(/\/+$/, '')}/`;
+            if (key === 'BK_SITE_URL') return siteURL;
             return env[key] ?? '';
           });
         },

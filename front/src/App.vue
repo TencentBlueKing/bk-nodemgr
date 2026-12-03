@@ -187,7 +187,7 @@ import { useHead } from '@vueuse/head';
 
 import { TopoService } from '@/api/modules/topo';
 import { logout } from '@/common/auth';
-import { siteAssetURL } from '@/common/site';
+import { resolveApiURL, siteAssetURL } from '@/common/site';
 import { userStorage } from '@/common/storage';
 import { parseCookies } from '@/common/util';
 import BizSelector from '@/components/biz-selector.vue';
@@ -338,7 +338,7 @@ const ensureCurrentRoutePermission = async () => {
 };
 
 // 切换通知
-const apiUrl = '/api/v3/notice/announcements/current';
+const apiUrl = resolveApiURL('/api/v3/notice/announcements/current');
 const enableNotice = window.PROJECT_CONFIG?.ENABLE_NOTICE === 'true';
 const noticeShow = computed(() => mainStore.noticeShow);
 function showAlertChange(isShow: boolean) {

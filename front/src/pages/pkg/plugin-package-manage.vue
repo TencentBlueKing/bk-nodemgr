@@ -392,6 +392,7 @@ import type { Release } from '@/@types/common.d';
 import useAuthLock from '@/composables/use-auth-lock';
 import { PackageService } from '@/api/modules/pkg';
 import { PACKAGE_GENERATION } from '@/common/const';
+import { resolveApiURL } from '@/common/site';
 import { getPageAuthorizedItems } from '@/constants/auth';
 import { compareVersions, formatTimestamp } from '@/common/util';
 import { translateOperatorItems } from '@/common/user-display';
@@ -475,7 +476,7 @@ const sidebarNameClick = (e: MouseEvent, name: string) => {
 const downloadLabelWidth = computed(() => mainStore.curLanguage === 'zh-CN' ? 60 : 100);
 const maxHeight = computed(() => mainStore.windowInnerHeight - 214 - (mainStore.noticeShow ? 40 : 0) - (missingDefaultCombinations.value.length > 0 ? 56 : 0));
 const quickMaxHeight = computed(() => mainStore.windowInnerHeight - 314 - (mainStore.noticeShow ? 40 : 0) - (missingDefaultCombinations.value.length > 0 ? 56 : 0));
-const downloadUrl = computed(() => `${location.origin}/api/v3/package/release/plugin/download`);
+const downloadUrl = computed(() => resolveApiURL('/api/v3/package/release/plugin/download'));
 // 检查哪些 name+os_type+cpu_arch 组合（有启用包）尚未设置默认版本
 const missingDefaultCombinations = computed(() => {
   const enabledItems = originPackageList.value.filter((item: Release) => item.enabled);

@@ -3,6 +3,7 @@ import { setupLayouts } from 'virtual:generated-layouts';
 import { createRouter, createWebHashHistory } from 'vue-router';
 
 import { cancelRequest } from '@/api/request-queue';
+import { getSiteURL } from '@/common/site';
 import { userStorage } from '@/common/storage';
 import {
   getModuleAuthorizedItems,
@@ -51,7 +52,7 @@ import type { UserModule } from '@/types';
 
 const routes = setupLayouts([
   {
-    path: import.meta.env.BK_SITE_URL,
+    path: '/',
     redirect: { name: 'agent' },
     children: [
       // 节点管理
@@ -434,7 +435,7 @@ const routes = setupLayouts([
 // https://router.vuejs.org/zh/guide/
 export const install: UserModule = ({ app }) => {
   const router = createRouter({
-    history: createWebHashHistory(import.meta.env.BK_SITE_URL),
+    history: createWebHashHistory(getSiteURL()),
     routes,
   });
   router.beforeEach(async (to) => {

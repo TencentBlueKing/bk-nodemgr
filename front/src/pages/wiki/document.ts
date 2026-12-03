@@ -1,3 +1,5 @@
+import { getSiteURL } from '@/common/site';
+
 // Keep document and resource paths inside the application's embedded Wiki.
 export function documentPath(language: string, path: string): string | undefined {
   if (!['zh', 'en'].includes(language) || !path.endsWith('.md')) return undefined;
@@ -8,14 +10,18 @@ export function documentPath(language: string, path: string): string | undefined
   return `${language}/${path}`;
 }
 
+function wikiRootURL(): URL {
+  return new URL('wiki/', new URL(getSiteURL(), window.location.origin));
+}
+
 export function contentURL(path: string): URL {
-  const root = new URL('wiki/', window.location.href);
+  const root = wikiRootURL();
   return new URL(path.split('/').map(encodeURIComponent)
     .join('/'), root);
 }
 
 export function embeddedPath(url: URL): string | undefined {
-  const root = new URL('wiki/', window.location.href);
+  const root = wikiRootURL();
   if (url.origin !== root.origin || !url.pathname.startsWith(root.pathname)) return undefined;
   try {
     const path = decodeURIComponent(url.pathname.slice(root.pathname.length));

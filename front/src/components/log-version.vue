@@ -69,6 +69,7 @@ import type { ILog, IVersionLogsListResponse } from './log-version-helper';
 import { mapVersionLogs, resolveCurrentIndex } from './log-version-helper';
 
 import '@blueking/release-note/vue3/vue3.css';
+import { resolveApiURL } from '@/common/site';
 
 type LogMode = 'overview' | 'changelog';
 type LogStatus = '' | 'empty' | 'list-error' | 'detail-error';
@@ -92,8 +93,7 @@ const stateText = computed(() => {
 });
 
 const fetchData = async <T,>(url: string, allowNotFound = false): Promise<T | null> => {
-  const fullUrl = new URL(url, location.origin);
-  const response = await fetch(fullUrl.toString(), {
+  const response = await fetch(resolveApiURL(url), {
     method: 'GET',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
