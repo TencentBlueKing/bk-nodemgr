@@ -103,7 +103,9 @@ func (item migration) executeResourceType(
 			return fmt.Errorf("resource type %s ancestors differ from remote state; automatic topology changes are not supported", resource.ID)
 		}
 		if _, supplied := op.Data["tenant_id"]; supplied && resource.TenantID != current.TenantID {
-			return fmt.Errorf("resource type %s tenant_id differs from remote state; automatic tenant changes are not supported", resource.ID)
+			return fmt.Errorf("resource type %s tenant_id differs from remote state (remote=%q, target=%q); "+
+				"tenant ownership changes require manual operations; automatic updates and recreation are not supported",
+				resource.ID, current.TenantID, resource.TenantID)
 		}
 		resource.Ancestors = current.Ancestors
 		resource.TenantID = current.TenantID

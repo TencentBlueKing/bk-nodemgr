@@ -59,7 +59,9 @@ func (h *Handler) ListActions(ctx contextx.IContext, systemID string) ([]Action,
 
 		items := make([]Action, 0, len(resp.Results))
 		for _, action := range resp.Results {
-			items = append(items, Action{ID: action.ID, Name: action.Name, ResourceTypeID: *action.ResourceTypeID})
+			items = append(items, Action{
+				ID: action.ID, Name: action.Name, ResourceTypeID: *action.ResourceTypeID, TenantID: action.TenantID,
+			})
 		}
 
 		return items, nil

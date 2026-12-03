@@ -5,6 +5,7 @@
 {{- end }}
 {{- $system := deepCopy .Values.iamV4.system }}
 {{- $_ := set $system "callback_url" $callbackURL }}
+{{- $platformTenantID := ternary "default" "system" (eq .Values.backend.config.tenantMode "single") }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -21,6 +22,13 @@ data:
   vars.yaml: |
     system:
       {{- $system | toYaml | nindent 6 }}
-    platform_resource:
-      tenant_id: {{ ternary "default" "system" (eq .Values.backend.config.tenantMode "single") | quote }}
+    resource_type:
+      platform_resource:
+        tenant_id: {{ $platformTenantID | quote }}
+    action:
+      platform_manage:
+        tenant_id: {{ $platformTenantID | quote }}
+    role:
+      platform_manager:
+        tenant_id: {{ $platformTenantID | quote }}
 {{- end }}

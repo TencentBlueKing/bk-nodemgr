@@ -41,29 +41,44 @@ func validateRole(data map[string]json.RawMessage) error {
 		return fmt.Errorf("invalid role ID %q", role.ID)
 	}
 	for field, raw := range data {
-		if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
-			return fmt.Errorf("data.%s must not be null; omit optional fields to preserve the remote value", field)
-		}
-		switch field {
-		case fieldID, "actions":
-			// Identity is validated above; the required member set is validated below.
-		case fieldName:
-			if err := json.Unmarshal(raw, &role.Name); err != nil {
-				return fmt.Errorf("data.name must be a string: %w", err)
-			}
-			if strings.TrimSpace(role.Name) == "" {
-				return fmt.Errorf("data.name must not be empty")
-			}
-		case "description":
-			if err := json.Unmarshal(raw, &role.Description); err != nil {
-				return fmt.Errorf("data.description must be a string: %w", err)
-			}
-		default:
-			return fmt.Errorf("unknown role field %q", field)
+		if err := validateRoleField(field, raw, &role); err != nil {
+			return err
 		}
 	}
 
 	return validateRoleActions(data["actions"])
+}
+
+func validateRoleField(field string, raw json.RawMessage, role *iamv4.Role) error {
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return fmt.Errorf("data.%s must not be null; omit optional fields to preserve the remote value", field)
+	}
+	switch field {
+	case fieldID, "actions":
+		// Identity is validated above; the required member set is validated below.
+	case fieldName:
+		if err := json.Unmarshal(raw, &role.Name); err != nil {
+			return fmt.Errorf("data.name must be a string: %w", err)
+		}
+		if strings.TrimSpace(role.Name) == "" {
+			return fmt.Errorf("data.name must not be empty")
+		}
+	case "description":
+		if err := json.Unmarshal(raw, &role.Description); err != nil {
+			return fmt.Errorf("data.description must be a string: %w", err)
+		}
+	case fieldTenantID:
+		if err := json.Unmarshal(raw, &role.TenantID); err != nil {
+			return fmt.Errorf("data.tenant_id must be a string: %w", err)
+		}
+		if strings.TrimSpace(role.TenantID) == "" {
+			return fmt.Errorf("data.tenant_id must not be empty; omit it to use IAM defaults")
+		}
+	default:
+		return fmt.Errorf("unknown role field %q", field)
+	}
+
+	return nil
 }
 
 func validateRoleActions(raw json.RawMessage) error {
@@ -175,6 +190,12 @@ func prepareRole(op operation, roles map[string]iamv4.Role) (iamv4.Role, iamv4.R
 	fields := iamv4.RoleFields{}
 	current, exists := roles[role.ID]
 	if exists {
+		if _, supplied := op.Data[fieldTenantID]; supplied && role.TenantID != current.TenantID {
+			return role, fields, fmt.Errorf("role %s tenant_id differs from remote state (remote=%q, target=%q); "+
+				"tenant ownership changes require manual operations; automatic updates and recreation are not supported",
+				role.ID, current.TenantID, role.TenantID)
+		}
+		role.TenantID = current.TenantID
 		if _, supplied := op.Data[fieldName]; !supplied {
 			role.Name = current.Name
 		}

@@ -65,13 +65,19 @@ func validateActionReplacement(data map[string]json.RawMessage) error {
 	}
 	if replacement.ExpectedResourceTypeID != "" &&
 		!regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`).MatchString(replacement.ExpectedResourceTypeID) {
+
 		return fmt.Errorf("invalid expected resource type ID %q", replacement.ExpectedResourceTypeID)
 	}
 	if replacement.ExpectedResourceTypeID == replacement.ResourceTypeID {
 		return fmt.Errorf("replace_action requires different expected and target bindings; use upsert_action otherwise")
 	}
-	seen := make(map[string]bool, len(replacement.Cascade))
-	for _, scope := range replacement.Cascade {
+
+	return validateActionReplacementCascade(replacement.Cascade)
+}
+
+func validateActionReplacementCascade(cascade []string) error {
+	seen := make(map[string]bool, len(cascade))
+	for _, scope := range cascade {
 		switch scope {
 		case "role", "rbac_authorization", "abac_authorization":
 			if seen[scope] {
@@ -98,10 +104,8 @@ func (item migration) executeActionReplacement(
 	}
 	replacement := op.replacement
 	current, exists := actions[replacement.ID]
-	if exists && current.ResourceTypeID != replacement.ResourceTypeID &&
-		current.ResourceTypeID != replacement.ExpectedResourceTypeID {
-		return fmt.Errorf("action %s binding is %q, expected %q or target %q; refusing replacement",
-			replacement.ID, current.ResourceTypeID, replacement.ExpectedResourceTypeID, replacement.ResourceTypeID)
+	if err := prepareActionReplacement(&replacement, current, exists, op.Data); err != nil {
+		return err
 	}
 	// Reuse normal upsert for completed replacements and recovery after a confirmed deletion.
 	actionOp := operation{Operation: operationUpsertAction, action: replacement.Action, Data: map[string]json.RawMessage{
@@ -144,11 +148,31 @@ func (item migration) executeActionReplacement(
 	removeActionFromRoles(roles, replacement.ID)
 	if !dryRun {
 		if err := handler.CreateAction(ctx, item.SystemID, replacement.Action); err != nil {
-			return fmt.Errorf("replace action %s: deletion succeeded but creation failed or outcome is unknown; no rollback, check remote state before rerunning: %w",
+			return fmt.Errorf("replace action %s: deletion succeeded but creation failed or outcome is unknown; "+
+				"no rollback, check remote state before rerunning: %w",
 				replacement.ID, err)
 		}
 	}
 	actions[replacement.ID] = replacement.Action
+
+	return nil
+}
+
+func prepareActionReplacement(
+	replacement *actionReplacement, current iamv4.Action, exists bool, data map[string]json.RawMessage,
+) error {
+
+	if !exists {
+		return nil
+	}
+	if err := validateActionOwnership(replacement.Action, current, data); err != nil {
+		return err
+	}
+	if current.ResourceTypeID != replacement.ResourceTypeID && current.ResourceTypeID != replacement.ExpectedResourceTypeID {
+		return fmt.Errorf("action %s binding is %q, expected %q or target %q; refusing replacement",
+			replacement.ID, current.ResourceTypeID, replacement.ExpectedResourceTypeID, replacement.ResourceTypeID)
+	}
+	replacement.TenantID = current.TenantID
 
 	return nil
 }
