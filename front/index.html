@@ -70,6 +70,10 @@
     <script>
       // Initialize before the first paint; application modules use the same storage adapters.
       window.PROJECT_STORAGE = (function () {
+        const STORAGE_NAMESPACE = 'nodemgr'
+        const STORAGE_SCOPE_SITE = 'site'
+        const STORAGE_SCOPE_USER = 'user'
+
         function configuredValue(value) {
           return typeof value === 'string' && !/\{\{/.test(value) ? value.trim() : ''
         }
@@ -79,8 +83,8 @@
           const site = configuredValue(config.BK_SITE_URL)
           // Missing configuration must not silently share the root deployment's data.
           if (!site.startsWith('/') || site.startsWith('//')) return null
-          const parts = ['nodemgr', site.replace(/\/+$/, '') + '/', scope]
-          if (scope === 'user') {
+          const parts = [STORAGE_NAMESPACE, site.replace(/\/+$/, '') + '/', scope]
+          if (scope === STORAGE_SCOPE_USER) {
             const tenant = configuredValue(config.BK_TENANT)
             const username = configuredValue(config.LOGIN_NAME)
             // Unknown identities never fall back to site-wide or unscoped user data.
@@ -108,7 +112,7 @@
           }
         }
 
-        return { site: scopedStorage('site'), user: scopedStorage('user') }
+        return { site: scopedStorage(STORAGE_SCOPE_SITE), user: scopedStorage(STORAGE_SCOPE_USER) }
       })()
 
       ;(function () {
