@@ -262,7 +262,7 @@ func (act *actionUpgradePluginV2) buildUpgradeParams(
 			DownloadSvrAddr: downloadSvrAddr,
 			DeployToken:     std.Token(),
 			OperInstID:      std.InstanceData().OperationInstanceID,
-			SkipCallback:    false,
+			SkipCallback:    true,
 			SkipDownload:    true,
 		},
 	}

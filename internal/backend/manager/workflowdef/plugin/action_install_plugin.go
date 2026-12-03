@@ -256,7 +256,7 @@ func (act *actionInstallPlugin) buildInstallParams(
 			DownloadSvrAddr: downloadSvrAddr,
 			DeployToken:     std.Token(),
 			OperInstID:      std.InstanceData().OperationInstanceID,
-			SkipCallback:    false,
+			SkipCallback:    true,
 			SkipDownload:    true,
 			RenewSubConfig:  std.DeployInfo().InstallOptions.RenewSubConfig,
 		},
