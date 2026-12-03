@@ -41,7 +41,7 @@ const (
 type FileTracker struct {
 	storagePath string
 	messageSet  map[string]struct{} // mark processed messages.
-	ackedSet    map[string]struct{}
+	ackedSet    map[string]time.Time // acked message IDs, keyed by the time they were acked.
 	mutex       sync.RWMutex
 }
 
@@ -68,7 +68,7 @@ func initializeFileTracker(ctx context.Context, storagePath string) *FileTracker
 	fm := &FileTracker{
 		storagePath: storagePath,
 		messageSet:  make(map[string]struct{}),
-		ackedSet:    make(map[string]struct{}),
+		ackedSet:    make(map[string]time.Time),
 	}
 	fm.loadExistingFiles()
 
@@ -120,7 +120,7 @@ func (fm *FileTracker) MarkAcked(_ context.Context, mid string) error {
 	fm.mutex.Lock()
 	defer fm.mutex.Unlock()
 
-	fm.ackedSet[mid] = struct{}{}
+	fm.ackedSet[mid] = time.Now()
 
 	return nil
 }
@@ -151,7 +151,10 @@ func (fm *FileTracker) TryMarkProcessed(_ context.Context, mid string) (bool, er
 	return true, nil
 }
 
-// cleanupExpired deletes files older than 24 hours.
+// cleanupExpired deletes files older than 24 hours and sweeps ackedSet entries acked
+// more than 24 hours ago. These two sets track different message flows (server-pushed
+// messages vs. client-pushed acks) with disjoint message-ID namespaces, so they are
+// expired independently rather than keyed off the same file listing.
 func (fm *FileTracker) cleanupExpired(_ context.Context) error {
 	fm.mutex.Lock()
 	defer fm.mutex.Unlock()
@@ -185,7 +188,12 @@ func (fm *FileTracker) cleanupExpired(_ context.Context) error {
 
 		_ = os.Remove(file)
 		delete(fm.messageSet, messageID)
-		delete(fm.ackedSet, messageID) // Remove from acked set as well
+	}
+
+	for messageID, ackedAt := range fm.ackedSet {
+		if ackedAt.Before(cutoff) {
+			delete(fm.ackedSet, messageID)
+		}
 	}
 
 	return nil
