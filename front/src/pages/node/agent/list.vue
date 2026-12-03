@@ -292,7 +292,15 @@
           show-overflow
         >
           <template #default="{ row }">
-            {{ getAreaLabel(row) }}
+            <RouterLink
+              v-if="canNavigateToArea(row.bk_networkarea_id)"
+              :to="{ name: 'networkareaDetail', params: { workarea: row.bk_networkarea_id } }"
+              class="text-[#3A84FF]"
+              @click.stop
+            >
+              {{ getAreaLabel(row) }}
+            </RouterLink>
+            <template v-else>{{ getAreaLabel(row) }}</template>
           </template>
         </TableColumn>
         <TableColumn
@@ -303,7 +311,19 @@
           :min-width="120"
         >
           <template #default="{ row }">
-            {{ getUnitLabel(row) }}
+            <RouterLink
+              v-if="canNavigateToArea(row.bk_networkarea_id)
+                && Number.isInteger(row.bk_networkunit_id) && isNetworkUnitAssigned(row.bk_networkunit_id)"
+              :to="{
+                name: 'networkareaDetail',
+                params: { workarea: row.bk_networkarea_id, workUnit: row.bk_networkunit_id },
+              }"
+              class="text-[#3A84FF]"
+              @click.stop
+            >
+              {{ getUnitLabel(row) }}
+            </RouterLink>
+            <template v-else>{{ getUnitLabel(row) }}</template>
           </template>
         </TableColumn>
         <TableColumn
@@ -474,7 +494,7 @@ import { Button, Checkbox, Dropdown, InfoBox, Loading, Message, SearchSelect } f
 import { debounce } from 'lodash';
 import { computed, nextTick, onBeforeMount, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute, useRouter } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 
 import { Table, TableColumn } from '@blueking/table';
 
@@ -708,6 +728,8 @@ const total = computed(() => pagination.count);
 const bizListMap = computed(() => new Map<number, string>(mainStore.businessList.map((item: any) => [item.bk_biz_id, item.bk_biz_name])));
 const networkAreaListMap = ref(new Map<number, string>([]));
 const networkUnitListMap = ref(new Map<number, string>([]));
+const unassignedAreaId = Number(window.PROJECT_CONFIG.UNASSIGNED_NETWORK_AREA_ID);
+const canNavigateToArea = (id: unknown): boolean => Number.isInteger(id) && Number(id) >= 0 && id !== unassignedAreaId;
 
 // Display as [id] name; prefer the resolved label (e.g. unassigned) over the row snapshot
 const getAreaLabel = (row: any) => networkAreaListMap.value.get(row.bk_networkarea_id)
