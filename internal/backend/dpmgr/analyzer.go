@@ -151,15 +151,12 @@ func (analyzer *Analyzer) analyzeSpecifyPlugin(nCtx contextx.IContext, params *A
 		return nil, err
 	}
 
-	requirementsChangedMap, err := analyzer.listPluginRequirementsChangedMap(nCtx, processMap)
-	if err != nil {
-		return nil, err
-	}
-
 	changeTasks := make([]*ChangeTask, 0)
+	requirementsCandidates := make([]*pluginRequirementsCandidate, 0)
 	for _, target := range params.Targets {
+		processKey := genProcessUniqueID(target.Host.HostID, param.PluginName)
 		//  Only one process with the same name will be used on a host.
-		process, ok := processMap[genProcessUniqueID(target.Host.HostID, param.PluginName)]
+		process, ok := processMap[processKey]
 		// if process not exist, install it.
 		if !ok {
 			changeTasks = append(changeTasks, &ChangeTask{
@@ -201,18 +198,20 @@ func (analyzer *Analyzer) analyzeSpecifyPlugin(nCtx contextx.IContext, params *A
 			continue
 		}
 
-		if requirementsChangedMap[genProcessUniqueID(target.Host.HostID, param.PluginName)] {
-			changeTasks = append(changeTasks, &ChangeTask{
-				DeployPolicyID: params.DeployPolicyID,
-				Action:         ChangeActionPluginApplyRequirements,
-				Spec:           params.Spec,
-				Target:         target,
-				ConfigSource:   target,
-			})
-		}
+		requirementsCandidates = append(requirementsCandidates, &pluginRequirementsCandidate{
+			processKey:   processKey,
+			process:      process,
+			target:       target,
+			configSource: target,
+		})
 	}
 
-	return changeTasks, nil
+	requirementsTasks, err := analyzer.buildPluginRequirementsChangeTasks(nCtx, params, requirementsCandidates)
+	if err != nil {
+		return nil, err
+	}
+
+	return append(changeTasks, requirementsTasks...), nil
 }
 
 func (analyzer *Analyzer) analyzeSpecifyPluginSubConfig(nCtx contextx.IContext, params *AnalyzeParams) ([]*ChangeTask, error) {

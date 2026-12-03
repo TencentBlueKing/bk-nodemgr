@@ -47,34 +47,38 @@ func (analyzer *Analyzer) analyzeProjectPluginPkgToHosts(nCtx contextx.IContext,
 		return nil, err
 	}
 
-	requirementsChangedMap, err := analyzer.listPluginRequirementsChangedMap(nCtx, processMap)
-	if err != nil {
-		return nil, err
-	}
-
 	changeTasks := make([]*ChangeTask, 0)
+	requirementsCandidates := make([]*pluginRequirementsCandidate, 0)
 	for _, sourceTarget := range params.Targets {
 		if err := validateProjectPluginPkgSourceTarget(sourceTarget); err != nil {
 			return nil, err
 		}
 
 		for _, placementHostID := range param.PlacementHostIDs {
-			task := buildProjectPluginPkgChangeTask(
+			task, requirementsCandidate := buildProjectPluginPkgChangeTask(
 				params,
 				param,
 				sourceTarget,
 				placementHostMap[placementHostID],
 				processMap,
 				mainConfigMap,
-				requirementsChangedMap,
 			)
 			if task != nil {
 				changeTasks = append(changeTasks, task)
+				continue
+			}
+			if requirementsCandidate != nil {
+				requirementsCandidates = append(requirementsCandidates, requirementsCandidate)
 			}
 		}
 	}
 
-	return changeTasks, nil
+	requirementsTasks, err := analyzer.buildPluginRequirementsChangeTasks(nCtx, params, requirementsCandidates)
+	if err != nil {
+		return nil, err
+	}
+
+	return append(changeTasks, requirementsTasks...), nil
 }
 
 func buildProjectPluginPkgChangeTask(
@@ -84,8 +88,7 @@ func buildProjectPluginPkgChangeTask(
 	placementHost *types.Host,
 	processMap map[string]*types.Process,
 	mainConfigMap map[string][]*types.ProcessConfig,
-	requirementsChangedMap map[string]bool,
-) *ChangeTask {
+) (*ChangeTask, *pluginRequirementsCandidate) {
 
 	pluginName := genPluginNameForProjectPluginPkgToHosts(
 		param.PluginPkgName,
@@ -104,7 +107,7 @@ func buildProjectPluginPkgChangeTask(
 			Spec:           params.Spec,
 			Target:         target,
 			ConfigSource:   sourceTarget,
-		}
+		}, nil
 	}
 
 	if process.Info.Version != param.Version {
@@ -114,7 +117,7 @@ func buildProjectPluginPkgChangeTask(
 			Spec:           params.Spec,
 			Target:         target,
 			ConfigSource:   sourceTarget,
-		}
+		}, nil
 	}
 
 	if pluginMainConfigContextChanged(mainConfigMap[processKey], param.CustomConfigContext) {
@@ -124,20 +127,15 @@ func buildProjectPluginPkgChangeTask(
 			Spec:           params.Spec,
 			Target:         target,
 			ConfigSource:   sourceTarget,
-		}
+		}, nil
 	}
 
-	if requirementsChangedMap[processKey] {
-		return &ChangeTask{
-			DeployPolicyID: params.DeployPolicyID,
-			Action:         ChangeActionPluginApplyRequirements,
-			Spec:           params.Spec,
-			Target:         target,
-			ConfigSource:   sourceTarget,
-		}
+	return nil, &pluginRequirementsCandidate{
+		processKey:   processKey,
+		process:      process,
+		target:       target,
+		configSource: sourceTarget,
 	}
-
-	return nil
 }
 
 func (analyzer *Analyzer) listPlacementHostMap(nCtx contextx.IContext, hostIDs []int64) (map[int64]*types.Host, error) {
