@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1+
-- Required Permission:
+- Required Permission: system_access (System Access)
 - Function: Create a deploy policy.
 
 ### URL
@@ -10,71 +10,108 @@ POST /api/v3/deploy_policy/create
 
 ### Request Parameters
 
-| Parameter   | Type   | Required | Description               |
-|-------------|--------|----------|---------------------------|
-| name        | string | Yes      | Deploy policy name        |
-| description | string | No       | Deploy policy description |
-| enabled     | bool   | Yes      | Whether enabled           |
-| specs       | array  | Yes      | Deploy specification list |
-| scopes      | array  | Yes      | Deploy scope list         |
+| Parameter   | Type   | Required | Description                                          |
+| ----------- | ------ | -------- | ---------------------------------------------------- |
+| name        | string | Yes      | Deploy policy name; must not be empty                |
+| description | string | No       | Deploy policy description                            |
+| enabled     | bool   | No       | Whether enabled; defaults to false                   |
+| specs       | array  | No       | Deploy specification list; defaults to an empty list |
+| scopes      | array  | No       | Deploy scope list; defaults to an empty list         |
 
 #### specs[n]
 
-Deploy specifications define the desired final state.
+Deploy specifications define the desired final state. Create only saves the policy and does not execute it; new policies have `ensure_absent: false`. For cleanup, change the direction with [Update](DeployPolicySvc_Update.md), then call [Execute](DeployPolicySvc_Execute.md).
 
-| Parameter | Type   | Required | Description                                                                      |
-|-----------|--------|----------|----------------------------------------------------------------------------------|
-| type      | string | Yes      | Spec type (enum:  specify_plugin, specify_plugin_pkg, specify_plugin_sub_config) |
-| param     | object | Yes      | Spec parameters, structure depends on type field                                 |
+| Parameter | Type   | Required | Description                             |
+| --------- | ------ | -------- | --------------------------------------- |
+| type      | string | Yes      | Specification type; see the table below |
+| param     | object | Yes      | Parameters determined by type           |
+
+| type                                    | Current forward execution support                                       |
+| --------------------------------------- | ----------------------------------------------------------------------- |
+| specify_plugin                          | Deploy a version by plugin name                                         |
+| specify_plugin_pkg                      | Generate and deploy plugin instances from a package                     |
+| project_plugin_pkg_to_hosts             | Project Scope targets onto placement hosts and deploy package instances |
+| specify_plugin_sub_config               | Manage policy sub-configurations of existing running plugins            |
+| specify_plugin_sub_config_template      | Manage policy sub-configurations using templates                        |
+| specify_agent                           | Parameters can be saved; execution and preview are not supported        |
+| specify_proxy                           | Parameters can be saved; execution and preview are not supported        |
+| project_plugin_config_template_to_hosts | Parameters can be saved; execution and preview are not supported        |
 
 **When type is specify_plugin, param structure:**
 
-Specify plugin version to ensure the target nodes have the specified plugin name and version installed. If the plugin
-does not exist, it will be installed; if the version does not match, it will be upgraded.
+Installs when no running plugin is found and upgrades when the version differs. At the same version, changes to the custom context of recorded main configurations cause main configurations to be reapplied.
 
-| Parameter             | Type   | Required | Description                  |
-|-----------------------|--------|----------|------------------------------|
-| plugin_name           | string | Yes      | Plugin name                  |
-| version               | string | Yes      | Plugin version               |
-| custom_config_context | object | No       | Custom configuration context |
+| Parameter             | Type   | Required | Description                           |
+| --------------------- | ------ | -------- | ------------------------------------- |
+| plugin_name           | string | Yes      | Non-empty plugin name                 |
+| version               | string | Yes      | Non-empty plugin version              |
+| custom_config_context | object | No       | Custom context for template rendering |
 
 **When type is specify_plugin_pkg, param structure:**
 
-Specify plugin package version to ensure the target nodes have the specified plugin package name and version installed.
-The plugin name will be automatically generated based on the deploy policy ID and module ID. If the plugin does not
-exist, it will be installed; if the version does not match, it will be upgraded.
+Plugin names use `{plugin_pkg_name}_{deploy_policy_id}_{module_id}`; host-granularity targets use module ID 0. Installation, upgrades and main-configuration context changes follow the same rules as `specify_plugin`.
 
-| Parameter             | Type   | Required | Description                  |
-|-----------------------|--------|----------|------------------------------|
-| plugin_pkg_name       | string | Yes      | Plugin package name          |
-| version               | string | Yes      | Plugin package version       |
-| custom_config_context | object | No       | Custom configuration context |
+| Parameter             | Type   | Required | Description                   |
+| --------------------- | ------ | -------- | ----------------------------- |
+| plugin_pkg_name       | string | Yes      | Non-empty plugin package name |
+| version               | string | Yes      | Non-empty package version     |
+| custom_config_context | object | No       | Custom configuration context  |
 
-**When type is specify_plugin_sub_config, param structure:**
+**When type is project_plugin_pkg_to_hosts, param structure:**
 
-Specify plugin sub-configuration to update the configuration file content of installed plugins. Only updates
-configuration, does not involve plugin version installation or upgrade.
+`scopes` selects configuration-source targets, while `placement_host_ids` selects the actual installation hosts. Source targets must contain valid module and host IDs; use `service_instance` granularity. Each source target is projected onto every placement host. Plugin names use `{plugin_pkg_name}_{deploy_policy_id}_{source_module_id}_{source_host_id}`, and configuration uses the source target context. Placement hosts must already exist in the current tenant's host data.
 
-| Parameter             | Type   | Required | Description                     |
-|-----------------------|--------|----------|---------------------------------|
-| plugin_name           | string | Yes      | Plugin name                     |
-| config_files_detail   | array  | Yes      | Configuration file details list |
-| custom_config_context | object | No       | Custom configuration context    |
+| Parameter             | Type        | Required | Description                                                 |
+| --------------------- | ----------- | -------- | ----------------------------------------------------------- |
+| plugin_pkg_name       | string      | Yes      | Non-empty plugin package name                               |
+| version               | string      | Yes      | Non-empty package version                                   |
+| placement_host_ids    | int64 array | Yes      | Non-empty placement host ID list; every ID must be positive |
+| custom_config_context | object      | No       | Custom configuration context                                |
+
+**When type is specify_plugin_sub_config or specify_plugin_sub_config_template, param structure:**
+
+Manages sub-configurations only; does not install or upgrade plugins. `specify_plugin_sub_config` applies configurations only to Scope hosts with a running plugin; the template type generates changes per target. Policy-owned sub-configurations no longer declared or outside the Scope are cleaned up. The template type detects template-name or custom-context changes; the plain sub-configuration type checks configuration existence and custom-context changes rather than comparing content on every execution.
+
+| Parameter             | Type   | Required | Description                                                                                        |
+| --------------------- | ------ | -------- | -------------------------------------------------------------------------------------------------- |
+| plugin_name           | string | Yes      | Non-empty plugin name                                                                              |
+| config_files_detail   | array  | No       | Configuration details; an empty list declares no sub-configurations and can generate cleanup tasks |
+| custom_config_context | object | No       | Custom configuration context                                                                       |
 
 **config_files_detail[n] structure:**
 
-| Parameter      | Type   | Required | Description                               |
-|----------------|--------|----------|-------------------------------------------|
-| name           | string | Yes      | Configuration file name                   |
-| content        | string | Yes      | Configuration file content                |
-| is_main_config | bool   | Yes      | Whether it is the main configuration file |
+Both sub-configuration types prefer `template_name`, falling back to `name`. Entries with neither are skipped when generating configurations. Generated names use `{template_base_name}_deploy_{deploy_policy_id}{extension}`; for example, `collector.conf` becomes `collector_deploy_1001.conf` for policy 1001. Do not declare duplicate configuration-name and main-configuration-flag pairs within a policy.
+
+| Parameter      | Type   | Required    | Description                                                                                                       |
+| -------------- | ------ | ----------- | ----------------------------------------------------------------------------------------------------------------- |
+| name           | string | Conditional | Template name when template_name is omitted                                                                       |
+| template_name  | string | Conditional | Configuration template name; provide this or name                                                                 |
+| content        | string | No          | Configuration content; the template type renders a template rather than comparing this field directly for changes |
+| is_main_config | bool   | No          | Use false (default) for sub-configurations; do not declare main configurations                                    |
+
+**When type is specify_agent or specify_proxy, param structure:**
+
+| Parameter    | Type   | Required | Description                                                                               |
+| ------------ | ------ | -------- | ----------------------------------------------------------------------------------------- |
+| node_version | string | Yes      | Non-empty Agent or Proxy version; parameters can only be saved, not executed or previewed |
+
+**When type is project_plugin_config_template_to_hosts, param structure:**
+
+Parameters can only be saved, not executed or previewed. This does not provide an operational configuration-projection capability.
+
+| Parameter             | Type   | Required | Description                                                                         |
+| --------------------- | ------ | -------- | ----------------------------------------------------------------------------------- |
+| plugin_name           | string | Yes      | Non-empty plugin name                                                               |
+| config_files_detail   | array  | Yes      | Exactly one non-null entry with a non-empty template_name; fields are defined above |
+| custom_config_context | object | No       | Custom configuration context                                                        |
 
 #### scopes[n]
 
 Deploy scopes define the target range where the policy applies.
 
 | Parameter | Type   | Required | Description                                                                      |
-|-----------|--------|----------|----------------------------------------------------------------------------------|
+| --------- | ------ | -------- | -------------------------------------------------------------------------------- |
 | type      | string | Yes      | Scope type (enum: topo, service_template, set_template, instance, dynamic_group) |
 | scope     | object | Yes      | Scope details, structure depends on type field                                   |
 
@@ -83,7 +120,7 @@ Deploy scopes define the target range where the policy applies.
 Specify target range by topology path.
 
 | Parameter   | Type   | Required | Description                                       |
-|-------------|--------|----------|---------------------------------------------------|
+| ----------- | ------ | -------- | ------------------------------------------------- |
 | granularity | string | Yes      | Target granularity (enum: host, service_instance) |
 | bk_biz_id   | int64  | Yes      | Business ID                                       |
 | filter      | object | No       | Target filter                                     |
@@ -92,7 +129,7 @@ Specify target range by topology path.
 **paths[n] structure:**
 
 | Parameter    | Type   | Required | Description          |
-|--------------|--------|----------|----------------------|
+| ------------ | ------ | -------- | -------------------- |
 | topo_obj_id  | string | Yes      | Topology object ID   |
 | topo_inst_id | int64  | Yes      | Topology instance ID |
 
@@ -101,7 +138,7 @@ Specify target range by topology path.
 Specify target range by service template.
 
 | Parameter            | Type        | Required | Description                                       |
-|----------------------|-------------|----------|---------------------------------------------------|
+| -------------------- | ----------- | -------- | ------------------------------------------------- |
 | granularity          | string      | Yes      | Target granularity (enum: host, service_instance) |
 | bk_biz_id            | int64       | Yes      | Business ID                                       |
 | filter               | object      | No       | Target filter                                     |
@@ -113,7 +150,7 @@ Specify target range by service template.
 Specify target range by set template.
 
 | Parameter        | Type        | Required | Description                                       |
-|------------------|-------------|----------|---------------------------------------------------|
+| ---------------- | ----------- | -------- | ------------------------------------------------- |
 | granularity      | string      | Yes      | Target granularity (enum: host, service_instance) |
 | bk_biz_id        | int64       | Yes      | Business ID                                       |
 | filter           | object      | No       | Target filter                                     |
@@ -125,7 +162,7 @@ Specify target range by set template.
 Specify target range directly by instance ID.
 
 | Parameter    | Type        | Required | Description                                       |
-|--------------|-------------|----------|---------------------------------------------------|
+| ------------ | ----------- | -------- | ------------------------------------------------- |
 | granularity  | string      | Yes      | Target granularity (enum: host, service_instance) |
 | bk_biz_id    | int64       | Yes      | Business ID                                       |
 | filter       | object      | No       | Target filter                                     |
@@ -136,7 +173,7 @@ Specify target range directly by instance ID.
 Specify target range by dynamic group. Note: dynamic_group type only supports host granularity.
 
 | Parameter         | Type         | Required | Description                              |
-|-------------------|--------------|----------|------------------------------------------|
+| ----------------- | ------------ | -------- | ---------------------------------------- |
 | granularity       | string       | Yes      | Target granularity (only supports: host) |
 | bk_biz_id         | int64        | Yes      | Business ID                              |
 | filter            | object       | No       | Target filter                            |
@@ -309,6 +346,71 @@ Create a deploy policy to deploy plugin on all hosts in dynamic groups.
 }
 ```
 
+#### Example 6: Project source targets onto placement hosts
+
+This example uses service instances as configuration sources and deploys the corresponding plugin instances on hosts 30001 and 30002.
+
+```json
+{
+  "name": "Remote Collector Deploy Policy",
+  "enabled": true,
+  "specs": [
+    {
+      "type": "project_plugin_pkg_to_hosts",
+      "param": {
+        "plugin_pkg_name": "bkmonitorbeat",
+        "version": "3.60.3066",
+        "placement_host_ids": [30001, 30002],
+        "custom_config_context": { "interval": 60 }
+      }
+    }
+  ],
+  "scopes": [
+    {
+      "type": "instance",
+      "scope": {
+        "granularity": "service_instance",
+        "bk_biz_id": 100,
+        "instance_ids": [1001, 1002]
+      }
+    }
+  ]
+}
+```
+
+#### Example 7: Declare a plugin sub-configuration template
+
+The target plugin and `collector.conf` template must already exist. This declares a sub-configuration without installing the plugin. Once the policy ID is assigned, its configuration name becomes `collector_deploy_<policyID>.conf`.
+
+```json
+{
+  "name": "Plugin Sub-configuration Template Policy",
+  "enabled": true,
+  "specs": [
+    {
+      "type": "specify_plugin_sub_config_template",
+      "param": {
+        "plugin_name": "bkmonitorbeat",
+        "config_files_detail": [
+          { "template_name": "collector.conf", "is_main_config": false }
+        ],
+        "custom_config_context": { "interval": 60 }
+      }
+    }
+  ],
+  "scopes": [
+    {
+      "type": "instance",
+      "scope": {
+        "granularity": "host",
+        "bk_biz_id": 100,
+        "instance_ids": [10001]
+      }
+    }
+  ]
+}
+```
+
 ### Response Example
 
 ```json
@@ -325,7 +427,7 @@ Create a deploy policy to deploy plugin on all hosts in dynamic groups.
 ### Response Parameters
 
 | Parameter  | Type   | Description                          |
-|------------|--------|--------------------------------------|
+| ---------- | ------ | ------------------------------------ |
 | code       | int32  | Status code, 0 for success           |
 | message    | string | Response message                     |
 | request_id | string | Request ID                           |
@@ -335,5 +437,5 @@ Create a deploy policy to deploy plugin on all hosts in dynamic groups.
 #### data
 
 | Parameter        | Type  | Description              |
-|------------------|-------|--------------------------|
+| ---------------- | ----- | ------------------------ |
 | deploy_policy_id | int64 | Created deploy policy ID |

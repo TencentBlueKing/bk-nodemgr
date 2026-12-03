@@ -1,7 +1,7 @@
 ### 描述
 
 - 该接口提供版本：v3.0.1+
-- 该接口所需权限：
+- 该接口所需权限：system_access（系统访问）
 - 该接口功能描述：创建部署策略。
 
 ### URL
@@ -10,133 +10,174 @@ POST /api/v3/deploy_policy/create
 
 ### 输入参数
 
-| 参数名称        | 参数类型   | 必选 | 描述     |
-|-------------|--------|----|--------|
-| name        | string | 是  | 部署策略名称 |
-| description | string | 否  | 部署策略描述 |
-| enabled     | bool   | 是  | 是否启用   |
-| specs       | array  | 是  | 部署规范列表 |
-| scopes      | array  | 是  | 部署范围列表 |
+| 参数名称    | 参数类型 | 必选 | 描述                     |
+| ----------- | -------- | ---- | ------------------------ |
+| name        | string   | 是   | 部署策略名称，不能为空   |
+| description | string   | 否   | 部署策略描述             |
+| enabled     | bool     | 否   | 是否启用，默认 false     |
+| specs       | array    | 否   | 部署规范列表，默认空列表 |
+| scopes      | array    | 否   | 部署范围列表，默认空列表 |
 
 #### specs[n]
 
-部署规范定义了期望的最终状态。
+部署规范定义期望的最终状态。创建接口仅保存策略，不启动执行；新策略的 `ensure_absent` 为 `false`。需要反向清理时，创建后通过[更新接口](DeployPolicySvc_Update.md)修改方向，再调用[执行接口](DeployPolicySvc_Execute.md)。
 
-| 参数名称  | 参数类型   | 必选 | 描述                                                                    |
-|-------|--------|----|-----------------------------------------------------------------------|
-| type  | string | 是  | 规范类型（枚举值：specify_plugin、specify_plugin_pkg、specify_plugin_sub_config） |
-| param | object | 是  | 规范参数，结构根据type字段而定                                                     |
+| 参数名称 | 参数类型 | 必选 | 描述                       |
+| -------- | -------- | ---- | -------------------------- |
+| type     | string   | 是   | 规范类型，见下表           |
+| param    | object   | 是   | 规范参数，结构由 type 决定 |
+
+| type                                    | 当前正向执行能力                                  |
+| --------------------------------------- | ------------------------------------------------- |
+| specify_plugin                          | 按插件名称部署指定版本                            |
+| specify_plugin_pkg                      | 按插件包生成插件实例并部署                        |
+| project_plugin_pkg_to_hosts             | 将 Scope 目标投射到指定部署主机上，部署插件包实例 |
+| specify_plugin_sub_config               | 管理已有运行中插件的策略子配置                    |
+| specify_plugin_sub_config_template      | 按模板管理策略子配置                              |
+| specify_agent                           | 可保存参数，当前不支持执行或预览                  |
+| specify_proxy                           | 可保存参数，当前不支持执行或预览                  |
+| project_plugin_config_template_to_hosts | 可保存参数，当前不支持执行或预览                  |
 
 **type 为 specify_plugin 时，param 结构：**
 
-指定插件版本，确保目标节点上安装指定名称和版本的插件。如果插件不存在则安装，版本不匹配则升级。
+未发现运行中插件时安装，版本不匹配时升级；版本相同但已记录主配置的自定义上下文变化时，重新下发主配置。
 
-| 参数名称                  | 参数类型   | 必选 | 描述       |
-|-----------------------|--------|----|----------|
-| plugin_name           | string | 是  | 插件名称     |
-| version               | string | 是  | 插件版本     |
-| custom_config_context | object | 否  | 自定义配置上下文 |
+| 参数名称              | 参数类型 | 必选 | 描述                           |
+| --------------------- | -------- | ---- | ------------------------------ |
+| plugin_name           | string   | 是   | 插件名称，不能为空             |
+| version               | string   | 是   | 插件版本，不能为空             |
+| custom_config_context | object   | 否   | 模板渲染使用的自定义配置上下文 |
 
 **type 为 specify_plugin_pkg 时，param 结构：**
 
-指定插件包版本，确保目标节点上安装指定插件包名称和版本的插件。插件名称会根据部署策略ID和模块ID自动生成。如果插件不存在则安装，版本不匹配则升级。
+插件名称按 `{plugin_pkg_name}_{deploy_policy_id}_{module_id}` 生成；主机粒度的模块 ID 为 0。安装、升级和主配置上下文变化的处理与 `specify_plugin` 相同。
 
-| 参数名称                  | 参数类型   | 必选 | 描述       |
-|-----------------------|--------|----|----------|
-| plugin_pkg_name       | string | 是  | 插件包名称    |
-| version               | string | 是  | 插件包版本    |
-| custom_config_context | object | 否  | 自定义配置上下文 |
+| 参数名称              | 参数类型 | 必选 | 描述                 |
+| --------------------- | -------- | ---- | -------------------- |
+| plugin_pkg_name       | string   | 是   | 插件包名称，不能为空 |
+| version               | string   | 是   | 插件包版本，不能为空 |
+| custom_config_context | object   | 否   | 自定义配置上下文     |
 
-**type 为 specify_plugin_sub_config 时，param 结构：**
+**type 为 project_plugin_pkg_to_hosts 时，param 结构：**
 
-指定插件子配置，用于更新已安装插件的配置文件内容。仅更新配置，不涉及插件版本的安装或升级。
+`scopes` 表示配置来源目标，`placement_host_ids` 表示实际安装插件的主机。当前要求来源目标包含有效的模块 ID 和主机 ID，应使用 `service_instance` 粒度。每个来源目标投射到每个部署主机；插件名称为 `{plugin_pkg_name}_{deploy_policy_id}_{source_module_id}_{source_host_id}`，配置使用来源目标上下文。部署主机必须已存在于当前租户的主机数据中。
 
-| 参数名称                  | 参数类型   | 必选 | 描述       |
-|-----------------------|--------|----|----------|
-| plugin_name           | string | 是  | 插件名称     |
-| config_files_detail   | array  | 是  | 配置文件详情列表 |
-| custom_config_context | object | 否  | 自定义配置上下文 |
+| 参数名称              | 参数类型    | 必选 | 描述                                       |
+| --------------------- | ----------- | ---- | ------------------------------------------ |
+| plugin_pkg_name       | string      | 是   | 插件包名称，不能为空                       |
+| version               | string      | 是   | 插件包版本，不能为空                       |
+| placement_host_ids    | int64 array | 是   | 部署主机 ID 列表，不能为空，每项必须大于 0 |
+| custom_config_context | object      | 否   | 自定义配置上下文                           |
+
+**type 为 specify_plugin_sub_config 或 specify_plugin_sub_config_template 时，param 结构：**
+
+仅管理子配置，不安装或升级插件。`specify_plugin_sub_config` 仅向 Scope 内已有运行中插件的主机下发配置；模板类型按目标生成配置变更。策略不再声明或 Scope 不再包含的策略自有子配置会被清理。模板名或自定义上下文变化参与模板类型的变更判定；普通子配置类型按配置是否存在和自定义上下文变化判定，不逐次比较配置内容。
+
+| 参数名称              | 参数类型 | 必选 | 描述                                                             |
+| --------------------- | -------- | ---- | ---------------------------------------------------------------- |
+| plugin_name           | string   | 是   | 插件名称，不能为空                                               |
+| config_files_detail   | array    | 否   | 配置文件详情列表；空列表表示不再声明子配置，可产生旧配置清理任务 |
+| custom_config_context | object   | 否   | 自定义配置上下文                                                 |
 
 **config_files_detail[n] 结构：**
 
-| 参数名称           | 参数类型   | 必选 | 描述       |
-|----------------|--------|----|----------|
-| name           | string | 是  | 配置文件名    |
-| content        | string | 是  | 配置文件内容   |
-| is_main_config | bool   | 是  | 是否为主配置文件 |
+两种子配置类型都优先使用 `template_name`，缺省时使用 `name`；两者都为空的条目不参与配置生成。生成的配置名称为 `{模板基础名}_deploy_{deploy_policy_id}{扩展名}`，例如策略 1001 的 `collector.conf` 对应 `collector_deploy_1001.conf`。同一策略不要重复声明相同的配置名称和主配置标志。
+
+| 参数名称       | 参数类型 | 必选     | 描述                                                     |
+| -------------- | -------- | -------- | -------------------------------------------------------- |
+| name           | string   | 条件必选 | 未提供 template_name 时用于指定模板名称                  |
+| template_name  | string   | 条件必选 | 配置模板名称；与 name 至少提供一个                       |
+| content        | string   | 否       | 配置内容；模板类型根据模板渲染，不直接比较此字段判断变化 |
+| is_main_config | bool     | 否       | 子配置应设为 false（默认值），不要声明主配置             |
+
+**type 为 specify_agent 或 specify_proxy 时，param 结构：**
+
+| 参数名称     | 参数类型 | 必选 | 描述                                                        |
+| ------------ | -------- | ---- | ----------------------------------------------------------- |
+| node_version | string   | 是   | Agent 或 Proxy 版本，不能为空；当前仅可保存，不能执行或预览 |
+
+**type 为 project_plugin_config_template_to_hosts 时，param 结构：**
+
+当前仅可保存，不能执行或预览；不要将其视为已经支持的配置投射能力。
+
+| 参数名称              | 参数类型 | 必选 | 描述                                                                  |
+| --------------------- | -------- | ---- | --------------------------------------------------------------------- |
+| plugin_name           | string   | 是   | 插件名称，不能为空                                                    |
+| config_files_detail   | array    | 是   | 必须恰好包含一个非空配置条目，且 template_name 不能为空；字段结构同上 |
+| custom_config_context | object   | 否   | 自定义配置上下文                                                      |
 
 #### scopes[n]
 
 部署范围定义了策略应用的目标范围。
 
-| 参数名称  | 参数类型   | 必选 | 描述                                                                  |
-|-------|--------|----|---------------------------------------------------------------------|
-| type  | string | 是  | 范围类型（枚举值：topo、service_template、set_template、instance、dynamic_group） |
-| scope | object | 是  | 范围详情，结构根据type字段而定                                                   |
+| 参数名称 | 参数类型 | 必选 | 描述                                                                              |
+| -------- | -------- | ---- | --------------------------------------------------------------------------------- |
+| type     | string   | 是   | 范围类型（枚举值：topo、service_template、set_template、instance、dynamic_group） |
+| scope    | object   | 是   | 范围详情，结构根据type字段而定                                                    |
 
 **type 为 topo 时，scope 结构：**
 
 根据拓扑路径指定目标范围。
 
-| 参数名称        | 参数类型   | 必选 | 描述                              |
-|-------------|--------|----|---------------------------------|
-| granularity | string | 是  | 目标粒度（枚举值：host、service_instance） |
-| bk_biz_id   | int64  | 是  | 业务ID                            |
-| filter      | object | 否  | 目标过滤器                           |
-| paths       | array  | 是  | 拓扑路径列表                          |
+| 参数名称    | 参数类型 | 必选 | 描述                                       |
+| ----------- | -------- | ---- | ------------------------------------------ |
+| granularity | string   | 是   | 目标粒度（枚举值：host、service_instance） |
+| bk_biz_id   | int64    | 是   | 业务ID                                     |
+| filter      | object   | 否   | 目标过滤器                                 |
+| paths       | array    | 是   | 拓扑路径列表                               |
 
 **paths[n] 结构：**
 
-| 参数名称         | 参数类型   | 必选 | 描述     |
-|--------------|--------|----|--------|
-| topo_obj_id  | string | 是  | 拓扑对象ID |
-| topo_inst_id | int64  | 是  | 拓扑实例ID |
+| 参数名称     | 参数类型 | 必选 | 描述       |
+| ------------ | -------- | ---- | ---------- |
+| topo_obj_id  | string   | 是   | 拓扑对象ID |
+| topo_inst_id | int64    | 是   | 拓扑实例ID |
 
 **type 为 service_template 时，scope 结构：**
 
 根据服务模板指定目标范围。
 
-| 参数名称                 | 参数类型        | 必选 | 描述                              |
-|----------------------|-------------|----|---------------------------------|
-| granularity          | string      | 是  | 目标粒度（枚举值：host、service_instance） |
-| bk_biz_id            | int64       | 是  | 业务ID                            |
-| filter               | object      | 否  | 目标过滤器                           |
-| service_template_ids | int64 array | 否  | 服务模板ID列表                        |
-| module_ids           | int64 array | 否  | 模块ID列表                          |
+| 参数名称             | 参数类型    | 必选 | 描述                                       |
+| -------------------- | ----------- | ---- | ------------------------------------------ |
+| granularity          | string      | 是   | 目标粒度（枚举值：host、service_instance） |
+| bk_biz_id            | int64       | 是   | 业务ID                                     |
+| filter               | object      | 否   | 目标过滤器                                 |
+| service_template_ids | int64 array | 否   | 服务模板ID列表                             |
+| module_ids           | int64 array | 否   | 模块ID列表                                 |
 
 **type 为 set_template 时，scope 结构：**
 
 根据集群模板指定目标范围。
 
-| 参数名称             | 参数类型        | 必选 | 描述                              |
-|------------------|-------------|----|---------------------------------|
-| granularity      | string      | 是  | 目标粒度（枚举值：host、service_instance） |
-| bk_biz_id        | int64       | 是  | 业务ID                            |
-| filter           | object      | 否  | 目标过滤器                           |
-| set_template_ids | int64 array | 否  | 集群模板ID列表                        |
-| set_ids          | int64 array | 否  | 集群ID列表                          |
+| 参数名称         | 参数类型    | 必选 | 描述                                       |
+| ---------------- | ----------- | ---- | ------------------------------------------ |
+| granularity      | string      | 是   | 目标粒度（枚举值：host、service_instance） |
+| bk_biz_id        | int64       | 是   | 业务ID                                     |
+| filter           | object      | 否   | 目标过滤器                                 |
+| set_template_ids | int64 array | 否   | 集群模板ID列表                             |
+| set_ids          | int64 array | 否   | 集群ID列表                                 |
 
 **type 为 instance 时，scope 结构：**
 
 根据实例ID直接指定目标范围。
 
-| 参数名称         | 参数类型        | 必选 | 描述                                  |
-|--------------|-------------|----|-------------------------------------|
-| granularity  | string      | 是  | 目标粒度（枚举值：host、service_instance）     |
-| bk_biz_id    | int64       | 是  | 业务ID                                |
-| filter       | object      | 否  | 目标过滤器                               |
-| instance_ids | int64 array | 是  | 实例ID列表（host_id或service_instance_id） |
+| 参数名称     | 参数类型    | 必选 | 描述                                       |
+| ------------ | ----------- | ---- | ------------------------------------------ |
+| granularity  | string      | 是   | 目标粒度（枚举值：host、service_instance） |
+| bk_biz_id    | int64       | 是   | 业务ID                                     |
+| filter       | object      | 否   | 目标过滤器                                 |
+| instance_ids | int64 array | 是   | 实例ID列表（host_id或service_instance_id） |
 
 **type 为 dynamic_group 时，scope 结构：**
 
 根据动态分组指定目标范围。注意：dynamic_group 类型仅支持 host 粒度。
 
-| 参数名称              | 参数类型         | 必选 | 描述             |
-|-------------------|--------------|----|----------------|
-| granularity       | string       | 是  | 目标粒度（仅支持：host） |
-| bk_biz_id         | int64        | 是  | 业务ID           |
-| filter            | object       | 否  | 目标过滤器          |
-| dynamic_group_ids | string array | 是  | 动态分组ID列表       |
+| 参数名称          | 参数类型     | 必选 | 描述                     |
+| ----------------- | ------------ | ---- | ------------------------ |
+| granularity       | string       | 是   | 目标粒度（仅支持：host） |
+| bk_biz_id         | int64        | 是   | 业务ID                   |
+| filter            | object       | 否   | 目标过滤器               |
+| dynamic_group_ids | string array | 是   | 动态分组ID列表           |
 
 ### 调用示例
 
@@ -305,6 +346,71 @@ POST /api/v3/deploy_policy/create
 }
 ```
 
+#### 示例6：将来源目标投射到指定主机部署插件包
+
+以下使用服务实例作为配置来源，在主机 30001、30002 上部署对应的插件实例。
+
+```json
+{
+  "name": "远程采集插件部署策略",
+  "enabled": true,
+  "specs": [
+    {
+      "type": "project_plugin_pkg_to_hosts",
+      "param": {
+        "plugin_pkg_name": "bkmonitorbeat",
+        "version": "3.60.3066",
+        "placement_host_ids": [30001, 30002],
+        "custom_config_context": { "interval": 60 }
+      }
+    }
+  ],
+  "scopes": [
+    {
+      "type": "instance",
+      "scope": {
+        "granularity": "service_instance",
+        "bk_biz_id": 100,
+        "instance_ids": [1001, 1002]
+      }
+    }
+  ]
+}
+```
+
+#### 示例7：声明插件子配置模板
+
+目标插件及 `collector.conf` 模板应已存在。本例声明子配置，不会安装插件；策略 ID 确定后，配置名称自动生成为 `collector_deploy_<策略ID>.conf`。
+
+```json
+{
+  "name": "插件子配置模板策略",
+  "enabled": true,
+  "specs": [
+    {
+      "type": "specify_plugin_sub_config_template",
+      "param": {
+        "plugin_name": "bkmonitorbeat",
+        "config_files_detail": [
+          { "template_name": "collector.conf", "is_main_config": false }
+        ],
+        "custom_config_context": { "interval": 60 }
+      }
+    }
+  ],
+  "scopes": [
+    {
+      "type": "instance",
+      "scope": {
+        "granularity": "host",
+        "bk_biz_id": 100,
+        "instance_ids": [10001]
+      }
+    }
+  ]
+}
+```
+
 ### 响应示例
 
 ```json
@@ -320,16 +426,16 @@ POST /api/v3/deploy_policy/create
 
 ### 响应参数说明
 
-| 参数名称       | 参数类型   | 描述          |
-|------------|--------|-------------|
-| code       | int32  | 状态码，0表示成功   |
-| message    | string | 请求信息        |
-| request_id | string | 请求ID        |
-| error      | object | 错误信息（成功时为空） |
-| data       | object | 响应数据        |
+| 参数名称   | 参数类型 | 描述                   |
+| ---------- | -------- | ---------------------- |
+| code       | int32    | 状态码，0表示成功      |
+| message    | string   | 请求信息               |
+| request_id | string   | 请求ID                 |
+| error      | object   | 错误信息（成功时为空） |
+| data       | object   | 响应数据               |
 
 #### data
 
-| 参数名称             | 参数类型  | 描述          |
-|------------------|-------|-------------|
-| deploy_policy_id | int64 | 创建成功的部署策略ID |
+| 参数名称         | 参数类型 | 描述                 |
+| ---------------- | -------- | -------------------- |
+| deploy_policy_id | int64    | 创建成功的部署策略ID |

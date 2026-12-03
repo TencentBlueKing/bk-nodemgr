@@ -1,10 +1,13 @@
 ### Description
 
 - API Version: v3.0.1+
-- Required Permission:
+- Version Changes: `v3.0.1-alpha.83+` supports saving ensure_absent; `v3.0.1-alpha.107+` supports cleanup execution for four Spec types.
+- Required Permission: system_access (System Access)
 - Function: Update a deploy policy.
 
-**Unreleased:** [ensure_absent](../../../docs/concepts/deploy_policy/ensure_absent.md) is saved only, without triggering execution. The current executor ignores it, so execution remains unchanged rather than enforcing absence.
+Update only saves fields and does not execute the policy. `ensure_absent: false` selects forward deployment; `true` selects cleanup of artifacts owned by this policy. Call [Execute](DeployPolicySvc_Execute.md) after saving to launch work in the selected direction.
+
+Cleanup supports `specify_plugin_pkg`, `project_plugin_pkg_to_hosts`, `specify_plugin_sub_config` and `specify_plugin_sub_config_template`. Plugins are selected by policy ownership and package name; sub-configurations by policy ownership and plugin name. Current `scopes`, `placement_host_ids` and versions do not filter cleanup, which can remove policy-owned artifacts outside the current scope. Do not replace the original package or plugin name before cleaning up its old artifacts, or configure opposing policy directions for the same artifact; cross-direction conflict arbitration is not supported. See [Execution Semantics and Limits](DeployPolicySvc_Execute.md).
 
 ### URL
 
@@ -19,16 +22,16 @@ POST /api/v3/deploy_policy/update
 
 #### deploy_policies[n]
 
-| Parameter        | Type   | Required | Description                                                                           |
-| ---------------- | ------ | -------- | ------------------------------------------------------------------------------------- |
-| deploy_policy_id | int64  | Yes      | Deploy policy ID                                                                      |
-| dsu_id           | int64  | No       | DSU ID                                                                                |
-| meta             | object | No       | Deploy policy metadata                                                                |
-| specs            | array  | No       | Deploy specification list                                                             |
-| scopes           | array  | No       | Deploy scope list                                                                     |
-| operator         | string | No       | Operator                                                                              |
-| enabled          | bool   | No       | Whether enabled                                                                       |
-| ensure_absent    | bool   | No       | Desired-state direction: false for forward intent (default), true for absence intent. |
+| Parameter        | Type   | Required | Description                                                                                                |
+| ---------------- | ------ | -------- | ---------------------------------------------------------------------------------------------------------- |
+| deploy_policy_id | int64  | Yes      | Deploy policy ID                                                                                           |
+| dsu_id           | int64  | No       | DSU ID                                                                                                     |
+| meta             | object | No       | Deploy policy metadata                                                                                     |
+| specs            | array  | No       | Deploy specification list                                                                                  |
+| scopes           | array  | No       | Deploy scope list                                                                                          |
+| operator         | string | No       | Set by the server to the current authenticated user; the request value cannot select an arbitrary operator |
+| enabled          | bool   | No       | Whether enabled                                                                                            |
+| ensure_absent    | bool   | No       | Desired-state direction: false for forward intent (default), true for absence intent.                      |
 
 #### deploy_policies[n].meta
 
@@ -39,12 +42,12 @@ POST /api/v3/deploy_policy/update
 
 #### deploy_policies[n].specs[n]
 
-Deploy specifications define the desired final state. For structure details, refer to the "Create Deploy Policy" API documentation.
+Deploy specifications define the desired final state. See [Create Deploy Policy](DeployPolicySvc_Create.md) for parameter structures and current execution support. Cleanup supports only the four types listed on this page.
 
-| Parameter | Type   | Required | Description                                                                     |
-| --------- | ------ | -------- | ------------------------------------------------------------------------------- |
-| type      | string | Yes      | Spec type (enum: specify_plugin, specify_plugin_pkg, specify_plugin_sub_config) |
-| param     | object | Yes      | Spec parameters, structure depends on type field                                |
+| Parameter | Type   | Required | Description                                                                                                                                                                                                      |
+| --------- | ------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| type      | string | Yes      | Spec type: specify_agent, specify_proxy, specify_plugin, specify_plugin_pkg, project_plugin_pkg_to_hosts, project_plugin_config_template_to_hosts, specify_plugin_sub_config, specify_plugin_sub_config_template |
+| param     | object | Yes      | Spec parameters, structure depends on type field                                                                                                                                                                 |
 
 #### deploy_policies[n].scopes[n]
 
@@ -57,14 +60,14 @@ Deploy scopes define the target range where the policy applies. For structure de
 
 #### fields
 
-Specify which fields to update. Only fields set to true will be updated.
+All five masks are optional and default to false, but at least one must be true. Only fields set to true are updated, for every policy entry. Selected meta, specs and scopes are replaced as a whole, not merged by nested field; omitted selected values are written as empty or default values. dsu_id has no update mask and cannot be changed through this endpoint; operator is set by the server to the current authenticated user and cannot be arbitrarily selected through the request.
 
 | Parameter     | Type | Required | Description                                                              |
 | ------------- | ---- | -------- | ------------------------------------------------------------------------ |
-| meta          | bool | Yes      | Whether to update metadata (name, description)                           |
-| scopes        | bool | Yes      | Whether to update deploy scopes                                          |
-| specs         | bool | Yes      | Whether to update deploy specifications                                  |
-| enabled       | bool | Yes      | Whether to update enabled status                                         |
+| meta          | bool | No       | Whether to update metadata (name, description)                           |
+| scopes        | bool | No       | Whether to update deploy scopes                                          |
+| specs         | bool | No       | Whether to update deploy specifications                                  |
+| enabled       | bool | No       | Whether to update enabled status                                         |
 | ensure_absent | bool | No       | Update mask for ensure_absent, applied to every policy entry as follows. |
 
 | fields.ensure_absent | Entry ensure_absent  | Result                    |
@@ -143,7 +146,7 @@ Specify which fields to update. Only fields set to true will be updated.
 }
 ```
 
-#### Example 4: Save absence intent without executing
+#### Example 4: Switch a policy to cleanup without executing it
 
 ```json
 {
@@ -159,7 +162,7 @@ Specify which fields to update. Only fields set to true will be updated.
 }
 ```
 
-To restore forward intent, set the entry value to `false` while keeping `fields.ensure_absent: true`.
+This example assumes policy 1001 already uses a cleanup-supported Spec such as `specify_plugin_pkg`. Call Execute after saving to start cleanup. To restore forward intent, set the entry value to `false` while keeping `fields.ensure_absent: true`.
 
 ### Response Example
 
