@@ -104,6 +104,9 @@ type iPluginManagerPlugin interface {
 	// LaunchApplyPluginSubConfig launch a task to apply plugin subconfig. returns the workflow-id.
 	LaunchApplyPluginSubConfig(nCtx contextx.IContext, param types.ApplyPluginSubConfigParam) (string, error)
 
+	// LaunchApplyPluginSubConfigNoReload launch a task to apply plugin subconfig without process state check or reload returns the workflow-id.
+	LaunchApplyPluginSubConfigNoReload(nCtx contextx.IContext, param types.ApplyPluginSubConfigParam) (string, error)
+
 	// LaunchComposePluginSubConfig prepares a source plugin and applies target sub-configs sequentially.
 	LaunchComposePluginSubConfig(nCtx contextx.IContext, param types.ComposePluginSubConfigParam) (string, error)
 
@@ -112,6 +115,9 @@ type iPluginManagerPlugin interface {
 
 	// LaunchRemovePluginSubConfig launch a task to remove plugin subconfig. returns the workflow-id.
 	LaunchRemovePluginSubConfig(nCtx contextx.IContext, param types.RemovePluginSubConfigParam) (string, error)
+
+	// LaunchRemovePluginSubConfigNoReload launch a task to remove plugin subconfig without process state check or reload returns the workflow-id.
+	LaunchRemovePluginSubConfigNoReload(nCtx contextx.IContext, param types.RemovePluginSubConfigParam) (string, error)
 
 	// LaunchStartProcess launch a task to start process. returns the workflow-id.
 	LaunchStartProcess(nCtx contextx.IContext, param types.StartProcessParam) (string, error)

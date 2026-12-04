@@ -259,6 +259,8 @@ type taskType =
   | 'uninstall_plugin_v2'
   | 'migrate_plugin_v2'
   | 'assign_proxy_unit'
+  | 'apply_plugin_subconfig_no_reload'
+  | 'remove_plugin_subconfig_no_reload'
   | 'remove_plugin_subconfig';
 type filterProp = 'type' | 'operator' | 'status';
 type HistoryTab = 'agent' | 'proxy' | 'plugin' | 'ops';
@@ -558,8 +560,14 @@ const typeMap = computed(() => ({
   apply_plugin_subconfig: {
     text: t('platform.nodeMan.taskHistory.taskType.apply_plugin_subconfig'),
   },
+  apply_plugin_subconfig_no_reload: {
+    text: t('platform.nodeMan.taskHistory.taskType.apply_plugin_subconfig_no_reload'),
+  },
   remove_plugin_subconfig: {
     text: t('platform.nodeMan.taskHistory.taskType.remove_plugin_subconfig'),
+  },
+  remove_plugin_subconfig_no_reload: {
+    text: t('platform.nodeMan.taskHistory.taskType.remove_plugin_subconfig_no_reload'),
   },
   apply_plugin_requirements: {
     text: t('platform.nodeMan.taskHistory.taskType.apply_plugin_requirements'),
