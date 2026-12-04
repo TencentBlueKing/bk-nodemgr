@@ -142,8 +142,8 @@ func (h *handler) Index(ctx *gin.Context) {
 }
 
 // buildBKLoginRedirectURL appends the app_code and c_url query params to the bklogin
-// login url, where c_url is the absolute url of the current request, so bklogin
-// redirects the browser back after a successful login.
+// login url, where c_url points to the externally visible site root, so bklogin
+// redirects the browser back after a successful login even when a proxy strips the prefix.
 func (h *handler) buildBKLoginRedirectURL(ctx *gin.Context, loginURL string) string {
 	loginURLObj, err := url.Parse(loginURL)
 	if err != nil {
@@ -156,6 +156,9 @@ func (h *handler) buildBKLoginRedirectURL(ctx *gin.Context, loginURL string) str
 	cURL := *ctx.Request.URL
 	cURL.Scheme = forwardedProto(ctx)
 	cURL.Host = ctx.Request.Host
+	cURL.Path = ""
+	cURL.RawPath = ""
+	cURL = *cURL.JoinPath(h.frontSetting.BKSiteURL())
 
 	query := loginURLObj.Query()
 	if appCode := h.bkloginHandler.GetAppCode(); appCode != "" {

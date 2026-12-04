@@ -7,17 +7,25 @@
 </head>
 <body>
   <script>
-    // 优先使用 window.opener 刷新父页面（同源时可用）
-    if (window.opener) {
-      window.opener.location.reload();
-    } else {
-      // 跨域（如 HTTP 页面打开 HTTPS 登录）时 window.opener 为 null
-      // 通过 BroadcastChannel 通知父页面登录成功，触发刷新
+    const LOGIN_CALLBACK_PATH = 'static/login_success.html';
+    const LOGIN_CHANNEL_PREFIX = 'nodemgr:login-success:';
+    const LOGIN_SUCCESS_MESSAGE = 'loginSuccess';
+    // This public page has no PROJECT_CONFIG; its fixed callback path identifies the site root.
+    const siteURL = location.pathname.slice(0, -LOGIN_CALLBACK_PATH.length);
+    try {
+      const channel = new BroadcastChannel(`${LOGIN_CHANNEL_PREFIX}${siteURL}`);
+      channel.postMessage({ type: LOGIN_SUCCESS_MESSAGE });
+      channel.close();
+    } catch (e) {
+      // Fall back only to a same-origin, same-site opener; never refresh another product.
       try {
-        var channel = new BroadcastChannel('login-success');
-        channel.postMessage({ type: 'loginSuccess' });
-        channel.close();
-      } catch (e) {}
+        if (window.opener && window.opener.location.origin === location.origin
+          && `${window.opener.location.pathname.replace(/\/+$/, '')}/` === siteURL) {
+          window.opener.location.reload();
+        }
+      } catch (e) {
+        // A cross-origin opener is inaccessible; there is no cross-origin notification fallback.
+      }
     }
     window.close();
   </script>

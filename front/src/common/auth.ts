@@ -1,6 +1,17 @@
-import { showLoginModal } from '@blueking/login-modal';
 import { InfoBox } from 'bkui-vue';
 import { h } from 'vue';
+
+import { showLoginModal } from '@blueking/login-modal';
+
+import { getSiteURL } from '@/common/site';
+
+const LOGIN_CALLBACK_PATH = 'static/login_success.html';
+const LOGIN_CHANNEL_PREFIX = 'nodemgr:login-success:';
+const LOGIN_SUCCESS_MESSAGE = 'loginSuccess';
+
+function getSiteRootURL(): URL {
+  return new URL(getSiteURL(), location.origin);
+}
 
 interface ILoginData {
   loginUrl?: string;
@@ -15,27 +26,28 @@ const getLoginUrl = (url: string, cUrl: string, isFromLogout: boolean) => {
   if (isFromLogout) {
     loginUrl.searchParams.append('is_from_logout', '1');
   }
-  loginUrl.searchParams.append('c_url', cUrl);
+  loginUrl.searchParams.set('c_url', cUrl);
   return loginUrl.href;
 };
 
 // 跳转到登录页
 export const login = (data: ILoginData = {}) => {
-  location.href = data.loginUrl || getLoginUrl(window.PROJECT_CONFIG.BK_LOGIN_URL, location.origin, false);
+  location.href = data.loginUrl || getLoginUrl(window.PROJECT_CONFIG.BK_LOGIN_URL, getSiteRootURL().href, false);
 };
 
 // 打开登录弹框
 export const loginModal = async () => {
+  const loginPage = new URL(window.PROJECT_CONFIG.BK_LOGIN_URL);
+  loginPage.pathname = `${loginPage.pathname.replace(/\/+$/, '')}/plain/`;
   const loginUrl = getLoginUrl(
-    `${window.PROJECT_CONFIG.BK_LOGIN_URL}/plain`,
-    `${location.origin}/static/login_success.html`,
+    loginPage.href,
+    new URL(LOGIN_CALLBACK_PATH, getSiteRootURL()).href,
     false,
   );
 
   window.loginModal = await showLoginModal({ loginUrl });
   if (!window.loginModal) {
-    const target =
-      'https://support.google.com/chrome/answer/95472?hl=zh-Hans&co=GENIE.Platform%3DDesktop';
+    const target =      'https://support.google.com/chrome/answer/95472?hl=zh-Hans&co=GENIE.Platform%3DDesktop';
     InfoBox({
       title: 'HTTP 401: Authorization Required',
       content: h(
@@ -61,21 +73,19 @@ export const loginModal = async () => {
   }
 };
 
-// 监听跨域登录成功的 BroadcastChannel 通知
-// 当 HTTP 页面打开 HTTPS 登录弹窗时，window.opener 跨域丢失，
-// login_success.html 会通过 BroadcastChannel 通知父页面刷新
+// BroadcastChannel is origin-scoped; the channel name also separates deployment paths.
 try {
-  const loginChannel = new BroadcastChannel('login-success');
+  const loginChannel = new BroadcastChannel(`${LOGIN_CHANNEL_PREFIX}${getSiteURL()}`);
   loginChannel.addEventListener('message', ({ data }) => {
-    if (data?.type === 'loginSuccess') {
+    if (data?.type === LOGIN_SUCCESS_MESSAGE) {
       window.location.reload();
     }
   });
 } catch (e) {
-  // BroadcastChannel 不可用时静默忽略（仍可通过 window.opener 方式回调）
+  // The callback can still refresh its same-site opener when BroadcastChannel is unavailable.
 }
 
 // 退出登录
 export const logout = () => {
-  window.location.replace(getLoginUrl(window.PROJECT_CONFIG.BK_LOGIN_URL, location.origin, true));
+  window.location.replace(getLoginUrl(window.PROJECT_CONFIG.BK_LOGIN_URL, getSiteRootURL().href, true));
 };
