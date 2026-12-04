@@ -124,9 +124,9 @@ const showTargetVersion = computed(() => !['start', 'restart', 'stop'].includes(
 const networkUnitMap = ref(new Map<number, string>());
 
 const fetchNetworkUnitNames = async (ids: number[]) => {
-  // -1 / 0 = 未分配（不用查）。后端 HostInfo.bk_networkunit_id 为 optional，
-  // 未分配时字段缺失，前端 mapHostItem 兜底为 0，故 0 也不应当作有效 ID
-  const uniqueIds = [...new Set(ids.filter(id => id != null && id > 0))];
+  // 管控单元 ID 由 counter 从 0 开始发号，0 是合法 ID，必须参与查询；
+  // 负数（-1 等）才是"未分配"约定值
+  const uniqueIds = [...new Set(ids.filter((id): id is number => typeof id === 'number' && id >= 0))];
   if (uniqueIds.length === 0) return;
   const res = await TopoService.NetworkUnitListBrief({
     exact_include_conditions: { bk_networkunit_id: uniqueIds },
@@ -139,7 +139,8 @@ const fetchNetworkUnitNames = async (ids: number[]) => {
 };
 
 watch(() => props.formData.selectedHosts, (hosts) => {
-  const ids = (hosts || []).map((h: any) => h.bk_networkunit_id ?? 0);
+  // 字段缺失兜底 -1（未分配约定值），不能兜底 0（0 是合法管控单元 ID）
+  const ids = (hosts || []).map((h: any) => h.bk_networkunit_id ?? h.info?.bk_networkunit_id ?? -1);
   fetchNetworkUnitNames(ids);
 }, { immediate: true, deep: false });
 
@@ -151,9 +152,8 @@ const previewData = computed(() => props.formData.selectedHosts.map((host: any) 
     const bizId = host.bk_biz_id ?? host.meta?.bk_biz_id ?? 0;
     const bizName = bizId ? (mainStore.businessList.find(b => b.bk_biz_id === bizId)?.bk_biz_name || `[${bizId}]`) : '—';
     const networkUnitId = host.bk_networkunit_id ?? host.info?.bk_networkunit_id;
-    // -1（未分配约定值）与 0（后端 optional 字段缺失时 mapHostItem 的兜底值）均视为未分配，
-    // 避免 0 被当作有效单元 ID 显示成 [0]
-    const isUnassignedUnit = networkUnitId == null || networkUnitId === -1 || networkUnitId === 0;
+    // 负数（-1 等）为未分配约定值；0 是合法管控单元 ID（counter 从 0 开始发号）
+    const isUnassignedUnit = networkUnitId == null || networkUnitId < 0;
     return {
       ip: host.ip || host.bk_host_innerip || host.bk_host_innerip_list?.[0] || '—',
       business: bizName,

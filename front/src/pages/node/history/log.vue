@@ -111,6 +111,7 @@
           :data="tableData"
           :empty-text="$t('table.empty')"
           :min-width="300"
+          height="100%"
           :auto-resize="false"
           class="w-[40%] h-full mr-[10px] bg-[#f5f7fa]"
         >
