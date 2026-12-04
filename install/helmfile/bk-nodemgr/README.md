@@ -259,6 +259,8 @@ rendered-values/example/values/blueking-nodemgr-application.yaml
 
 `rendered-values/<environment>/values/` 默认被 `.gitignore` 忽略，只作为本地检查和排查使用，不提交到仓库。最终 values 可能包含凭证等敏感配置，请勿直接分享。
 
+导出使用 Helm 的 `toYaml` 序列化：各层 YAML mapping 的 key 按序输出，列表元素的顺序保持不变。排序沿用 Helm 的规则（例如 `key2` 排在 `key10` 前），不额外进行严格字典序排序，也不改变 values 的覆盖优先级。
+
 `render-values` 要求选中的 release name 全部相同，文件名按 namespace 区分。当前 Helmfile 拓扑中各 module 的 release name 均为 `bk-nodemgr`，namespace 可不同。
 
 销毁：
