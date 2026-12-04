@@ -122,14 +122,15 @@ Currently an empty object. Pass `{}` or omit it.
 
 #### data.operations[n]
 
-| Parameter                   | Type         | Description                                                                  |
-| --------------------------- | ------------ | ---------------------------------------------------------------------------- |
-| operation_id                | string       | Operation ID                                                                 |
-| instance_ids                | string array | Operation instance ID list                                                   |
-| operator                    | string       | Operator                                                                     |
-| create_time                 | int64        | Operation creation time as a Unix timestamp in milliseconds                  |
-| plugin_deployment_info      | object       | Plugin deployment information                                                |
-| latest_oper_inst_brief_data | object       | Latest operation instance summary; not provided when no summary is available |
+| Parameter                   | Type         | Description                                                                                                                                                                                                                                                                                                                  |
+| --------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| operation_id                | string       | Operation ID                                                                                                                                                                                                                                                                                                                 |
+| instance_ids                | string array | Operation instance ID list                                                                                                                                                                                                                                                                                                   |
+| operator                    | string       | Operator                                                                                                                                                                                                                                                                                                                     |
+| create_time                 | int64        | Operation creation time as a Unix timestamp in milliseconds                                                                                                                                                                                                                                                                  |
+| plugin_deployment_info      | object       | Plugin deployment information                                                                                                                                                                                                                                                                                                |
+| latest_oper_inst_brief_data | object       | Latest operation instance summary; not provided when no summary is available                                                                                                                                                                                                                                                 |
+| retry_pending               | bool         | Whether an accepted retry is waiting for instance creation. When `true`, the latest instance summary still describes the previous execution and must not be treated as a reason to submit another retry. Becomes `false` once the new instance is created. State filters and statistics still use the latest instance state. |
 
 #### data.operations[n].plugin_deployment_info
 

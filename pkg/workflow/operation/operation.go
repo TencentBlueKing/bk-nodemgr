@@ -96,6 +96,12 @@ func (o *Operation) GetLastRetryFlag() *RetryFlag {
 	return &o.RetryFlags[len(o.RetryFlags)-1]
 }
 
+// HasPendingRetry reports whether the latest retry is waiting for instance creation.
+func (o *Operation) HasPendingRetry() bool {
+	flag := o.GetLastRetryFlag()
+	return flag != nil && flag.RetryInstanceID == ""
+}
+
 // Param defines the operation param.
 type Param struct {
 	ParentOperationID string

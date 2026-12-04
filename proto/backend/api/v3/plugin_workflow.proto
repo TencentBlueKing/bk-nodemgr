@@ -171,6 +171,8 @@ message PluginWorkflowOperationListResp {
     int64 create_time = 4;
     PluginDeploymentInfo plugin_deployment_info = 5;
     LatestOperInstBriefData latest_oper_inst_brief_data = 6;
+    bool retry_pending =
+        7; // 已接受重试但尚未创建新实例；最新实例信息仍描述上一次执行。
   }
 
   message Data {

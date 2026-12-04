@@ -942,6 +942,7 @@ taskDetail:
     ignored: Ignored
     init: Initialization
     launched: Pending
+    retryPending: Retry waiting for scheduling
   info:
     type: Task Type
     costTime: Duration

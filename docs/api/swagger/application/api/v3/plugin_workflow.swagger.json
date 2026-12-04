@@ -819,6 +819,10 @@
         },
         "latest_oper_inst_brief_data": {
           "$ref": "#/definitions/v3WorkflowOperInstBriefData"
+        },
+        "retry_pending": {
+          "type": "boolean",
+          "title": "已接受重试但尚未创建新实例；最新实例信息仍描述上一次执行。"
         }
       },
       "description": "PluginWorkflowOperation describes the node workflow operation."
