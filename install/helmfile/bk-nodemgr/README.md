@@ -243,6 +243,8 @@ cd install/helmfile/bk-nodemgr
 
 `render-values` 使用当前环境指定的 Chart（本地 Chart 或指定版本的远程 Chart），通过 Helm 原生渲染导出最终 `.Values`，包含 Chart 及启用的子 Chart 默认值、Helmfile 模板生成值和用户 override。覆盖优先级与部署时一致：Chart 默认值 < 模板生成值 < `overrides/<module>.yaml` < 命令行 `--values` / `--set`。
 
+导出时仅检查第一层配置：显式设置 `enabled: false`（布尔值）的组件只保留 `enabled: false`，不展开其余配置；启用的组件、未设置 `enabled` 的配置及嵌套配置保持完整。该精简仅影响导出文件，不改变部署配置；禁用组件的完整配置仍需查看原始输入。
+
 默认追加 `--skip-deps`，需要 Chart 已包含所需依赖；使用远程 Chart 时需确保对应 Helm 仓库已配置且可访问。渲染仅使用临时 Chart 副本，不修改原始 Chart，也不部署到集群。输出到：
 
 ```text

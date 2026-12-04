@@ -178,8 +178,18 @@ function render_module_values() (
 	local namespace=${chart_dir#"$temp_dir/"}
 	namespace=${namespace%%/*}
 
-	# Let Helm coalesce chart and subchart defaults with the release values.
-	printf '{{- toYaml .Values }}\n' >"$chart_dir/templates/rendered-values.yaml"
+	# Let Helm coalesce defaults; only compact disabled top-level components in the export.
+	cat >"$chart_dir/templates/rendered-values.yaml" <<'EOF'
+{{- $values := deepCopy .Values }}
+{{- range $name, $value := $values }}
+{{- if kindIs "map" $value }}
+{{- if and (kindIs "bool" $value.enabled) (not $value.enabled) }}
+{{- $_ := set $values $name (dict "enabled" false) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- toYaml $values }}
+EOF
 	run_module template "$environment" "$module" "${HELMFILE_ARGS[@]}" \
 		--chart "$chart_dir" --show-only templates/rendered-values.yaml >"$temp_dir/values.yaml"
 	mv "$temp_dir/values.yaml" "$ROOT_DIR/rendered-values/$environment/values/$namespace.yaml"
