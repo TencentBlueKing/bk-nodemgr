@@ -416,6 +416,9 @@ globalSettings:
   copySuccess: 复制成功
   copyFailed: 复制失败，请手动选择原始值复制
 schedulerWorkflow:
+  targetTenantId: 目标租户 ID
+  tenantIdPlaceholder: 请输入目标租户 ID
+  query: 查询
   executionDetail: 定时任务执行详情
   step: 步骤
   duration: 耗时

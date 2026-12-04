@@ -18,7 +18,7 @@
   "paths": {
     "/api/v3/schedule/workflow/list": {
       "post": {
-        "summary": "查询当前租户的周期工作流调度配置。",
+        "summary": "查询指定租户的周期工作流调度配置。",
         "operationId": "ScheduleWorkflow_ScheduleWorkflowList",
         "responses": {
           "200": {
@@ -433,9 +433,13 @@
         "operate_time_range": {
           "$ref": "#/definitions/v3TimeRange",
           "title": "配置操作时间范围，不代表执行实例的起止时间。"
+        },
+        "tenant_id": {
+          "type": "string",
+          "title": "查询目标租户 ID，必填；单租户模式仅支持 default。"
         }
       },
-      "title": "查询当前租户的周期工作流配置。"
+      "title": "查询指定租户的周期工作流配置。"
     },
     "v3ScheduleWorkflowListResp": {
       "type": "object",
@@ -497,6 +501,10 @@
             "type": "string"
           },
           "title": "操作实例 ID 列表，每项均不能为空。"
+        },
+        "tenant_id": {
+          "type": "string",
+          "title": "查询目标租户 ID，必填；单租户模式仅支持 default。"
         }
       },
       "title": "按操作 ID 或实例 ID 查询周期工作流执行实例；两类 ID 至少提供一类。"
@@ -548,6 +556,10 @@
         "oper_inst_id": {
           "type": "string",
           "title": "操作实例 ID，必填。"
+        },
+        "tenant_id": {
+          "type": "string",
+          "title": "查询目标租户 ID，必填；单租户模式仅支持 default。"
         }
       },
       "title": "查询一个周期工作流操作实例的步骤日志。"
@@ -607,6 +619,10 @@
         "parent_oper_inst_id": {
           "type": "string",
           "title": "父操作实例 ID；为空时查询工作流根操作。"
+        },
+        "tenant_id": {
+          "type": "string",
+          "title": "查询目标租户 ID，必填；单租户模式仅支持 default。"
         }
       },
       "title": "查询周期工作流根操作，或下钻某轮父实例的直接子操作。"

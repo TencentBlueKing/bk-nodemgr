@@ -1,5 +1,17 @@
 <template>
   <div class="p-[24px] h-full flex flex-col">
+    <div v-if="isMultipleTenant" class="flex items-center gap-[8px] mb-[16px]">
+      <span class="shrink-0 text-[12px]">{{ $t('schedulerWorkflow.targetTenantId') }}</span>
+      <Input
+        v-model.trim="tenantInput"
+        class="w-[280px]"
+        :placeholder="$t('schedulerWorkflow.tenantIdPlaceholder')"
+        @enter="queryTenant"
+      />
+      <Button theme="primary" :disabled="!tenantInput.trim()" @click="queryTenant">
+        {{ $t('schedulerWorkflow.query') }}
+      </Button>
+    </div>
     <div class="flex items-center justify-between gap-[16px] mb-[16px]">
       <Button :loading="loading" @click="getWorkflows">{{ $t('schedulerWorkflow.refresh') }}</Button>
       <SearchSelect
@@ -51,18 +63,19 @@
     >
       <SchedulerHistory
         v-if="historyVisible && selectedWorkflow"
-        :key="selectedWorkflow.workflow_id"
+        :key="`${targetTenantId}:${selectedWorkflow.workflow_id}`"
         :workflow-id="selectedWorkflow.workflow_id"
+        :tenant-id="targetTenantId"
       />
     </Sideslider>
   </div>
 </template>
 
 <script setup lang="ts">
-import { Alert, Button, Loading, SearchSelect, Sideslider, Tag } from 'bkui-vue';
+import { Alert, Button, Input, Loading, SearchSelect, Sideslider, Tag } from 'bkui-vue';
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 
 import { Table, TableColumn } from '@blueking/table';
 
@@ -84,8 +97,17 @@ interface SearchValue {
 
 const { t } = useI18n();
 const route = useRoute();
+const router = useRouter();
 const mainStore = useMainStore();
-const maxHeight = computed(() => mainStore.windowInnerHeight - 220 - (mainStore.noticeShow ? 40 : 0));
+const isMultipleTenant = window.PROJECT_CONFIG.BK_TENANT_MODE === 'multiple';
+const targetTenantId = computed(() => {
+  if (!isMultipleTenant) return 'default';
+  return typeof route.query.tenant_id === 'string' && route.query.tenant_id.trim()
+    ? route.query.tenant_id.trim() : window.PROJECT_CONFIG.BK_TENANT;
+});
+const tenantInput = ref(targetTenantId.value);
+const maxHeight = computed(() => mainStore.windowInnerHeight - 220
+  - (isMultipleTenant ? 48 : 0) - (mainStore.noticeShow ? 40 : 0));
 const pagination = reactive({ count: 0, limit: 50, current: 1, remote: true });
 const workflows = ref<ScheduledWorkflow[]>([]);
 const loading = ref(false);
@@ -115,6 +137,7 @@ const getWorkflows = async () => {
     const res = await ScheduleWorkflowService.ScheduleWorkflowList<unknown, {
       total: number; items: ScheduledWorkflow[];
     }>({
+      tenant_id: targetTenantId.value,
       page: { limit: pagination.limit, offset: (pagination.current - 1) * pagination.limit },
       exact_include_conditions: conditions,
     });
@@ -129,6 +152,13 @@ const getWorkflows = async () => {
   } finally {
     if (currentRequest === requestId) loading.value = false;
   }
+};
+const queryTenant = async () => {
+  const tenantId = tenantInput.value.trim();
+  if (!isMultipleTenant || !tenantId) return;
+  const tenantChanged = tenantId !== targetTenantId.value;
+  await router.replace({ query: { ...route.query, tenant_id: tenantId, workflow_id: undefined } });
+  if (!tenantChanged) getWorkflows();
 };
 const handleLimitChange = (limit: number) => {
   pagination.limit = limit;
@@ -147,6 +177,15 @@ watch(searchValues, () => {
   pagination.current = 1;
   getWorkflows();
 }, { deep: true, immediate: true });
+watch(targetTenantId, (tenantId) => {
+  tenantInput.value = tenantId;
+  historyVisible.value = false;
+  selectedWorkflow.value = undefined;
+  workflows.value = [];
+  pagination.current = 1;
+  pagination.count = 0;
+  getWorkflows();
+}, { flush: 'sync' });
 watch(() => route.query.workflow_id, (id) => {
   if (typeof id !== 'string' || !id) return;
   selectedWorkflow.value = { workflow_id: id, workflow_name: '' };

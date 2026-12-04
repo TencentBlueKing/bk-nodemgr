@@ -38,6 +38,7 @@ type IHandler interface {
 	IHandlerPlugin
 	IHandlerPluginWorkflow
 	IHandlerScheduleWorkflow
+	IHandlerScheduleWorkflowTenant
 	IHandlerProcess
 	IHandlerEvent
 	IHandlerTopo

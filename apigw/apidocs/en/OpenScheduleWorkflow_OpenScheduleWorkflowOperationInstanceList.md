@@ -2,8 +2,8 @@
 
 - API Version: v3.0.1-alpha.116+.
 - Required Permissions: Both system_access (System Access) and platform_manage (Platform Management). The platform resource type is `platform_resource`, and the resource ID is `scheduler_workflow` (Scheduled Workflow Management).
-- Function: Query instances and lifecycle data in the current tenant's scheduled workflow execution chains by operation IDs or instance IDs as an authenticated user, with count-only support.
-- Calls require API Gateway application authorization and user authentication. Username and tenant come from the trusted request context established by gateway authentication, not the request body.
+- Function: Query instances and lifecycle data in a specified target tenant's scheduled workflow execution chains by operation IDs or instance IDs as an authenticated user, with count-only support.
+- Calls require API Gateway application authorization and user authentication. Username and caller tenant come from the trusted request context established by gateway authentication. Request body `tenant_id` selects only the target tenant to query, without changing caller identity. Do not replace the trusted caller tenant header with the target tenant.
 
 ### URL
 
@@ -13,6 +13,7 @@ POST /api/v3/open/schedule/workflow/operation/instance/list
 
 | Parameter    | Type         | Required    | Description                                                                                                                             |
 | ------------ | ------------ | ----------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| tenant_id    | string       | Yes         | Target tenant ID to query; cannot be empty. Only `default` is allowed in single-tenant mode                                             |
 | only_count   | bool         | No          | Return only the count without instance details; defaults to `false`                                                                     |
 | operation_id | string array | Conditional | Operation IDs; provide at least one nonempty list of `operation_id` or `oper_inst_id`. Every supplied element must be nonempty          |
 | oper_inst_id | string array | Conditional | Operation instance IDs; provide at least one nonempty list of `operation_id` or `oper_inst_id`. Every supplied element must be nonempty |
@@ -23,6 +24,7 @@ When both lists are supplied, they are combined with AND: a returned instance mu
 
 ```json
 {
+  "tenant_id": "default",
   "only_count": false,
   "operation_id": ["op-schedule-001"],
   "oper_inst_id": ["inst-schedule-001"]
@@ -110,7 +112,8 @@ When both lists are supplied, they are combined with AND: a returned instance mu
 
 ### Processing Rules
 
-- Tenant and username come from the trusted request context established by gateway authentication, not the request body.
-- Every supplied operation ID, instance ID, and returned instance must belong to a scheduled workflow execution chain of the current tenant. Child operations are traced through their parent operation and parent instance links to a current scheduled root. Knowing an ID does not grant access to unrelated tasks or another tenant's data. Count-only queries have the same restrictions.
+- In multi-tenant mode, the trusted caller tenant must be `system`; in single-tenant mode, it must be `default`. All other caller tenants are rejected. Both modes still require the System Access and scheduled workflow Platform Management permissions listed above.
+- `tenant_id` is required and cannot be empty. Each request queries one target tenant, without aggregating tenants; single-tenant mode allows only target `default`. Keep the same target `tenant_id` throughout workflow list → operations → instances → logs requests.
+- Every supplied operation ID, instance ID, and returned instance must belong to a scheduled workflow execution chain of the target tenant. Child operations are traced through their parent operation and parent instance links to a current scheduled root of the target tenant. Knowing an ID does not grant access to unrelated tasks or another tenant's data. Count-only queries have the same restrictions.
 - Root association uses current scheduled workflow `trigger_id` values. Scheduler reinitialization may replace a trigger, so records under an older trigger are not guaranteed to remain queryable. This API is not a complete historical archive. Root instances have a retention limit of `100`, and cleanup also removes their child tasks.
 - A successful dispatch instance does not imply successful child workflows. Use the instance ID as `parent_oper_inst_id` in the [operation list](OpenScheduleWorkflow_OpenScheduleWorkflowOperationList.md) to query direct child operations, and inspect [instance logs](OpenScheduleWorkflow_OpenScheduleWorkflowOperationInstanceLogGet.md) for action details.

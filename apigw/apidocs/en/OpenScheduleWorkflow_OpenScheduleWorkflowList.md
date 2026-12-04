@@ -2,8 +2,8 @@
 
 - API Version: v3.0.1-alpha.116+.
 - Required Permissions: Both system_access (System Access) and platform_manage (Platform Management). The platform resource type is `platform_resource`, and the resource ID is `scheduler_workflow` (Scheduled Workflow Management).
-- Function: Query scheduled workflows in the current tenant as an authenticated user with pagination, exact conditions, and operation time filtering, including enabled state and scheduling interval.
-- Calls require API Gateway application authorization and user authentication. Username and tenant come from the trusted request context established by gateway authentication, not the request body.
+- Function: Query scheduled workflows in a specified target tenant as an authenticated user with pagination, exact conditions, and operation time filtering, including enabled state and scheduling interval.
+- Calls require API Gateway application authorization and user authentication. Username and caller tenant come from the trusted request context established by gateway authentication. Request body `tenant_id` selects only the target tenant to query, without changing caller identity. Do not replace the trusted caller tenant header with the target tenant.
 
 ### URL
 
@@ -13,6 +13,7 @@ POST /api/v3/open/schedule/workflow/list
 
 | Parameter                | Type   | Required | Description                                                                                              |
 | ------------------------ | ------ | -------- | -------------------------------------------------------------------------------------------------------- |
+| tenant_id                | string | Yes      | Target tenant ID to query; cannot be empty. Only `default` is allowed in single-tenant mode              |
 | page                     | object | No       | Pagination; valid pagination is required when requesting details                                         |
 | only_count               | bool   | No       | Return only the count without workflow details; defaults to `false`                                      |
 | exact_include_conditions | object | No       | Exact-match inclusion conditions                                                                         |
@@ -47,6 +48,7 @@ Omitting `operate_time_range` disables operation time filtering. When supplied, 
 
 ```json
 {
+  "tenant_id": "default",
   "page": { "offset": 0, "limit": 20 },
   "only_count": false,
   "exact_include_conditions": { "workflow_id": ["wf-schedule-001"] },
@@ -113,7 +115,8 @@ Omitting `operate_time_range` disables operation time filtering. When supplied, 
 
 ### Processing Rules
 
-- Tenant and username come from the trusted request context established by gateway authentication. The request body does not accept tenant or username selectors.
+- In multi-tenant mode, the trusted caller tenant must be `system`; in single-tenant mode, it must be `default`. All other caller tenants are rejected. Both modes still require the System Access and scheduled workflow Platform Management permissions listed above.
+- `tenant_id` is required and cannot be empty. Each request queries one target tenant, without aggregating tenants; single-tenant mode allows only target `default`. Keep the same target `tenant_id` throughout workflow list → operations → instances → logs requests.
 - This API returns scheduling configuration summaries, not raw initialization content, execution content, or private data.
 - Use a returned `workflow_id` to query the [operation list](OpenScheduleWorkflow_OpenScheduleWorkflowOperationList.md), then retrieve instances and logs.
 - Operation history is associated through the current `trigger_id`. Scheduler reinitialization may replace a trigger, so execution queries are not a complete historical archive. Root operation instances have a retention limit of `100`, and cleanup also removes their child tasks.

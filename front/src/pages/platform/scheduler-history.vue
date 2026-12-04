@@ -1,7 +1,10 @@
 <template>
   <div class="p-[24px]">
     <div class="flex items-center justify-between mb-[16px]">
-      <span class="text-[12px] text-[#63656e] break-all">Workflow ID: {{ workflowId }}</span>
+      <div class="flex flex-wrap gap-x-[24px] gap-y-[8px] text-[12px] text-[#63656e]">
+        <span class="break-all">{{ $t('schedulerWorkflow.targetTenantId') }}: {{ tenantId }}</span>
+        <span class="break-all">Workflow ID: {{ workflowId }}</span>
+      </div>
       <Button :loading="loading" @click="getOperations">{{ $t('schedulerWorkflow.refresh') }}</Button>
     </div>
     <Alert v-if="failed" theme="danger" class="mb-[16px]" :title="$t('schedulerWorkflow.loadFailed')" />
@@ -51,7 +54,7 @@ import { ScheduleWorkflowService } from '@/api/modules/schedule_workflow';
 import { formatTimeByTimezone } from '@/common/util';
 import UserNameDisplay from '@/components/user-name-display.vue';
 
-const props = defineProps<{ workflowId: string }>();
+const props = defineProps<{ workflowId: string; tenantId: string }>();
 const { t, te } = useI18n();
 const router = useRouter();
 const stateText = (state?: string) => (state && te(`schedulerWorkflow.states.${state}`)
@@ -72,6 +75,7 @@ const getOperations = async () => {
     const res = await ScheduleWorkflowService.ScheduleWorkflowOperationList<unknown, {
       total: number; operations: ScheduledOperation[];
     }>({
+      tenant_id: props.tenantId,
       workflow_id: props.workflowId,
       page: { limit: pagination.limit, offset: (pagination.current - 1) * pagination.limit },
     });
@@ -90,6 +94,7 @@ const getOperations = async () => {
 const selectOperation = (operationId: string) => router.push({
   name: 'schedulerDetail',
   params: { workflowId: props.workflowId, operationId },
+  query: { tenant_id: props.tenantId },
 });
 const handleLimitChange = (limit: number) => {
   pagination.limit = limit;
@@ -100,10 +105,12 @@ const handlePageChange = (page: number) => {
   pagination.current = page;
   getOperations();
 };
-watch(() => props.workflowId, () => {
+watch(() => [props.workflowId, props.tenantId], () => {
   pagination.current = 1;
+  pagination.count = 0;
+  operations.value = [];
   getOperations();
-}, { immediate: true });
+}, { immediate: true, flush: 'sync' });
 onBeforeUnmount(() => {
   operationRequestId += 1;
 });

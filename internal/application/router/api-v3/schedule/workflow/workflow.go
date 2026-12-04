@@ -61,7 +61,7 @@ func (h *handler) List(rCtx restserver.IContext) (interface{}, error) {
 	}
 	resp := new(protoApplication.ScheduleWorkflowListResp)
 	if req.GetOnlyCount() {
-		total, countErr := h.backendHandler.CountScheduleWorkflow(rCtx, condition)
+		total, countErr := h.backendHandler.CountScheduleWorkflowForTenant(rCtx, req.GetTenantId(), condition)
 		if countErr != nil {
 			logger.G.Biz(rCtx).WithErr(countErr).Error("failed to count schedule workflows")
 			return nil, resterrf.ErrWrap(resterrf.ThirdpartyRequestFailed, countErr)
@@ -75,7 +75,7 @@ func (h *handler) List(rCtx restserver.IContext) (interface{}, error) {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to list schedule workflows, invalid page")
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
-	items, total, err := h.backendHandler.ListScheduleWorkflow(rCtx, page, condition)
+	items, total, err := h.backendHandler.ListScheduleWorkflowForTenant(rCtx, req.GetTenantId(), page, condition)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to list schedule workflows")
 		return nil, resterrf.ErrWrap(resterrf.ThirdpartyRequestFailed, err)
@@ -94,7 +94,7 @@ func (h *handler) ListOperation(rCtx restserver.IContext) (interface{}, error) {
 	}
 	resp := new(protoApplication.ScheduleWorkflowOperationListResp)
 	if req.GetOnlyCount() {
-		total, err := h.backendHandler.CountScheduleWorkflowOperation(rCtx, req.GetWorkflowId(), req.GetParentOperInstId())
+		total, err := h.backendHandler.CountScheduleWorkflowOperationForTenant(rCtx, req.GetTenantId(), req.GetWorkflowId(), req.GetParentOperInstId())
 		if err != nil {
 			logger.G.Biz(rCtx).WithErr(err).Error("failed to count schedule workflow operations")
 			return nil, resterrf.ErrWrap(resterrf.ThirdpartyRequestFailed, err)
@@ -108,7 +108,9 @@ func (h *handler) ListOperation(rCtx restserver.IContext) (interface{}, error) {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to list schedule workflow operations, invalid page")
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
-	items, total, err := h.backendHandler.ListScheduleWorkflowOperation(rCtx, page, req.GetWorkflowId(), req.GetParentOperInstId())
+	items, total, err := h.backendHandler.ListScheduleWorkflowOperationForTenant(
+		rCtx, req.GetTenantId(), page, req.GetWorkflowId(), req.GetParentOperInstId(),
+	)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to list schedule workflow operations")
 		return nil, resterrf.ErrWrap(resterrf.ThirdpartyRequestFailed, err)
@@ -128,7 +130,7 @@ func (h *handler) ListOperationInstance(rCtx restserver.IContext) (interface{}, 
 	condition := req.ConvertConditionsToTypes()
 	resp := new(protoApplication.ScheduleWorkflowOperationInstanceListResp)
 	if req.GetOnlyCount() {
-		total, err := h.backendHandler.CountScheduleWorkflowOperationInstance(rCtx, condition)
+		total, err := h.backendHandler.CountScheduleWorkflowOperationInstanceForTenant(rCtx, req.GetTenantId(), condition)
 		if err != nil {
 			logger.G.Biz(rCtx).WithErr(err).Error("failed to count schedule workflow instances")
 			return nil, resterrf.ErrWrap(resterrf.ThirdpartyRequestFailed, err)
@@ -137,7 +139,7 @@ func (h *handler) ListOperationInstance(rCtx restserver.IContext) (interface{}, 
 
 		return resp.GetData(), nil
 	}
-	items, total, err := h.backendHandler.ListScheduleWorkflowOperationInstance(rCtx, condition)
+	items, total, err := h.backendHandler.ListScheduleWorkflowOperationInstanceForTenant(rCtx, req.GetTenantId(), condition)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to list schedule workflow instances")
 		return nil, resterrf.ErrWrap(resterrf.ThirdpartyRequestFailed, err)
@@ -154,7 +156,7 @@ func (h *handler) GetOperationInstanceLog(rCtx restserver.IContext) (interface{}
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to get schedule workflow logs, invalid request")
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
-	instance, err := h.backendHandler.GetScheduleWorkflowOperationInstanceLog(rCtx, req.GetOperInstId())
+	instance, err := h.backendHandler.GetScheduleWorkflowOperationInstanceLogForTenant(rCtx, req.GetTenantId(), req.GetOperInstId())
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to get schedule workflow instance logs")
 		return nil, resterrf.ErrWrap(resterrf.ThirdpartyRequestFailed, err)

@@ -83,7 +83,7 @@ import { ScheduleWorkflowService } from '@/api/modules/schedule_workflow';
 import { formatTimeByTimezone } from '@/common/util';
 import { useMainStore } from '@/stores/main';
 
-const props = defineProps<{ instance: WorflowOperationInstanceData }>();
+const props = defineProps<{ instance: WorflowOperationInstanceData; tenantId: string }>();
 const { t, te } = useI18n();
 const mainStore = useMainStore();
 const isZh = computed(() => mainStore.curLanguage === 'zh-CN');
@@ -153,6 +153,7 @@ const getLogs = async () => {
   failed.value = false;
   try {
     const res = await ScheduleWorkflowService.ScheduleWorkflowOperationInstanceLogGet<unknown, InstanceLogs>({
+      tenant_id: props.tenantId,
       oper_inst_id: props.instance.oper_inst_id,
     });
     if (currentRequest !== requestId) return;
@@ -171,12 +172,12 @@ const getLogs = async () => {
     if (currentRequest === requestId) loading.value = false;
   }
 };
-watch(() => props.instance.oper_inst_id, () => {
+watch(() => [props.instance.oper_inst_id, props.tenantId], () => {
   stepLogs.value = {};
   extraLogs.value = [];
   selectedStep.value = '';
   getLogs();
-}, { immediate: true });
+}, { immediate: true, flush: 'sync' });
 onBeforeUnmount(() => {
   requestId += 1;
 });

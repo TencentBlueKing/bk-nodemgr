@@ -2,8 +2,8 @@
 
 - API Version: v3.0.1-alpha.116+.
 - Required Permissions: Both system_access (System Access) and platform_manage (Platform Management). The platform resource type is `platform_resource`, and the resource ID is `scheduler_workflow` (Scheduled Workflow Management).
-- Function: Query scheduled workflow operations and their latest execution summaries as an authenticated user, with pagination and direct-child lookup by parent operation instance.
-- Calls require API Gateway application authorization and user authentication. Username and tenant come from the trusted request context established by gateway authentication, not the request body.
+- Function: Query scheduled workflow operations and their latest execution summaries in a specified target tenant as an authenticated user, with pagination and direct-child lookup by parent operation instance.
+- Calls require API Gateway application authorization and user authentication. Username and caller tenant come from the trusted request context established by gateway authentication. Request body `tenant_id` selects only the target tenant to query, without changing caller identity. Do not replace the trusted caller tenant header with the target tenant.
 
 ### URL
 
@@ -13,6 +13,7 @@ POST /api/v3/open/schedule/workflow/operation/list
 
 | Parameter           | Type   | Required | Description                                                                                                                                                                                  |
 | ------------------- | ------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| tenant_id           | string | Yes      | Target tenant ID to query; cannot be empty. Only `default` is allowed in single-tenant mode                                                                                                  |
 | only_count          | bool   | No       | Return only the count without operation details; defaults to `false`                                                                                                                         |
 | page                | object | No       | Pagination; valid pagination is required when requesting details                                                                                                                             |
 | workflow_id         | string | Yes      | Scheduled workflow ID; cannot be empty                                                                                                                                                       |
@@ -31,6 +32,7 @@ Query operations of a scheduled workflow. Add `parent_oper_inst_id` to query chi
 
 ```json
 {
+  "tenant_id": "default",
   "only_count": false,
   "page": { "offset": 0, "limit": 20 },
   "workflow_id": "wf-schedule-001"
@@ -119,8 +121,9 @@ Query operations of a scheduled workflow. Add `parent_oper_inst_id` to query chi
 
 ### Processing Rules
 
-- Tenant and username come from the trusted request context established by gateway authentication, not the request body. Every query is scoped to the current tenant and platform permissions.
-- A nonempty `parent_oper_inst_id` must belong to the specified workflow's execution chain; it cannot select operations of another tenant or unrelated task.
+- In multi-tenant mode, the trusted caller tenant must be `system`; in single-tenant mode, it must be `default`. All other caller tenants are rejected. Both modes still require the System Access and scheduled workflow Platform Management permissions listed above.
+- `tenant_id` is required and cannot be empty. Each request queries one target tenant, without aggregating tenants; single-tenant mode allows only target `default`. Keep the same target `tenant_id` throughout workflow list → operations → instances → logs requests.
+- `workflow_id` and a nonempty `parent_oper_inst_id` must belong to the target tenant, and the parent instance must belong to the specified workflow's execution chain. They cannot select operations of another tenant or unrelated task.
 - Root operations are associated through the workflow's current `trigger_id`. Scheduler reinitialization may replace the trigger, so this API is not a complete historical archive. A workflow without a current trigger returns no results.
 - Scheduled root operation instances have a retention limit of `100`; cleanup also removes their child tasks. Cleaned-up records are no longer queryable.
 - A scheduler dispatch instance reporting `success` means only that dispatch succeeded, not that its child workflows succeeded. Query direct child operations by parent instance, then use the [instance list](OpenScheduleWorkflow_OpenScheduleWorkflowOperationInstanceList.md) and [instance logs](OpenScheduleWorkflow_OpenScheduleWorkflowOperationInstanceLogGet.md) to inspect execution results.
