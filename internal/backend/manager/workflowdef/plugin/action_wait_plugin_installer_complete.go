@@ -19,11 +19,9 @@
 package plugin
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
-	"path"
-	"strings"
+	"path/filepath"
 	"time"
 
 	pluginUtils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/plugin/utils"
@@ -32,6 +30,7 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/criteria"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/winpath"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/gse"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow"
@@ -63,12 +62,6 @@ type actionWaitPluginInstallerComplete struct {
 	daoPluginDeployment   pluginStg.IDaoPluginDeployment
 	gseHandler            gse.IHandler
 	storageActionInstance workflow.IStorageActionInstance
-}
-
-type offlinePluginInstallerStatus struct {
-	OperInstID string                 `json:"oper_inst_id"`
-	Status     installer.ProcessState `json:"status"`
-	Error      string                 `json:"error"`
 }
 
 // Name returns the name of the action.
@@ -183,20 +176,25 @@ func (act *actionWaitPluginInstallerComplete) doOfflinePolling(std *pluginUtils.
 // nolint: gocognit
 func (act *actionWaitPluginInstallerComplete) waitOfflineInstallerStatus(
 	std *pluginUtils.PluginActionStandarder,
-) (*offlinePluginInstallerStatus, error) {
+) (*installer.OfflineStatus, error) {
 
 	osType := std.DeployInfo().Process.Platform.OS
-	if osType != criteria.OSLinux {
-		return nil, fmt.Errorf("offline wait status script only supports linux, os(%s)", osType)
+	switch osType {
+	case criteria.OSLinux, criteria.OSWindows:
+	default:
+		return nil, fmt.Errorf("offline wait status script only supports linux and windows, os(%s)", osType)
 	}
 
-	authEndpoint, restrictEndpoint, err := act.buildOfflineInstallerReadEndpoints(std)
+	authEndpoint, restrictEndpoint, err := act.buildOfflineInstallerReadEndpoints(osType, std)
 
 	if err != nil {
 		return nil, fmt.Errorf("failed to build offline installer read endpoints: %w", err)
 	}
 	// Build script with internal polling loop
-	script := act.buildWaitStatusScript(std)
+	scriptType, script, err := act.buildWaitStatusScript(osType, std)
+	if err != nil {
+		return nil, fmt.Errorf("failed to build wait status script: %w", err)
+	}
 
 	// Timeout = action timeout + 30s buffer for script execution overhead
 	timeout := act.Timeout() + 30*time.Second // nolint: mnd
@@ -208,7 +206,7 @@ func (act *actionWaitPluginInstallerComplete) waitOfflineInstallerStatus(
 
 	taskID, err := act.gseHandler.ExecuteScript(
 		std.Context(),
-		types.ScriptTypeBash,
+		scriptType,
 		script,
 		timeout,
 		authEndpoint,
@@ -222,10 +220,13 @@ func (act *actionWaitPluginInstallerComplete) waitOfflineInstallerStatus(
 		En("polling for offline installer status file task execution, task-id: %s", taskID).
 		Info()
 
+	instanceID := std.InstanceData().OperationInstanceID
+
 	// Poll script execution result until finished or timeout
 	pollingInterval := 5 * time.Second // nolint: mnd
 	pollingDeadline := time.Now().Add(timeout)
 
+	var result *types.ScriptResult
 	for {
 		results, err := act.gseHandler.QueryScriptExecutionResult(std.Context(), taskID, restrictEndpoint)
 		if err != nil {
@@ -235,15 +236,16 @@ func (act *actionWaitPluginInstallerComplete) waitOfflineInstallerStatus(
 			return nil, fmt.Errorf("wait status result count is not 1, count(%d)", len(results))
 		}
 
-		result := results[0]
+		result = results[0]
 
-		// Check if script finished
+		// The script reports a timeout as a normal payload with exit code 0, so a non-finished
+		// status means gse interrupted the script itself and no payload can be expected.
 		if result.Status == types.ScriptStatusFinished {
-			// Script completed, process the result
 			break
 		}
 
-		// Check if script failed
+		// A non-zero exit code is never expected: both the terminal payload and the timeout
+		// payload are printed with exit code 0, so a failed script lost whatever it printed.
 		if result.Status == types.ScriptStatusFailed {
 			return nil, fmt.Errorf(
 				"wait status script failed, exit-code(%d), err-code(%d), err-msg(%s), screen(%s)",
@@ -251,46 +253,21 @@ func (act *actionWaitPluginInstallerComplete) waitOfflineInstallerStatus(
 			)
 		}
 
-		// Check timeout
 		if time.Now().After(pollingDeadline) {
-			return nil, fmt.Errorf(
-				"wait status script polling timeout, status(%s), elapsed(%v)",
-				result.Status, timeout,
-			)
+			// The script has not produced a payload within the wait window, the installer
+			// outcome is unknown rather than malformed, so it is reported as a timeout.
+			return installer.NewOfflineStatusTimeout(
+				instanceID,
+				fmt.Sprintf("wait status script did not finish, status(%s), elapsed(%v)", result.Status, timeout),
+			), nil
 		}
 
-		// Script still running, wait before next poll
 		time.Sleep(pollingInterval)
 	}
 
-	// Get final result
-	results, err := act.gseHandler.QueryScriptExecutionResult(std.Context(), taskID, restrictEndpoint)
+	installerStatus, err := installer.ParseOfflineStatus(result.ScreenLog, instanceID)
 	if err != nil {
-		return nil, fmt.Errorf("failed to query final wait status result: %w", err)
-	}
-	if len(results) != 1 {
-		return nil, fmt.Errorf("final wait status result count is not 1, count(%d)", len(results))
-	}
-
-	result := results[0]
-
-	rawContent := strings.TrimSpace(result.ScreenLog)
-	if rawContent == "" {
-		return nil, errors.New("wait status script returned empty content")
-	}
-
-	var installerStatus offlinePluginInstallerStatus
-	if err := json.Unmarshal([]byte(rawContent), &installerStatus); err != nil {
-		return nil, fmt.Errorf("failed to unmarshal installer status: %w", err)
-	}
-
-	instanceID := std.InstanceData().OperationInstanceID
-	if installerStatus.OperInstID == "" {
-		return nil, errors.New("installer status oper-inst-id is empty")
-	}
-	if installerStatus.OperInstID != instanceID {
-		return nil, fmt.Errorf("installer status oper-inst-id mismatch, expect(%s), got(%s)",
-			instanceID, installerStatus.OperInstID)
+		return nil, err
 	}
 
 	switch installerStatus.Status {
@@ -300,58 +277,54 @@ func (act *actionWaitPluginInstallerComplete) waitOfflineInstallerStatus(
 			En("received offline installer status: %s", installerStatus.Status).
 			Info()
 
-		return &installerStatus, nil
+		return installerStatus, nil
 	default:
 		return nil, fmt.Errorf("installer status is not terminal, status(%s)", installerStatus.Status)
 	}
 }
 
+// buildWaitStatusScript renders the wait-status script for the target os.
+// The status file path follows the os path convention, and the script type decides the interpreter
+// used by gse on the target host.
 func (act *actionWaitPluginInstallerComplete) buildWaitStatusScript(
+	osType criteria.OSType,
+	std *pluginUtils.PluginActionStandarder,
+) (types.ScriptType, string, error) {
+
+	statusFile := act.buildStatusFilePath(osType, std)
+
+	params := &installer.OfflineStatusScriptParams{
+		StatusFilePath: statusFile,
+		OperInstID:     std.InstanceData().OperationInstanceID,
+		// Script timeout follows the action timeout, which already covers the whole install wait.
+		TimeoutSeconds: int64(act.Timeout().Seconds()),
+	}
+
+	// The caller has already rejected any other os, so windows is the only special case here.
+	if osType == criteria.OSWindows {
+		script, err := params.ToWindowsScript()
+
+		return types.ScriptTypePowershell, script, err
+	}
+
+	script, err := params.ToUnixScript()
+
+	return types.ScriptTypeBash, script, err
+}
+
+// buildStatusFilePath returns the status file path written by the installer tool on the target host.
+func (act *actionWaitPluginInstallerComplete) buildStatusFilePath(
+	osType criteria.OSType,
 	std *pluginUtils.PluginActionStandarder,
 ) string {
+	workDir := std.DeployInfo().InstallerRuntime.OperateWorkDir
+	pluginName := std.DeployInfo().Process.PluginName
 
-	statusFile := path.Join(
-		path.Join(std.DeployInfo().InstallerRuntime.OperateWorkDir, "data", "plugin", "v3", std.DeployInfo().Process.PluginName),
-		installer.StatusFileName)
+	if osType == criteria.OSWindows {
+		return winpath.Join(workDir, "data", "plugin", "v3", pluginName, installer.StatusFileName)
+	}
 
-	// Timeout in seconds (use action timeout)
-	timeoutSeconds := int(act.Timeout().Seconds())
-
-	instanceID := std.InstanceData().OperationInstanceID
-
-	// nolint: dupword
-	return fmt.Sprintf(`#!/bin/sh
-STATUS_FILE="%s"
-OPER_INST_ID="%s"
-TIMEOUT=%d
-
-i=0
-while [ "$i" -lt "$TIMEOUT" ]; do
-    if [ -f "$STATUS_FILE" ]; then
-        STATUS_CONTENT=$(cat "$STATUS_FILE" 2>/dev/null)
-        if [ -n "$STATUS_CONTENT" ]; then
-            # Extract oper_inst_id and status from JSON
-            FILE_OPER_INST_ID=$(printf '%%s' "$STATUS_CONTENT" | sed -n 's/.*"oper_inst_id":"\([^"]*\)".*/\1/p')
-            STATUS_STATE=$(printf '%%s' "$STATUS_CONTENT" | sed -n 's/.*"status":"\([^"]*\)".*/\1/p')
-
-            # Check if oper_inst_id matches current instance
-            if [ "$FILE_OPER_INST_ID" = "$OPER_INST_ID" ]; then
-                # Check if status is terminal (success/failed/timeout)
-                if [ "$STATUS_STATE" = "success" ] || [ "$STATUS_STATE" = "failed" ] || [ "$STATUS_STATE" = "timeout" ]; then
-                    echo "$STATUS_CONTENT"
-                    exit 0
-                fi
-            fi
-        fi
-    fi
-    i=$((i + 1))
-    sleep 1
-done
-
-# Timeout reached
-echo '{"oper_inst_id":"'"$OPER_INST_ID"'","status":"timeout","error":"wait status file timeout after '"$TIMEOUT"' seconds"}'
-exit 1
-`, statusFile, instanceID, timeoutSeconds)
+	return filepath.Join(workDir, "data", "plugin", "v3", pluginName, installer.StatusFileName)
 }
 
 func (act *actionWaitPluginInstallerComplete) handleInstallerResult(
@@ -392,6 +365,7 @@ func (act *actionWaitPluginInstallerComplete) handleInstallerResult(
 }
 
 func (act *actionWaitPluginInstallerComplete) buildOfflineInstallerReadEndpoints(
+	osType criteria.OSType,
 	std *pluginUtils.PluginActionStandarder,
 ) (*types.EndpointWithAuth, *types.EndpointWithRestrict, error) {
 
@@ -400,9 +374,22 @@ func (act *actionWaitPluginInstallerComplete) buildOfflineInstallerReadEndpoints
 		return nil, nil, errors.New("plugin process agent id is empty")
 	}
 
+	// The script reads the status file under the operate user workspace, so it must run as the
+	// same operate user carried by the deployment. Legacy deployments may not carry it, fall back
+	// to the os default in that case, the same way the install and upgrade actions resolve it.
+	operateUser := std.DeployInfo().Process.Identity.User
+	if operateUser == "" {
+		defaultUser, err := gse.DefaultOperateUser(osType)
+		if err != nil {
+			return nil, nil, fmt.Errorf("failed to get default operate user by os type(%s): %w", osType, err)
+		}
+
+		operateUser = defaultUser.String()
+	}
+
 	return &types.EndpointWithAuth{
 			Endpoint: types.Endpoint{AgentID: agentID},
-			User:     "root",
+			User:     operateUser,
 		}, &types.EndpointWithRestrict{
 			Endpoint: types.Endpoint{AgentID: agentID},
 			Offset:   0,
