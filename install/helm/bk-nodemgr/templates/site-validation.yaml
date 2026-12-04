@@ -1,0 +1,36 @@
+{{- /* Validate the public site path without changing incoming requests or service routes. */ -}}
+{{- if .Values.application.enabled -}}
+{{- $siteURL := .Values.application.config.front.bkSiteURL -}}
+{{- $field := "application.config.front.bkSiteURL" -}}
+{{- if not (kindIs "string" $siteURL) -}}
+{{- fail (printf "%s must be a string" $field) -}}
+{{- end -}}
+{{- /* Empty retains the application runtime's root-path default. */ -}}
+{{- if eq $siteURL "" -}}
+{{- $siteURL = "/" -}}
+{{- end -}}
+{{- if or (not (hasPrefix "/" $siteURL)) (contains "//" $siteURL) (contains "?" $siteURL) (contains "#" $siteURL) (regexMatch "[[:space:][:cntrl:]\\\\]" $siteURL) -}}
+{{- fail (printf "%s must be an absolute site path without a host, query, fragment, whitespace or backslash" $field) -}}
+{{- end -}}
+{{- if contains "%" (regexReplaceAll "%[0-9A-Fa-f]{2}" $siteURL "") -}}
+{{- fail (printf "%s contains an invalid percent escape" $field) -}}
+{{- end -}}
+{{- $path := (urlParse $siteURL).path -}}
+{{- if or (contains "//" $path) (regexMatch "[ \\t\\r\\n\\\\]" $path) -}}
+{{- fail (printf "%s must not contain empty segments, whitespace or backslashes after decoding" $field) -}}
+{{- end -}}
+{{- range $segment := splitList "/" $path -}}
+{{- if or (eq $segment ".") (eq $segment "..") -}}
+{{- fail (printf "%s must not contain dot segments" $field) -}}
+{{- end -}}
+{{- end -}}
+{{- if .Values.application.ingress.enabled -}}
+{{- $ingressPath := .Values.application.ingress.path -}}
+{{- if not (kindIs "string" $ingressPath) -}}
+{{- fail "application.ingress.path must be a string" -}}
+{{- end -}}
+{{- if ne (printf "%s/" (trimSuffix "/" $siteURL)) (printf "%s/" (trimSuffix "/" $ingressPath)) -}}
+{{- fail (printf "application.ingress.path must match %s when application.ingress.enabled=true" $field) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
