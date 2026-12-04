@@ -83,6 +83,7 @@ func (action ChangeAction) isPolicyScopedChildWorkflowAction() bool {
 	case ChangeActionAgentInstall, ChangeActionAgentUninstall, ChangeActionAgentUpgrade,
 		ChangeActionPluginInstall, ChangeActionPluginUninstall, ChangeActionPluginUpgrade,
 		ChangeActionPluginApplyConfig, ChangeActionPluginApplySubConfig, ChangeActionPluginDeleteSubConfig,
+		ChangeActionPluginApplySubConfigNoReload, ChangeActionPluginDeleteSubConfigNoReload,
 		ChangeActionPluginPkgInstall, ChangeActionPluginPkgUpgrade, ChangeActionPluginPkgUninstall:
 		return true
 	default:
@@ -193,6 +194,16 @@ func (executor *Executor) Execute(nCtx contextx.IContext, execution ExecutionPar
 			}
 		case ChangeActionPluginDeleteSubConfig:
 			err := executor.executeChangeActionPluginDeleteSubConfig(nCtx, execution, tasks)
+			if err != nil {
+				return fmt.Errorf("failed to schedule and execute change action: %w", err)
+			}
+		case ChangeActionPluginApplySubConfigNoReload:
+			err := executor.executeChangeActionPluginApplySubConfigNoReload(nCtx, execution, tasks)
+			if err != nil {
+				return fmt.Errorf("failed to schedule and execute change action: %w", err)
+			}
+		case ChangeActionPluginDeleteSubConfigNoReload:
+			err := executor.executeChangeActionPluginDeleteSubConfigNoReload(nCtx, execution, tasks)
 			if err != nil {
 				return fmt.Errorf("failed to schedule and execute change action: %w", err)
 			}
@@ -710,6 +721,58 @@ func (executor *Executor) executeChangeActionPluginApplySubConfig(nCtx contextx.
 	return nil
 }
 
+func (executor *Executor) executeChangeActionPluginApplySubConfigNoReload(nCtx contextx.IContext, execution ExecutionParam,
+	tasks []*ChangeTask) error {
+
+	operator, err := access.GetVirtualUserBKUsername(nCtx)
+	if err != nil {
+		return fmt.Errorf("failed to execute change action plugin apply sub config: %w", err)
+	}
+
+	pluginDeployments := make([]*types.PluginDeployment, len(tasks))
+	hostMap := make(map[int64]struct{})
+	for idx, task := range tasks {
+		param, err := task.Spec.GetSpecifyPluginSubConfigParam()
+		if err != nil {
+			return fmt.Errorf("failed to schedule and execute change action: %w", err)
+		}
+
+		pluginDeployments[idx] = types.NewPluginDeployment(&types.PluginDeploymentInfo{
+			Process: types.Process{
+				TenantID:   nCtx.TenantID(),
+				HostID:     task.Target.Host.HostID,
+				PluginName: param.PluginName,
+			},
+			ConfigSource: getTaskConfigSource(task),
+		}, &types.PluginDeploymentPluginConf{
+			Set:                 genDeployPolicyProcessConfigSet(task.DeployPolicyID),
+			ConfigFilesDetail:   param.ConfigFilesDetail,
+			CustomConfigContext: param.CustomConfigContext,
+		})
+
+		hostMap[task.Target.Host.HostID] = struct{}{}
+	}
+
+	hostIDs := conv.MapKeyToSlice(hostMap)
+	workflowID, err := executor.pluginManager.LaunchApplyPluginSubConfigNoReload(nCtx, types.ApplyPluginSubConfigParam{
+		Type:              types.PluginWorkflowTypeApplyPluginSubConfigNoReload,
+		HostIDs:           hostIDs,
+		BizIDs:            collectTargetBizIDs(tasks),
+		Operator:          operator,
+		DeployPolicyIDs:   collectDeployPolicyIDs(tasks),
+		PluginDeployments: pluginDeployments,
+	})
+	if err != nil {
+		return fmt.Errorf("failed to execute change action plugin apply sub config: %w", err)
+	}
+	executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID)
+
+	logger.G.Sys().With("workflow-id", workflowID).
+		Info("successful to execute change action plugin apply sub config")
+
+	return nil
+}
+
 func (executor *Executor) executeChangeActionPluginDeleteSubConfig(nCtx contextx.IContext, execution ExecutionParam,
 	tasks []*ChangeTask) error {
 
@@ -746,6 +809,59 @@ func (executor *Executor) executeChangeActionPluginDeleteSubConfig(nCtx contextx
 	hostIDs := conv.MapKeyToSlice(hostMap)
 	workflowID, err := executor.pluginManager.LaunchRemovePluginSubConfig(nCtx, types.RemovePluginSubConfigParam{
 		Type:              types.PluginWorkflowTypeRemovePluginSubConfig,
+		HostIDs:           hostIDs,
+		BizIDs:            collectTargetBizIDs(tasks),
+		Operator:          operator,
+		DeployPolicyIDs:   collectDeployPolicyIDs(tasks),
+		PluginDeployments: pluginDeployments,
+	})
+	if err != nil {
+		return fmt.Errorf("failed to execute change action plugin delete sub config: %w", err)
+	}
+	executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID)
+
+	logger.G.Sys().With("workflow-id", workflowID).
+		Info("successful to execute change action plugin delete sub config")
+
+	return nil
+}
+
+func (executor *Executor) executeChangeActionPluginDeleteSubConfigNoReload(nCtx contextx.IContext, execution ExecutionParam,
+	tasks []*ChangeTask) error {
+
+	operator, err := access.GetVirtualUserBKUsername(nCtx)
+	if err != nil {
+		return fmt.Errorf("failed to execute change action plugin delete sub config: %w", err)
+	}
+
+	pluginDeployments := make([]*types.PluginDeployment, len(tasks))
+	hostMap := make(map[int64]struct{})
+	for idx, task := range tasks {
+		param, err := task.Spec.GetSpecifyPluginSubConfigParam()
+		if err != nil {
+			return fmt.Errorf("failed to schedule and execute change action: %w", err)
+		}
+
+		removeConfigFileNames := conv.SliceToSlice(param.ConfigFilesDetail, func(detail *types.PluginConfigDetail) string {
+			return detail.Name
+		})
+		pluginDeployments[idx] = types.NewPluginDeployment(&types.PluginDeploymentInfo{
+			Process: types.Process{
+				TenantID:   nCtx.TenantID(),
+				HostID:     task.Target.Host.HostID,
+				PluginName: param.PluginName,
+			},
+			ConfigSource: getTaskConfigSource(task),
+		}, &types.PluginDeploymentPluginConf{
+			RemoveConfigFileName: removeConfigFileNames,
+		})
+
+		hostMap[task.Target.Host.HostID] = struct{}{}
+	}
+
+	hostIDs := conv.MapKeyToSlice(hostMap)
+	workflowID, err := executor.pluginManager.LaunchRemovePluginSubConfigNoReload(nCtx, types.RemovePluginSubConfigParam{
+		Type:              types.PluginWorkflowTypeRemovePluginSubConfigNoReload,
 		HostIDs:           hostIDs,
 		BizIDs:            collectTargetBizIDs(tasks),
 		Operator:          operator,

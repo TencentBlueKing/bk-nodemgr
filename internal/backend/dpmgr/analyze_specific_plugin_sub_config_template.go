@@ -48,7 +48,7 @@ func (analyzer *Analyzer) analyzeSpecifyPluginSubConfigTemplate(nCtx contextx.IC
 	hostIDs = append(hostIDs, conv.MapKeyToSlice(deployPolicyConfigMap)...)
 	hostIDs = conv.SliceUnique(hostIDs)
 
-	runningProcessMap, err := analyzer.listRunningProcessMap(nCtx, param.PluginName, hostIDs)
+	processMap, err := analyzer.listProcessMap(nCtx, param.PluginName, hostIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -69,7 +69,7 @@ func (analyzer *Analyzer) analyzeSpecifyPluginSubConfigTemplate(nCtx contextx.IC
 		desiredDetailMap,
 		targetMap,
 		deployPolicyConfigMap,
-		runningProcessMap,
+		processMap,
 		param.PluginName,
 	)
 	deleteTasks, err := genSpecifyPluginSubConfigTemplateDeleteTasks(
@@ -78,7 +78,7 @@ func (analyzer *Analyzer) analyzeSpecifyPluginSubConfigTemplate(nCtx contextx.IC
 		param.CustomConfigContext,
 		targetMap,
 		deleteDetailsByHost,
-		runningProcessMap,
+		processMap,
 	)
 	if err != nil {
 		return nil, err
@@ -92,6 +92,7 @@ func (analyzer *Analyzer) analyzeSpecifyPluginSubConfigTemplate(nCtx contextx.IC
 		params.Targets,
 		desiredDetails,
 		deployPolicyConfigMap,
+		processMap,
 	)
 	if err != nil {
 		return nil, err
@@ -108,10 +109,17 @@ func genSpecifyPluginSubConfigTemplateApplyOrUpdateTasks(
 	targets []*types.Target,
 	desiredDetails []*types.PluginConfigDetail,
 	deployPolicyConfigMap map[int64]map[string]*types.ProcessConfig,
+	processMap map[string]*types.Process,
 ) ([]*ChangeTask, error) {
 
 	changeTasks := make([]*ChangeTask, 0)
 	for _, target := range targets {
+		// Targets without a process record are skipped: no sub config workflow is dispatched for them.
+		process, ok := processMap[genProcessUniqueID(target.Host.HostID, pluginName)]
+		if !ok {
+			continue
+		}
+
 		applyDetails := findApplyOrUpdateSubConfigDetails(
 			desiredDetails,
 			deployPolicyConfigMap[target.Host.HostID],
@@ -126,13 +134,11 @@ func genSpecifyPluginSubConfigTemplateApplyOrUpdateTasks(
 			return nil, fmt.Errorf("failed to create specify plugin sub config template apply spec: %w", err)
 		}
 
-		changeTasks = append(changeTasks, &ChangeTask{
-			DeployPolicyID: deployPolicyID,
-			Action:         ChangeActionPluginApplySubConfig,
-			Spec:           applySpec,
-			Target:         target,
-			ConfigSource:   target,
-		})
+		if process.Info.Status == types.ProcessStatusRunning {
+			changeTasks = append(changeTasks, newRunningSubConfigApplyTask(deployPolicyID, applySpec, target))
+			continue
+		}
+		changeTasks = append(changeTasks, newNonRunningSubConfigApplyTask(deployPolicyID, applySpec, target))
 	}
 
 	return changeTasks, nil
@@ -215,7 +221,7 @@ func collectSpecifyPluginSubConfigTemplateDeleteDetails(
 	desiredDetailMap map[string]*types.PluginConfigDetail,
 	targetMap map[int64]*types.Target,
 	deployPolicyConfigMap map[int64]map[string]*types.ProcessConfig,
-	runningProcessMap map[string]*types.Process,
+	processMap map[string]*types.Process,
 	pluginName string,
 ) map[int64][]*types.PluginConfigDetail {
 
@@ -224,8 +230,8 @@ func collectSpecifyPluginSubConfigTemplateDeleteDetails(
 
 	for hostID, currentConfigMap := range deployPolicyConfigMap {
 		_, inDeployScope := targetMap[hostID]
-		_, hasRunningProcess := runningProcessMap[genProcessUniqueID(hostID, pluginName)]
-		if !inDeployScope || !hasRunningProcess {
+		_, hasProcess := processMap[genProcessUniqueID(hostID, pluginName)]
+		if !inDeployScope || !hasProcess {
 			for _, config := range currentConfigMap {
 				addDeleteSubConfigDetail(deleteDetailsByHost, seen, hostID, convProcessConfigToPluginConfigDetail(config))
 			}
@@ -248,7 +254,7 @@ func genSpecifyPluginSubConfigTemplateDeleteTasks(
 	customConfigContext map[string]any,
 	targetMap map[int64]*types.Target,
 	deleteDetailsByHost map[int64][]*types.PluginConfigDetail,
-	runningProcessMap map[string]*types.Process,
+	processMap map[string]*types.Process,
 ) ([]*ChangeTask, error) {
 
 	changeTasks := make([]*ChangeTask, 0)
@@ -258,20 +264,19 @@ func genSpecifyPluginSubConfigTemplateDeleteTasks(
 			return nil, fmt.Errorf("failed to create specify plugin sub config template delete spec: %w", err)
 		}
 
-		action := ChangeActionPluginDeleteSubConfigRecord
 		target := selectSubConfigTarget(hostID, targetMap)
-		process, ok := runningProcessMap[genProcessUniqueID(hostID, pluginName)]
-		if ok {
-			action = ChangeActionPluginDeleteSubConfig
-			target = selectSubConfigTemplateDeleteTarget(hostID, targetMap, process)
+		process, ok := processMap[genProcessUniqueID(hostID, pluginName)]
+		if !ok {
+			changeTasks = append(changeTasks, newSubConfigRecordDeleteTask(deployPolicyID, deleteSpec, target))
+			continue
 		}
-		changeTasks = append(changeTasks, &ChangeTask{
-			DeployPolicyID: deployPolicyID,
-			Action:         action,
-			Spec:           deleteSpec,
-			Target:         target,
-			ConfigSource:   target,
-		})
+
+		target = selectSubConfigTemplateDeleteTarget(hostID, targetMap, process)
+		if process.Info.Status == types.ProcessStatusRunning {
+			changeTasks = append(changeTasks, newRunningSubConfigDeleteTask(deployPolicyID, deleteSpec, target))
+			continue
+		}
+		changeTasks = append(changeTasks, newNonRunningSubConfigDeleteTask(deployPolicyID, deleteSpec, target))
 	}
 
 	return changeTasks, nil
@@ -290,6 +295,61 @@ func selectSubConfigTemplateDeleteTarget(hostID int64, targetMap map[int64]*type
 				BizID: process.BizID,
 			},
 		},
+	}
+}
+
+// newRunningSubConfigApplyTask builds an apply task for a running process, executed with the reload workflow.
+func newRunningSubConfigApplyTask(deployPolicyID int64, spec *types.DeploySpec, target *types.Target) *ChangeTask {
+	return &ChangeTask{
+		DeployPolicyID: deployPolicyID,
+		Action:         ChangeActionPluginApplySubConfig,
+		Spec:           spec,
+		Target:         target,
+		ConfigSource:   target,
+	}
+}
+
+// newNonRunningSubConfigApplyTask builds an apply task for a non-running process, executed with the no-reload workflow.
+func newNonRunningSubConfigApplyTask(deployPolicyID int64, spec *types.DeploySpec, target *types.Target) *ChangeTask {
+	return &ChangeTask{
+		DeployPolicyID: deployPolicyID,
+		Action:         ChangeActionPluginApplySubConfigNoReload,
+		Spec:           spec,
+		Target:         target,
+		ConfigSource:   target,
+	}
+}
+
+// newRunningSubConfigDeleteTask builds a delete task for a running process, executed with the reload workflow.
+func newRunningSubConfigDeleteTask(deployPolicyID int64, spec *types.DeploySpec, target *types.Target) *ChangeTask {
+	return &ChangeTask{
+		DeployPolicyID: deployPolicyID,
+		Action:         ChangeActionPluginDeleteSubConfig,
+		Spec:           spec,
+		Target:         target,
+		ConfigSource:   target,
+	}
+}
+
+// newNonRunningSubConfigDeleteTask builds a delete task for a non-running process, executed with the no-reload workflow.
+func newNonRunningSubConfigDeleteTask(deployPolicyID int64, spec *types.DeploySpec, target *types.Target) *ChangeTask {
+	return &ChangeTask{
+		DeployPolicyID: deployPolicyID,
+		Action:         ChangeActionPluginDeleteSubConfigNoReload,
+		Spec:           spec,
+		Target:         target,
+		ConfigSource:   target,
+	}
+}
+
+// newSubConfigRecordDeleteTask builds a record-only delete task for hosts without a process record.
+func newSubConfigRecordDeleteTask(deployPolicyID int64, spec *types.DeploySpec, target *types.Target) *ChangeTask {
+	return &ChangeTask{
+		DeployPolicyID: deployPolicyID,
+		Action:         ChangeActionPluginDeleteSubConfigRecord,
+		Spec:           spec,
+		Target:         target,
+		ConfigSource:   target,
 	}
 }
 
