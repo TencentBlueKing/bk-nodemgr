@@ -13,6 +13,7 @@ pkg/installer/
 |- constant.go   # installer CLI commands, log/file naming, offline package layout conventions
 |- state.go      # installer runtime state enum helpers
 |- plugin.go     # plugin install/reload/restart script rendering and placeholders
+|- offline_status.go # offline wait-status script rendering and screen-log status parsing
 `- README.md     # minimal package introduction
 ```
 
@@ -24,6 +25,7 @@ pkg/installer/
 | Add offline bundle naming/layout conventions | `constant.go` | Shared by `internal/application/router/.../workflow/offline.go` and `internal/backend/router/.../workflow/offline.go` |
 | Add installer state mapping | `state.go` | Keep status semantics backward-compatible for workflow wait/report actions |
 | Adjust plugin shell templates | `plugin.go` | Validate placeholder replacement and OS-specific script behavior |
+| Adjust offline wait-status script or screen-log parsing | `offline_status.go` | Keep the unix script POSIX sh compatible and the windows script within PowerShell 2.0, both with no external command dependency |
 
 ## CONVENTIONS
 
