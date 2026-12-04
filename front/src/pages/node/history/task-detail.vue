@@ -257,13 +257,9 @@
           :min-width="stateMinWidth"
         >
           <template #default="{ row }">
-            <div v-if="row.retry_pending" class="flex items-center">
-              <i class="nodeman-icon nc-incomplete status-icon"></i>
-              <span>{{ $t('taskDetail.status.retryPending') }}</span>
-            </div>
             <div
               class="flex items-center"
-              v-else-if="row.state && statusMap[row.state]"
+              v-if="row.state && statusMap[row.state]"
             >
               <Spinner v-if="row.state === 'running'" class="mr-[8px]" />
               <template v-else>
@@ -320,8 +316,7 @@
                 <Button
                   text
                   theme="primary"
-                  v-if="!['success', 'running'].includes(row.state)"
-                  :disabled="row.retry_pending"
+                  v-if="!['success', 'running', 'init', 'launched'].includes(row.state)"
                   class="flex items-stretch"
                 >
                   <right-turn-line fill="#3A84FF" />
@@ -342,7 +337,7 @@
                       <Button
                         text
                         :disabled="
-                          row.retry_pending || (row.state === 'terminated' && item.id === 'PARTIAL')
+                          row.state === 'terminated' && item.id === 'PARTIAL'
                         "
                       >{{ item.name }}</Button
                       >
@@ -489,10 +484,10 @@ const currentData = computed(() => nodeManageStore.taskHistoryTableRowData);
 // 详情头部耗时字段由前端轮询计算后写入 store，接口类型中没有该字段
 type TaskHistoryRow = NodeWorkflowInfo & { cost_time?: number };
 const currentRow = computed(() => nodeManageStore.taskHistoryTableRowData as TaskHistoryRow);
-const stateMinWidth = computed(() => (tableData.value.some(item => item.retry_pending
-  || ((item.latest_action_inst_brief_data?.tags?.includes('need_manual_exec_install_script')
+const stateMinWidth = computed(() => (tableData.value.some(item =>
+  (item.latest_action_inst_brief_data?.tags?.includes('need_manual_exec_install_script')
     || isOfflineGuideStep(item.latest_action_inst_brief_data?.tags ?? []))
-  && item.state === 'running')) ? 240 : 120));
+  && item.state === 'running') ? 240 : 120));
 
 // 当前任务状态
 const currentTaskStatus = computed(() => nodeManageStore.taskHistoryTableRowData.status);
@@ -1090,8 +1085,7 @@ const syncRowChecked = (rows: any[]) => {
 
 // 表格勾选
 const selection = computed(() => tableData.value.filter((item: any) => isRowChecked(item)));
-const failedSelection = computed(() => selection.value.filter((item: any) => !item.retry_pending
-  && ['failed', 'timeout', 'terminated'].includes(item.state)));
+const failedSelection = computed(() => selection.value.filter((item: any) => ['failed', 'timeout', 'terminated'].includes(item.state)));
 const runningSelection = computed(() => selection.value.filter((item: any) => ['running'].includes(item.state)));
 
 // 计算属性：是否有任何选中（用于禁用批量按钮）
@@ -1368,7 +1362,7 @@ const debouncedGetStatistics = debounce(getStatistics, 500);
 
 // 重试
 const handleRetry = async (row: any, type: string) => {
-  if (!route.params.taskId || row.retry_pending) return;
+  if (!route.params.taskId || ['success', 'running', 'init', 'launched'].includes(row.state)) return;
 
   const res = await serviceCaller.call('retry', {
     workflow_id: route.params.taskId,
@@ -1381,7 +1375,7 @@ const handleRetry = async (row: any, type: string) => {
     // 延迟 300ms 等后端更新状态后再刷新
     await new Promise(r => setTimeout(r, 300));
     await getOperateList();
-    // A retry may wait for scheduling before its next instance is created.
+    // A retry may remain init until its next instance is created.
     start();
     await updataCurrentTaskInfo();
   }
@@ -1404,7 +1398,6 @@ const fetchAllOperations = async (): Promise<any[]> => {
       all.push({
         bk_host_id: deployInfo?.bk_host_id,
         state: briefData?.life_cycle?.state,
-        retry_pending: item.retry_pending ?? false,
         operation_id: item.operation_id,
         // 复制用字段（与表格行一致：逗号拼接字符串）
         bk_host_innerip: (deployInfo?.bk_host_innerip_list ?? []).join(','),
@@ -1478,11 +1471,10 @@ const fetchAllOperationsForCopy = async (): Promise<any[]> => {
 
 // 跨页模式：选中范围内指定状态的操作 id（排除被手动取消勾选的）。
 // 重试/终止不复用缓存：按 state 筛选目标，需每次拉最新全量保证状态准确
-const getCrossPageOperationIds = async (states: string[], excludeRetryPending = false): Promise<string[]> => {
+const getCrossPageOperationIds = async (states: string[]): Promise<string[]> => {
   const allOps = await fetchAllOperations();
   return allOps
-    .filter(item => states.includes(item.state) && !excludedIds.value.has(item.bk_host_id)
-      && (!excludeRetryPending || !item.retry_pending))
+    .filter(item => states.includes(item.state) && !excludedIds.value.has(item.bk_host_id))
     .map(item => item.operation_id);
 };
 
@@ -1490,7 +1482,7 @@ const handleFullRetry = async (type: string) => {
   if (!route.params.taskId) return;
 
   const operationIds = isCrossPageSelection.value
-    ? await getCrossPageOperationIds(['failed', 'timeout', 'terminated'], true)
+    ? await getCrossPageOperationIds(['failed', 'timeout', 'terminated'])
     : failedSelection.value.map(item => item.operation_id);
   if (operationIds.length === 0) {
     Message({ theme: 'warning', message: t('taskDetail.table.noRetryableItems') });
@@ -1508,7 +1500,7 @@ const handleFullRetry = async (type: string) => {
     // 延迟 300ms 等后端更新状态后再刷新
     await new Promise(r => setTimeout(r, 300));
     await getOperateList();
-    // A retry may wait for scheduling before its next instance is created.
+    // A retry may remain init until its next instance is created.
     start();
     await updataCurrentTaskInfo();
   }
@@ -1668,9 +1660,8 @@ const getParams = () => {
 };
 // 所有子任务状态
 const subTasksStatus = ref<string[]>();
-const hasRetryPending = ref(false);
-// Keep polling while a retry is waiting for scheduling, even if the latest instance has finished.
-const needInterval = computed(() => hasRetryPending.value || subTasksStatus.value?.includes('running')
+// 如果所有子任务状态包含运行中或者初始状态则需要轮询，即needInterval为true
+const needInterval = computed(() => subTasksStatus.value?.includes('running')
     || subTasksStatus.value?.includes('empty_instance')
     || subTasksStatus.value?.includes('init'));
 const getOperateList = async () => {
@@ -1684,7 +1675,6 @@ const getOperateList = async () => {
     total: 0,
   }));
   pagination.count = res.total;
-  hasRetryPending.value = res.operations.some((item: any) => item.retry_pending);
   const mapList = res.operations.map((item: any) => {
     const briefData = item.latest_oper_inst_brief_data;
     briefData && subTasksStatus.value?.push(briefData.life_cycle.state);
@@ -1707,7 +1697,6 @@ const getOperateList = async () => {
     return {
       ...item.plugin_deployment_info,
       ...(briefData ? briefData.life_cycle : {}),
-      retry_pending: item.retry_pending ?? false,
       latest_action_inst_brief_data: briefData ? briefData.latest_action_inst_brief_data : {},
       bk_host_innerip: item.plugin_deployment_info.bk_host_inner_list?.join(',') || item.plugin_deployment_info.bk_host_innerip_list?.join(','),
       bk_host_innerip_v6: item.plugin_deployment_info.bk_host_innerip_v6_list?.join(',') || item.plugin_deployment_info.bk_host_innerip_v6_list?.join(','),
@@ -1721,7 +1710,6 @@ const getOperateList = async () => {
   });
   const isEqual = tableData.value.length === mapList.length
     && tableData.value.every((item, index) => item.state === mapList[index]?.state
-      && item.retry_pending === mapList[index]?.retry_pending
       && item.total_time_second === mapList[index]?.total_time_second);
   if (!isEqual) {
     tableData.value = mapList;

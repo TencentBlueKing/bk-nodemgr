@@ -942,7 +942,6 @@ taskDetail:
     ignored: 已忽略（没有需要变更的实例）
     init: 初始化
     launched: 等待执行
-    retryPending: 重试等待调度
   info:
     type: 任务类型
     costTime: 总耗时

@@ -178,7 +178,6 @@ func (h *handler) ListOperation(rCtx restserver.IContext) (interface{}, error) {
 			Operator:              op.operator,
 			CreateTime:            op.operation.CreateTime,
 			LastInstanceBriefData: op.operation.LatestInstBriefData,
-			RetryPending:          op.operation.HasPendingRetry(),
 		}
 	}
 

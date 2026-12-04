@@ -387,11 +387,10 @@ func (x *PluginWorkflowOperationListResp) ConvertResultFromTypes(total int64, re
 	items := make([]*PluginWorkflowOperationListResp_PluginWorkflowOperation, len(result))
 	for idx, op := range result {
 		item := &PluginWorkflowOperationListResp_PluginWorkflowOperation{
-			OperationId:  op.OperationID,
-			InstanceIds:  op.OperInstanceIDs,
-			Operator:     op.Operator,
-			CreateTime:   timeToUnixMilli(op.CreateTime),
-			RetryPending: op.RetryPending,
+			OperationId: op.OperationID,
+			InstanceIds: op.OperInstanceIDs,
+			Operator:    op.Operator,
+			CreateTime:  timeToUnixMilli(op.CreateTime),
 
 			PluginDeploymentInfo: &PluginWorkflowOperationListResp_PluginDeploymentInfo{
 				BkHostId:            op.HostID,
@@ -461,7 +460,6 @@ func (x *PluginWorkflowOperationListResp) ConvertWorkflowOperationToTypes() ([]*
 			OperInstanceIDs: item.GetInstanceIds(),
 			Operator:        item.GetOperator(),
 			CreateTime:      time.UnixMilli(item.GetCreateTime()),
-			RetryPending:    item.GetRetryPending(),
 		}
 
 		deployInfo := item.GetPluginDeploymentInfo()

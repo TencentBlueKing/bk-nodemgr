@@ -31,6 +31,7 @@ import (
 	"github.com/joho/godotenv"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/integration/mtest"
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
@@ -61,6 +62,32 @@ func testClient(t *testing.T) IHandler {
 	}
 
 	return New(mongoClient.Database(os.Getenv("MONGO_DATABASE")))
+}
+
+func TestUpdateLatestInstBriefDataMatchesCurrentInstance(t *testing.T) {
+	mt := mtest.New(t, mtest.NewOptions().ClientType(mtest.Mock))
+	mt.Run("instance update is conditional", func(mt *mtest.T) {
+		h := &handler{dao: newDao(mt.DB)}
+		mt.AddMockResponses(mtest.CreateSuccessResponse(bson.E{Key: "n", Value: 0}, bson.E{Key: "nModified", Value: 0}))
+		if err := h.UpdateLatestInstBriefData(contextx.Background(), "operation", &operation.InstanceBriefData{
+			Metadata:  &operation.InstanceMetadata{OperationInstanceID: "previous"},
+			Lifecycle: &operation.Lifecycle{State: operation.StateFailed},
+		}); err != nil {
+			mt.Fatal(err)
+		}
+
+		command := mt.GetStartedEvent().Command
+		updates, err := command.Lookup("updates").Array().Values()
+		if err != nil {
+			mt.Fatal(err)
+		}
+		query := updates[0].Document().Lookup("q").Document()
+		if query.Lookup(FieldKeyOperationID).StringValue() != "operation" ||
+			query.Lookup(FieldKeyLatestInstBriefData+".oper_inst_id").StringValue() != "previous" {
+
+			mt.Fatalf("missing current instance constraint: %s", query)
+		}
+	})
 }
 
 // Test_handler_List tests the List method of the handler

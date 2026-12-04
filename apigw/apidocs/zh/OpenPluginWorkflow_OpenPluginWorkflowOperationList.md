@@ -122,15 +122,14 @@ POST /api/v3/open/plugin/workflow/operation/list
 
 #### data.operations[n]
 
-| 参数名称                    | 参数类型     | 描述                                                                                                                                                         |
-| --------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| operation_id                | string       | 操作 ID                                                                                                                                                      |
-| instance_ids                | string array | 操作实例 ID 列表                                                                                                                                             |
-| operator                    | string       | 操作人                                                                                                                                                       |
-| create_time                 | int64        | 操作创建时间，Unix 毫秒时间戳                                                                                                                                |
-| plugin_deployment_info      | object       | 插件部署信息                                                                                                                                                 |
-| latest_oper_inst_brief_data | object       | 最新操作实例摘要；无摘要时不提供                                                                                                                             |
-| retry_pending               | bool         | 是否已有重试等待创建新实例；为 `true` 时，最新实例摘要仍属于上一次执行，不应据此重复提交重试。新实例创建后变为 `false`。状态筛选和统计仍按最新实例状态计算。 |
+| 参数名称                    | 参数类型     | 描述                             |
+| --------------------------- | ------------ | -------------------------------- |
+| operation_id                | string       | 操作 ID                          |
+| instance_ids                | string array | 操作实例 ID 列表                 |
+| operator                    | string       | 操作人                           |
+| create_time                 | int64        | 操作创建时间，Unix 毫秒时间戳    |
+| plugin_deployment_info      | object       | 插件部署信息                     |
+| latest_oper_inst_brief_data | object       | 最新操作实例摘要；无摘要时不提供 |
 
 #### data.operations[n].plugin_deployment_info
 
@@ -146,6 +145,8 @@ POST /api/v3/open/plugin/workflow/operation/list
 | plugin_version          | string       | 插件版本           |
 
 #### data.operations[n].latest_oper_inst_brief_data
+
+操作的当前执行摘要。重试受理后、尚未创建新实例时，`life_cycle.state` 为 `init`，`create_time` 为本次重试受理时间，开始、结束时间及动作摘要不沿用上一次执行。新实例创建后由其摘要接替；历史实例状态和日志保持不变。状态筛选和统计使用同一摘要状态，将该阶段计入 `init`。
 
 | 参数名称                      | 参数类型 | 描述             |
 | ----------------------------- | -------- | ---------------- |

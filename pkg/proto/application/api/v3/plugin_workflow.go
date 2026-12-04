@@ -409,11 +409,10 @@ func (x *PluginWorkflowOperationListResp) ConvertResultFromTypes(total int64, re
 		}
 
 		items[idx] = &PluginWorkflowOperation{
-			OperationId:  op.OperationID,
-			InstanceIds:  op.OperInstanceIDs,
-			Operator:     op.Operator,
-			CreateTime:   timeToUnixMilli(op.CreateTime),
-			RetryPending: op.RetryPending,
+			OperationId: op.OperationID,
+			InstanceIds: op.OperInstanceIDs,
+			Operator:    op.Operator,
+			CreateTime:  timeToUnixMilli(op.CreateTime),
 			PluginDeploymentInfo: &PluginDeploymentInfo{
 				BkHostId:            op.HostID,
 				BkBizId:             op.BizID,

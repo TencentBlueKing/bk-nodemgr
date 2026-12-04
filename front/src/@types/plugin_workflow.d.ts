@@ -166,8 +166,6 @@ export interface PluginWorkflowOperation {
   create_time: number;
   plugin_deployment_info: PluginDeploymentInfo;
   latest_oper_inst_brief_data: WorkflowOperInstBriefData;
-  // 已接受重试但尚未创建新实例；最新实例信息仍描述上一次执行。
-  retry_pending: boolean;
 }
 
 // PluginWorkflowOperationListResp describes the node operation list by

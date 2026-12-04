@@ -55,8 +55,8 @@ type Operation struct {
 	Param       Param
 	RetryFlags  []RetryFlag
 	CreateTime  time.Time
-	// the latest instance brief data.
-	// currently support lifecycle, last inst action and instance-id.
+	// Latest execution summary, including init while a retry waits for instance creation.
+	// The instance ID is empty and no previous action is retained during that wait.
 	LatestInstBriefData *InstanceBriefData
 }
 
@@ -94,12 +94,6 @@ func (o *Operation) GetLastRetryFlag() *RetryFlag {
 	}
 
 	return &o.RetryFlags[len(o.RetryFlags)-1]
-}
-
-// HasPendingRetry reports whether the latest retry is waiting for instance creation.
-func (o *Operation) HasPendingRetry() bool {
-	flag := o.GetLastRetryFlag()
-	return flag != nil && flag.RetryInstanceID == ""
 }
 
 // Param defines the operation param.

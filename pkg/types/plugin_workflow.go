@@ -228,8 +228,6 @@ type PluginWorkflowListOperationResult struct {
 
 	OperationID     string
 	OperInstanceIDs []string
-	// RetryPending indicates that an accepted retry is waiting for instance creation.
-	RetryPending bool
 
 	Operator   string
 	CreateTime time.Time
