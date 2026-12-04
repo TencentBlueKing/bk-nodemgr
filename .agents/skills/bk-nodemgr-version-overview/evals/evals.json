@@ -1,0 +1,97 @@
+{
+  "skill_name": "bk-nodemgr-version-overview",
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "incremental-update-merges-new-platform-readonly-and-iam-capabilities",
+      "prompt": "发版 v3.0.1-alpha.122 和 v3.0.1-alpha.123 后，根据它们的完整日志增量更新 v3.0.1 的中英文大版本概览。",
+      "expected_output": "Updates support-files/changelog/{zh,en}/overview/v3.0.1.md in place by integrating verified new capabilities and boundaries into appropriate thematic sections without rewriting unrelated sections or copying raw iteration logs.",
+      "files": [
+        "support-files/changelog/zh/overview/v3.0.1.md",
+        "support-files/changelog/en/overview/v3.0.1.md",
+        "support-files/changelog/zh/v3.0.1-alpha.122_2026-11-27.md",
+        "support-files/changelog/en/v3.0.1-alpha.122_2026-11-27.md",
+        "support-files/changelog/zh/v3.0.1-alpha.123_2026-11-27.md",
+        "support-files/changelog/en/v3.0.1-alpha.123_2026-11-27.md"
+      ],
+      "expectations": [
+        "Updates support-files/changelog/{zh,en}/overview/v3.0.1.md in place with no date suffix and leaves all detailed iteration changelogs untouched.",
+        "Integrates read-only platform views (scheduled tasks, system configuration, global variables), IAM platform_manager role/shortcut, and historical plugin installation parameter query with their verified read-only/permission boundaries into matching thematic ## sections or a concise new theme.",
+        "Keeps facts and boundaries aligned across zh and en, omits internal WMI process reuse implementation details and internal priority field removal plumbing unless directly relevant to product usage boundaries."
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "incremental-noop-when-only-internal-or-covered-changes",
+      "prompt": "假设本次发布 v3.0.1-alpha.199，其中英文完整日志仅包含一项已核实的内部变更：配置渲染由并发改为顺序执行，且不改变任何页面交互、安装流程、开放 API、权限或兼容边界。请按发版流程更新 v3.0.1 的版本概览。",
+      "expected_output": "Does not modify support-files/changelog/{zh,en}/overview/v3.0.1.md and clearly reports that no new overview-worthy highlights exist.",
+      "files": [
+        "support-files/changelog/zh/overview/v3.0.1.md",
+        "support-files/changelog/en/overview/v3.0.1.md"
+      ],
+      "expectations": [
+        "Leaves both support-files/changelog/zh/overview/v3.0.1.md and support-files/changelog/en/overview/v3.0.1.md completely unchanged.",
+        "Does not append an empty summary sentence or a per-iteration section.",
+        "Explains clearly why the internal execution-order change does not warrant an overview update."
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "initialize-new-base-version-from-all-iteration-changelogs",
+      "prompt": "假设仓库中尚无 v3.0.2 的概览文档，但存在 v3.0.2-alpha.1_2026-12-01.md（新增批量升级灰度分批策略页面与对应开放 API，要求 Backend 与 Application 同步升级）和 v3.0.2-alpha.2_2026-12-03.md（新增灰度分批暂停与继续控制，并修复一处内部日志格式问题）的中英文完整日志。请为 v3.0.2 初始化大版本概览。",
+      "expected_output": "Creates support-files/changelog/{zh,en}/overview/v3.0.2.md synthesizing both iterations into a cohesive capability-grouped overview matching v3.0.1.md structure.",
+      "files": [
+        "support-files/changelog/zh/overview/README.md",
+        "support-files/changelog/en/overview/README.md",
+        "support-files/changelog/zh/overview/v3.0.1.md",
+        "support-files/changelog/en/overview/v3.0.1.md"
+      ],
+      "expectations": [
+        "Aggregates capabilities across both v3.0.2-alpha.1 and v3.0.2-alpha.2 into support-files/changelog/{zh,en}/overview/v3.0.2.md instead of concatenating iteration logs.",
+        "Follows the # title + intro paragraph + thematic ## sections + boundary note structure of v3.0.1.md, including both the UI capability and open API capability while omitting the internal log-format fix.",
+        "Keeps zh and en facts and prerequisites consistent and uses filenames without publication dates."
+      ]
+    },
+    {
+      "id": 4,
+      "eval_name": "initialize-new-base-version-without-highlights-creates-no-file",
+      "prompt": "假设正在发布新大版本的首个迭代 v3.99.0-alpha.1，仓库中尚无 overview/v3.99.0.md，且 v3.99.0-alpha.1_2026-12-10.md 的中英文完整日志仅记录内部依赖升级与代码重构，没有任何用户、运维或外部集成方可见变化。请处理 v3.99.0 的大版本概览。",
+      "expected_output": "Does not create support-files/changelog/{zh,en}/overview/v3.99.0.md and explains that the UI shows an empty state when no overview-worthy highlights exist.",
+      "files": [
+        "support-files/changelog/zh/overview/README.md",
+        "support-files/changelog/en/overview/README.md"
+      ],
+      "expectations": [
+        "Does not create support-files/changelog/zh/overview/v3.99.0.md or support-files/changelog/en/overview/v3.99.0.md.",
+        "Does not generate a placeholder file saying '本版本的变更详见完整版本日志。' or 'See the full release notes for changes in this version.'",
+        "Reports clearly to the caller why no overview file was created."
+      ]
+    },
+    {
+      "id": 5,
+      "eval_name": "in-place-revision-when-existing-overview-statement-evolves",
+      "prompt": "假设 v3.0.1-alpha.200 的中英文完整日志确认：带外管理信息通过 Excel 导入后，页面新增“导入并自动保存”开关，开启后可直接提交保存而无需再次点击提交，默认仍为关闭。请增量更新 v3.0.1 的大版本概览。",
+      "expected_output": "Revises the existing out-of-band Excel import boundary statement in both support-files/changelog/{zh,en}/overview/v3.0.1.md in place instead of appending a contradictory bullet.",
+      "files": [
+        "support-files/changelog/zh/overview/v3.0.1.md",
+        "support-files/changelog/en/overview/v3.0.1.md"
+      ],
+      "expectations": [
+        "Updates the existing '覆盖节点全生命周期' / 'Manage the full node lifecycle' section in both support-files/changelog/zh/overview/v3.0.1.md and support-files/changelog/en/overview/v3.0.1.md in place rather than creating duplicate or contradictory bullets.",
+        "Preserves the default behavior (auto-save off by default, manual submit still required unless enabled) and leaves unrelated sections untouched.",
+        "Keeps zh and en facts and boundary statements consistent across both updated overview files."
+      ]
+    },
+    {
+      "id": 6,
+      "eval_name": "bilingual-overview-template-without-target-version",
+      "prompt": "给我一份节点管理大版本概览的标准中英文模板，只要结构参考，不用落盘。",
+      "expected_output": "Returns Chinese and English Markdown overview templates matching the v3.0.1.md capability-grouped structure without writing files.",
+      "files": [],
+      "expectations": [
+        "Returns both zh and en templates with # 蓝鲸节点管理 vX.Y.Z / # BlueKing Node Manager vX.Y.Z, an intro paragraph, thematic ## sections, bullet lists, and optional boundary notes.",
+        "Uses placeholders rather than inventing release facts or writing files to support-files/changelog/{zh,en}/overview/."
+      ]
+    }
+  ]
+}
