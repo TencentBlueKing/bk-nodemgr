@@ -1285,15 +1285,16 @@ func (mgr *Manager) LaunchApplyPluginRequirements(nCtx contextx.IContext, param 
 
 	workflowID := identifier.GenWorkflowID()
 	if err = mgr.conf.StoragePlugin.CreatePluginWorkflow(nCtx, &types.PluginWorkflow{
-		TenantID:    nCtx.TenantID(),
-		WorkflowID:  workflowID,
-		TriggerID:   triggerCtl.GetTriggerID(),
-		Type:        param.Type,
-		HostIDs:     param.HostIDs,
-		BizIDs:      param.BizIDs,
-		Operator:    param.Operator,
-		OperateTime: time.Now(),
-		Status:      types.PluginWorkflowStatusRunning,
+		TenantID:        nCtx.TenantID(),
+		WorkflowID:      workflowID,
+		TriggerID:       triggerCtl.GetTriggerID(),
+		Type:            param.Type,
+		HostIDs:         param.HostIDs,
+		BizIDs:          param.BizIDs,
+		Operator:        param.Operator,
+		DeployPolicyIDs: param.DeployPolicyIDs,
+		OperateTime:     time.Now(),
+		Status:          types.PluginWorkflowStatusRunning,
 	}); err != nil {
 		return "", err
 	}

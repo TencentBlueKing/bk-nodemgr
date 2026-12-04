@@ -48,61 +48,94 @@ func (analyzer *Analyzer) analyzeProjectPluginPkgToHosts(nCtx contextx.IContext,
 	}
 
 	changeTasks := make([]*ChangeTask, 0)
+	requirementsCandidates := make([]*pluginRequirementsCandidate, 0)
 	for _, sourceTarget := range params.Targets {
 		if err := validateProjectPluginPkgSourceTarget(sourceTarget); err != nil {
 			return nil, err
 		}
 
 		for _, placementHostID := range param.PlacementHostIDs {
-			pluginName := genPluginNameForProjectPluginPkgToHosts(
-				param.PluginPkgName,
-				params.DeployPolicyID,
-				sourceTarget.ServiceInstance.ModuleID,
-				sourceTarget.ServiceInstance.HostID,
+			task, requirementsCandidate := buildProjectPluginPkgChangeTask(
+				params,
+				param,
+				sourceTarget,
+				placementHostMap[placementHostID],
+				processMap,
+				mainConfigMap,
 			)
-			process, ok := processMap[genProcessUniqueID(placementHostID, pluginName)]
-			target := newProjectPluginPkgTarget(placementHostMap[placementHostID], sourceTarget.ServiceInstance)
-
-			if !ok {
-				changeTasks = append(changeTasks, &ChangeTask{
-					DeployPolicyID: params.DeployPolicyID,
-					Action:         ChangeActionPluginPkgInstall,
-					Spec:           params.Spec,
-					Target:         target,
-					ConfigSource:   sourceTarget,
-				})
-
+			if task != nil {
+				changeTasks = append(changeTasks, task)
 				continue
 			}
-
-			if process.Info.Version != param.Version {
-				changeTasks = append(changeTasks, &ChangeTask{
-					DeployPolicyID: params.DeployPolicyID,
-					Action:         ChangeActionPluginPkgUpgrade,
-					Spec:           params.Spec,
-					Target:         target,
-					ConfigSource:   sourceTarget,
-				})
-
-				continue
-			}
-
-			if pluginMainConfigContextChanged(
-				mainConfigMap[genProcessUniqueID(placementHostID, pluginName)], param.CustomConfigContext,
-			) {
-
-				changeTasks = append(changeTasks, &ChangeTask{
-					DeployPolicyID: params.DeployPolicyID,
-					Action:         ChangeActionPluginApplyConfig,
-					Spec:           params.Spec,
-					Target:         target,
-					ConfigSource:   sourceTarget,
-				})
+			if requirementsCandidate != nil {
+				requirementsCandidates = append(requirementsCandidates, requirementsCandidate)
 			}
 		}
 	}
 
-	return changeTasks, nil
+	requirementsTasks, err := analyzer.buildPluginRequirementsChangeTasks(nCtx, params, requirementsCandidates)
+	if err != nil {
+		return nil, err
+	}
+
+	return append(changeTasks, requirementsTasks...), nil
+}
+
+func buildProjectPluginPkgChangeTask(
+	params *AnalyzeParams,
+	param *types.ProjectPluginPkgToHostsParam,
+	sourceTarget *types.Target,
+	placementHost *types.Host,
+	processMap map[string]*types.Process,
+	mainConfigMap map[string][]*types.ProcessConfig,
+) (*ChangeTask, *pluginRequirementsCandidate) {
+
+	pluginName := genPluginNameForProjectPluginPkgToHosts(
+		param.PluginPkgName,
+		params.DeployPolicyID,
+		sourceTarget.ServiceInstance.ModuleID,
+		sourceTarget.ServiceInstance.HostID,
+	)
+	processKey := genProcessUniqueID(placementHost.HostID, pluginName)
+	process, ok := processMap[processKey]
+	target := newProjectPluginPkgTarget(placementHost, sourceTarget.ServiceInstance)
+
+	if !ok {
+		return &ChangeTask{
+			DeployPolicyID: params.DeployPolicyID,
+			Action:         ChangeActionPluginPkgInstall,
+			Spec:           params.Spec,
+			Target:         target,
+			ConfigSource:   sourceTarget,
+		}, nil
+	}
+
+	if process.Info.Version != param.Version {
+		return &ChangeTask{
+			DeployPolicyID: params.DeployPolicyID,
+			Action:         ChangeActionPluginPkgUpgrade,
+			Spec:           params.Spec,
+			Target:         target,
+			ConfigSource:   sourceTarget,
+		}, nil
+	}
+
+	if pluginMainConfigContextChanged(mainConfigMap[processKey], param.CustomConfigContext) {
+		return &ChangeTask{
+			DeployPolicyID: params.DeployPolicyID,
+			Action:         ChangeActionPluginApplyConfig,
+			Spec:           params.Spec,
+			Target:         target,
+			ConfigSource:   sourceTarget,
+		}, nil
+	}
+
+	return nil, &pluginRequirementsCandidate{
+		processKey:   processKey,
+		process:      process,
+		target:       target,
+		configSource: sourceTarget,
+	}
 }
 
 func (analyzer *Analyzer) listPlacementHostMap(nCtx contextx.IContext, hostIDs []int64) (map[int64]*types.Host, error) {

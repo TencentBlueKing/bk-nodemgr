@@ -70,6 +70,8 @@ func NewHandler(conf *Config) *Handler {
 		DaoProcess:       conf.DaoProcess,
 		DaoProcessConfig: conf.DaoProcessConfig,
 		DaoHost:          conf.DaoHost,
+		DaoDomainGse:     conf.DaoDomainGse,
+		FileHandler:      conf.FileHandler,
 	})
 	executor := NewExecutor(&ExecutorConfig{
 		NodeManager:             conf.NodeManager,
