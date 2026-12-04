@@ -210,7 +210,8 @@ type BackendService struct {
 
 // CloudSecurityGroup defines globally shared cloud security group pools.
 type CloudSecurityGroup struct {
-	Pools []CloudSecurityGroupPool `yaml:"pools" usage:"global cloud security group pools"`
+	Enable bool                     `yaml:"enable" usage:"enable cloud security group management"`
+	Pools  []CloudSecurityGroupPool `yaml:"pools" usage:"global cloud security group pools"`
 }
 
 // CloudSecurityGroupPool defines one globally configured cloud security group pool.
@@ -218,16 +219,25 @@ type CloudSecurityGroupPool struct {
 	PoolID           string                           `yaml:"poolID" usage:"stable pool identifier"`
 	PoolName         string                           `yaml:"poolName" usage:"pool display name"`
 	Vendor           cloudsg.CloudSecurityGroupVendor `yaml:"vendor" usage:"cloud vendor, used to select the provider implementation"`
-	Region           string                           `yaml:"region" usage:"cloud region"`
-	Endpoint         string                           `yaml:"endpoint" usage:"cloud api endpoint, empty uses the vendor public default"`
 	PortAll          bool                             `yaml:"portAll" usage:"authorize ALL ports for every rule instead of endpoint ports"`
-	SecretID         string                           `yaml:"secretID" usage:"cloud api secret id"`
-	SecretKey        string                           `yaml:"secretKey" usage:"cloud api secret key, overridden by kms when enabled"`
 	SecurityGroupIDs []string                         `yaml:"securityGroupIDs" usage:"cloud security group ids"`
+	Tencent          CloudSecurityGroupTencentPool    `yaml:"tencent" usage:"tencent cloud access configuration"`
 }
 
-// Validate validates the global cloud security group pools.
+// CloudSecurityGroupTencentPool defines the Tencent Cloud access configuration of one pool.
+type CloudSecurityGroupTencentPool struct {
+	Region    string `yaml:"region" usage:"tencent cloud region"`
+	Endpoint  string `yaml:"endpoint" usage:"tencent cloud api endpoint, empty uses the public default"`
+	SecretID  string `yaml:"secretID" usage:"tencent cloud api secret id"`
+	SecretKey string `yaml:"secretKey" usage:"tencent cloud api secret key, overridden by kms when enabled"`
+}
+
+// Validate validates the global cloud security group pools when management is enabled.
 func (conf *CloudSecurityGroup) Validate() error {
+	if !conf.Enable {
+		return nil
+	}
+
 	seen := make(map[string]struct{}, len(conf.Pools))
 	for _, pool := range conf.Pools {
 		if pool.PoolID == "" {
@@ -250,18 +260,6 @@ func (pool *CloudSecurityGroupPool) validate() error {
 	if pool.PoolName == "" {
 		return fmt.Errorf("cloud security group pool(%s) name is empty", pool.PoolID)
 	}
-	if pool.Vendor != tencentcloud.Vendor {
-		return fmt.Errorf("cloud security group pool(%s) vendor(%s) is unsupported", pool.PoolID, pool.Vendor)
-	}
-	if pool.Region == "" {
-		return fmt.Errorf("cloud security group pool(%s) region is empty", pool.PoolID)
-	}
-	if pool.SecretID == "" {
-		return fmt.Errorf("cloud security group pool(%s) secret id is empty", pool.PoolID)
-	}
-	if pool.SecretKey == "" {
-		return fmt.Errorf("cloud security group pool(%s) secret key is empty", pool.PoolID)
-	}
 	if len(pool.SecurityGroupIDs) == 0 {
 		return fmt.Errorf("cloud security group pool(%s) security group ids is empty", pool.PoolID)
 	}
@@ -269,6 +267,29 @@ func (pool *CloudSecurityGroupPool) validate() error {
 		if securityGroupID == "" {
 			return fmt.Errorf("cloud security group pool(%s) security group id is empty", pool.PoolID)
 		}
+	}
+
+	switch pool.Vendor {
+	case tencentcloud.Vendor:
+		if err := pool.Tencent.validate(); err != nil {
+			return fmt.Errorf("cloud security group pool(%s) tencent config is invalid: %w", pool.PoolID, err)
+		}
+	default:
+		return fmt.Errorf("cloud security group pool(%s) vendor(%s) is unsupported", pool.PoolID, pool.Vendor)
+	}
+
+	return nil
+}
+
+func (pool *CloudSecurityGroupTencentPool) validate() error {
+	if pool.Region == "" {
+		return fmt.Errorf("region is empty")
+	}
+	if pool.SecretID == "" {
+		return fmt.Errorf("secret id is empty")
+	}
+	if pool.SecretKey == "" {
+		return fmt.Errorf("secret key is empty")
 	}
 
 	return nil

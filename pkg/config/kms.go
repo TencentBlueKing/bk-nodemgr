@@ -370,11 +370,14 @@ func (k *KMS) ParseBackendServiceConfig(service *BackendService) error {
 	service.CreditVault.HostCreditVault.IEGTJJ.Key = dataModule.CreditVault.IEGTJJ.Key
 	service.CreditVault.HostCreditVault.IEGTJJ.SecretKey = dataModule.CreditVault.IEGTJJ.SecretKey
 
-	// cloud security group pools.
-	if err = applyCloudSecurityGroupSecretKeys(
-		service.CloudSecurityGroup.Pools, dataModule.CloudSecurityGroup.Pools,
-	); err != nil {
-		return err
+	// cloud security group pools. Disabled management keeps its pool configuration
+	// without requiring credentials from the envelope.
+	if service.CloudSecurityGroup.Enable {
+		if err = applyCloudSecurityGroupSecretKeys(
+			service.CloudSecurityGroup.Pools, dataModule.CloudSecurityGroup.Pools,
+		); err != nil {
+			return err
+		}
 	}
 
 	return nil
@@ -391,11 +394,11 @@ func applyCloudSecurityGroupSecretKeys(
 	for idx := range pools {
 		secret, ok := envelopePools[pools[idx].PoolID]
 		if ok && secret.SecretKey != "" {
-			pools[idx].SecretKey = secret.SecretKey
+			pools[idx].Tencent.SecretKey = secret.SecretKey
 			continue
 		}
 
-		if pools[idx].SecretKey == "" {
+		if pools[idx].Tencent.SecretKey == "" {
 			return fmt.Errorf("kms envelope has no secret key for cloud security group pool(%s)", pools[idx].PoolID)
 		}
 	}

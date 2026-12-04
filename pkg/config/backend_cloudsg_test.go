@@ -29,10 +29,12 @@ func validCloudSecurityGroupPool() CloudSecurityGroupPool {
 		PoolID:           "pool-a",
 		PoolName:         "Pool A",
 		Vendor:           "tencent",
-		Region:           "ap-guangzhou",
-		SecretID:         "secret-id",
-		SecretKey:        "secret-key",
 		SecurityGroupIDs: []string{"sg-1"},
+		Tencent: CloudSecurityGroupTencentPool{
+			Region:    "ap-guangzhou",
+			SecretID:  "secret-id",
+			SecretKey: "secret-key",
+		},
 	}
 }
 
@@ -47,7 +49,7 @@ func TestCloudSecurityGroupValidate(t *testing.T) {
 			conf.Pools = append(conf.Pools, validCloudSecurityGroupPool())
 		}, wantErr: true},
 		{name: "missing secret key", mutate: func(conf *CloudSecurityGroup) {
-			conf.Pools[0].SecretKey = ""
+			conf.Pools[0].Tencent.SecretKey = ""
 		}, wantErr: true},
 		{name: "unsupported vendor", mutate: func(conf *CloudSecurityGroup) {
 			conf.Pools[0].Vendor = "other"
@@ -59,7 +61,7 @@ func TestCloudSecurityGroupValidate(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			conf := CloudSecurityGroup{Pools: []CloudSecurityGroupPool{validCloudSecurityGroupPool()}}
+			conf := CloudSecurityGroup{Enable: true, Pools: []CloudSecurityGroupPool{validCloudSecurityGroupPool()}}
 			tt.mutate(&conf)
 			if err := conf.Validate(); (err != nil) != tt.wantErr {
 				t.Fatalf("Validate() error = %v, wantErr %v", err, tt.wantErr)
@@ -72,6 +74,13 @@ func TestCloudSecurityGroupValidateEmpty(t *testing.T) {
 	conf := CloudSecurityGroup{}
 	if err := conf.Validate(); err != nil {
 		t.Fatalf("empty pools should be valid: %v", err)
+	}
+}
+
+func TestCloudSecurityGroupValidateDisabled(t *testing.T) {
+	conf := CloudSecurityGroup{Pools: []CloudSecurityGroupPool{{}}}
+	if err := conf.Validate(); err != nil {
+		t.Fatalf("disabled management should retain pools without validation: %v", err)
 	}
 }
 
@@ -144,7 +153,7 @@ func TestApplyCloudSecurityGroupSecretKeys(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			pool := validCloudSecurityGroupPool()
-			pool.SecretKey = tt.yamlSecretKey
+			pool.Tencent.SecretKey = tt.yamlSecretKey
 			pools := []CloudSecurityGroupPool{pool}
 
 			err := applyCloudSecurityGroupSecretKeys(pools, tt.envelopePools)
@@ -154,8 +163,8 @@ func TestApplyCloudSecurityGroupSecretKeys(t *testing.T) {
 			if tt.wantErr {
 				return
 			}
-			if pools[0].SecretKey != tt.wantSecretKey {
-				t.Fatalf("secret key = %q, want %q", pools[0].SecretKey, tt.wantSecretKey)
+			if pools[0].Tencent.SecretKey != tt.wantSecretKey {
+				t.Fatalf("secret key = %q, want %q", pools[0].Tencent.SecretKey, tt.wantSecretKey)
 			}
 		})
 	}

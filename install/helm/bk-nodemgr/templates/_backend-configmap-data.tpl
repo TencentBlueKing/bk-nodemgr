@@ -162,6 +162,7 @@ Params: dict "root" . "workflow" <workflow config values>
     networkUnit: {{ .root.Values.backend.config.networkUnit | toYaml | nindent 6 }}
 
     cloudSecurityGroup:
+      enable: {{ dig "cloudSecurityGroup" "enable" false .root.Values.backend.config }}
       pools:
         {{- $cloudSGPools := dig "cloudSecurityGroup" "pools" (list) .root.Values.backend.config }}
         {{- if len $cloudSGPools }}
@@ -169,18 +170,19 @@ Params: dict "root" . "workflow" <workflow config values>
         - poolID: {{ .poolID | quote }}
           poolName: {{ .poolName | quote }}
           vendor: {{ .vendor | quote }}
-          region: {{ .region | quote }}
-          {{- if .endpoint }}
-          endpoint: {{ .endpoint | quote }}
-          {{- end }}
           {{- if .portAll }}
           portAll: true
           {{- end }}
-          secretID: {{ .secretID | quote }}
-          {{- if .secretKey }}
-          secretKey: {{ .secretKey | quote }}
-          {{- end }}
           securityGroupIDs: {{ .securityGroupIDs | toYaml | nindent 10 }}
+          tencent:
+            region: {{ .tencent.region | quote }}
+            {{- if .tencent.endpoint }}
+            endpoint: {{ .tencent.endpoint | quote }}
+            {{- end }}
+            secretID: {{ .tencent.secretID | quote }}
+            {{- if .tencent.secretKey }}
+            secretKey: {{ .tencent.secretKey | quote }}
+            {{- end }}
         {{- end }}
         {{- else }}
         []
