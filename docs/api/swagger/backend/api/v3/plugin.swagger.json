@@ -119,6 +119,40 @@
         ]
       }
     },
+    "/api/v3/plugin/apply_subconfig_no_reload": {
+      "post": {
+        "summary": "批量下发插件子配置，不校验进程状态，也不重载或启动插件进程。",
+        "description": "适用于已通过 install_no_start 预安装、进程处于 stopped 状态的迁移场景；\n目标子配置目录不存在时由 GSE 自动创建。主机上必须已存在对应插件进程记录。",
+        "operationId": "Plugin_ApplyPluginSubConfigNoReload",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v3PluginApplySubConfigNoReloadResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v3PluginApplySubConfigNoReloadReq"
+            }
+          }
+        ],
+        "tags": [
+          "Plugin"
+        ]
+      }
+    },
     "/api/v3/plugin/distinct": {
       "post": {
         "summary": "查询当前租户可见插件的属性去重值，包含尚未安装的插件。",
@@ -348,6 +382,40 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v3PluginRemoveSubConfigReq"
+            }
+          }
+        ],
+        "tags": [
+          "Plugin"
+        ]
+      }
+    },
+    "/api/v3/plugin/remove_subconfig_no_reload": {
+      "post": {
+        "summary": "批量删除插件子配置，不校验进程状态，也不重载或启动插件进程。",
+        "description": "适用于进程处于 stopped 状态的迁移场景；按文件名或模板名选择非主配置文件，\n删除远程文件与配置记录。主机上必须已存在对应插件进程记录。",
+        "operationId": "Plugin_RemovePluginSubConfigNoReload",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v3PluginRemoveSubConfigNoReloadResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v3PluginRemoveSubConfigNoReloadReq"
             }
           }
         ],
@@ -689,27 +757,6 @@
         }
       }
     },
-    "PluginApplySubConfigReqApplySubConfigInfo": {
-      "type": "object",
-      "properties": {
-        "bk_host_id": {
-          "type": "integer",
-          "format": "int64"
-        },
-        "plugin_name": {
-          "type": "string"
-        },
-        "config_template_name": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "custom_config_context": {
-          "type": "object"
-        }
-      }
-    },
     "PluginDistinctReqDistinctField": {
       "type": "object",
       "properties": {
@@ -833,32 +880,6 @@
         },
         "plugin_name": {
           "type": "string"
-        }
-      }
-    },
-    "PluginRemoveSubConfigReqRemoveSubConfigInfo": {
-      "type": "object",
-      "properties": {
-        "bk_host_id": {
-          "type": "integer",
-          "format": "int64"
-        },
-        "plugin_name": {
-          "type": "string"
-        },
-        "config_template_name": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "Select sub-config files by the originating template name. When set,\nconfig_file_name MUST be empty."
-        },
-        "config_file_name": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "Select sub-config files by exact file name. When set,\nconfig_template_name MUST be empty."
         }
       }
     },
@@ -1118,6 +1139,79 @@
         }
       }
     },
+    "v3PluginApplySubConfigNoReloadReq": {
+      "type": "object",
+      "properties": {
+        "plugin": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v3PluginApplySubConfigNoReloadReqApplySubConfigInfo"
+          },
+          "title": "待下发子配置的插件目标列表，至少包含一个元素。"
+        }
+      },
+      "title": "PluginApplySubConfigNoReloadReq\n批量下发插件子配置的请求，不校验进程状态，也不重载或启动插件进程。\n适用于已通过 install_no_start 预安装、进程处于 stopped\n状态的迁移场景；目标子配置目录不存在时由 GSE 自动创建。"
+    },
+    "v3PluginApplySubConfigNoReloadReqApplySubConfigInfo": {
+      "type": "object",
+      "properties": {
+        "bk_host_id": {
+          "type": "integer",
+          "format": "int64",
+          "title": "目标主机 ID，必须为正整数。"
+        },
+        "plugin_name": {
+          "type": "string",
+          "title": "插件名称，不能为空。"
+        },
+        "config_template_name": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "title": "需要下发的子配置模板名称列表，取值来自插件发布包中的配置模板；至少包含一个非空元素。"
+        },
+        "custom_config_context": {
+          "type": "object",
+          "title": "自定义配置渲染上下文，自由结构对象；禁止使用系统保留顶层键。"
+        }
+      },
+      "title": "ApplySubConfigInfo 单个主机上待下发子配置的插件目标。"
+    },
+    "v3PluginApplySubConfigNoReloadResp": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "error": {
+          "$ref": "#/definitions/v3Error"
+        },
+        "permission": {
+          "$ref": "#/definitions/v3Permission"
+        },
+        "data": {
+          "$ref": "#/definitions/v3PluginApplySubConfigNoReloadRespData"
+        }
+      },
+      "title": "PluginApplySubConfigNoReloadResp 子配置下发任务的提交结果，data.workflow_id\n用于查询插件任务流状态。"
+    },
+    "v3PluginApplySubConfigNoReloadRespData": {
+      "type": "object",
+      "properties": {
+        "workflow_id": {
+          "type": "string"
+        }
+      }
+    },
     "v3PluginApplySubConfigReq": {
       "type": "object",
       "properties": {
@@ -1125,11 +1219,32 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/PluginApplySubConfigReqApplySubConfigInfo"
+            "$ref": "#/definitions/v3PluginApplySubConfigReqApplySubConfigInfo"
           }
         }
       },
       "description": "PluginApplySubConfigReq describes the plugin apply sub-configuration\nrequest."
+    },
+    "v3PluginApplySubConfigReqApplySubConfigInfo": {
+      "type": "object",
+      "properties": {
+        "bk_host_id": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "plugin_name": {
+          "type": "string"
+        },
+        "config_template_name": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "custom_config_context": {
+          "type": "object"
+        }
+      }
     },
     "v3PluginApplySubConfigResp": {
       "type": "object",
@@ -1540,6 +1655,82 @@
         }
       }
     },
+    "v3PluginRemoveSubConfigNoReloadReq": {
+      "type": "object",
+      "properties": {
+        "plugin": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v3PluginRemoveSubConfigNoReloadReqRemoveSubConfigInfo"
+          },
+          "title": "待删除子配置的插件目标列表，至少包含一个元素。"
+        }
+      },
+      "title": "PluginRemoveSubConfigNoReloadReq\n批量删除插件子配置的请求，不校验进程状态，也不重载或启动插件进程。\n适用于进程处于 stopped\n状态的迁移场景；按文件名或模板名选择非主配置文件，删除远程文件与配置记录。"
+    },
+    "v3PluginRemoveSubConfigNoReloadReqRemoveSubConfigInfo": {
+      "type": "object",
+      "properties": {
+        "bk_host_id": {
+          "type": "integer",
+          "format": "int64",
+          "title": "目标主机 ID，必须为正整数。"
+        },
+        "plugin_name": {
+          "type": "string",
+          "title": "插件名称，不能为空。"
+        },
+        "config_template_name": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "title": "按来源模板名称选择待删除子配置；与 config_file_name\n二选一，不能同时传入或同时为空。"
+        },
+        "config_file_name": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "title": "按精确文件名选择待删除子配置；与 config_template_name\n二选一，不能同时传入或同时为空。"
+        }
+      },
+      "title": "RemoveSubConfigInfo 单个主机上待删除子配置的插件目标。"
+    },
+    "v3PluginRemoveSubConfigNoReloadResp": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "error": {
+          "$ref": "#/definitions/v3Error"
+        },
+        "permission": {
+          "$ref": "#/definitions/v3Permission"
+        },
+        "data": {
+          "$ref": "#/definitions/v3PluginRemoveSubConfigNoReloadRespData"
+        }
+      },
+      "title": "PluginRemoveSubConfigNoReloadResp 子配置删除任务的提交结果，data.workflow_id\n用于查询插件任务流状态。"
+    },
+    "v3PluginRemoveSubConfigNoReloadRespData": {
+      "type": "object",
+      "properties": {
+        "workflow_id": {
+          "type": "string"
+        }
+      }
+    },
     "v3PluginRemoveSubConfigReq": {
       "type": "object",
       "properties": {
@@ -1547,11 +1738,37 @@
           "type": "array",
           "items": {
             "type": "object",
-            "$ref": "#/definitions/PluginRemoveSubConfigReqRemoveSubConfigInfo"
+            "$ref": "#/definitions/v3PluginRemoveSubConfigReqRemoveSubConfigInfo"
           }
         }
       },
       "description": "PluginRemoveSubConfigReq describes the plugin remove sub-configuration\nrequest."
+    },
+    "v3PluginRemoveSubConfigReqRemoveSubConfigInfo": {
+      "type": "object",
+      "properties": {
+        "bk_host_id": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "plugin_name": {
+          "type": "string"
+        },
+        "config_template_name": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Select sub-config files by the originating template name. When set,\nconfig_file_name MUST be empty."
+        },
+        "config_file_name": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Select sub-config files by exact file name. When set,\nconfig_template_name MUST be empty."
+        }
+      }
     },
     "v3PluginRemoveSubConfigResp": {
       "type": "object",

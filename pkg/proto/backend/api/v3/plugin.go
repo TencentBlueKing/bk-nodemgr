@@ -840,6 +840,144 @@ func (x *PluginRemoveSubConfigReq) GetHostIDs() []int64 {
 	})
 }
 
+// Validate validates the apply sub-config no-reload info item.
+func (x *PluginApplySubConfigNoReloadReq_ApplySubConfigInfo) Validate() error {
+	if x.GetBkHostId() <= 0 {
+		return fmt.Errorf("bk_host_id is required")
+	}
+	if x.GetPluginName() == "" {
+		return fmt.Errorf("plugin_name is required")
+	}
+
+	x.ConfigTemplateName = conv.SliceUnique(x.GetConfigTemplateName())
+	if len(x.GetConfigTemplateName()) == 0 {
+		return fmt.Errorf("config_template_name is required")
+	}
+	for _, target := range x.GetConfigTemplateName() {
+		if target == "" {
+			return fmt.Errorf("config_template_name is required")
+		}
+	}
+
+	return nil
+}
+
+// AutoConvert auto convert.
+func (x *PluginApplySubConfigNoReloadReq_ApplySubConfigInfo) AutoConvert() {}
+
+// Validate check body.
+func (x *PluginApplySubConfigNoReloadReq) Validate() error {
+	plugins := x.GetPlugin()
+	if len(plugins) == 0 {
+		return errors.New("plugins can not be empty")
+	}
+
+	for idx := range plugins {
+		if err := plugins[idx].Validate(); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// AutoConvert auto convert.
+func (x *PluginApplySubConfigNoReloadReq) AutoConvert() {
+	plugin := x.GetPlugin()
+	for idx := range plugin {
+		plugin[idx].AutoConvert()
+	}
+}
+
+// ConvertParamToTypesWithHostTopoMapping converts param to types with host topology mapping.
+func (x *PluginApplySubConfigNoReloadReq) ConvertParamToTypesWithHostTopoMapping(
+	hostTopoMapping map[int64]types.HostTopoRelation) []*types.PluginDeploymentParam {
+
+	return conv.SliceToSlice(x.GetPlugin(), func(proc *PluginApplySubConfigNoReloadReq_ApplySubConfigInfo) *types.PluginDeploymentParam {
+		return &types.PluginDeploymentParam{
+			HostID:              proc.GetBkHostId(),
+			BizID:               hostTopoMapping[proc.GetBkHostId()].BizID,
+			PluginName:          proc.GetPluginName(),
+			ConfigTemplateName:  proc.GetConfigTemplateName(),
+			CustomConfigContext: proc.GetCustomConfigContext().AsMap(),
+		}
+	})
+}
+
+// GetHostIDs returns host ids.
+func (x *PluginApplySubConfigNoReloadReq) GetHostIDs() []int64 {
+	return conv.SliceToSlice(x.GetPlugin(), func(item *PluginApplySubConfigNoReloadReq_ApplySubConfigInfo) int64 {
+		return item.GetBkHostId()
+	})
+}
+
+// Validate validates the remove sub-config no-reload info item.
+func (x *PluginRemoveSubConfigNoReloadReq_RemoveSubConfigInfo) Validate() error {
+	if x.GetBkHostId() <= 0 {
+		return fmt.Errorf("bk_host_id is required")
+	}
+	if x.GetPluginName() == "" {
+		return fmt.Errorf("plugin_name is required")
+	}
+
+	x.ConfigTemplateName = conv.SliceUnique(x.GetConfigTemplateName())
+	x.ConfigFileName = conv.SliceUnique(x.GetConfigFileName())
+
+	templateNames := x.GetConfigTemplateName()
+	fileNames := x.GetConfigFileName()
+
+	hasTemplate := len(templateNames) > 0
+	hasFile := len(fileNames) > 0
+
+	if hasTemplate && hasFile {
+		return fmt.Errorf("config_template_name and config_file_name are mutually exclusive")
+	}
+
+	if !hasTemplate && !hasFile {
+		return fmt.Errorf("either config_template_name or config_file_name is required")
+	}
+
+	for _, target := range x.GetConfigTemplateName() {
+		if target == "" {
+			return fmt.Errorf("config_template_name is required")
+		}
+	}
+
+	for _, target := range x.GetConfigFileName() {
+		if target == "" {
+			return fmt.Errorf("config_file_name is required")
+		}
+	}
+
+	return nil
+}
+
+// Validate validates the remove sub-config no-reload request.
+func (x *PluginRemoveSubConfigNoReloadReq) Validate() error {
+	if len(x.GetPlugin()) == 0 {
+		return fmt.Errorf("plugin is required")
+	}
+	for i, item := range x.GetPlugin() {
+		if item == nil {
+			return fmt.Errorf("plugin[%d] is required", i)
+		}
+		if err := item.Validate(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// AutoConvert is a no-op for PluginRemoveSubConfigNoReloadReq.
+func (x *PluginRemoveSubConfigNoReloadReq) AutoConvert() {}
+
+// GetHostIDs returns host ids.
+func (x *PluginRemoveSubConfigNoReloadReq) GetHostIDs() []int64 {
+	return conv.SliceToSlice(x.GetPlugin(), func(item *PluginRemoveSubConfigNoReloadReq_RemoveSubConfigInfo) int64 {
+		return item.GetBkHostId()
+	})
+}
+
 // Validate check body.
 func (x *PluginSetMemoReq) Validate() error {
 	if x.GetPluginName() == "" {

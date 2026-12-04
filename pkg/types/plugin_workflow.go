@@ -66,6 +66,9 @@ const (
 	// PluginWorkflowTypeApplyPluginSubConfig is the operation type for apply plugin sub config.
 	PluginWorkflowTypeApplyPluginSubConfig PluginWorkflowType = "apply_plugin_subconfig"
 
+	// PluginWorkflowTypeApplyPluginSubConfigNoReload applies plugin sub config without process state check or reload.
+	PluginWorkflowTypeApplyPluginSubConfigNoReload PluginWorkflowType = "apply_plugin_subconfig_no_reload"
+
 	// PluginWorkflowTypeComposePluginSubConfig prepares a source plugin and applies target configs.
 	PluginWorkflowTypeComposePluginSubConfig PluginWorkflowType = "compose_plugin_subconfig"
 
@@ -74,6 +77,9 @@ const (
 
 	// PluginWorkflowTypeRemovePluginSubConfig is the workflow type that removes plugin sub config.
 	PluginWorkflowTypeRemovePluginSubConfig PluginWorkflowType = "remove_plugin_subconfig"
+
+	// PluginWorkflowTypeRemovePluginSubConfigNoReload removes plugin sub config without process state check or reload.
+	PluginWorkflowTypeRemovePluginSubConfigNoReload PluginWorkflowType = "remove_plugin_subconfig_no_reload"
 
 	// PluginWorkflowTypeStart is the operation type for start plugin.
 	PluginWorkflowTypeStart PluginWorkflowType = "start_plugin"
@@ -113,9 +119,11 @@ func (pluginWorkflowType PluginWorkflowType) Validate() error {
 		PluginWorkflowTypeReconfig,
 		PluginWorkflowTypeApplyPluginConfig,
 		PluginWorkflowTypeApplyPluginSubConfig,
+		PluginWorkflowTypeApplyPluginSubConfigNoReload,
 		PluginWorkflowTypeComposePluginSubConfig,
 		PluginWorkflowTypeComposeProjectedPluginSubConfigs,
 		PluginWorkflowTypeRemovePluginSubConfig,
+		PluginWorkflowTypeRemovePluginSubConfigNoReload,
 		PluginWorkflowTypeStart,
 		PluginWorkflowTypeRestart,
 		PluginWorkflowTypeApplyRequirements,

@@ -415,7 +415,8 @@ func (h *Handler) PushFile(nCtx contextx.IContext, pushDetail ...*types.PushFile
 	}
 
 	req := &AsyncPushFileReq{
-		Tasks: tasks,
+		AutoMkdir: true,
+		Tasks:     tasks,
 	}
 
 	resp, err := h.cli.asyncPushFile(nCtx, req)

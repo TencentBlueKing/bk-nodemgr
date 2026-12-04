@@ -56,7 +56,16 @@ func (h *handler) RemoveSubConfig(rCtx restserver.IContext) (interface{}, error)
 		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
 	}
 
-	pluginDeploymentParam, err := h.generateDeployParams(rCtx, req)
+	targets := conv.SliceToSlice(req.GetPlugin(), func(item *protoBackend.PluginRemoveSubConfigReq_RemoveSubConfigInfo) removeSubConfigTarget {
+		return removeSubConfigTarget{
+			HostID:             item.GetBkHostId(),
+			PluginName:         item.GetPluginName(),
+			ConfigTemplateName: item.GetConfigTemplateName(),
+			ConfigFileName:     item.GetConfigFileName(),
+		}
+	})
+
+	pluginDeploymentParam, err := h.generateDeployParams(rCtx, req.GetHostIDs(), targets)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).
 			With("plugin-name", pluginName).
@@ -98,24 +107,34 @@ func (h *handler) RemoveSubConfig(rCtx restserver.IContext) (interface{}, error)
 	return respData, nil
 }
 
-func (h *handler) generateDeployParams(rCtx restserver.IContext, req *protoBackend.PluginRemoveSubConfigReq) ([]*types.PluginDeploymentParam, error) {
-	hostTopoMapping, err := h.daoHost.GetHostTopoRelationMapping(rCtx, req.GetHostIDs()...)
+// removeSubConfigTarget is the interface-neutral remove target shared by remove sub-config handlers.
+type removeSubConfigTarget struct {
+	HostID             int64
+	PluginName         string
+	ConfigTemplateName []string
+	ConfigFileName     []string
+}
+
+func (h *handler) generateDeployParams(rCtx restserver.IContext, hostIDs []int64, targets []removeSubConfigTarget) (
+	[]*types.PluginDeploymentParam, error) {
+
+	hostTopoMapping, err := h.daoHost.GetHostTopoRelationMapping(rCtx, hostIDs...)
 	if err != nil {
 		return nil, err
 	}
 
-	params := make([]*types.PluginDeploymentParam, 0, len(req.GetPlugin()))
-	for _, item := range req.GetPlugin() {
-		targetConfigNames, err := h.getTargetConfigNames(rCtx, item.GetBkHostId(), item.GetPluginName(), item.GetConfigTemplateName())
+	params := make([]*types.PluginDeploymentParam, 0, len(targets))
+	for _, target := range targets {
+		targetConfigNames, err := h.getTargetConfigNames(rCtx, target.HostID, target.PluginName, target.ConfigTemplateName)
 		if err != nil {
 			return nil, err
 		}
 
 		params = append(params, &types.PluginDeploymentParam{
-			HostID:                  item.GetBkHostId(),
-			BizID:                   hostTopoMapping[item.GetBkHostId()].BizID,
-			PluginName:              item.GetPluginName(),
-			RemoveSubConfigFileName: append(item.GetConfigFileName(), targetConfigNames...),
+			HostID:                  target.HostID,
+			BizID:                   hostTopoMapping[target.HostID].BizID,
+			PluginName:              target.PluginName,
+			RemoveSubConfigFileName: append(target.ConfigFileName, targetConfigNames...),
 		})
 	}
 

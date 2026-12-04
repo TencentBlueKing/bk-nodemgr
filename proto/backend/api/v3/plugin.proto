@@ -215,6 +215,76 @@ message PluginRemoveSubConfigResp {
   Data data = 5;
 }
 
+// PluginApplySubConfigNoReloadReq
+// 批量下发插件子配置的请求，不校验进程状态，也不重载或启动插件进程。
+// 适用于已通过 install_no_start 预安装、进程处于 stopped
+// 状态的迁移场景；目标子配置目录不存在时由 GSE 自动创建。
+message PluginApplySubConfigNoReloadReq {
+  // ApplySubConfigInfo 单个主机上待下发子配置的插件目标。
+  message ApplySubConfigInfo {
+    // 目标主机 ID，必须为正整数。
+    int64 bk_host_id = 1;
+    // 插件名称，不能为空。
+    string plugin_name = 2;
+    // 需要下发的子配置模板名称列表，取值来自插件发布包中的配置模板；至少包含一个非空元素。
+    repeated string config_template_name = 3;
+    // 自定义配置渲染上下文，自由结构对象；禁止使用系统保留顶层键。
+    optional google.protobuf.Struct custom_config_context = 4;
+  }
+
+  // 待下发子配置的插件目标列表，至少包含一个元素。
+  repeated ApplySubConfigInfo plugin = 1;
+}
+
+// PluginApplySubConfigNoReloadResp 子配置下发任务的提交结果，data.workflow_id
+// 用于查询插件任务流状态。
+message PluginApplySubConfigNoReloadResp {
+  int32 code = 1;
+  string message = 2;
+  string request_id = 3;
+  Error error = 4;
+  Permission permission = 6;
+
+  message Data { string workflow_id = 1; }
+  Data data = 5;
+}
+
+// PluginRemoveSubConfigNoReloadReq
+// 批量删除插件子配置的请求，不校验进程状态，也不重载或启动插件进程。
+// 适用于进程处于 stopped
+// 状态的迁移场景；按文件名或模板名选择非主配置文件，删除远程文件与配置记录。
+message PluginRemoveSubConfigNoReloadReq {
+  // RemoveSubConfigInfo 单个主机上待删除子配置的插件目标。
+  message RemoveSubConfigInfo {
+    // 目标主机 ID，必须为正整数。
+    int64 bk_host_id = 1;
+    // 插件名称，不能为空。
+    string plugin_name = 2;
+    // 按来源模板名称选择待删除子配置；与 config_file_name
+    // 二选一，不能同时传入或同时为空。
+    repeated string config_template_name = 3;
+    // 按精确文件名选择待删除子配置；与 config_template_name
+    // 二选一，不能同时传入或同时为空。
+    repeated string config_file_name = 4;
+  }
+
+  // 待删除子配置的插件目标列表，至少包含一个元素。
+  repeated RemoveSubConfigInfo plugin = 1;
+}
+
+// PluginRemoveSubConfigNoReloadResp 子配置删除任务的提交结果，data.workflow_id
+// 用于查询插件任务流状态。
+message PluginRemoveSubConfigNoReloadResp {
+  int32 code = 1;
+  string message = 2;
+  string request_id = 3;
+  Error error = 4;
+  Permission permission = 6;
+
+  message Data { string workflow_id = 1; }
+  Data data = 5;
+}
+
 // PluginListReq describes the plugin list request.
 message PluginListReq {
   Page page = 1;
@@ -551,6 +621,30 @@ service Plugin {
       returns (PluginRemoveSubConfigResp) {
     option (google.api.http) = {
       post : "/api/v3/plugin/remove_subconfig"
+      body : "*"
+    };
+  }
+
+  // 批量下发插件子配置，不校验进程状态，也不重载或启动插件进程。
+  //
+  // 适用于已通过 install_no_start 预安装、进程处于 stopped 状态的迁移场景；
+  // 目标子配置目录不存在时由 GSE 自动创建。主机上必须已存在对应插件进程记录。
+  rpc ApplyPluginSubConfigNoReload(PluginApplySubConfigNoReloadReq)
+      returns (PluginApplySubConfigNoReloadResp) {
+    option (google.api.http) = {
+      post : "/api/v3/plugin/apply_subconfig_no_reload"
+      body : "*"
+    };
+  }
+
+  // 批量删除插件子配置，不校验进程状态，也不重载或启动插件进程。
+  //
+  // 适用于进程处于 stopped 状态的迁移场景；按文件名或模板名选择非主配置文件，
+  // 删除远程文件与配置记录。主机上必须已存在对应插件进程记录。
+  rpc RemovePluginSubConfigNoReload(PluginRemoveSubConfigNoReloadReq)
+      returns (PluginRemoveSubConfigNoReloadResp) {
+    option (google.api.http) = {
+      post : "/api/v3/plugin/remove_subconfig_no_reload"
       body : "*"
     };
   }

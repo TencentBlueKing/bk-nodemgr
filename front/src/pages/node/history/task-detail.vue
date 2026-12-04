@@ -456,7 +456,9 @@ type taskType =
   | 'migrate_plugin_v2'
   | 'reconfig_plugin'
   | 'apply_plugin_subconfig'
+  | 'apply_plugin_subconfig_no_reload'
   | 'remove_plugin_subconfig'
+  | 'remove_plugin_subconfig_no_reload'
   | 'apply_plugin_requirements'
   | 'restart_plugin'
   | 'stop_plugin';
@@ -571,7 +573,9 @@ const typeMap = computed(() => ({
   migrate_plugin_v2: t('platform.nodeMan.taskHistory.taskType.migrate_plugin_v2'),
   reconfig_plugin: t('platform.nodeMan.taskHistory.taskType.reconfig_plugin'),
   apply_plugin_subconfig: t('platform.nodeMan.taskHistory.taskType.apply_plugin_subconfig'),
+  apply_plugin_subconfig_no_reload: t('platform.nodeMan.taskHistory.taskType.apply_plugin_subconfig_no_reload'),
   remove_plugin_subconfig: t('platform.nodeMan.taskHistory.taskType.remove_plugin_subconfig'),
+  remove_plugin_subconfig_no_reload: t('platform.nodeMan.taskHistory.taskType.remove_plugin_subconfig_no_reload'),
   apply_plugin_requirements: t('platform.nodeMan.taskHistory.taskType.apply_plugin_requirements'),
   restart_plugin: t('platform.nodeMan.taskHistory.taskType.restart_plugin'),
   stop_plugin: t('platform.nodeMan.taskHistory.taskType.stop_plugin'),
