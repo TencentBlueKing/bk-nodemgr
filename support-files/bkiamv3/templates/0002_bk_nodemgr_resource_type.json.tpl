@@ -152,6 +152,7 @@
         "id": "platform_instance_selection",
         "name": "平台资源",
         "name_en": "Platform Resource",
+        "tenant_id": {{ .platform_resource.tenant_id | toJson }},
         "resource_type_chain": [
           {
             "system_id": "{{ .system.id }}",

@@ -12,6 +12,10 @@ system:
   name_en: "NodeManager"
   clients: "bk-nodemgr"
 
+# Platform instance selection visibility: default for single-tenant, system for multi-tenant.
+platform_resource:
+  tenant_id: "default"
+
 # Provider configuration for IAM callbacks
 provider:
   # The URL where IAM will call back to bk-nodemgr for resource queries
