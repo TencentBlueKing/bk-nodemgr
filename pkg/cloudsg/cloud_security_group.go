@@ -76,6 +76,8 @@ type CloudSecurityGroupInspection struct {
 
 // CloudSecurityGroupPoolSummary is the public metadata of one global pool.
 type CloudSecurityGroupPoolSummary struct {
-	PoolID   string
-	PoolName string
+	PoolID           string
+	PoolName         string
+	Vendor           CloudSecurityGroupVendor
+	SecurityGroupIDs []string
 }

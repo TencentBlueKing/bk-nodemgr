@@ -73,8 +73,10 @@ func NewRegistry(
 		pool.SecurityGroupIDs = append([]string(nil), pool.SecurityGroupIDs...)
 		registry.pools[pool.PoolID] = pool
 		registry.summaries = append(registry.summaries, cloudsg.CloudSecurityGroupPoolSummary{
-			PoolID:   pool.PoolID,
-			PoolName: pool.PoolName,
+			PoolID:           pool.PoolID,
+			PoolName:         pool.PoolName,
+			Vendor:           pool.Vendor,
+			SecurityGroupIDs: append([]string(nil), pool.SecurityGroupIDs...),
 		})
 	}
 
@@ -92,7 +94,12 @@ func (r *Registry) Enabled() bool {
 
 // ListPools returns public pool summaries sorted by pool ID.
 func (r *Registry) ListPools() []cloudsg.CloudSecurityGroupPoolSummary {
-	return append([]cloudsg.CloudSecurityGroupPoolSummary(nil), r.summaries...)
+	pools := append([]cloudsg.CloudSecurityGroupPoolSummary(nil), r.summaries...)
+	for idx := range pools {
+		pools[idx].SecurityGroupIDs = append([]string(nil), pools[idx].SecurityGroupIDs...)
+	}
+
+	return pools
 }
 
 // Has reports whether the pool ID is configured.

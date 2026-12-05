@@ -49,6 +49,14 @@ type IHandler interface {
 	// UpdateMany updates accesspoint.
 	UpdateMany(nCtx contextx.IContext, accessPoints ...*types.AccessPoint) error
 
+	// UpdateTopologyFields updates only topology-owned fields without reading or writing bindings.
+	UpdateTopologyFields(nCtx contextx.IContext, accessPoints ...*types.AccessPoint) error
+
+	// UpdateCloudSecurityGroupPoolBinding updates only the channel binding of one access point.
+	UpdateCloudSecurityGroupPoolBinding(
+		nCtx contextx.IContext, accessPointID int64, binding types.CloudSecurityGroupPoolBinding,
+	) error
+
 	// DeleteMany deletes accesspoint.
 	DeleteMany(nCtx contextx.IContext, accessPointIDs ...int64) error
 }
@@ -267,6 +275,85 @@ func (h *handler) UpdateMany(nCtx contextx.IContext, accessPoints ...*types.Acce
 	}
 
 	return nil
+}
+
+// UpdateTopologyFields updates only topology-owned fields without reading or writing bindings.
+func (h *handler) UpdateTopologyFields(nCtx contextx.IContext, accessPoints ...*types.AccessPoint) error {
+	if nCtx == nil {
+		return base.ErrInvalidContext()
+	}
+
+	if err := nCtx.CheckTenantID(); err != nil {
+		return err
+	}
+
+	tenantID := nCtx.TenantID()
+	if len(accessPoints) == 0 {
+		return base.ErrEmptyParamData()
+	}
+
+	data := make([]*AccessPoint, len(accessPoints))
+	for idx, accessPoint := range accessPoints {
+		if accessPoint == nil {
+			return base.ErrInvalidItemInParamList()
+		}
+
+		data[idx] = convertAccessPointFromTypes(accessPoint)
+		if err := base.CheckTenantIDMatched(tenantID, data[idx].TenantID); err != nil {
+			return err
+		}
+	}
+
+	return h.tenantDao(tenantID).UpdateOneFieldBulk(nCtx, buildTopologyFieldUpdates(data))
+}
+
+func buildTopologyFieldUpdates(accessPoints []*AccessPoint) []*base.DocumentFieldUpdate {
+	updates := make([]*base.DocumentFieldUpdate, len(accessPoints))
+	for idx, accessPoint := range accessPoints {
+		updates[idx] = &base.DocumentFieldUpdate{
+			Filter: WithAccessPointID(accessPoint.AccessPointID)(base.AliveFilter()),
+			Fields: map[string]any{
+				FieldKeyAccessPointName: accessPoint.AccessPointName,
+				FieldKeyNetworkAreaID:   accessPoint.NetworkAreaID,
+				FieldKeyEndpoints:       accessPoint.Endpoints,
+			},
+		}
+	}
+
+	return updates
+}
+
+// UpdateCloudSecurityGroupPoolBinding updates only the channel binding of one access point.
+func (h *handler) UpdateCloudSecurityGroupPoolBinding(
+	nCtx contextx.IContext, accessPointID int64, binding types.CloudSecurityGroupPoolBinding,
+) error {
+
+	if nCtx == nil {
+		return base.ErrInvalidContext()
+	}
+	if err := nCtx.CheckTenantID(); err != nil {
+		return err
+	}
+	if accessPointID < 0 {
+		return base.ErrInvalidID()
+	}
+	if _, err := h.Get(nCtx, accessPointID); err != nil {
+		return err
+	}
+
+	filter := WithAccessPointID(accessPointID)(base.AliveFilter())
+	updates := []*base.DocumentFieldUpdate{{
+		Filter: filter,
+		Fields: map[string]any{
+			FieldKeyCloudSecurityGroupPoolBinding: &CloudSecurityGroupPoolBinding{
+				Cluster: binding.Cluster,
+				File:    binding.File,
+				Data:    binding.Data,
+			},
+		},
+	}}
+
+	return h.tenantDao(nCtx.TenantID()).UpdateOneFieldBulk(nCtx, updates)
 }
 
 // DeleteMany deletes accesspoint by ids.

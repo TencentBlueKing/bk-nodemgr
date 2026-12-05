@@ -516,6 +516,9 @@ func (svc *Service) initialSystemConfig() {
 			Enabled: svc.conf.NetworkUnit.DefaultDirectUnit.Enabled,
 			Name:    svc.conf.NetworkUnit.DefaultDirectUnit.Name,
 		},
+		CloudSecurityGroup: types.SystemConfigCloudSecurityGroup{
+			Enabled: svc.conf.CloudSecurityGroup.Enable,
+		},
 		GSEDeployConfigs: deployConfigs,
 	})
 }
