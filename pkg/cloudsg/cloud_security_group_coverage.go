@@ -270,7 +270,7 @@ func cloudSGParsePortRanges(expression string) ([]cloudSGPortRange, bool) {
 		return nil, false
 	}
 
-	parts := strings.Split(expression, ",")
+	parts := strings.Split(expression, CloudSecurityGroupPortSeparator)
 	ranges := make([]cloudSGPortRange, 0, len(parts))
 	for _, part := range parts {
 		part = strings.TrimSpace(part)

@@ -83,6 +83,14 @@ func managedPolicy(cidr, port string) *sdkVpc.SecurityGroupPolicy {
 	}
 }
 
+func managedIPv6Policy(cidr, port string) *sdkVpc.SecurityGroupPolicy {
+	policy := managedPolicy("", port)
+	policy.CidrBlock = nil
+	policy.Ipv6CidrBlock = strPtr(cidr)
+
+	return policy
+}
+
 func newTestHandler(api vpcAPI) *securityGroupHandler {
 	return &securityGroupHandler{clientFactory: func(secretID, secretKey, region string) (vpcAPI, error) {
 		return api, nil
@@ -272,5 +280,57 @@ func TestAuthorizeCanceledContextDoesNotCallCloud(t *testing.T) {
 	}
 	if api.describeCalled != 0 || len(api.created) != 0 {
 		t.Fatalf("canceled authorize should not call cloud, describe(%d), create(%d)", api.describeCalled, len(api.created))
+	}
+}
+
+func TestAuthorizeAndInspectDualStackRules(t *testing.T) {
+	api := &mockVPCAPI{}
+	handler := newTestHandler(api)
+	rules := []cloudsg.CloudSecurityGroupRule{
+		{CIDR: "192.0.2.10/32", Port: "28668", Protocol: "TCP"},
+		{CIDR: "2001:db8::10/128", Port: "28668", Protocol: "TCP"},
+	}
+
+	for round := 0; round < 2; round++ {
+		if err := handler.Authorize(nil, testPool(), rules); err != nil {
+			t.Fatalf("authorize round %d failed: %v", round, err)
+		}
+	}
+
+	if len(api.created) != 1 || len(api.created[0]) != 2 {
+		t.Fatalf("dual-stack authorize should create two rules only once, got %+v", api.created)
+	}
+	ipv4Policy := api.created[0][0]
+	if ipv4Policy.CidrBlock == nil || *ipv4Policy.CidrBlock != "192.0.2.10/32" || ipv4Policy.Ipv6CidrBlock != nil {
+		t.Fatalf("ipv4 rule uses wrong cidr fields: %+v", ipv4Policy)
+	}
+	ipv6Policy := api.created[0][1]
+	if ipv6Policy.Ipv6CidrBlock == nil || *ipv6Policy.Ipv6CidrBlock != "2001:db8::10/128" || ipv6Policy.CidrBlock != nil {
+		t.Fatalf("ipv6 rule uses wrong cidr fields: %+v", ipv6Policy)
+	}
+
+	inspections, err := handler.Inspect(nil, testPool())
+	if err != nil {
+		t.Fatalf("inspect failed: %v", err)
+	}
+	if len(inspections) != 1 || inspections[0].TotalIngress != 2 || len(inspections[0].Rules) != 2 {
+		t.Fatalf("expected both live rules, got %+v", inspections)
+	}
+	if inspections[0].Rules[0].CIDR != "192.0.2.10/32" || inspections[0].Rules[1].CIDR != "2001:db8::10/128" {
+		t.Fatalf("inspection returned wrong cidrs: %+v", inspections[0].Rules)
+	}
+}
+
+func TestAuthorizeSkipsCoveredIPv6Rule(t *testing.T) {
+	api := &mockVPCAPI{ingress: []*sdkVpc.SecurityGroupPolicy{managedIPv6Policy("2001:db8::/64", "28668")}}
+	handler := newTestHandler(api)
+
+	if err := handler.Authorize(nil, testPool(), []cloudsg.CloudSecurityGroupRule{
+		{CIDR: "2001:db8::10/128", Port: "28668", Protocol: "TCP"},
+	}); err != nil {
+		t.Fatalf("authorize failed: %v", err)
+	}
+	if len(api.created) != 0 {
+		t.Fatalf("covered ipv6 rule should not be created, got %+v", api.created)
 	}
 }

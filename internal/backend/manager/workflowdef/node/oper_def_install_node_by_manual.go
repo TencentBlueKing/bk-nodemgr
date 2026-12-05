@@ -59,6 +59,7 @@ func (oper *operInstallNodeByManual) ActionDefNames() []string {
 		ActionNameWaitDetectInfoByManual,
 		ActionNameInjectNodeCustomDeployConfig,
 		ActionNameRenderNodeDeployment,
+		ActionNameAuthorizeProxyExportIP,
 		ActionNameInstallNodeByManual,
 		ActionNameWaitInstallerComplete,
 		ActionNameWaitGseReady,
@@ -78,6 +79,7 @@ func (oper *operInstallNodeByManual) DefaultParameters() operation.Param {
 		RetryStartPoint: map[string]bool{
 			ActionNameTryReuseAgentID:              true,
 			ActionNameUpsertHostToCMDB:             true,
+			ActionNameAuthorizeProxyExportIP:       true,
 			ActionNameGenManualBootstrapCommand:    true,
 			ActionNameWaitDetectInfoByManual:       false,
 			ActionNameInjectNodeCustomDeployConfig: false,
