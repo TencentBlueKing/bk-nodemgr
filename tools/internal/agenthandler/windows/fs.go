@@ -35,6 +35,7 @@ import (
 	"time"
 
 	"github.com/TencentBlueKing/bk-nodemgr/tools/internal/agenthandler"
+	"github.com/TencentBlueKing/bk-nodemgr/tools/pkg/retrier"
 	"github.com/TencentBlueKing/bk-nodemgr/tools/pkg/types"
 	"github.com/TencentBlueKing/bk-nodemgr/tools/pkg/utils/throttle"
 )
@@ -120,8 +121,12 @@ func (handler *AgentHandler) Backup(ctx context.Context) error {
 }
 
 // Purge purge agent file system.
-func (handler *AgentHandler) Purge(_ context.Context) error {
-	return handler.removeAll(handler.setupDir)
+func (handler *AgentHandler) Purge(ctx context.Context) error {
+	// Windows may briefly keep executable files locked after the agent process stops.
+	backoff := retrier.NewExpoBackoff(retrier.ExpoBackoffOptsDefault())
+	return backoff.Do(ctx, func(_ int) error {
+		return handler.removeAll(handler.setupDir)
+	})
 }
 
 // CopyConfigDir copy config file to agent file system.
