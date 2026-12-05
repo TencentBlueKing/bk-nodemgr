@@ -34,6 +34,7 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/internal/application/router/api-v3/process"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/application/router/api-v3/schedule"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/application/router/api-v3/systemconfig"
+	"github.com/TencentBlueKing/bk-nodemgr/internal/application/router/api-v3/tenant"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/application/router/api-v3/topo"
 	versionlog "github.com/TencentBlueKing/bk-nodemgr/internal/application/router/api-v3/version_log"
 	"github.com/gin-gonic/gin"
@@ -74,4 +75,5 @@ func LoadBasicAPIs(rg *gin.RouterGroup, capability *options.Capability, middlewa
 	excel.Load(h.rg, capability)
 	systemconfig.Load(h.rg, capability)
 	globalsettings.Load(h.rg, capability)
+	tenant.Load(h.rg, capability)
 }
