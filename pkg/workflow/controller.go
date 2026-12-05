@@ -371,6 +371,14 @@ func (ctl *controller) UpdateOperationRetryFlag(nCtx contextx.IContext, mode ope
 				SourceInstanceID: tempOper.GetLastInstanceID(),
 				RetryInstanceID:  "",
 			})
+			// The operation is waiting for a new instance; keep the previous instance unchanged.
+			tempOper.LatestInstBriefData = &operation.InstanceBriefData{
+				Metadata: &operation.InstanceMetadata{}, // No instance has been created for this retry yet.
+				Lifecycle: &operation.Lifecycle{
+					State:     operation.StateInit,
+					CreatedAt: time.Now(),
+				},
+			}
 
 			if err := ctl.mgr.stgOperation.UpsertOperation(nCtx, tempOper); err != nil {
 				return err

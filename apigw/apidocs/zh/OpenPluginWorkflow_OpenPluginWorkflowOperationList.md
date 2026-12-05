@@ -146,6 +146,8 @@ POST /api/v3/open/plugin/workflow/operation/list
 
 #### data.operations[n].latest_oper_inst_brief_data
 
+操作的当前执行摘要。重试受理后、尚未创建新实例时，`life_cycle.state` 为 `init`，`create_time` 为本次重试受理时间，开始、结束时间及动作摘要不沿用上一次执行。新实例创建后由其摘要接替；历史实例状态和日志保持不变。状态筛选和统计使用同一摘要状态，将该阶段计入 `init`。
+
 | 参数名称                      | 参数类型 | 描述             |
 | ----------------------------- | -------- | ---------------- |
 | life_cycle                    | object   | 生命周期摘要     |

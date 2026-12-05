@@ -146,6 +146,8 @@ Currently an empty object. Pass `{}` or omit it.
 
 #### data.operations[n].latest_oper_inst_brief_data
 
+The operation's current execution summary. After a retry is accepted and before its new instance is created, `life_cycle.state` is `init` and `create_time` is the retry acceptance time. Start/end times and action details are not carried over from the previous execution. The new instance replaces this summary when created; historical instance states and logs remain unchanged. State filters and statistics use the same summary state and count this phase as `init`.
+
 | Parameter                     | Type   | Description                    |
 | ----------------------------- | ------ | ------------------------------ |
 | life_cycle                    | object | Lifecycle summary              |

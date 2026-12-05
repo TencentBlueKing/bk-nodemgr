@@ -316,7 +316,7 @@
                 <Button
                   text
                   theme="primary"
-                  v-if="!['success', 'running'].includes(row.state)"
+                  v-if="!['success', 'running', 'init', 'launched'].includes(row.state)"
                   class="flex items-stretch"
                 >
                   <right-turn-line fill="#3A84FF" />
@@ -1366,7 +1366,7 @@ const debouncedGetStatistics = debounce(getStatistics, 500);
 
 // 重试
 const handleRetry = async (row: any, type: string) => {
-  if (!route.params.taskId) return;
+  if (!route.params.taskId || ['success', 'running', 'init', 'launched'].includes(row.state)) return;
 
   const res = await serviceCaller.call('retry', {
     workflow_id: route.params.taskId,
@@ -1379,7 +1379,7 @@ const handleRetry = async (row: any, type: string) => {
     // 延迟 300ms 等后端更新状态后再刷新
     await new Promise(r => setTimeout(r, 300));
     await getOperateList();
-    // 重试后必然产生 running 子任务，直接启动轮询
+    // A retry may remain init until its next instance is created.
     start();
     await updataCurrentTaskInfo();
   }
@@ -1504,7 +1504,7 @@ const handleFullRetry = async (type: string) => {
     // 延迟 300ms 等后端更新状态后再刷新
     await new Promise(r => setTimeout(r, 300));
     await getOperateList();
-    // 重试后必然产生 running 子任务，直接启动轮询
+    // A retry may remain init until its next instance is created.
     start();
     await updataCurrentTaskInfo();
   }

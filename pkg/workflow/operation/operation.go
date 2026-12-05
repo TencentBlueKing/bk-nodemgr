@@ -55,8 +55,8 @@ type Operation struct {
 	Param       Param
 	RetryFlags  []RetryFlag
 	CreateTime  time.Time
-	// the latest instance brief data.
-	// currently support lifecycle, last inst action and instance-id.
+	// Latest execution summary, including init while a retry waits for instance creation.
+	// The instance ID is empty and no previous action is retained during that wait.
 	LatestInstBriefData *InstanceBriefData
 }
 

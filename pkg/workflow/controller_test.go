@@ -21,10 +21,84 @@ package workflow
 import (
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/action"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/operation"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/trigger"
 )
+
+type retrySummaryStorage struct {
+	IStorageOperation
+	oper *operation.Operation
+}
+
+func (s *retrySummaryStorage) ListOperationByOperationID(_ contextx.IContext, _ ...string) ([]*operation.Operation, int64, error) {
+	return []*operation.Operation{s.oper}, 1, nil
+}
+
+func (s *retrySummaryStorage) UpsertOperation(_ contextx.IContext, oper *operation.Operation) error {
+	s.oper = oper
+
+	return nil
+}
+
+type retrySummaryInstanceStorage struct {
+	IStorageOperationInstance
+	previous *operation.InstanceBriefData
+}
+
+func (s *retrySummaryInstanceStorage) GetOperationInstanceBriefData(_ contextx.IContext, _ string) (*operation.InstanceBriefData, error) {
+	return s.previous, nil
+}
+
+func TestUpdateOperationRetryFlagResetsSummary(t *testing.T) {
+	for _, mode := range []operation.RetryMode{operation.RetryModeAll, operation.RetryModePartial} {
+		t.Run(string(mode), func(t *testing.T) {
+			previous := &operation.InstanceBriefData{
+				Metadata: &operation.InstanceMetadata{OperationInstanceID: "previous"},
+				Lifecycle: &operation.Lifecycle{
+					State: operation.StateFailed, CreatedAt: time.Now().Add(-time.Hour),
+					StartedAt: time.Now().Add(-time.Minute), EndedAt: time.Now(),
+				},
+				LatestActionInstBriefData: &action.InstanceBriefData{Name: "failed-action"},
+			}
+			storage := &retrySummaryStorage{oper: &operation.Operation{
+				OperationID: "operation", InstanceIDs: []string{"previous"}, LatestInstBriefData: previous,
+			}}
+			ctl := &controller{mgr: &manager{
+				stgOperation: storage, stgOperationInstance: &retrySummaryInstanceStorage{previous: previous},
+			}, trig: &trigger.Trigger{}}
+			before := time.Now()
+			if err := ctl.UpdateOperationRetryFlag(contextx.Background(), mode, "operation"); err != nil {
+				t.Fatal(err)
+			}
+
+			summary := storage.oper.LatestInstBriefData
+			if summary.Lifecycle.State != operation.StateInit || summary.Metadata.OperationInstanceID != "" {
+				t.Fatalf("retry summary should be init without an instance: %+v", summary)
+			}
+			if summary.Lifecycle.CreatedAt.Before(before) || !summary.Lifecycle.StartedAt.IsZero() ||
+				!summary.Lifecycle.EndedAt.IsZero() || !summary.Lifecycle.StoppedAt.IsZero() || summary.LatestActionInstBriefData != nil {
+
+				t.Fatal("retry summary retained previous execution details")
+			}
+			if previous.Lifecycle.State != operation.StateFailed || previous.LatestActionInstBriefData.Name != "failed-action" {
+				t.Fatal("previous instance was modified")
+			}
+			if len(storage.oper.RetryFlags) != 1 || storage.oper.GetLastRetryFlag().SourceInstanceID != "previous" {
+				t.Fatal("retry source was not preserved")
+			}
+			if err := ctl.UpdateOperationRetryFlag(contextx.Background(), mode, "operation"); err != nil {
+				t.Fatal(err)
+			}
+			if len(storage.oper.RetryFlags) != 1 || storage.oper.LatestInstBriefData != summary {
+				t.Fatal("duplicate retry changed the pending retry")
+			}
+		})
+	}
+}
 
 func TestFindPartialRetryStartIndex(t *testing.T) {
 	actionNames := []string{"a1", "a2", "a3", "a4"}

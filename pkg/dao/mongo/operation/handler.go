@@ -244,12 +244,14 @@ func (h *handler) UpdateLatestInstBriefData(nCtx contextx.IContext, operationID 
 		return base.ErrEmptyParamData()
 	}
 
-	if briefData == nil {
+	if briefData == nil || briefData.Metadata == nil || briefData.Metadata.OperationInstanceID == "" {
 		return base.ErrEmptyParamData()
 	}
 
 	filter := base.AliveFilter()
 	filter = WithOperationID(operationID)(filter)
+	// A delayed instance update must not replace a pending retry or a newer instance.
+	filter = base.WithValues(FieldKeyLatestInstBriefData+".oper_inst_id", briefData.Metadata.OperationInstanceID)(filter)
 
 	err := h.dao.UpdateField(nCtx, filter, FieldKeyLatestInstBriefData, convertInstBriefDataToDB(briefData))
 	if err != nil {
