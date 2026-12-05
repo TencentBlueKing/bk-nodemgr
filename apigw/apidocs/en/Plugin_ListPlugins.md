@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1+.
-- Required Permission: plugin_view (View Plugin).
+- Required Permission: system_access (System Access), plugin_view (View Plugin).
 - Function: Query the plugin list with pagination, count-only mode, and exact or fuzzy filters.
 - Since v3.0.1-alpha.117+, `visible_biz_ids` is applied throughout the shared query path: the plugin list and count are filtered by the narrowed business visibility scope. Exact-array matching for multiple business IDs is unchanged.
 

@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.74+
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - API Name: PackageExportPlugin.
 - Function: Start an asynchronous plugin package export workflow by the name and version of a published plugin package. The workflow packages the target plugin into a downloadable artifact and returns a workflow ID. Use the PackageExportResult API to query the export progress and the temporary download URL.
 

@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.18+.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Submit offline install result data to resume and continue the corresponding offline install operation step.
 
 ### URL

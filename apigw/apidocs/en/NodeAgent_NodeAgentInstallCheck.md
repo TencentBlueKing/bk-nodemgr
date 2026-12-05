@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.0+.
-- Required Permission: agent_operate (Operate Agent).
+- Required Permission: system_access (System Access), agent_operate (Operate Agent).
 - Function: Batch check whether hosts meet agent installation requirements, including network unit availability, IP conflict detection, and host attribute consistency validation.
 
 ### URL

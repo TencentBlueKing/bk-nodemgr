@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.15+.
-- Required Permission: package_view (View Package).
+- Required Permission: system_access (System Access), package_view (View Package).
 - Function: List certificate release packages.
 
 ### URL

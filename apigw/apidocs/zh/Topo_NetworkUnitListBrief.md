@@ -1,7 +1,7 @@
 ### 描述
 
 - 该接口提供版本：v3.0.1-alpha.18+。
-- 该接口所需权限：networkunit_view（查看管控单元）。
+- 该接口所需权限：system_access（系统访问）、networkunit_view（查看管控单元）。
 - 该接口功能描述：查询管控单元简要列表，支持分页与按管控单元 ID、管控区域 ID、是否直连、代际进行精确过滤；`brief` 返回不会暴露 `direct_endpoints` 与
   `custom_deploy_config` 等敏感字段。
 

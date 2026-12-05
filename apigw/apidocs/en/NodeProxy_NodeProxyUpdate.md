@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1+.
-- Required Permission: proxy_operate (Operate Proxy).
+- Required Permission: system_access (System Access), proxy_operate (Operate Proxy).
 - Function: Batch update dynamic configuration of node Proxy, including login info, network addresses, and tags. This is a metadata-only update and does not trigger remote operations.
 
 ### URL

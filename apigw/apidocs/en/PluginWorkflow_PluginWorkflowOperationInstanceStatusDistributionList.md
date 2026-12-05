@@ -2,7 +2,7 @@
 
 - API Version: v3.0.1-alpha.1+.
 - Version Changes: `v3.0.1-alpha.13+` added the permission response field.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Query the status distribution of the latest plugin workflow operation instances by trigger ID.
 
 ### URL

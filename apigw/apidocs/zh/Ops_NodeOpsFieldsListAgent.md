@@ -1,7 +1,7 @@
 ### 描述
 
 - 该接口提供版本：v3.0.1-alpha.103+。
-- 该接口所需权限：agent_view（查看 Agent）。
+- 该接口所需权限：system_access（系统访问）、agent_view（查看 Agent）。
 - 该接口功能描述：批量查询指定主机的带外管理设置当前值。
 
 ### URL

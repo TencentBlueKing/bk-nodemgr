@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.60+.
-- Required Permission: networkunit_create (Create Network Unit).
+- Required Permission: system_access (System Access), networkunit_create (Create Network Unit).
 - Function: Create a network unit with access points, links, and deployment configuration.
 
 ### URL

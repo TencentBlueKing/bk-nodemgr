@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.67+.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Get distinct lists of available OS types, CPU architectures, package names, and versions for agent release packages.
 
 ### URL

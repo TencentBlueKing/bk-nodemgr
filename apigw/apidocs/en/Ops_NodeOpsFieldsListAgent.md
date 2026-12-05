@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.103+.
-- Required Permission: agent_view (View Agent).
+- Required Permission: system_access (System Access), agent_view (View Agent).
 - Function: Batch-query the current out-of-band management settings of the specified hosts.
 
 ### URL

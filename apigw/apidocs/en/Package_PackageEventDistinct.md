@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.13+.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Query distinct values of package operation event fields.
 
 ### URL

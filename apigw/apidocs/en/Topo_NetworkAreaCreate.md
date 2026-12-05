@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.60+.
-- Required Permission: networkarea_create (Create Network Area).
+- Required Permission: system_access (System Access), networkarea_create (Create Network Area).
 - Function: Create a network area and synchronize it into local topology data.
 
 ### URL

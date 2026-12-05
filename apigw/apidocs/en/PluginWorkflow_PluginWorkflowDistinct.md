@@ -2,7 +2,7 @@
 
 - API Version: v3.0.1-alpha.1+.
 - Version Changes: `v3.0.1-alpha.13+` added the permission response field; `v3.0.1-alpha.18+` added host IP and business ID filters.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Get distinct plugin workflow type, host ID, operator, and status candidates under the specified filters.
 
 ### URL

@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.0+.
-- Required Permission: agent_operate (Operate Agent).
+- Required Permission: system_access (System Access), agent_operate (Operate Agent).
 - Function: Batch upgrade node agents to a specified version, with support for forced restart and graceful restart timeout configuration.
 
 ### URL

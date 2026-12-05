@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.1+.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Count processes for each plugin name under the specified filter conditions.
 
 ### URL

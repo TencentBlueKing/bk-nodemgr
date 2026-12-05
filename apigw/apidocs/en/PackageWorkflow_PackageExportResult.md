@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.74+
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Query the execution result of a plugin package export workflow by workflow ID. When the workflow succeeds, a temporary download URL and its expiration time are returned.
 
 ### URL

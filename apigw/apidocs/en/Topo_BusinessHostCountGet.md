@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.96+.
-- Required Permission: `agent_view (View Agent)`, `proxy_view (View Proxy)`. The actual permission check is narrowed by `node_role`.
+- Required Permission: system_access (System Access), `agent_view (View Agent)`, `proxy_view (View Proxy)`. The actual permission check is narrowed by `node_role`.
 - Function: Count hosts for each specified business ID and node role.
 
 ### URL

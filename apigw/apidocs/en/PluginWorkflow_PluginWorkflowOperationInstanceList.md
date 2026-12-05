@@ -2,7 +2,7 @@
 
 - API Version: v3.0.1-alpha.1+.
 - Version Changes: `v3.0.1-alpha.13+` added the permission response field; `v3.0.1-alpha.19+` added `plugin_operate` authorization; `v3.0.1-alpha.83+` changed authorization to `plugin_history_view`.
-- Required Permission: plugin_history_view (View Plugin History).
+- Required Permission: system_access (System Access), plugin_history_view (View Plugin History).
 - Function: Query plugin workflow operation instances by operation ID list, with support for count-only mode.
 
 ### URL

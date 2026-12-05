@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.18+.
-- Required Permission: agent_operate (Operate Agent), proxy_operate (Operate Proxy).
+- Required Permission: system_access (System Access), agent_operate (Operate Agent), proxy_operate (Operate Proxy).
   - Permission Note: Dynamically narrowed based on node roles in the workflow. If the workflow only involves Agent nodes, only agent_operate is required; if only Proxy nodes, only proxy_operate is required; if both or unknown roles, both are required.
 - Function: Query distinct values of latest operation instance state for a node workflow by workflow ID.
 

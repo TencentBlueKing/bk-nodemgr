@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.103+.
-- Required Permission: proxy_view (View Proxy).
+- Required Permission: system_access (System Access), proxy_view (View Proxy).
 - Function: Batch-query the current out-of-band management settings of the specified hosts.
 
 ### URL

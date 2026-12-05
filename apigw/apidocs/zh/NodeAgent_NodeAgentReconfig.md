@@ -1,7 +1,7 @@
 ### 描述
 
 - 该接口提供版本：v3.0.0+。
-- 该接口所需权限：agent_operate（操作Agent）。
+- 该接口所需权限：system_access（系统访问）、agent_operate（操作Agent）。
 - 该接口功能描述：批量重新配置节点Agent，重新下发配置并重启Agent使其生效。
 
 ### URL

@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.97+.
-- Required Permission: config_policy_view (View Config Policy).
+- Required Permission: system_access (System Access), config_policy_view (View Config Policy).
 - Function: Preview policy matching results and merged config results by business, policy type, and host list.
 
 ### URL

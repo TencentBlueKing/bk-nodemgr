@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.60+.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Query distinct host field values with host condition filters.
 
 ### URL

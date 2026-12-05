@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.113+.
-- Required Permission: plugin_view (View Plugin).
+- Required Permission: system_access (System Access), plugin_view (View Plugin).
 - Function: Query the Node Manager V2 compatible process list with pagination, count-only mode, and exact or fuzzy filters.
 
 ### URL

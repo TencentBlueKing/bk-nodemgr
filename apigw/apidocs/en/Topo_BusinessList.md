@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1+.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Query the business list with pagination and filtering by business ID and business name.
 
 ### URL

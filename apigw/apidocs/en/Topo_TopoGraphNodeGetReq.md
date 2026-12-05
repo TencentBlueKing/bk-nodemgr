@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1+.
-- Required Permission: networkunit_view (View Network Unit).
+- Required Permission: system_access (System Access), networkunit_view (View Network Unit).
 - Function: Retrieve topology graph node information, returning Agent and Proxy statistics and health status for specified network units.
 
 ### URL

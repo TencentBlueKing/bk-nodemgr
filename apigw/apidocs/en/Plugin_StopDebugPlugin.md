@@ -1,7 +1,7 @@
 ### Description
 
 - API version: v3.0.1-alpha.72+.
-- Required permission: plugin_operate (Operate Plugin).
+- Required permission: system_access (System Access), plugin_operate (Operate Plugin).
 - Description: Requests that a running plugin debug workflow stop.
 
 ### URL

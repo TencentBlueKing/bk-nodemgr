@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.18+.
-- Required Permission: networkunit_view (View Network Unit).
+- Required Permission: system_access (System Access), networkunit_view (View Network Unit).
 - Function: Query the network unit brief list with pagination and exact filtering by network unit ID, network area ID, direct-connect flag, and generation. The `brief` response does not expose sensitive fields such as `direct_endpoints` and `custom_deploy_config`.
 
 ### URL

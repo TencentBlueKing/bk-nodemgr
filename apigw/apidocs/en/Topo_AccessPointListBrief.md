@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.18+.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Query the access point brief list with exact filtering by network area ID and access point ID. The `brief` response returns only the basic
   access point identity fields and does not expose sensitive endpoint configuration such as `endpoints`.
 

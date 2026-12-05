@@ -2,7 +2,7 @@
 
 - API Version: v3.0.1-alpha.1+.
 - Version Changes: `v3.0.1-alpha.13+` added the permission response field; `v3.0.1-alpha.18+` added host IP and business ID filters; `v3.0.1-alpha.19+` added `plugin_history_view` authorization.
-- Required Permission: plugin_history_view (View Plugin History).
+- Required Permission: system_access (System Access), plugin_history_view (View Plugin History).
 - Function: Query plugin workflows with pagination, exact filters, and an operation time range.
 
 ### URL

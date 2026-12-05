@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1+.
-- Required Permission: networkunit_use_for_agent (Use Network Unit for Agent), agent_operate (Operate Agent).
+- Required Permission: system_access (System Access), networkunit_use_for_agent (Use Network Unit for Agent), agent_operate (Operate Agent).
 - Function: Batch-assign multiple groups of unassigned Agent hosts to corresponding network units (metadata-only, no remote operations).
 
 ### URL

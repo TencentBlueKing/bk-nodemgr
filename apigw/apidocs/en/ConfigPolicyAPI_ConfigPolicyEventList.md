@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.18+.
-- Required Permission: config_policy_history_view (View Config Policy History).
+- Required Permission: system_access (System Access), config_policy_history_view (View Config Policy History).
 - Function: Query config policy event list, with pagination, conditional filtering, and operation time range filtering support.
 
 ### URL

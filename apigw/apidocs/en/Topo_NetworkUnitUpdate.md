@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.60+.
-- Required Permission: networkunit_edit (Edit Network Unit).
+- Required Permission: system_access (System Access), networkunit_edit (Edit Network Unit).
 - Function: Update network unit base information, access points, links, and deployment configuration.
 
 ### URL

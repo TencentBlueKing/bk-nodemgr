@@ -1,7 +1,7 @@
 ### 描述
 
 - 该接口提供版本：v3.0.1-alpha.77+。
-- 该接口所需权限：plugin_operate（操作插件）。
+- 该接口所需权限：system_access（系统访问）、plugin_operate（操作插件）。
 - 该接口功能描述：批量删除指定主机上插件的子配置文件；删除后会触发插件 reload。
 
 ### URL

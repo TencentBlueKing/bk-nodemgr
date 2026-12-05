@@ -2,7 +2,7 @@
 
 - API Version: v3.0.1+.
 - Version Changes: `v3.0.1-alpha.96+` added the `unbind_agent_id` parameter.
-- Required Permission: proxy_operate (Operate Proxy).
+- Required Permission: system_access (System Access), proxy_operate (Operate Proxy).
 - Function: Batch uninstall node Proxy.
 
 ### URL

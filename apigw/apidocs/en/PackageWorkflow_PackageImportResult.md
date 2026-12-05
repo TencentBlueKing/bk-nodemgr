@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.72+
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Query the execution result of a plugin V3 package import workflow. Use the workflow_id returned by the PackageImport API to query the import progress, status, and execution logs of each operation.
 
 ### URL

@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.60+.
-- Required Permission: networkarea_delete (Delete Network Area).
+- Required Permission: system_access (System Access), networkarea_delete (Delete Network Area).
 - Function: Delete a network area by network area ID.
 
 ### URL

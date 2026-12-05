@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.23+.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - API Function: Query plugin configuration variable templates, supporting grouped return of configuration template information by platform.
 
 ### URL

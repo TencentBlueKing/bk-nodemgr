@@ -1,7 +1,7 @@
 ### 描述
 
 - 该接口提供版本：v3.0.0+。
-- 该接口所需权限：agent_operate（操作Agent）。
+- 该接口所需权限：system_access（系统访问）、agent_operate（操作Agent）。
 - 该接口功能描述：批量检查主机是否满足Agent安装条件，包括网络单元可用性、IP冲突检测、主机属性一致性校验等。
 
 ### URL

@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1+.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Query topology event records with pagination, exact filtering by object IDs or operator, fuzzy filtering by object names, and filtering by operation time range.
 
 ### URL

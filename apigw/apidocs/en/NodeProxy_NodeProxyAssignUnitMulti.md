@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.20+.
-- Required Permission: networkunit_use_for_proxy (Use Network Unit to Deploy Proxy), proxy_operate (Operate Proxy).
+- Required Permission: system_access (System Access), networkunit_use_for_proxy (Use Network Unit to Deploy Proxy), proxy_operate (Operate Proxy).
 - Function: Batch-assign multiple groups of running, unassigned Proxy hosts to corresponding network units and launch an assignment workflow.
 
 ### URL

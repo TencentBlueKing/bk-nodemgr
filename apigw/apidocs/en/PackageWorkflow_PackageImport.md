@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.98+
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Import a plugin V3 package from a download URL. The interface launches an asynchronous import workflow (download and upload the package, publish the package, update package visibility) and returns a workflow ID, which can be used to query the import result via the PackageImportResult API.
 
 ### URL

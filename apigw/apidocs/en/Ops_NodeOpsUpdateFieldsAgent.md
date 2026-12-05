@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.60+.
-- Required Permission: agent_operate (Operate Agent).
+- Required Permission: system_access (System Access), agent_operate (Operate Agent).
 - Function: Batch-update out-of-band management fields for Agent hosts and synchronize them to CMDB.
 
 ### URL

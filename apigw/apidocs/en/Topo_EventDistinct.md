@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1+.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Query distinct field values from topology events under filter conditions, and return candidate sets for event type, network area ID, network unit ID, access point ID, and operator.
 
 ### URL

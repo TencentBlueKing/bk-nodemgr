@@ -2,7 +2,7 @@
 
 - 该接口提供版本：v3.0.1-alpha.1+。
 - 版本变更：`v3.0.1-alpha.6+` 将总数字段调整为 `total`；`v3.0.1-alpha.13+` 增加权限响应字段；`v3.0.1-alpha.18+` 增加业务 ID 条件字段；`v3.0.1-alpha.19+` 增加 `plugin_operate` 鉴权；`v3.0.1-alpha.83+` 调整为 `plugin_history_view` 鉴权。
-- 该接口所需权限：plugin_history_view（查看插件历史）。
+- 该接口所需权限：system_access（系统访问）、plugin_history_view（查看插件历史）。
 - 该接口功能描述：查询指定插件任务流下的操作列表，支持分页、精确条件过滤和仅返回总数。
 
 ### URL

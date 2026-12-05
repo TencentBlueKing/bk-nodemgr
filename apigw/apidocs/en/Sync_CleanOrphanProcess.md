@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.86+.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Trigger a one-off workflow that cleans the orphan process records whose host no longer exists.
 
 ### URL

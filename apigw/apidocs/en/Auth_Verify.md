@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.0+.
-- Required Permission: none.
+- Required Permission: system_access (System Access).
 - Function: Verify whether the current user has permission for the requested action-resource pairs.
 
 ### URL

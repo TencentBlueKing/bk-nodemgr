@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.32+.
-- Required Permission: plugin_operate (Operate Plugin).
+- Required Permission: system_access (System Access), plugin_operate (Operate Plugin).
 - Function: Batch migrate plugin processes from v2 to the current plugin workflow on specified hosts.
 
 ### URL

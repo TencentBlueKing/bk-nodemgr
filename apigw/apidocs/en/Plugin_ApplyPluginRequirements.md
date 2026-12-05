@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.122+.
-- Required Permission: `plugin_operate` (Operate Plugin) for every plugin in the request.
+- Required Permission: system_access (System Access); additionally, `plugin_operate` (Operate Plugin) for every plugin in the request.
 - Function: Distribute applicable dependency files to the plugin configuration directories on the specified hosts and restart the plugin processes.
 
 The workflow matches dependency files against each target plugin process's operating system, CPU architecture, and current plugin package version. Every non-empty scope must match. If applicable files share a destination filename, ignoring case, distribution fails for that target.

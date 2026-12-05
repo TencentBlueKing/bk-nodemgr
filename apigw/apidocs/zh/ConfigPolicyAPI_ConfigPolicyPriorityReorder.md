@@ -1,7 +1,7 @@
 ### 描述
 
 - 该接口提供版本：v3.0.1-alpha.18+。
-- 该接口所需权限：config_policy_manage（管理配置策略）。
+- 该接口所需权限：system_access（系统访问）、config_policy_manage（管理配置策略）。
 - 该接口功能描述：按指定顺序重排同一业务和同一策略类型下的已启用策略优先级。
 
 ### URL

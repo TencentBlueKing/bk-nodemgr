@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.56+.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Query operation instance status distribution by trigger IDs.
 
 **Permission Notes**: The current backend handler does not perform a direct permission check.

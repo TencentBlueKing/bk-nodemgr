@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1+.
-- Required Permission: .
+- Required Permission: system_access (System Access).
 - Function: Query the network area list with pagination and filtering by network area ID, name, and cloud vendor.
 
 ### URL
