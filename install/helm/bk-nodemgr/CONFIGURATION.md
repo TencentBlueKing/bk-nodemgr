@@ -53,9 +53,18 @@ application:
 
 路径必须以 `/` 开头，不包含主机、query、fragment、空路径段（连续 `//`）、反斜杠、空白或 `.`、`..` 路径段。百分号转义必须有效，解码后也必须满足路径约束。非法值在 Chart 渲染时失败；不会静默清理或改用其他路径。
 
-**入口转发契约：** 非根路径必须由入口代理匹配并剥离部署前缀，再转发至 application 的 `basicServer`。例如外部 `/nodemgr/`、`/nodemgr/static/login_success.html`、`/nodemgr/api/v3/...`，分别转发为内部 `/`、`/static/login_success.html`、`/api/v3/...`。服务端路由保持原样，不支持保留部署前缀并由 application 自行剥离的另一种方式。入口可以是 Chart 管理的 Ingress，也可以是自建代理；`bkSiteURL` 不以启用 Chart Ingress 为前提。
+### 入口转发与浏览器链接
 
-当前 Chart 将 `front` 配置原样传入 application。`bkSiteURL` 供前端资源、路由、用户态 API、私有存储及登录返回和回调使用，但它**不会自动修改 Ingress 路径、生成前缀剥离规则或重写其他组件地址**。启用 `application.ingress.enabled` 时，`application.ingress.path` 必须与站点根路径一致（允许仅末尾 `/` 不同）；不一致时渲染失败，两者没有隐式覆盖关系。仅填写两个相同路径仍不代表入口已支持剥离前缀；当前 Application Ingress 模板不生成此重写规则，非根路径需使用具备该能力的自建入口。
+以 `https://ops.example.com/nodemgr/` 为例：两个字段可以都填 `/nodemgr/`，但用在请求的不同方向。
+
+| 配置 | 用途 | 示例 |
+| ---- | ---- | ---- |
+| `application.ingress.path` | 入口用它匹配浏览器发来的请求 | 入口匹配 `/nodemgr/`，由代理剥离 `/nodemgr` 后转发，Application 收到的是 `/`。 |
+| `application.config.front.bkSiteURL` | Application 及前端用它生成浏览器访问的地址 | Application 收到 `/`，但生成的登录返回地址仍是 `https://ops.example.com/nodemgr/`，不能用转发后的 `/`。 |
+
+同样，浏览器访问 `/nodemgr/static/login_success.html` 或 `/nodemgr/api/v3/...` 时，代理分别转发为 `/static/login_success.html` 或 `/api/v3/...`。非根路径必须由入口代理剥离部署前缀后转发到 Application 的 `basicServer`；Application 的内部路由不变。`bkSiteURL` 也用于前端资源、路由、用户态 API、私有存储和登录回调，不依赖 Chart Ingress 是否启用。
+
+启用 `application.ingress.enabled` 时，`application.ingress.path` 必须与 `bkSiteURL` 一致（允许仅末尾 `/` 不同），否则 Chart 渲染失败。两个字段不会互相覆盖，也不会生成前缀剥离规则：当前 Application Ingress 模板不提供此重写，子路径部署需使用具备该能力的自建入口。
 
 使用 Helmfile 时，`global.ingress.path` 同时设置 Application 的入口路径和前端站点根路径；已显式填写的 `application.config.front.bkSiteURL` 不会被覆盖。无论是否启用 Chart Ingress，子路径请求都需要由入口代理剥离前缀后转发。Docker Compose 的配置模板未暴露此字段，不应将本节 Chart 参数直接作为 Compose 环境变量使用。
 
