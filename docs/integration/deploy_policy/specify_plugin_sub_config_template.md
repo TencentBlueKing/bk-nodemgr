@@ -107,7 +107,7 @@ create 返回 `data.deploy_policy_id`，用于标识已创建策略。
 
 execute 返回 `data.workflow_id`，用于标识已发起的配置收敛任务。
 
-`workflow_id` 不证明配置文件已经写入、插件已经 reload 或最终状态已经收敛。机器侧验收应检查目标配置文件及插件状态。
+`workflow_id` 不证明配置文件已经写入或最终状态已经收敛。子配置写入与删除按进程状态路由：运行中进程使用原工作流并 reload 目标插件；非运行态进程使用 NoReload 工作流，不校验存活，也不 reload 或启动进程；无进程记录的目标不下发。机器侧验收应检查目标配置文件。
 
 ## 最终或机器侧可见产物
 
@@ -125,7 +125,7 @@ execute 返回 `data.workflow_id`，用于标识已发起的配置收敛任务�
 target_deploy_<deploy_policy_id>.conf
 ```
 
-Windows 使用 `\` 作为路径分隔符。配置文件写入后，系统 reload 目标插件，使声明的 config 生效。
+Windows 使用 `\` 作为路径分隔符。配置文件写入与删除按进程状态路由：运行中进程使用原工作流，执行后系统 reload 目标插件；非运行态进程使用 NoReload 工作流，执行后不 reload 或启动目标插件；无进程记录的目标不下发。
 
 ## 重复行为
 

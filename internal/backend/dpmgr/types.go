@@ -75,6 +75,10 @@ const (
 	ChangeActionPluginDeleteSubConfig ChangeAction = "delete_sub_config"
 	// ChangeActionPluginDeleteSubConfigRecord plugin delete sub config record.
 	ChangeActionPluginDeleteSubConfigRecord ChangeAction = "delete_sub_config_record"
+	// ChangeActionPluginApplySubConfigNoReload plugin apply sub config without reload.
+	ChangeActionPluginApplySubConfigNoReload ChangeAction = "apply_sub_config_no_reload"
+	// ChangeActionPluginDeleteSubConfigNoReload plugin delete sub config without reload.
+	ChangeActionPluginDeleteSubConfigNoReload ChangeAction = "delete_sub_config_no_reload"
 
 	// ChangeActionAgentInstall agent install.
 	ChangeActionAgentInstall ChangeAction = "agent_install"

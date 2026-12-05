@@ -214,7 +214,7 @@ func (analyzer *Analyzer) analyzeSpecifyPluginSubConfig(nCtx contextx.IContext, 
 	hostIDs = conv.SliceUnique(hostIDs)
 	targetMap := groupTargetsByHost(params.Targets)
 
-	processMap, err := analyzer.listRunningProcessMap(nCtx, param.PluginName, hostIDs)
+	processMap, err := analyzer.listProcessMap(nCtx, param.PluginName, hostIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -226,7 +226,7 @@ func (analyzer *Analyzer) analyzeSpecifyPluginSubConfig(nCtx contextx.IContext, 
 
 	changeTasks := make([]*ChangeTask, 0)
 	for _, target := range params.Targets {
-		_, ok := processMap[genProcessUniqueID(target.Host.HostID, param.PluginName)]
+		process, ok := processMap[genProcessUniqueID(target.Host.HostID, param.PluginName)]
 		if !ok {
 			continue
 		}
@@ -243,13 +243,11 @@ func (analyzer *Analyzer) analyzeSpecifyPluginSubConfig(nCtx contextx.IContext, 
 			return nil, fmt.Errorf("failed to create specify plugin sub config spec: %w", err)
 		}
 
-		changeTasks = append(changeTasks, &ChangeTask{
-			DeployPolicyID: params.DeployPolicyID,
-			Action:         ChangeActionPluginApplySubConfig,
-			Spec:           applySpec,
-			Target:         target,
-			ConfigSource:   target,
-		})
+		if process.Info.Status == types.ProcessStatusRunning {
+			changeTasks = append(changeTasks, newRunningSubConfigApplyTask(params.DeployPolicyID, applySpec, target))
+			continue
+		}
+		changeTasks = append(changeTasks, newNonRunningSubConfigApplyTask(params.DeployPolicyID, applySpec, target))
 	}
 
 	deleteDetailsByHost := collectDeleteSubConfigDetails(
@@ -273,7 +271,7 @@ func (analyzer *Analyzer) analyzeSpecifyPluginSubConfig(nCtx contextx.IContext, 
 	return changeTasks, nil
 }
 
-func (analyzer *Analyzer) listRunningProcessMap(nCtx contextx.IContext, pluginName string, hostIDs []int64) (map[string]*types.Process, error) {
+func (analyzer *Analyzer) listProcessMap(nCtx contextx.IContext, pluginName string, hostIDs []int64) (map[string]*types.Process, error) {
 	if len(hostIDs) == 0 {
 		return map[string]*types.Process{}, nil
 	}
@@ -282,7 +280,6 @@ func (analyzer *Analyzer) listRunningProcessMap(nCtx contextx.IContext, pluginNa
 		ExactInclude: &types.ProcessExactFields{
 			HostID:     hostIDs,
 			PluginName: []string{pluginName},
-			InfoStatus: []types.ProcessStatus{types.ProcessStatusRunning},
 		},
 	}
 	processes, _, err := analyzer.daoProcess.ListProcesses(nCtx, types.UnlimitedPage(), cond)
