@@ -430,9 +430,26 @@ schedulerWorkflow:
   executionLog: Execution log
   refresh: Refresh
   refreshLogs: Refresh logs
-  searchPlaceholder: Exact match by task name, Workflow ID, or operator
+  searchPlaceholder: Exact match by task key, Workflow ID, or operator
   loadFailed: Failed to load data. Refresh to retry.
   name: Task name
+  taskKey: Task key
+  taskNames:
+    sync_tenant: Sync Tenants
+    sync_biz_and_host: Sync Businesses and Hosts
+    sync_networkarea: Sync Network Areas
+    sync_agent_state: Sync Agent State
+    sync_alive_agent_info: Sync Active Agent Info
+    sync_alive_plugin_process_info: Sync Running Plugin Process Info
+    sync_alive_plugin_process_v2_info: Sync Running V2 Plugin Process Info
+    sync_stopped_plugin_process_info: Sync Stopped Plugin Process Info
+    sync_stopped_plugin_process_v2_info: Sync Stopped V2 Plugin Process Info
+    correct_all_unknown_process_status: Correct Expired Process Status
+    watch_and_apply_cmdb_resource: Watch and Apply CMDB Resource Changes
+    execute_deploy_policy: Execute Deploy Policies
+    ensure_default_plugin: Ensure Default Plugins
+    sync_shared_releases: Sync Shared Releases
+    clean_orphan_process: Clean Orphan Processes
   interval: Schedule interval
   scheduleStatus: Schedule status
   enabled: Enabled

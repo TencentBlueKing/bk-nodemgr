@@ -48,7 +48,11 @@
         @page-limit-change="handleLimitChange"
         @page-value-change="handlePageChange"
       >
-        <TableColumn field="workflow_name" :title="$t('schedulerWorkflow.name')" min-width="220" fixed="left" />
+        <TableColumn field="workflow_name" :title="$t('schedulerWorkflow.name')" min-width="220" fixed="left">
+          <template #default="{ row }">
+            <span :title="row.workflow_name">{{ taskNameText(row.workflow_name) }}</span>
+          </template>
+        </TableColumn>
         <TableColumn field="workflow_id" title="Workflow ID" min-width="280" />
         <TableColumn field="interval" :title="$t('schedulerWorkflow.interval')" min-width="140" />
         <TableColumn field="enabled" :title="$t('schedulerWorkflow.scheduleStatus')" min-width="100">
@@ -112,7 +116,7 @@ interface SearchValue {
   values: { id: string; name: string }[];
 }
 
-const { t } = useI18n();
+const { t, te } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const mainStore = useMainStore();
@@ -133,14 +137,19 @@ const loading = ref(false);
 const failed = ref(false);
 const searchValues = ref<SearchValue[]>([]);
 const searchOptions = computed(() => [
-  { id: 'workflow_name', name: t('schedulerWorkflow.name'), multiple: true },
+  { id: 'workflow_name', name: t('schedulerWorkflow.taskKey'), multiple: true },
   { id: 'workflow_id', name: 'Workflow ID', multiple: true },
   { id: 'operator', name: t('schedulerWorkflow.operator'), multiple: true },
 ]);
+const taskNameText = (name: string) => {
+  const key = `schedulerWorkflow.taskNames.${name}`;
+  return te(key) ? t(key) : name;
+};
 const historyVisible = ref(false);
 const selectedWorkflow = ref<Pick<ScheduledWorkflow, 'workflow_id' | 'workflow_name'>>();
 const historyTitle = computed(() => `${t('schedulerWorkflow.history')} - ${
-  selectedWorkflow.value?.workflow_name || selectedWorkflow.value?.workflow_id || ''}`);
+  selectedWorkflow.value?.workflow_name
+    ? taskNameText(selectedWorkflow.value.workflow_name) : selectedWorkflow.value?.workflow_id || ''}`);
 let requestId = 0;
 
 const getWorkflows = async () => {
