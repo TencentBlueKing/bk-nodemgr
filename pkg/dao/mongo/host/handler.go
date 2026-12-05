@@ -117,6 +117,9 @@ type IHandler interface {
 	// TouchDynamicLastSyncAt sets dynamic.last_sync_at to the specified time for the given host IDs.
 	TouchDynamicLastSyncAt(nCtx contextx.IContext, lastSyncAt time.Time, hostIDs ...int64) error
 
+	// UpdateDynamicStatusAndLastSyncAt atomically updates node status and last sync time by conditions.
+	UpdateDynamicStatusAndLastSyncAt(nCtx contextx.IContext, status types.NodeStatus, lastSyncAt time.Time, opts ...OptFn) error
+
 	// DistinctFields returns distinct values for the requested host fields.
 	DistinctFields(nCtx contextx.IContext, request types.HostDistinctRequest, opts ...OptFn) (*types.HostDistinctResult, error)
 
@@ -896,6 +899,38 @@ func (h *handler) TouchDynamicLastSyncAt(nCtx contextx.IContext, lastSyncAt time
 	filter = WithHostID(hostIDs...)(filter)
 
 	return d.UpdateField(nCtx, filter, FieldKeyDynamicLastSyncAt, lastSyncAt)
+}
+
+// UpdateDynamicStatusAndLastSyncAt atomically updates node status and last sync time by conditions.
+func (h *handler) UpdateDynamicStatusAndLastSyncAt(
+	nCtx contextx.IContext, status types.NodeStatus, lastSyncAt time.Time, opts ...OptFn) error {
+
+	if nCtx == nil {
+		return base.ErrInvalidContext()
+	}
+	if err := nCtx.CheckTenantID(); err != nil {
+		return fmt.Errorf("failed to check tenant id: %w", err)
+	}
+	if err := status.Validate(); err != nil {
+		return fmt.Errorf("invalid node status: %w", err)
+	}
+
+	filter := base.AliveFilter()
+	for _, opt := range opts {
+		filter = opt(filter)
+	}
+	updates := []*base.DocumentFieldUpdate{{
+		Filter: filter,
+		Fields: map[string]any{
+			FieldKeyDynamicNodeStatus: string(status),
+			FieldKeyDynamicLastSyncAt: lastSyncAt,
+		},
+	}}
+	if err := h.tenantDao(nCtx.TenantID()).UpdateManyFieldsBulk(nCtx, updates); err != nil {
+		return fmt.Errorf("failed to update node status and last sync time: %w", err)
+	}
+
+	return nil
 }
 
 // DeleteMany delete many hosts.

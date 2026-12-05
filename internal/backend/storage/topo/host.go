@@ -31,6 +31,22 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
 
+func (s *Storage) markExpiredNodesUnknown(nCtx contextx.IContext, hostIDs []int64, deadline time.Time) error {
+	if nCtx == nil {
+		return basestorage.ErrNilContent()
+	}
+	if len(hostIDs) == 0 {
+		return nil
+	}
+
+	if err := s.daoHost.UpdateDynamicStatusAndLastSyncAt(nCtx, types.NodeStatusUnknown, time.Now(),
+		host.WithHostID(hostIDs...), host.WithDynamicLastSyncAtBefore(deadline)); err != nil {
+		return fmt.Errorf("failed to mark expired nodes unknown: %w", err)
+	}
+
+	return nil
+}
+
 // GetHostByID get host by id.
 func (s *Storage) GetHostByID(nCtx contextx.IContext, hostID int64) (*types.Host, error) {
 	if nCtx == nil {

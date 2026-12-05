@@ -69,6 +69,11 @@ const (
 	// OperCorrectUnknownProcessStatusMaxConcurrencyNumDefault defines the default max concurrency for process status correction operations.
 	OperCorrectUnknownProcessStatusMaxConcurrencyNumDefault = "100"
 
+	// OperCorrectUnknownNodeStatusMaxConcurrencyNum defines the max concurrency setting for node status correction operations.
+	OperCorrectUnknownNodeStatusMaxConcurrencyNum = "oper_correct_unknown_node_status_max_concurrency_num"
+	// OperCorrectUnknownNodeStatusMaxConcurrencyNumDefault defines the default max concurrency for node status correction operations.
+	OperCorrectUnknownNodeStatusMaxConcurrencyNumDefault = "100"
+
 	// OperCleanOrphanProcessPageSize defines the maximum number of processes scanned per cleanup run.
 	OperCleanOrphanProcessPageSize = "oper_clean_orphan_process_page_size"
 	// OperCleanOrphanProcessPageSizeDefault defines the default cleanup scan limit.
@@ -198,6 +203,10 @@ func PreDefinition() []*types.GlobalSettings {
 		{
 			SettingName: OperCorrectUnknownProcessStatusMaxConcurrencyNum,
 			Value:       OperCorrectUnknownProcessStatusMaxConcurrencyNumDefault,
+		},
+		{
+			SettingName: OperCorrectUnknownNodeStatusMaxConcurrencyNum,
+			Value:       OperCorrectUnknownNodeStatusMaxConcurrencyNumDefault,
 		},
 		{
 			SettingName: OperCleanOrphanProcessPageSize,
