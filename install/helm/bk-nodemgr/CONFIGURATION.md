@@ -36,9 +36,7 @@
 
 ## 站点根路径
 
-所有部署统一使用“浏览器 origin + 对外站点根路径”描述产品入口，不另设独立域名或子路径模式开关。独立域名通常使用 `/`，也可以使用非根路径；同一 origin 下的多个产品或实例使用不同站点路径。
-
-产品站点路径的唯一配置来源是 `application.config.front.bkSiteURL`：
+无论使用独立域名还是共享域名，都通过 `application.config.front.bkSiteURL` 设置站点根路径，无需额外开关。根路径部署填 `/`，挂载在 `/nodemgr/` 下时填 `/nodemgr/`：
 
 ```yaml
 application:
@@ -59,7 +57,7 @@ application:
 
 当前 Chart 将 `front` 配置原样传入 application。`bkSiteURL` 供前端资源、路由、用户态 API、私有存储及登录返回和回调使用，但它**不会自动修改 Ingress 路径、生成前缀剥离规则或重写其他组件地址**。启用 `application.ingress.enabled` 时，`application.ingress.path` 必须与站点根路径一致（允许仅末尾 `/` 不同）；不一致时渲染失败，两者没有隐式覆盖关系。仅填写两个相同路径仍不代表入口已支持剥离前缀；当前 Application Ingress 模板不生成此重写规则，非根路径需使用具备该能力的自建入口。
 
-Helmfile 的 `global.ingress.path` 当前只映射 `application.ingress.path`，不会自动填充 `bkSiteURL`；使用 Helmfile 时，还需显式填写 `application.config.front.bkSiteURL` 并保持入口一致。Docker Compose 的配置模板当前未暴露此字段，不应将本节 Chart 参数直接作为 Compose 环境变量使用。
+使用 Helmfile 时，`global.ingress.path` 同时设置 Application 的入口路径和前端站点根路径；已显式填写的 `application.config.front.bkSiteURL` 不会被覆盖。无论是否启用 Chart Ingress，子路径请求都需要由入口代理剥离前缀后转发。Docker Compose 的配置模板未暴露此字段，不应将本节 Chart 参数直接作为 Compose 环境变量使用。
 
 `grafana.ingress.path` / `grafana.rootURL`、`backend.config.wiki.application.prefixURL` 和 IAM 回调等外部地址保持各自契约，不会因站点路径自动改写。Grafana 等独立组件不必与产品入口共用路径；指向本产品的外部链接和回调则需配置为可经入口访问的地址。统一登录 Cookie 与平台共享语言偏好不受此路径参数改变。
 
