@@ -29,11 +29,12 @@ externalMongodb:
 {{- $application := deepCopy (dig "application" dict .Values) }}
 {{- $_ := set $application "enabled" true }}
 {{- $globalIngress := deepCopy (dig "global" "ingress" dict .Values) }}
+{{- $sitePath := dig "path" "/" $globalIngress }}
 {{- $applicationIngress := deepCopy (dig "ingress" dict $application) }}
 {{- $_ := set $applicationIngress "enabled" (dig "enabled" false $globalIngress) }}
 {{- $_ := set $applicationIngress "className" (dig "className" "" $globalIngress) }}
 {{- $_ := set $applicationIngress "domain" (dig "domain" "" $globalIngress) }}
-{{- $_ := set $applicationIngress "path" (dig "path" "/" $globalIngress) }}
+{{- $_ := set $applicationIngress "path" $sitePath }}
 {{- $_ := set $applicationIngress "tlsSecretName" (dig "tlsSecretName" "" $globalIngress) }}
 {{- $_ := set $application "ingress" $applicationIngress }}
 {{- $config := deepCopy (dig "config" dict $application) }}
@@ -106,6 +107,9 @@ externalMongodb:
 {{- $_ := set $bkSaaS "bkLogin" $bkLogin }}
 {{- $_ := set $config "bkSaaS" $bkSaaS }}
 {{- $front := deepCopy (dig "front" dict $config) }}
+{{- if not (hasKey $front "bkSiteURL") }}
+{{- $_ := set $front "bkSiteURL" $sitePath }}
+{{- end }}
 {{- if not (dig "bkUserWebURL" "" $front) }}
 {{- $_ := set $front "bkUserWebURL" (replace "{gateway_name}" "bk-user-web" $bkAPITmpl) }}
 {{- end }}
