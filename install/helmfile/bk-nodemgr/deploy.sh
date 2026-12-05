@@ -178,10 +178,11 @@ function render_module_values() (
 	local namespace=${chart_dir#"$temp_dir/"}
 	namespace=${namespace%%/*}
 
-	# Let Helm coalesce defaults; only compact disabled top-level components in the export.
+	# Compact only the external subcharts with an enabled condition in the main Chart.yaml.
 	cat >"$chart_dir/templates/rendered-values.yaml" <<'EOF'
 {{- $values := deepCopy .Values }}
-{{- range $name, $value := $values }}
+{{- range $name := list "etcd" "redis" "mongodb" "grafana" "tempo" "pyroscope" "opentelemetryGateway" "prometheus" "loki" "alloy" }}
+{{- $value := index $values $name }}
 {{- if kindIs "map" $value }}
 {{- if and (kindIs "bool" $value.enabled) (not $value.enabled) }}
 {{- $_ := set $values $name (dict "enabled" false) }}
