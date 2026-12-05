@@ -1223,6 +1223,9 @@ application:
 
     ## defines the front settings.
     front:
+      ## Externally visible site root path, shared by all product URL consumers.
+      ## The entrypoint must strip a non-root prefix before forwarding to application.
+      bkSiteURL: "/"
       # password vault related settings.
       ## password vault switch, default is false.
       passwordVaultSwitch: false

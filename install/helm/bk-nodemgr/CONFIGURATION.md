@@ -5,6 +5,7 @@
 配置示例使用 Chart 原生 values 路径，需合入环境覆盖文件；按目标 Chart 版本阅读，不要直接套用其他版本或 Helmfile environment 字段。下方在线专题链接指向 `master`，使用发行包时应切换至目标版本 tag。
 
 - [全局公共配置](#全局公共配置)
+- [站点根路径](#站点根路径)
 - [用户 Wiki 指引链接](#用户-wiki-指引链接)
 - [IAM V3 模型同步](#iam-v3-模型同步)
 - [MCP 内置特性与完整覆写](#mcp-内置特性与完整覆写)
@@ -32,6 +33,35 @@
 | image.repository | string | blueking/bk-nodemgr-server | 服务镜像     |
 | image.tag        | string | Chart对应的既定版本号      | 服务镜像标签 |
 | image.pullPolicy | string | IfNotPresent               | 镜像拉取策略 |
+
+## 站点根路径
+
+所有部署统一使用“浏览器 origin + 对外站点根路径”描述产品入口，不另设独立域名或子路径模式开关。独立域名通常使用 `/`，也可以使用非根路径；同一 origin 下的多个产品或实例使用不同站点路径。
+
+产品站点路径的唯一配置来源是 `application.config.front.bkSiteURL`：
+
+```yaml
+application:
+  config:
+    front:
+      bkSiteURL: /nodemgr/
+```
+
+| 参数 | 类型 | 默认值 | 描述 |
+| ---- | ---- | ------ | ---- |
+| application.config.front.bkSiteURL | string | `/` | 浏览器看到的产品站点根路径，不是域名、API 前缀或静态资源地址 |
+
+未设置时保留 `/`；显式空字符串沿用 application 的根路径默认语义。`/nodemgr` 与 `/nodemgr/` 都可填写，application 向前端提供统一的 `/nodemgr/`。不要用当前业务页面路径、Cookie 共享域 `bkDomain` 或代理转发后的内部路径替代此值。
+
+路径必须以 `/` 开头，不包含主机、query、fragment、空路径段（连续 `//`）、反斜杠、空白或 `.`、`..` 路径段。百分号转义必须有效，解码后也必须满足路径约束。非法值在 Chart 渲染时失败；不会静默清理或改用其他路径。
+
+**入口转发契约：** 非根路径必须由入口代理匹配并剥离部署前缀，再转发至 application 的 `basicServer`。例如外部 `/nodemgr/`、`/nodemgr/static/login_success.html`、`/nodemgr/api/v3/...`，分别转发为内部 `/`、`/static/login_success.html`、`/api/v3/...`。服务端路由保持原样，不支持保留部署前缀并由 application 自行剥离的另一种方式。入口可以是 Chart 管理的 Ingress，也可以是自建代理；`bkSiteURL` 不以启用 Chart Ingress 为前提。
+
+当前 Chart 将 `front` 配置原样传入 application。`bkSiteURL` 供前端资源、路由、用户态 API、私有存储及登录返回和回调使用，但它**不会自动修改 Ingress 路径、生成前缀剥离规则或重写其他组件地址**。启用 `application.ingress.enabled` 时，`application.ingress.path` 必须与站点根路径一致（允许仅末尾 `/` 不同）；不一致时渲染失败，两者没有隐式覆盖关系。仅填写两个相同路径仍不代表入口已支持剥离前缀；当前 Application Ingress 模板不生成此重写规则，非根路径需使用具备该能力的自建入口。
+
+Helmfile 的 `global.ingress.path` 当前只映射 `application.ingress.path`，不会自动填充 `bkSiteURL`；使用 Helmfile 时，还需显式填写 `application.config.front.bkSiteURL` 并保持入口一致。Docker Compose 的配置模板当前未暴露此字段，不应将本节 Chart 参数直接作为 Compose 环境变量使用。
+
+`grafana.ingress.path` / `grafana.rootURL`、`backend.config.wiki.application.prefixURL` 和 IAM 回调等外部地址保持各自契约，不会因站点路径自动改写。Grafana 等独立组件不必与产品入口共用路径；指向本产品的外部链接和回调则需配置为可经入口访问的地址。统一登录 Cookie 与平台共享语言偏好不受此路径参数改变。
 
 ## 用户 Wiki 指引链接
 
