@@ -203,6 +203,16 @@ onBeforeUnmount(() => {
 </script>
 
 <style>
+/* Override the dependency's inline dimensions without changing other dialogs. */
+.bk-release-note-dialog .bk-modal-wrapper {
+  width: min(1280px, calc(100vw - 64px)) !important;
+}
+.bk-release-note-dialog .bk-release-note {
+  height: min(880px, calc(100vh - 64px)) !important;
+}
+.bk-release-note .bk-resize-layout-aside {
+  padding: 12px 0;
+}
 .version-log-modes {
   position: sticky;
   top: 0;
@@ -236,6 +246,54 @@ onBeforeUnmount(() => {
 }
 .version-log-state .bk-button {
   margin-top: 12px;
+}
+.bk-release-note .version-log-item .bk-release-note-version-item-title {
+  font-size: 13px;
+}
+.bk-release-note .bk-release-note-detail {
+  padding: 32px 24px 24px;
+}
+.bk-release-note .bk-release-note-detail-content {
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.bk-release-note .bk-release-note-detail-content h1 {
+  font-size: 22px;
+}
+.bk-release-note .bk-release-note-detail-content h2 {
+  margin: 20px 0 10px;
+  font-size: 18px;
+}
+.bk-release-note .bk-release-note-detail-content h3 {
+  margin: 16px 0 8px;
+  font-size: 15px;
+}
+.bk-release-note .bk-release-note-detail-content h4,
+.bk-release-note .bk-release-note-detail-content h5,
+.bk-release-note .bk-release-note-detail-content h6 {
+  font-size: 13px;
+}
+.bk-release-note .bk-release-note-detail-content p {
+  margin-bottom: 8px;
+  line-height: 1.65;
+}
+.bk-release-note .bk-release-note-detail-content blockquote p {
+  font-size: inherit;
+  line-height: inherit;
+}
+.bk-release-note .bk-release-note-detail-content ul,
+.bk-release-note .bk-release-note-detail-content ol {
+  margin: 8px 0;
+  padding-left: 24px;
+}
+.bk-release-note .bk-release-note-detail-content ul > li,
+.bk-release-note .bk-release-note-detail-content ol > li {
+  line-height: 1.7;
+}
+.bk-release-note .bk-release-note-detail-content pre,
+.bk-release-note .bk-release-note-detail-content code {
+  font-size: 12px;
 }
 .bk-release-note .bk-release-note-detail-content > :first-child {
   margin-top: 0 !important;
