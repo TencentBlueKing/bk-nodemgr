@@ -1,5 +1,23 @@
 {{- if .Values.application.enabled }}
 {{- if .Values.application.ingress.enabled }}
+{{- $sitePath := trimSuffix "/" (default "/" .Values.application.config.front.bkSiteURL) }}
+{{- $rewrite := ne $sitePath "" }}
+{{- $rewriteTargetKey := "nginx.ingress.kubernetes.io/rewrite-target" }}
+{{- $useRegexKey := "nginx.ingress.kubernetes.io/use-regex" }}
+{{- if $rewrite }}
+{{- if ne .Values.application.ingress.className "nginx" }}
+{{- fail "Application subpath rewriting requires className=nginx backed by community ingress-nginx; otherwise disable application.ingress.enabled and use an external proxy that strips the site prefix" }}
+{{- end }}
+{{- /* Limit generated NGINX regex paths to literal, unescaped URI path segments. */}}
+{{- if not (regexMatch "^/[A-Za-z0-9._~/-]+$" $sitePath) }}
+{{- fail "Application subpath Ingress requires an unescaped site path containing only letters, digits, slashes, dots, underscores, tildes or hyphens; use an external prefix-stripping proxy for other paths" }}
+{{- end }}
+{{- range $key := list $rewriteTargetKey $useRegexKey }}
+{{- if hasKey $.Values.commonAnnotations $key }}
+{{- fail (printf "%s is managed by the Application subpath Ingress and must not be set in commonAnnotations" $key) }}
+{{- end }}
+{{- end }}
+{{- end }}
 {{- if not .Values.application.ingress.className }}
 apiVersion: networkextension.bkbcs.tencent.com/v1
 {{- else -}}
@@ -13,8 +31,12 @@ metadata:
     {{- if .Values.commonLabels }}
     {{- include "common.tplvalues.render" ( dict "value" .Values.commonLabels "context" $ ) | nindent 4 }}
     {{- end }}
-  {{- if or (not .Values.application.ingress.className) .Values.commonAnnotations }}
+  {{- if or $rewrite (not .Values.application.ingress.className) .Values.commonAnnotations }}
   annotations:
+    {{- if $rewrite }}
+    {{ $useRegexKey }}: "true"
+    {{ $rewriteTargetKey }}: "/$2"
+    {{- end }}
     {{- if not .Values.application.ingress.className }}
     networkextension.bkbcs.tencent.com/lbids: {{ .Values.application.ingress.lbid }}
     {{- end }}
@@ -57,8 +79,13 @@ spec:
   - host: {{ .Values.application.ingress.domain }}
     http:
       paths:
+      {{- if $rewrite }}
+      - path: {{ printf "%s(/|$)(.*)" (regexQuoteMeta $sitePath) | quote }}
+        pathType: ImplementationSpecific
+      {{- else }}
       - path: {{ .Values.application.ingress.path }}
         pathType: Prefix
+      {{- end }}
         backend:
           service:
             name: {{ template "bk-nodemgr.fullname" . }}-application
