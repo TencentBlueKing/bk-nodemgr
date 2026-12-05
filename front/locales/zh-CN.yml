@@ -430,9 +430,26 @@ schedulerWorkflow:
   executionLog: 执行日志
   refresh: 刷新
   refreshLogs: 刷新日志
-  searchPlaceholder: 精确搜索任务名称、Workflow ID、操作人
+  searchPlaceholder: 精确搜索任务标识、Workflow ID、操作人
   loadFailed: 数据加载失败，请刷新重试
   name: 任务名称
+  taskKey: 任务标识
+  taskNames:
+    sync_tenant: 同步租户
+    sync_biz_and_host: 同步业务和主机
+    sync_networkarea: 同步管控区域
+    sync_agent_state: 同步 Agent 状态
+    sync_alive_agent_info: 同步存活 Agent 信息
+    sync_alive_plugin_process_info: 同步存活插件进程信息
+    sync_alive_plugin_process_v2_info: 同步存活 V2 插件进程信息
+    sync_stopped_plugin_process_info: 同步已停止插件进程信息
+    sync_stopped_plugin_process_v2_info: 同步已停止 V2 插件进程信息
+    correct_all_unknown_process_status: 修正过期进程状态
+    watch_and_apply_cmdb_resource: 监听并应用 CMDB 资源变更
+    execute_deploy_policy: 执行部署策略
+    ensure_default_plugin: 补齐默认插件
+    sync_shared_releases: 同步共享制品
+    clean_orphan_process: 清理孤立进程
   interval: 调度间隔
   scheduleStatus: 调度状态
   enabled: 已启用
