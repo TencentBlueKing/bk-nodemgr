@@ -64,7 +64,7 @@ application:
 
 同样，浏览器访问 `/nodemgr/static/login_success.html` 或 `/nodemgr/api/v3/...` 时，代理分别转发为 `/static/login_success.html` 或 `/api/v3/...`。非根路径必须由入口代理剥离部署前缀后转发到 Application 的 `basicServer`；Application 的内部路由不变。`bkSiteURL` 也用于前端资源、路由、用户态 API、私有存储和登录回调，不依赖 Chart Ingress 是否启用。
 
-启用 `application.ingress.enabled` 时，`application.ingress.path` 必须与 `bkSiteURL` 一致（允许仅末尾 `/` 不同），否则 Chart 渲染失败。两个字段不会互相覆盖，也不会生成前缀剥离规则：当前 Application Ingress 模板不提供此重写，子路径部署需使用具备该能力的自建入口。
+启用 `application.ingress.enabled` 时，`application.ingress.path` 必须与 `bkSiteURL` 一致（允许仅末尾 `/` 不同），否则 Chart 渲染失败。两个字段不会互相覆盖。非根路径且 `application.ingress.className: nginx` 时，Chart 为社区版 `ingress-nginx` 生成匹配和前缀剥离规则；其他控制器需关闭 Chart Application Ingress，由自建入口处理。配置示例和限制见 [Application 子路径入口](#application-子路径入口)。
 
 使用 Helmfile 时，`global.ingress.path` 同时设置 Application 的入口路径和前端站点根路径；已显式填写的 `application.config.front.bkSiteURL` 不会被覆盖。无论是否启用 Chart Ingress，子路径请求都需要由入口代理剥离前缀后转发。Docker Compose 的配置模板未暴露此字段，不应将本节 Chart 参数直接作为 Compose 环境变量使用。
 
@@ -331,6 +331,60 @@ application:
     domain: nodemgr.example.com
     path: /
 ```
+
+### Application 子路径入口
+
+Chart 管理的自动前缀剥离仅支持 `className: nginx`，且集群中名为 `nginx` 的 IngressClass 必须由社区版 `ingress-nginx`（`spec.controller: k8s.io/ingress-nginx`）处理。名称为 `nginx` 并不能证明实际控制器符合要求；部署前应由集群管理员确认。该项目已于 2026 年 3 月退役，不再提供维护及安全修复；此配置用于已有的兼容环境，不建议因此新装该控制器。F5 NGINX Ingress、BCS Network Extension 及其他控制器不适用这组注解。
+
+例如，将产品部署在 `https://ops.example.com/nodemgr/`：
+
+```yaml
+application:
+  config:
+    front:
+      bkSiteURL: /nodemgr/
+  ingress:
+    enabled: true
+    className: nginx
+    domain: ops.example.com
+    path: /nodemgr/
+    tlsSecretName: ops-tls
+```
+
+Chart 生成 `pathType: ImplementationSpecific`、`/nodemgr(/|$)(.*)` 匹配规则，以及 `nginx.ingress.kubernetes.io/use-regex: "true"` 和 `nginx.ingress.kubernetes.io/rewrite-target: /$2` 注解。第一个捕获组界定完整路径段，第二个捕获组保留转发路径：
+
+| 浏览器请求 | Application 收到 | 用途 |
+| ---------- | ---------------- | ---- |
+| `/nodemgr`、`/nodemgr/` | `/` | 首页及登录跳转 |
+| `/nodemgr/assets/app.js` | `/assets/app.js` | 前端静态资源 |
+| `/nodemgr/api/v3/...` | `/api/v3/...` | 用户态 API |
+| `/nodemgr/static/login_success.html` | `/static/login_success.html` | 登录回调 |
+| `/nodemgr/wiki/zh/...` | `/wiki/zh/...` | 已启用的内嵌 Wiki 原文 |
+| `/job/`、`/nodemgr-other/` | 不由本规则转发 | 同域其他产品或实例 |
+
+查询参数保持不变；Application 的内部路由不增加站点前缀，生成给浏览器的链接仍带 `/nodemgr/`。根路径部署继续使用原来的 `Prefix` 规则，不添加重写。Backend 的 TCP Ingress 和 Grafana 的独立入口均不改变。
+
+**范围与兼容限制：**
+
+- 自动规则支持由字母、数字、`/`、`.`、`_`、`~`、`-` 组成的未转义站点路径；其中 `.` 按字面匹配，不当作正则通配符。其他路径可继续用于 `bkSiteURL`，但需使用自建入口。
+- BCS、其他 className 的非根路径配置在启用 Chart Application Ingress 时渲染失败；不会静默生成无法剥离前缀的规则。使用自建入口时设置 `application.ingress.enabled: false`，保留 `bkSiteURL`，由入口完成相同转发。
+- 自动规则管理上述两个注解，不要在 `commonAnnotations` 中重复设置；它们会被应用到其他资源，且可能覆盖路径约定。发生冲突时渲染失败。
+- `ingress-nginx` 的 `use-regex` 或 `rewrite-target` 会使同一 host 下的其他 Ingress 路径也按不区分大小写的正则匹配。部署前必须核对同域其他产品的 `Exact` / `Prefix` 规则，不要依靠仅大小写不同的路径区分实例；本 Chart 无法保证其他 Ingress 的规则不受影响。
+- Chart 渲染成功不等于完成部署验证。应通过真实入口检查首页和懒加载资源、API、未登录跳转、退出与登录回调；同时验证另一产品和不同实例的路径、私有存储及登录通知仍符合共存约定。不要将该检查替换为直接访问 Application Service。
+
+Helmfile 的对应环境配置如下；它将 `path` 同时传给上述入口和前端字段：
+
+```yaml
+global:
+  ingress:
+    enabled: true
+    className: nginx
+    domain: ops.example.com
+    path: /nodemgr/
+    tlsSecretName: ops-tls
+```
+
+重写机制见 [ingress-nginx 官方示例](https://kubernetes.github.io/ingress-nginx/examples/rewrite/)，同域影响见 [Kubernetes 路径匹配说明](https://kubernetes.io/blog/2026/02/27/ingress-nginx-before-you-migrate/)。
 
 **Backend Ingress**
 

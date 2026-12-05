@@ -68,7 +68,7 @@ flowchart LR
 
 `global.ingress.path` 默认是 `/`。例如填 `/nodemgr/` 时，Helmfile 将它用作入口的请求匹配路径 `application.ingress.path`，也用作 `application.config.front.bkSiteURL` 的默认值。两者用途不同：入口剥离前缀后，Application 收到的首页请求是 `/`，但生成给浏览器的登录返回地址仍要带 `/nodemgr/`。详见 [入口转发与浏览器链接](../../helm/bk-nodemgr/CONFIGURATION.md#入口转发与浏览器链接)。
 
-此配置不生成路径重写规则。使用自建代理时，保持 `global.ingress.enabled: false`，仍将 `path` 填为浏览器看到的路径，并由自建代理剥离前缀后转发到 Application。
+启用 `global.ingress.enabled: true` 且 `className: nginx` 时，Chart 为社区版 `ingress-nginx` 生成 Application 子路径的前缀剥离规则；根路径不添加重写。子路径部署使用其他控制器或自建代理时，保持 `global.ingress.enabled: false`，仍将 `path` 填为浏览器看到的路径，并由自建代理剥离前缀后转发到 Application。控制器要求、同域影响和示例见 [Application 子路径入口](../../helm/bk-nodemgr/CONFIGURATION.md#application-子路径入口)。
 
 已有的 `application.config.front.bkSiteURL` 显式配置仍然生效；启用 Chart Ingress 时，它必须与入口路径一致，否则 Chart 渲染失败。高级覆盖仍使用 `overrides/application.yaml`；两处路径有变更时须保持一致。Grafana 继续使用 `global.ingress.grafanaPath`；Wiki 和 IAM 的外部地址需按各自配置填写，不随 Application 路径改写。
 

@@ -1196,10 +1196,12 @@ application:
     certID: ""
     ## HTTPS domain
     domain: "nodemgr.example.com"
-    ## route path, default is root path.
+    ## Public path; must match application.config.front.bkSiteURL.
+    ## A non-root path uses community ingress-nginx regex rewriting to strip the prefix.
     path: "/"
-    ## standard kubernetes ingress class name, e.g. nginx.
-    ## empty means using bk-bcs network extension ingress.
+    ## Empty selects BCS Network Extension; non-empty selects standard Kubernetes Ingress.
+    ## Automatic subpath rewriting supports only nginx, backed by community ingress-nginx.
+    ## Other controllers remain supported for root-path deployment.
     className: ""
     ## TLS secret name when using standard kubernetes ingress (className mode).
     tlsSecretName: ""
