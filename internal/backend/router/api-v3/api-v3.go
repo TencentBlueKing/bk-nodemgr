@@ -37,6 +37,7 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/router/api-v3/schedule"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/router/api-v3/sync"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/router/api-v3/systemconfig"
+	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/router/api-v3/tenant"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/router/api-v3/topo"
 	"github.com/gin-gonic/gin"
 )
@@ -79,6 +80,7 @@ func LoadBasicSystemAPIs(rg *gin.RouterGroup, capability *options.Capability, mi
 	ciphersuite.Load(h.rg, capability)
 	authRouter.Load(h.rg, capability)
 	systemconfig.Load(h.rg, capability)
+	tenant.Load(h.rg, capability)
 }
 
 // LoadBasicOpenAPIs register the basic apis.
@@ -102,6 +104,7 @@ func LoadBasicOpenAPIs(rg *gin.RouterGroup, capability *options.Capability, midd
 	ciphersuite.Load(h.rg, capability)
 	authRouter.Load(h.rg, capability)
 	systemconfig.Load(h.rg, capability)
+	tenant.Load(h.rg, capability)
 }
 
 // LoadCallbackAPIs register the callback apis.

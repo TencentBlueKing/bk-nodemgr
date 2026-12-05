@@ -1,0 +1,73 @@
+syntax = "proto3";
+package v3;
+option go_package = "github.com/TencentBlueKing/bk-nodemgr/pkg/protocol/backend/api/v3";
+
+import "common.proto";
+import "google/api/annotations.proto";
+
+// 节点管理租户目录中的一项记录。
+message TenantInfo {
+  // 租户 ID。
+  string tenant_id = 1;
+  // 租户名称。
+  string tenant_name = 2;
+  // 租户是否启用；已停用租户仍可能保留在目录中。
+  bool enabled = 3;
+}
+
+// 节点管理租户目录。单租户模式仅返回 default。
+message TenantListData { repeated TenantInfo items = 1; }
+
+// 查询租户目录，无筛选参数。
+message TenantListReq {}
+
+// 应用态租户目录响应。
+message TenantListResp {
+  int32 code = 1;
+  string message = 2;
+  string request_id = 3;
+  Error error = 4;
+  TenantListData data = 5;
+  Permission permission = 6;
+}
+
+// 查询租户目录，无筛选参数。
+message OpenTenantListReq {}
+
+// 用户态租户目录响应。
+message OpenTenantListResp {
+  int32 code = 1;
+  string message = 2;
+  string request_id = 3;
+  Error error = 4;
+  TenantListData data = 5;
+  Permission permission = 6;
+}
+
+// 应用态租户目录查询。
+service Tenant {
+  // 查询节点管理已同步的租户目录。
+  //
+  // 查询租户目录需要系统访问权限；多租户模式仅 system 租户可调用，单租户模式仅
+  // default 租户可调用。
+  rpc TenantList(TenantListReq) returns (TenantListResp) {
+    option (google.api.http) = {
+      post : "/api/v3/tenant/list"
+      body : "*"
+    };
+  }
+}
+
+// 用户态租户目录查询。
+service OpenTenant {
+  // 查询节点管理已同步的租户目录。
+  //
+  // 查询租户目录需要系统访问权限；多租户模式仅 system 租户可调用，单租户模式仅
+  // default 租户可调用。
+  rpc OpenTenantList(OpenTenantListReq) returns (OpenTenantListResp) {
+    option (google.api.http) = {
+      post : "/api/v3/open/tenant/list"
+      body : "*"
+    };
+  }
+}

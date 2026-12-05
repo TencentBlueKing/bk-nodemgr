@@ -45,6 +45,7 @@ type IHandler interface {
 	IHandlerCipher
 	IHandlerSystemConfig
 	IHandlerGlobalSettings
+	IHandlerTenant
 }
 
 var _ IHandler = &Handler{}
