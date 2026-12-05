@@ -10,7 +10,7 @@ export interface ScheduleWorkflowExactConditions {
 export interface ScheduleWorkflowFuzzyConditions {
 }
 
-// 查询当前租户的周期工作流配置。
+// 查询指定租户的周期工作流配置。
 export interface ScheduleWorkflowListReq {
   // 分页条件。
   page: Page;
@@ -20,6 +20,8 @@ export interface ScheduleWorkflowListReq {
   fuzzy_include_conditions: ScheduleWorkflowFuzzyConditions;
   // 配置操作时间范围，不代表执行实例的起止时间。
   operate_time_range: TimeRange;
+  // 查询目标租户 ID，必填；单租户模式仅支持 default。
+  tenant_id: string;
 }
 
 // 周期工作流的长期调度配置；启用状态不代表某轮执行已经完成。
@@ -59,6 +61,8 @@ export interface ScheduleWorkflowOperationListReq {
   workflow_id: string;
   // 父操作实例 ID；为空时查询工作流根操作。
   parent_oper_inst_id: string;
+  // 查询目标租户 ID，必填；单租户模式仅支持 default。
+  tenant_id: string;
 }
 
 // 周期工作流的操作记录及最近一次执行状态。
@@ -96,6 +100,8 @@ export interface ScheduleWorkflowOperationInstanceListReq {
   operation_id: string[];
   // 操作实例 ID 列表，每项均不能为空。
   oper_inst_id: string[];
+  // 查询目标租户 ID，必填；单租户模式仅支持 default。
+  tenant_id: string;
 }
 
 // 保留范围内的执行实例及生命周期；每个实例对应一轮执行。
@@ -117,6 +123,8 @@ export interface ScheduleWorkflowOperationInstanceListRespData {
 export interface ScheduleWorkflowOperationInstanceLogGetReq {
   // 操作实例 ID，必填。
   oper_inst_id: string;
+  // 查询目标租户 ID，必填；单租户模式仅支持 default。
+  tenant_id: string;
 }
 
 // 执行实例的步骤日志及额外执行日志，受历史清理策略保留范围限制。
@@ -133,3 +141,4 @@ export interface ScheduleWorkflowOperationInstanceLogGetRespData {
   oper_inst_logs: Record<string, WorkflowActionData>;
   extra_execution_logs: WorkflowActionMessage;
 }
+

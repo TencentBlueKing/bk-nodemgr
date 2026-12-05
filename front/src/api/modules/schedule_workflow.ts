@@ -9,7 +9,7 @@ const fetch = new Fetch({
 });
 
 export const ScheduleWorkflowService = {
-  // 查询当前租户的周期工作流调度配置。
+  // 查询指定租户的周期工作流调度配置。
   ScheduleWorkflowList: async <Request = ScheduleWorkflowListReq, ResponseData = ScheduleWorkflowListResp['data']>(params?: Request, config?: Config) => await fetch.post<Request, ResponseData>('/api/v3/schedule/workflow/list')(params, config),
   // 查询周期工作流根操作，或按父实例下钻直接子操作。
   ScheduleWorkflowOperationList: async <Request = ScheduleWorkflowOperationListReq, ResponseData = ScheduleWorkflowOperationListResp['data']>(params?: Request, config?: Config) => await fetch.post<Request, ResponseData>('/api/v3/schedule/workflow/operation/list')(params, config),
@@ -18,3 +18,4 @@ export const ScheduleWorkflowService = {
   // 按实例 ID 查询周期工作流步骤状态、双语日志及子工作流引用。
   ScheduleWorkflowOperationInstanceLogGet: async <Request = ScheduleWorkflowOperationInstanceLogGetReq, ResponseData = ScheduleWorkflowOperationInstanceLogGetResp['data']>(params?: Request, config?: Config) => await fetch.post<Request, ResponseData>('/api/v3/schedule/workflow/operation/instance/log/get')(params, config),
 };
+

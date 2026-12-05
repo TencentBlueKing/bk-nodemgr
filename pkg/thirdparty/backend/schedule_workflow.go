@@ -41,11 +41,33 @@ type IHandlerScheduleWorkflow interface {
 	GetScheduleWorkflowOperationInstanceLog(ctx contextx.IContext, instanceID string) (*operation.InstanceData, error)
 }
 
+// IHandlerScheduleWorkflowTenant provides scheduler queries with an explicit target tenant.
+type IHandlerScheduleWorkflowTenant interface {
+	ListScheduleWorkflowForTenant(ctx contextx.IContext, tenantID string, page types.Page, condition *types.ScheduledWorkflowCondition) (
+		[]*types.ScheduledWorkflow, int64, error)
+	CountScheduleWorkflowForTenant(ctx contextx.IContext, tenantID string, condition *types.ScheduledWorkflowCondition) (int64, error)
+	ListScheduleWorkflowOperationForTenant(ctx contextx.IContext, tenantID string, page types.Page, workflowID, parentInstanceID string) (
+		[]*operation.Operation, int64, error)
+	CountScheduleWorkflowOperationForTenant(ctx contextx.IContext, tenantID, workflowID, parentInstanceID string) (int64, error)
+	ListScheduleWorkflowOperationInstanceForTenant(ctx contextx.IContext, tenantID string, condition *types.OperInstDataCondition) (
+		[]*operation.InstanceBriefData, int64, error)
+	CountScheduleWorkflowOperationInstanceForTenant(ctx contextx.IContext, tenantID string, condition *types.OperInstDataCondition) (int64, error)
+	GetScheduleWorkflowOperationInstanceLogForTenant(ctx contextx.IContext, tenantID, instanceID string) (*operation.InstanceData, error)
+}
+
 // ListScheduleWorkflow reads one page of schedule configurations.
 func (h *Handler) ListScheduleWorkflow(ctx contextx.IContext, page types.Page, condition *types.ScheduledWorkflowCondition) (
 	[]*types.ScheduledWorkflow, int64, error) {
 
-	req := &protoBackend.ListScheduleWorkflowReq{Page: convertPage(page)}
+	return h.ListScheduleWorkflowForTenant(ctx, ctx.TenantID(), page, condition)
+}
+
+// ListScheduleWorkflowForTenant reads one page for a target tenant without changing the caller identity.
+func (h *Handler) ListScheduleWorkflowForTenant(
+	ctx contextx.IContext, tenantID string, page types.Page, condition *types.ScheduledWorkflowCondition,
+) ([]*types.ScheduledWorkflow, int64, error) {
+
+	req := &protoBackend.ListScheduleWorkflowReq{TenantId: tenantID, Page: convertPage(page)}
 	if err := req.ConvertConditionsFromTypes(condition); err != nil {
 		return nil, 0, fmt.Errorf("failed to convert schedule workflow conditions: %w", err)
 	}
@@ -60,7 +82,12 @@ func (h *Handler) ListScheduleWorkflow(ctx contextx.IContext, page types.Page, c
 
 // CountScheduleWorkflow counts configurations matching the supplied conditions.
 func (h *Handler) CountScheduleWorkflow(ctx contextx.IContext, condition *types.ScheduledWorkflowCondition) (int64, error) {
-	req := &protoBackend.ListScheduleWorkflowReq{OnlyCount: true}
+	return h.CountScheduleWorkflowForTenant(ctx, ctx.TenantID(), condition)
+}
+
+// CountScheduleWorkflowForTenant counts configurations for a target tenant.
+func (h *Handler) CountScheduleWorkflowForTenant(ctx contextx.IContext, tenantID string, condition *types.ScheduledWorkflowCondition) (int64, error) {
+	req := &protoBackend.ListScheduleWorkflowReq{TenantId: tenantID, OnlyCount: true}
 	if err := req.ConvertConditionsFromTypes(condition); err != nil {
 		return 0, fmt.Errorf("failed to convert schedule workflow conditions: %w", err)
 	}
@@ -76,7 +103,17 @@ func (h *Handler) CountScheduleWorkflow(ctx contextx.IContext, condition *types.
 func (h *Handler) ListScheduleWorkflowOperation(ctx contextx.IContext, page types.Page, workflowID, parentInstanceID string) (
 	[]*operation.Operation, int64, error) {
 
-	req := &protoBackend.ScheduleWorkflowOperationListReq{Page: convertPage(page), WorkflowId: workflowID, ParentOperInstId: parentInstanceID}
+	return h.ListScheduleWorkflowOperationForTenant(ctx, ctx.TenantID(), page, workflowID, parentInstanceID)
+}
+
+// ListScheduleWorkflowOperationForTenant reads operations in a target tenant's scheduled workflow chain.
+func (h *Handler) ListScheduleWorkflowOperationForTenant(
+	ctx contextx.IContext, tenantID string, page types.Page, workflowID, parentInstanceID string,
+) ([]*operation.Operation, int64, error) {
+
+	req := &protoBackend.ScheduleWorkflowOperationListReq{
+		TenantId: tenantID, Page: convertPage(page), WorkflowId: workflowID, ParentOperInstId: parentInstanceID,
+	}
 	resp, err := h.cli.listScheduleWorkflowOperation(ctx, req)
 	if err != nil {
 		return nil, 0, fmt.Errorf("failed to list schedule workflow operations: %w", err)
@@ -88,7 +125,14 @@ func (h *Handler) ListScheduleWorkflowOperation(ctx contextx.IContext, page type
 
 // CountScheduleWorkflowOperation counts root operations or direct children of a parent instance.
 func (h *Handler) CountScheduleWorkflowOperation(ctx contextx.IContext, workflowID, parentInstanceID string) (int64, error) {
-	req := &protoBackend.ScheduleWorkflowOperationListReq{OnlyCount: true, WorkflowId: workflowID, ParentOperInstId: parentInstanceID}
+	return h.CountScheduleWorkflowOperationForTenant(ctx, ctx.TenantID(), workflowID, parentInstanceID)
+}
+
+// CountScheduleWorkflowOperationForTenant counts operations in a target tenant's scheduled workflow chain.
+func (h *Handler) CountScheduleWorkflowOperationForTenant(ctx contextx.IContext, tenantID, workflowID, parentInstanceID string) (int64, error) {
+	req := &protoBackend.ScheduleWorkflowOperationListReq{
+		TenantId: tenantID, OnlyCount: true, WorkflowId: workflowID, ParentOperInstId: parentInstanceID,
+	}
 	resp, err := h.cli.listScheduleWorkflowOperation(ctx, req)
 	if err != nil {
 		return 0, fmt.Errorf("failed to count schedule workflow operations: %w", err)
@@ -101,7 +145,14 @@ func (h *Handler) CountScheduleWorkflowOperation(ctx contextx.IContext, workflow
 func (h *Handler) ListScheduleWorkflowOperationInstance(ctx contextx.IContext, condition *types.OperInstDataCondition) (
 	[]*operation.InstanceBriefData, int64, error) {
 
-	req := new(protoBackend.ScheduleWorkflowOperationInstanceListReq)
+	return h.ListScheduleWorkflowOperationInstanceForTenant(ctx, ctx.TenantID(), condition)
+}
+
+// ListScheduleWorkflowOperationInstanceForTenant reads instances belonging to a target tenant's scheduled workflows.
+func (h *Handler) ListScheduleWorkflowOperationInstanceForTenant(ctx contextx.IContext, tenantID string, condition *types.OperInstDataCondition) (
+	[]*operation.InstanceBriefData, int64, error) {
+
+	req := &protoBackend.ScheduleWorkflowOperationInstanceListReq{TenantId: tenantID}
 	req.ConvertConditionsFromTypes(condition)
 	resp, err := h.cli.listScheduleWorkflowOperationInstance(ctx, req)
 	if err != nil {
@@ -114,7 +165,15 @@ func (h *Handler) ListScheduleWorkflowOperationInstance(ctx contextx.IContext, c
 
 // CountScheduleWorkflowOperationInstance counts matching execution instances.
 func (h *Handler) CountScheduleWorkflowOperationInstance(ctx contextx.IContext, condition *types.OperInstDataCondition) (int64, error) {
-	req := &protoBackend.ScheduleWorkflowOperationInstanceListReq{OnlyCount: true}
+	return h.CountScheduleWorkflowOperationInstanceForTenant(ctx, ctx.TenantID(), condition)
+}
+
+// CountScheduleWorkflowOperationInstanceForTenant counts instances belonging to a target tenant's scheduled workflows.
+func (h *Handler) CountScheduleWorkflowOperationInstanceForTenant(
+	ctx contextx.IContext, tenantID string, condition *types.OperInstDataCondition,
+) (int64, error) {
+
+	req := &protoBackend.ScheduleWorkflowOperationInstanceListReq{TenantId: tenantID, OnlyCount: true}
 	req.ConvertConditionsFromTypes(condition)
 	resp, err := h.cli.listScheduleWorkflowOperationInstance(ctx, req)
 	if err != nil {
@@ -126,7 +185,16 @@ func (h *Handler) CountScheduleWorkflowOperationInstance(ctx contextx.IContext, 
 
 // GetScheduleWorkflowOperationInstanceLog reads bilingual step logs and child workflow references.
 func (h *Handler) GetScheduleWorkflowOperationInstanceLog(ctx contextx.IContext, instanceID string) (*operation.InstanceData, error) {
-	resp, err := h.cli.getScheduleWorkflowOperationInstanceLog(ctx, &protoBackend.ScheduleWorkflowOperationInstanceLogGetReq{OperInstId: instanceID})
+	return h.GetScheduleWorkflowOperationInstanceLogForTenant(ctx, ctx.TenantID(), instanceID)
+}
+
+// GetScheduleWorkflowOperationInstanceLogForTenant reads logs after verifying the target tenant's scheduled workflow chain.
+func (h *Handler) GetScheduleWorkflowOperationInstanceLogForTenant(
+	ctx contextx.IContext, tenantID, instanceID string,
+) (*operation.InstanceData, error) {
+
+	resp, err := h.cli.getScheduleWorkflowOperationInstanceLog(ctx,
+		&protoBackend.ScheduleWorkflowOperationInstanceLogGetReq{TenantId: tenantID, OperInstId: instanceID})
 	if err != nil {
 		return nil, fmt.Errorf("failed to get schedule workflow instance logs: %w", err)
 	}

@@ -48,6 +48,9 @@ func (req *DisableScheduleWorkflowReq) AutoConvert() {
 
 // Validate check body.
 func (req *ListScheduleWorkflowReq) Validate() error {
+	if req.GetTenantId() == "" {
+		return errors.New("tenant_id is required")
+	}
 	if err := validatePage(req.GetPage()); err != nil {
 		return err
 	}
@@ -191,6 +194,9 @@ func (x *ListScheduleWorkflowResp) ConvertScheduleWorkflowsFromTypes(num int64, 
 
 // Validate checks the workflow ID and pagination.
 func (x *ScheduleWorkflowOperationListReq) Validate() error {
+	if x.GetTenantId() == "" {
+		return errors.New("tenant_id is required")
+	}
 	if x.GetWorkflowId() == "" {
 		return errors.New("workflow_id is required")
 	}
@@ -245,6 +251,9 @@ func (x *ScheduleWorkflowOperationListResp) ConvertResultFromTypes(
 
 // Validate requires operation or instance IDs and rejects empty identifiers.
 func (x *ScheduleWorkflowOperationInstanceListReq) Validate() error {
+	if x.GetTenantId() == "" {
+		return errors.New("tenant_id is required")
+	}
 	if len(x.GetOperationId()) == 0 && len(x.GetOperInstId()) == 0 {
 		return errors.New("operation_id or oper_inst_id is required")
 	}
@@ -304,6 +313,9 @@ func (x *ScheduleWorkflowOperationInstanceListResp) ConvertResultFromTypes(
 
 // Validate checks the operation instance ID.
 func (x *ScheduleWorkflowOperationInstanceLogGetReq) Validate() error {
+	if x.GetTenantId() == "" {
+		return errors.New("tenant_id is required")
+	}
 	if x.GetOperInstId() == "" {
 		return errors.New("oper_inst_id is required")
 	}

@@ -2,8 +2,8 @@
 
 - API Version: v3.0.1-alpha.116+.
 - Required Permissions: Both system_access (System Access) and platform_manage (Platform Management). The platform resource type is `platform_resource`, and the resource ID is `scheduler_workflow` (Scheduled Workflow Management).
-- Function: Get action lifecycles, bilingual logs, and sub-workflow references for one operation instance in the current tenant's scheduled workflow execution chains as an authenticated user.
-- Calls require API Gateway application authorization and user authentication. Username and tenant come from the trusted request context established by gateway authentication, not the request body.
+- Function: Get action lifecycles, bilingual logs, and sub-workflow references for one operation instance in a specified target tenant's scheduled workflow execution chains as an authenticated user.
+- Calls require API Gateway application authorization and user authentication. Username and caller tenant come from the trusted request context established by gateway authentication. Request body `tenant_id` selects only the target tenant to query, without changing caller identity. Do not replace the trusted caller tenant header with the target tenant.
 
 ### URL
 
@@ -11,14 +11,16 @@ POST /api/v3/open/schedule/workflow/operation/instance/log/get
 
 ### Request Parameters
 
-| Parameter    | Type   | Required | Description                            |
-| ------------ | ------ | -------- | -------------------------------------- |
-| oper_inst_id | string | Yes      | Operation instance ID; cannot be empty |
+| Parameter    | Type   | Required | Description                                                                                 |
+| ------------ | ------ | -------- | ------------------------------------------------------------------------------------------- |
+| tenant_id    | string | Yes      | Target tenant ID to query; cannot be empty. Only `default` is allowed in single-tenant mode |
+| oper_inst_id | string | Yes      | Operation instance ID; cannot be empty                                                      |
 
 ### Request Example
 
 ```json
 {
+  "tenant_id": "default",
   "oper_inst_id": "inst-schedule-001"
 }
 ```
@@ -122,7 +124,9 @@ POST /api/v3/open/schedule/workflow/operation/instance/log/get
 
 ### Processing Rules
 
-- Tenant and username come from the trusted request context established by gateway authentication, not the request body. The instance must be associated through its operation and parent operation/instance chain with a scheduled root of the current tenant. An instance ID cannot bypass tenant isolation or select an unrelated task.
+- In multi-tenant mode, the trusted caller tenant must be `system`; in single-tenant mode, it must be `default`. All other caller tenants are rejected. Both modes still require the System Access and scheduled workflow Platform Management permissions listed above.
+- `tenant_id` is required and cannot be empty. Each request queries one target tenant, without aggregating tenants; single-tenant mode allows only target `default`. Keep the same target `tenant_id` throughout workflow list → operations → instances → logs requests.
+- The instance must be associated through its operation and parent operation/instance chain with a scheduled root of the target tenant. An instance ID cannot select another tenant's data or an unrelated task.
 - Association uses current scheduled workflow `trigger_id` values. Scheduler reinitialization may replace a trigger, so this API is not a complete historical archive. Root instances have a retention limit of `100`; cleanup also removes child tasks and their logs.
 - This API returns action state, bilingual logs, and allowlisted `sub_workflow_refs` only. It does not return raw `init_content`, `content`, or private data.
 - `sub_workflow_refs` are navigation references, not proof of child task success or authorization to access the referenced workflows. Successful dispatch does not imply successful child workflows. Use the current instance ID as `parent_oper_inst_id` in the [operation list](OpenScheduleWorkflow_OpenScheduleWorkflowOperationList.md) to query direct child operations, then inspect their [instance state](OpenScheduleWorkflow_OpenScheduleWorkflowOperationInstanceList.md).

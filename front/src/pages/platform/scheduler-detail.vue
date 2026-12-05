@@ -3,6 +3,7 @@
     <PageHeader :title="'schedulerWorkflow.executionDetail'" :on-back="backToHistory" />
     <section class="flex-1 min-h-0 flex flex-col p-[24px] gap-[16px]">
       <div class="flex flex-wrap items-center gap-x-[32px] gap-y-[8px] text-[12px] text-[#63656e]">
+        <span class="break-all">{{ $t('schedulerWorkflow.targetTenantId') }}: {{ tenantId }}</span>
         <span class="break-all">Workflow ID: {{ workflowId }}</span>
         <span class="break-all">Operation ID: {{ operationId }}</span>
       </div>
@@ -28,8 +29,9 @@
       <Loading :loading="loading" :title="$t('table.loading')" class="flex-1 min-h-0">
         <SchedulerLog
           v-if="selectedInstance"
-          :key="selectedInstance.oper_inst_id"
+          :key="`${tenantId}:${selectedInstance.oper_inst_id}`"
           :instance="selectedInstance"
+          :tenant-id="tenantId"
           class="h-full"
         />
         <div v-else class="py-[48px] text-center text-[#979ba5]">
@@ -57,6 +59,11 @@ const router = useRouter();
 const { t, te } = useI18n();
 const workflowId = computed(() => String(route.params.workflowId || ''));
 const operationId = computed(() => String(route.params.operationId || ''));
+const tenantId = computed(() => {
+  if (window.PROJECT_CONFIG.BK_TENANT_MODE !== 'multiple') return 'default';
+  return typeof route.query.tenant_id === 'string' && route.query.tenant_id.trim()
+    ? route.query.tenant_id.trim() : window.PROJECT_CONFIG.BK_TENANT;
+});
 const instances = ref<WorflowOperationInstanceData[]>([]);
 const selectedInstanceId = ref('');
 const selectedInstance = computed(() => instances.value.find(item => item.oper_inst_id === selectedInstanceId.value));
@@ -74,7 +81,7 @@ const getInstances = async () => {
   try {
     const res = await ScheduleWorkflowService.ScheduleWorkflowOperationInstanceList<unknown, {
       total: number; oper_inst_data: WorflowOperationInstanceData[];
-    }>({ operation_id: [operationId.value] });
+    }>({ tenant_id: tenantId.value, operation_id: [operationId.value] });
     if (currentRequest !== requestId) return;
     instances.value = res.oper_inst_data || [];
     if (!instances.value.some(item => item.oper_inst_id === selectedInstanceId.value)) {
@@ -91,13 +98,13 @@ const getInstances = async () => {
 };
 const backToHistory = () => router.push({
   name: 'schedulerWorkflow',
-  query: { workflow_id: workflowId.value },
+  query: { workflow_id: workflowId.value, tenant_id: tenantId.value },
 });
-watch([workflowId, operationId], () => {
+watch([workflowId, operationId, tenantId], () => {
   instances.value = [];
   selectedInstanceId.value = '';
   getInstances();
-}, { immediate: true });
+}, { immediate: true, flush: 'sync' });
 onBeforeUnmount(() => {
   requestId += 1;
 });

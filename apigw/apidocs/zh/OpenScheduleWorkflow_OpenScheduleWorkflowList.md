@@ -2,8 +2,8 @@
 
 - 该接口提供版本：v3.0.1-alpha.116+。
 - 该接口所需权限：system_access（系统访问）和 platform_manage（平台管理），两者均须满足。平台管理资源类型为 `platform_resource`，资源 ID 为 `scheduler_workflow`（定时任务调度）。
-- 该接口功能描述：以用户身份查询当前租户的定时任务调度工作流，支持分页、精确条件和操作时间范围过滤，返回启用状态和调度间隔。
-- 调用须具备 API 网关应用授权并通过用户身份认证；用户名和租户来自网关认证后的可信请求上下文，不通过请求体指定。
+- 该接口功能描述：以用户身份查询指定目标租户的定时任务调度工作流，支持分页、精确条件和操作时间范围过滤，返回启用状态和调度间隔。
+- 调用须具备 API 网关应用授权并通过用户身份认证；用户名和调用方租户来自网关认证后的可信请求上下文。请求体中的 `tenant_id` 仅选择查询目标租户，不改变调用方身份；可信调用方租户请求头不得改为目标租户。
 
 ### URL
 
@@ -13,6 +13,7 @@ POST /api/v3/open/schedule/workflow/list
 
 | 参数名称                 | 参数类型 | 必选 | 描述                                                             |
 | ------------------------ | -------- | ---- | ---------------------------------------------------------------- |
+| tenant_id                | string   | 是   | 查询目标租户 ID，不可为空；单租户模式仅允许 `default`            |
 | page                     | object   | 否   | 分页配置；查询详情时须提供有效分页                               |
 | only_count               | bool     | 否   | 是否只返回总数，不返回工作流详情，默认为 `false`                 |
 | exact_include_conditions | object   | 否   | 精确匹配包含条件                                                 |
@@ -47,6 +48,7 @@ POST /api/v3/open/schedule/workflow/list
 
 ```json
 {
+  "tenant_id": "default",
   "page": { "offset": 0, "limit": 20 },
   "only_count": false,
   "exact_include_conditions": { "workflow_id": ["wf-schedule-001"] },
@@ -113,7 +115,8 @@ POST /api/v3/open/schedule/workflow/list
 
 ### 处理规则说明
 
-- 租户和用户名来自网关认证后的可信请求上下文，请求体不接受租户或用户名选择参数。
+- 多租户模式仅允许可信调用方租户为 `system`；单租户模式仅允许可信调用方租户为 `default`，其他调用方租户均拒绝。两种模式下仍须满足上述系统访问和定时任务调度平台管理权限。
+- `tenant_id` 必填且不可为空，每次仅查询一个目标租户，不聚合多个租户；单租户模式目标仅允许 `default`。从工作流列表下钻至操作、实例和日志时，所有请求必须使用同一目标 `tenant_id`。
 - 本接口返回调度配置摘要，不返回原始初始化内容、执行内容或私有数据。
 - 使用返回的 `workflow_id` 查询[操作列表](OpenScheduleWorkflow_OpenScheduleWorkflowOperationList.md)，再查询执行实例和日志。
 - 操作历史关联以当前 `trigger_id` 为准；调度重新初始化可能更换触发器，因此执行查询不是完整历史归档。根操作实例的保留上限为 `100`，清理时会连带清理子任务。
