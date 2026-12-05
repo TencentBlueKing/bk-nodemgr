@@ -1,7 +1,7 @@
 <template>
   <div
-    v-for="(item, index) in data"
-    :key="index"
+    v-for="(accessPoint, index) in data"
+    :key="accessPoint.accesspoint_id >= 0 ? `saved-${accessPoint.accesspoint_id}` : `new-${index}`"
     class="w-[489px] bg-[#F5F7FA] relative py-[24px] mb-[12px]">
     <!-- 删除接入点 -->
     <i
@@ -32,10 +32,12 @@ import { useI18n } from 'vue-i18n';
 
 import CreateAccessPoint from './create-access-point.vue';
 
-const data = defineModel<Omit<AccessPoint, 'accesspoint_id' | 'tenant_id'>[]>('accessPoints', { required: true });
+const data = defineModel<AccessPoint[]>('accessPoints', { required: true });
 const { t } = useI18n();
 
-const initData: Omit<AccessPoint, 'accesspoint_id' | 'tenant_id'> = {
+const initData: AccessPoint = {
+  accesspoint_id: -1,
+  tenant_id: '',
   accesspoint_name: '',
   bk_networkarea_id: 0,
   endpoints: {

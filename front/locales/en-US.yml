@@ -389,6 +389,7 @@ platform:
     edition: Edition
     iamV3: IAM V3 Authorization
     iamV4: IAM V4 Authorization
+    cloudSecurityGroup: Cloud Security Group Management
     enabled: Enabled
     disabled: Disabled
     nodeEventDataID: Node Event Data IDs
@@ -418,6 +419,37 @@ platform:
     proxySpecified: Use specified proxy (address not displayed)
     firewallFeatures: Windows Installer-managed Firewall Features
     firewallUnmanaged: Do not manage firewall rules
+cloudSecurityGroup:
+  notice: Configure independent security group pools for the Cluster, File, and Data channels of each access point. Leave a channel empty to keep it unbound. When a Proxy is installed and connects upstream through this access point, security group rules are automatically configured to allow the Proxy address.
+  searchPlaceholder: Search by network area, network unit, or access point name / ID
+  refresh: Refresh
+  invalidFilter: Filter IDs must be non-negative integers
+  loadFailed: Failed to load bindings. Refresh to retry.
+  poolLoadFailed: Failed to load security group pools. Pool IDs are shown instead; refresh to retry.
+  searchOptionsLoadFailed: Failed to load search options. Existing options were left unchanged; retry to fetch the latest complete list.
+  retry: Retry
+  networkArea: Network Area
+  networkUnit: Network Unit
+  accessPoint: Access Point
+  unbound: Unbound
+  noEndpoints: No endpoints
+  configure: Configure
+  configureTitle: Configure Cloud Security Group Bindings
+  associate: Associate
+  associateTitle: Create Association
+  selectAccessPoint: Select an access point
+  alreadyAssociated: Already associated
+  associationOptionsFailed: Failed to load all access points. Close this panel and retry.
+  pool: Bound Security Group Pool
+  poolOverview: Available Security Group Pools
+  poolID: Pool ID
+  securityGroupIDs: Security Group IDs
+  noSecurityGroups: No security groups configured
+  endpoints: Access Point IPs
+  poolBindingDescription: Select the security group pool for this channel, or leave it empty to keep it unbound.
+  selectPool: Select a security group pool, or leave empty to unbind
+  saveSuccess: Cloud security group bindings saved
+  saveFailed: Failed to save cloud security group bindings. Please retry.
 globalSettings:
   refresh: Refresh
   storedValueNotice: Global variables are shared across tenants and include custom entries. Only raw database values are shown, without default completion; these are not necessarily the values currently used by running processes.
@@ -1624,6 +1656,7 @@ route:
   systemConfig: System Configuration
   schedulerWorkflow: Scheduled Tasks
   globalSettings: Global Variables
+  cloudSecurityGroup: Cloud Security Groups
 menu:
   platformGroup: Platform Management
   topoGroup: Topology

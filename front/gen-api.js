@@ -66,7 +66,10 @@ function appendInterfaceToTypeDefinitions(type, fileName, prefix = '') {
     // 当前类型是否在当前fields中定义，如果定义了则重新命名，防止名称冲突
     const fieldTypeName = mapProtoTypeToTs(field);
     const isCurrentTypeInFields = type.nestedArray.find(t => t.name === field.type);
-    output += `  ${field.name}: ${isCurrentTypeInFields ? `${type.name}${fieldTypeName}` : fieldTypeName};\n`;
+    const fieldType = isCurrentTypeInFields ? `${type.name}${fieldTypeName}` : fieldTypeName;
+    // protobufjs represents a proto3 optional field as a synthetic oneof named `_${field}`.
+    const isProto3Optional = field.partOf?.name === `_${field.name}`;
+    output += `  ${field.name}${isProto3Optional ? '?' : ''}: ${fieldType};\n`;
   });
   output += '}\n\n';
   // 兼容里面的message

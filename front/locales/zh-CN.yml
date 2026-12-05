@@ -389,6 +389,7 @@ platform:
     edition: 版本形态
     iamV3: IAM V3 权限管理
     iamV4: IAM V4 权限管理
+    cloudSecurityGroup: 云安全组管理
     enabled: 已启用
     disabled: 未启用
     nodeEventDataID: 节点事件 Data ID
@@ -418,6 +419,37 @@ platform:
     proxySpecified: 使用指定代理（不展示代理地址）
     firewallFeatures: Windows 安装器管理的防火墙功能
     firewallUnmanaged: 不管理防火墙规则
+cloudSecurityGroup:
+  notice: 按接入点独立配置 Cluster、File、Data 通道绑定的安全组池；留空表示未绑定。当有 Proxy 安装并通过这个接入点连接上游时，会自动配置安全组策略以开放该 Proxy 的地址。
+  searchPlaceholder: 按管控区域、管控单元或接入点名称 / ID 搜索
+  refresh: 刷新
+  invalidFilter: 筛选 ID 必须为非负整数
+  loadFailed: 绑定数据加载失败，请刷新重试
+  poolLoadFailed: 安全组池加载失败，当前显示池 ID；请刷新重试
+  searchOptionsLoadFailed: 搜索选项加载失败，已保留现有选项；请重试获取最新完整列表
+  retry: 重试
+  networkArea: 管控区域
+  networkUnit: 管控单元
+  accessPoint: 接入点
+  unbound: 未绑定
+  noEndpoints: 无 endpoints
+  configure: 配置
+  configureTitle: 配置云安全组绑定
+  associate: 关联
+  associateTitle: 新建关联
+  selectAccessPoint: 请选择接入点
+  alreadyAssociated: 已关联
+  associationOptionsFailed: 接入点列表加载失败或不完整，请关闭后重试
+  pool: 绑定安全组池
+  poolOverview: 可用的安全组池
+  poolID: 池 ID
+  securityGroupIDs: 安全组 ID
+  noSecurityGroups: 未配置安全组
+  endpoints: 接入点 IP
+  poolBindingDescription: 选择该通道要绑定的安全组池，留空表示未绑定。
+  selectPool: 请选择安全组池，留空表示未绑定
+  saveSuccess: 云安全组绑定已保存
+  saveFailed: 云安全组绑定保存失败，请重试
 globalSettings:
   refresh: 刷新
   storedValueNotice: 全局变量跨租户共享，包含自定义项；本页仅展示数据库保存的原始值，不补齐默认值，也不表示进程实际生效值。
@@ -1628,6 +1660,7 @@ route:
   systemConfig: 系统配置
   schedulerWorkflow: 定时任务
   globalSettings: 全局变量
+  cloudSecurityGroup: 云安全组
 menu:
   platformGroup: 平台管理
   topoGroup: 拓扑

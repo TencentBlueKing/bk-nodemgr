@@ -383,17 +383,19 @@ export interface TopoAccessPointListBriefRespData {
   items: AccessPointBrief[];
 }
 
-// 可供接入点绑定的全局安全组池的公开信息，不包含凭据和安全组 ID。
+// 可供接入点绑定的全局安全组池的公开信息，不包含凭据。
 export interface CloudSecurityGroupPool {
   pool_id: string;
   pool_name: string;
+  vendor: string;
+  security_group_ids: string[];
 }
 
 // 查询可绑定的全局安全组池列表，无需参数。
 export interface TopoCloudSecurityGroupPoolListReq {
 }
 
-// 全局安全组池列表的查询结果，不包含凭据和安全组 ID。
+// 全局安全组池列表的查询结果，不包含凭据。
 export interface TopoCloudSecurityGroupPoolListResp {
   code: number;
   message: string;
@@ -892,5 +894,62 @@ export interface TopoNetworkUnitCreateDefaultMultiRespData {
   success_count: number;
   failed_count: number;
   items: TopoNetworkUnitCreateDefaultMultiRespResult[];
+}
+
+// CloudSecurityGroupBinding 描述一个接入点及其三通道安全组池绑定。
+export interface CloudSecurityGroupBinding {
+  bk_networkarea_id: number;
+  bk_networkarea_name: string;
+  bk_networkunit_id: number;
+  bk_networkunit_name: string;
+  accesspoint: AccessPoint;
+}
+
+// 查询接入点安全组绑定，支持按区域、管控单元和接入点精确筛选。
+export interface TopoCloudSecurityGroupBindingListReq {
+  page: Page;
+  only_count: boolean;
+  exact_include_conditions: TopoCloudSecurityGroupBindingListReqExactConditions;
+}
+
+export interface TopoCloudSecurityGroupBindingListReqExactConditions {
+  bk_networkarea_id?: number;
+  bk_networkunit_id?: number;
+  accesspoint_id?: number;
+}
+
+// 接入点安全组绑定列表。
+export interface TopoCloudSecurityGroupBindingListResp {
+  code: number;
+  message: string;
+  request_id: string;
+  error: Error;
+  permission: Permission;
+  data: TopoCloudSecurityGroupBindingListRespData;
+}
+
+export interface TopoCloudSecurityGroupBindingListRespData {
+  total: number;
+  items: CloudSecurityGroupBinding[];
+}
+
+// 全量更新一个接入点的三通道绑定，空字符串表示解除对应通道绑定。
+export interface TopoCloudSecurityGroupBindingUpdateReq {
+  accesspoint_id: number;
+  pool_binding: CloudSecurityGroupPoolBinding;
+}
+
+// 接入点安全组绑定更新结果。
+export interface TopoCloudSecurityGroupBindingUpdateResp {
+  code: number;
+  message: string;
+  request_id: string;
+  error: Error;
+  permission: Permission;
+  data: TopoCloudSecurityGroupBindingUpdateRespData;
+}
+
+export interface TopoCloudSecurityGroupBindingUpdateRespData {
+  accesspoint_id: number;
 }
 
