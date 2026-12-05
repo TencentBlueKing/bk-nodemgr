@@ -19,6 +19,7 @@
 package tencentcloud
 
 import (
+	"net/netip"
 	"strings"
 
 	sdkCommon "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common"
@@ -177,7 +178,7 @@ func inspectSecurityGroup(
 
 		// the whole pool is managed, every live rule is reported without marker filtering.
 		inspection.Rules = append(inspection.Rules, cloudsg.CloudSecurityGroupRule{
-			CIDR:     strValue(policy.CidrBlock),
+			CIDR:     policyCIDR(policy),
 			Port:     strValue(policy.Port),
 			Protocol: strValue(policy.Protocol),
 			Action:   cloudsg.CloudSecurityGroupRuleAction(strValue(policy.Action)),
@@ -206,7 +207,7 @@ func describeRules(nCtx contextx.IContext, client vpcAPI, securityGroupID string
 		}
 
 		existing = append(existing, cloudsg.CloudSecurityGroupRule{
-			CIDR:     strValue(policy.CidrBlock),
+			CIDR:     policyCIDR(policy),
 			Port:     strValue(policy.Port),
 			Protocol: strValue(policy.Protocol),
 			Action:   cloudsg.CloudSecurityGroupRuleAction(strValue(policy.Action)),
@@ -228,13 +229,28 @@ func buildPolicy(rule cloudsg.CloudSecurityGroupRule) *sdkVpc.SecurityGroupPolic
 		description = description + "|" + rule.Remark
 	}
 
-	return &sdkVpc.SecurityGroupPolicy{
-		CidrBlock:         &rule.CIDR,
+	policy := &sdkVpc.SecurityGroupPolicy{
 		Port:              &rule.Port,
 		Protocol:          &protocol,
 		Action:            &action,
 		PolicyDescription: &description,
 	}
+	prefix, err := netip.ParsePrefix(rule.CIDR)
+	if err == nil && prefix.Addr().Is6() {
+		policy.Ipv6CidrBlock = &rule.CIDR
+	} else {
+		policy.CidrBlock = &rule.CIDR
+	}
+
+	return policy
+}
+
+func policyCIDR(policy *sdkVpc.SecurityGroupPolicy) string {
+	if cidr := strValue(policy.Ipv6CidrBlock); cidr != "" {
+		return cidr
+	}
+
+	return strValue(policy.CidrBlock)
 }
 
 func strValue(ptr *string) string {

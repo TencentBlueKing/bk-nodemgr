@@ -26,33 +26,17 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestConvertAccessPoint_CloudSecurityGroupPoolID(t *testing.T) {
-	tests := []struct {
-		name   string
-		poolID string
-	}{
-		{name: "bound pool", poolID: "pool-a"},
-		{name: "no pool configured", poolID: ""},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			origin := &types.AccessPoint{
-				ID:                       1,
-				Name:                     "ap-1",
-				NetworkAreaID:            types.DefaultNetworkAreaID,
-				CloudSecurityGroupPoolID: tt.poolID,
-			}
-
-			restored := convertAccessPointToTypes(convertAccessPointFromTypes(origin))
-			assert.Equal(t, tt.poolID, restored.CloudSecurityGroupPoolID)
-		})
-	}
+func TestConvertAccessPoint_OmittedBindingStaysNil(t *testing.T) {
+	restored := convertAccessPointToTypes(convertAccessPointFromTypes(&types.AccessPoint{}))
+	assert.Nil(t, restored.CloudSecurityGroupPoolBinding)
 }
 
-func TestConvertAccessPoint_OmittedPoolIDReadsAsEmpty(t *testing.T) {
-	restored := convertAccessPointToTypes(&AccessPoint{})
-	assert.Empty(t, restored.CloudSecurityGroupPoolID)
+func TestConvertAccessPoint_CloudSecurityGroupPoolBinding(t *testing.T) {
+	binding := &types.CloudSecurityGroupPoolBinding{Cluster: "pool-a", File: "pool-b", Data: ""}
+	origin := &types.AccessPoint{CloudSecurityGroupPoolBinding: binding}
+
+	restored := convertAccessPointToTypes(convertAccessPointFromTypes(origin))
+	assert.Equal(t, binding, restored.CloudSecurityGroupPoolBinding)
 }
 
 func TestTopoCloudSecurityGroupPoolListResp_PoolsRoundTrip(t *testing.T) {

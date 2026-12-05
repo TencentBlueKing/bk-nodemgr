@@ -60,7 +60,11 @@ POST /api/v3/open/topo/accesspoint/list
           "file": ["10.0.0.10:48669"],
           "data": ["10.0.0.10:48670"]
         },
-        "cloud_security_group_pool_id": ""
+        "cloud_security_group_pool_binding": {
+          "cluster": "pool-a",
+          "file": "pool-b",
+          "data": ""
+        }
       }
     ]
   }
@@ -94,7 +98,7 @@ POST /api/v3/open/topo/accesspoint/list
 | accesspoint_name             | string | Access point name                                                                           |
 | bk_networkarea_id            | int64  | Owning network area ID                                                                      |
 | endpoints                    | object | Access point endpoint addresses                                                             |
-| cloud_security_group_pool_id | string | Bound global security group pool ID; empty when cloud security group management is disabled |
+| cloud_security_group_pool_binding | object | Independent security group pool bindings for Cluster, File and Data; an absent field or empty channel is unbound |
 
 #### data.items[n].endpoints
 

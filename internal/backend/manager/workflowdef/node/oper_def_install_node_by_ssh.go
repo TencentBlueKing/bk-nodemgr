@@ -58,6 +58,7 @@ func (oper *operInstallNodeBySSH) ActionDefNames() []string {
 		ActionNameDetectInfoBySSH,
 		ActionNameInjectNodeCustomDeployConfig,
 		ActionNameRenderNodeDeployment,
+		ActionNameAuthorizeProxyExportIP,
 		ActionNameInstallNodeBySSH,
 		ActionNameWaitInstallerComplete,
 		ActionNameWaitGseReady,
@@ -77,6 +78,7 @@ func (oper *operInstallNodeBySSH) DefaultParameters() operation.Param {
 		RetryStartPoint: map[string]bool{
 			ActionNameTryReuseAgentID:              true,
 			ActionNameUpsertHostToCMDB:             true,
+			ActionNameAuthorizeProxyExportIP:       true,
 			ActionNameDetectInfoBySSH:              true,
 			ActionNameInjectNodeCustomDeployConfig: true,
 			ActionNameRenderNodeDeployment:         true,
