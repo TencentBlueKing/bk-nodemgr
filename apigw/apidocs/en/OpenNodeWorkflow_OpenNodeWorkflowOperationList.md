@@ -140,6 +140,8 @@ Query running operations in business `2` under a specific workflow.
 
 #### data.operations[n].latest_oper_inst_brief_data
 
+The operation's current execution summary. After a retry is accepted and before its new instance is created, `life_cycle.state` is `init` and `life_cycle.create_time` is the retry acceptance time. Start and end times and action details from the previous execution are not carried over. The new instance replaces this summary when created; historical instance states and logs remain unchanged. State filters and statistics treat this phase as `init`.
+
 | Parameter                     | Type   | Description                                   |
 | ----------------------------- | ------ | --------------------------------------------- |
 | life_cycle                    | object | Latest operation instance lifecycle           |

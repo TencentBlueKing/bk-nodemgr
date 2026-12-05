@@ -14,16 +14,16 @@ POST /api/v3/node/workflow/operation/list
 | Parameter                | Type   | Required | Description                                                   |
 | ------------------------ | ------ | -------- | ------------------------------------------------------------- |
 | only_count               | bool   | No       | Whether to return only total count, without detail records    |
-| page                     | object | No       | Pagination configuration; required when `only_count=false`   |
+| page                     | object | No       | Pagination configuration; required when `only_count=false`    |
 | workflow_id              | string | Yes      | Node workflow ID                                              |
 | exact_include_conditions | object | No       | Exact match include conditions                                |
 | fuzzy_include_conditions | object | No       | Fuzzy match include conditions, currently no available fields |
 
 #### page
 
-| Parameter | Type  | Required | Description                                  |
-| --------- | ----- | -------- | -------------------------------------------- |
-| offset    | int32 | No       | Pagination start position, starting from `0` |
+| Parameter | Type  | Required | Description                                                   |
+| --------- | ----- | -------- | ------------------------------------------------------------- |
+| offset    | int32 | No       | Pagination start position, starting from `0`                  |
 | limit     | int32 | No       | Records per page; required when `page` is provided, `1`~`500` |
 
 #### exact_include_conditions
@@ -182,6 +182,8 @@ Query operations under workflow `wf-20240601-0001` with state `running` and busi
 | node_version            | string       | Node version         |
 
 #### data.operations[n].latest_oper_inst_brief_data
+
+The operation's current execution summary. After a retry is accepted and before its new instance is created, `life_cycle.state` is `init` and `life_cycle.create_time` is the retry acceptance time. Start and end times and action details from the previous execution are not carried over. The new instance replaces this summary when created; historical instance states and logs remain unchanged. State filters and statistics treat this phase as `init`.
 
 | Parameter                     | Type   | Description                       |
 | ----------------------------- | ------ | --------------------------------- |

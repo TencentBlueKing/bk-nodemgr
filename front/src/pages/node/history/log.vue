@@ -103,6 +103,9 @@
           </template>
         </Dropdown>
       </div>
+      <div v-else-if="currentOperate?.state === 'init'" class="h-[32px] mt-[20px] flex items-center">
+        {{ statusMap.init.text }}
+      </div>
       <bk-loading
         :title="$t('table.loading')"
         :loading="instanceLoading"
@@ -370,7 +373,6 @@ import {
   RightShape,
   Spinner,
 } from 'bkui-vue/lib/icon';
-import { debounce } from 'lodash';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -415,7 +417,7 @@ const isExecutionLogWarn = (item: any) => !isExecutionLogError(item) && (item.le
 const IPV4_REG = /^((25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(25[0-5]|2[0-4]\d|[01]?\d\d?)$/;
 const IPV6_REG = /^(?:[A-F0-9]{1,4}:){7}[A-F0-9]{1,4}$/i;
 
-const { start, stop } = useInterval(getLog, 1000); // 轮询
+const { start, stop } = useInterval(() => pollLog(), 1000); // 轮询
 
 // 统一服务调用器
 const serviceCaller = {
@@ -427,23 +429,19 @@ const serviceCaller = {
     node: {
       retry: NodeWorkflowService.NodeWorkflowOperationRetry,
       terminate: NodeWorkflowService.NodeWorkflowOperationTerminate,
-      operationList: NodeWorkflowService.NodeWorkflowOperationList,
-      operationInstanceList: NodeWorkflowService.NodeWorkflowOperationInstanceList,
       operationInstanceLogGet: NodeWorkflowService.NodeWorkflowOperationInstanceLogGet,
       operationDistinct: NodeWorkflowService.NodeWorkflowOperationDistinct,
     },
     plugin: {
       retry: PluginWorkflowService.PluginWorkflowOperationRetry,
       terminate: PluginWorkflowService.PluginWorkflowOperationTerminate,
-      operationList: PluginWorkflowService.PluginWorkflowOperationList,
-      operationInstanceList: PluginWorkflowService.PluginWorkflowOperationInstanceList,
       operationInstanceLogGet: PluginWorkflowService.PluginWorkflowOperationInstanceLogGet,
       operationDistinct: PluginWorkflowService.PluginWorkflowOperationDistinct,
     },
   },
 
   // 统一调用方法
-  async call(method: 'retry' | 'terminate' | 'operationList' | 'operationInstanceList' | 'operationInstanceLogGet' | 'operationDistinct', params: any) {
+  async call(method: 'retry' | 'terminate' | 'operationInstanceLogGet' | 'operationDistinct', params: any) {
     const serviceType = this.getCurrentServiceType();
     const serviceMethod = this.serviceMethods[serviceType][method];
     return await serviceMethod(params);
@@ -474,20 +472,6 @@ const locateCurrentOperate = () => {
     return;
   }
   currentOperate.value = operateList.value.find(isCurrentOperate) ?? null;
-};
-// 轻量刷新选中子任务的 state（launched/init 期间防抖调用，只请求该 operation 的实例）
-const refreshCurrentOperateState = async () => {
-  const operationId = currentOperate.value?.operation_id;
-  if (!operationId) return;
-  const params = isNode.value
-    ? { operation_id: operationId }
-    : { operation_id: [operationId] };
-  const res = await serviceCaller.call('operationInstanceList', params).catch(() => ({ oper_inst_data: [] }));
-  const instances = res?.oper_inst_data ?? [];
-  const latest = instances[instances.length - 1];
-  if (latest?.life_cycle?.state) {
-    currentOperate.value = { ...currentOperate.value, state: latest.life_cycle.state };
-  }
 };
 const isManual = computed(() => !!currentOperate.value?.latest_action_inst_brief_data?.tags?.includes('need_manual_exec_install_script'));
 const isOffline = computed(() => isOfflineGuideStep(currentOperate.value?.latest_action_inst_brief_data?.tags ?? []));
@@ -864,10 +848,10 @@ const reTryType = [
   },
 ];
 
-const handleRetry = async (row: { operation_id?: string } | undefined, type: string) => {
-  if (!route.params.taskId) return;
+const handleRetry = async (row: { operation_id?: string; state: string } | undefined, type: string) => {
+  if (!route.params.taskId || !row || !['failed', 'timeout', 'terminated'].includes(row.state)) return;
 
-  const operationId = row?.operation_id;
+  const operationId = row.operation_id;
   if (!operationId) return;
 
   const res = await serviceCaller.call('retry', {
@@ -876,12 +860,10 @@ const handleRetry = async (row: { operation_id?: string } | undefined, type: str
     retry_mod: type,
   }).catch(() => false);
   if (res !== false) {
-    setTimeout(async () => { // 重试后数据有0.5s到1s的延迟更新
-      isInterval.value = true;
-      await getOperateList();
-      await getInstance();
-      start();
-    }, 1000);
+    if (operationId === getCurrentOperationId()) {
+      await pollLog(true);
+      if (operationId === getCurrentOperationId() && isInterval.value) start();
+    }
     mainStore.updateLogRetry(true);
   }
 };
@@ -1015,48 +997,76 @@ function getOrdinalSuffix(number: number) {
 
 // 获取任务列表
 const operateLoading = ref(false);
-const getOperateList = async () => {
+const getOperateList = async (refreshOnly = false) => {
   // 没有taskId，不请求operationList
   if (!route.params.taskId) return;
 
-  operateLoading.value = true;
-  // 后端分页：单页请求，搜索条件透传给后端过滤
-  const params: Record<string, any> = {
-    page: { limit: pagination.limit, offset: (pagination.current - 1) * pagination.limit },
-    workflow_id: route.params.taskId,
-  };
+  const selected = currentOperate.value;
+  if (refreshOnly && !selected) return;
+  const requestPath = route.fullPath;
+  if (!refreshOnly) operateLoading.value = true;
   const exact = buildExactConditions();
-  if (exact) params.exact_include_conditions = exact;
-  const res = await serviceCaller.call('operationList', params).catch(() => ({
-    operations: [],
-    total: 0,
-  }));
-  operateLoading.value = false;
-  pagination.count = res?.total ?? 0;
-  operateList.value = (res?.operations ?? []).map((item) => {
+  let conditions = exact;
+  if (refreshOnly) {
+    // The sidebar's status filter can exclude the operation as soon as its state changes.
+    conditions = isNode.value ? {
+      bk_host_innerip: selected.bk_host_inner_list?.split(',').filter(Boolean),
+      bk_host_innerip_v6: selected.bk_host_innerip_v6_list?.split(',').filter(Boolean),
+      bk_networkarea_id: [selected.bk_networkarea_id],
+    } : {
+      bk_host_id: [selected.bk_host_id],
+      plugin_name: [selected.plugin_name],
+    };
+  }
+  const params = {
+    page: { limit: pagination.limit, offset: refreshOnly ? 0 : (pagination.current - 1) * pagination.limit },
+    workflow_id: route.params.taskId,
+    exact_include_conditions: conditions,
+  };
+  const request = isNode.value
+    ? NodeWorkflowService.NodeWorkflowOperationList(params)
+    : PluginWorkflowService.PluginWorkflowOperationList(params);
+  const res = await request.catch(() => null);
+  if (!refreshOnly) operateLoading.value = false;
+  if (requestPath !== route.fullPath) return;
+  if (refreshOnly && (!res || selected.operation_id !== currentOperate.value?.operation_id)) return;
+  const operations = (res?.operations ?? []).map((item) => {
     const briefData = item.latest_oper_inst_brief_data;
-    const deployInfo = route.query.active !== 'plugin' ? item.node_deployment_info : item.plugin_deployment_info;
+    const deployInfo = 'node_deployment_info' in item ? item.node_deployment_info : item.plugin_deployment_info;
     return {
       ...deployInfo,
       ...(briefData ? briefData.life_cycle : {}),
       latest_action_inst_brief_data: briefData ? briefData.latest_action_inst_brief_data : {},
-      bk_host_inner_list: deployInfo?.bk_host_inner_list?.join(',') || deployInfo?.bk_host_innerip_list?.join(','),
-      bk_host_innerip_v6_list: deployInfo?.bk_host_innerip_v6_list?.join(',') || deployInfo?.bk_host_innerip_v6_list?.join(','),
+      bk_host_inner_list: deployInfo?.bk_host_innerip_list?.join(','),
+      bk_host_innerip_v6_list: deployInfo?.bk_host_innerip_v6_list?.join(','),
       operation_id: item.operation_id,
+      instance_ids: item.instance_ids ?? [],
     };
   });
-  // 列表刷新后同步选中子任务的最新状态快照：currentOperate 只在挂载/切换路由时定位，
-  // 不跟随 operateList 更新会永久停留在旧的 running 状态，使 isInterval 一直为 true，
-  // 任务进入终态后仍持续轮询 log/get
-  const latestCurrent = operateList.value.find(isCurrentOperate);
-  if (latestCurrent) {
+  if (refreshOnly) {
+    const latestCurrent = operations.find(item => item.operation_id === selected.operation_id);
+    if (!latestCurrent) return;
+
     currentOperate.value = latestCurrent;
+    const index = operateList.value.findIndex(item => item.operation_id === latestCurrent.operation_id);
+    if (index < 0) return;
+    if (exact?.state && !exact.state.includes(latestCurrent.state ?? 'init')) {
+      await getOperateList();
+      return;
+    }
+    operateList.value[index] = latestCurrent;
+    return;
   }
+
+  pagination.count = res?.total ?? 0;
+  operateList.value = operations;
+  const latestCurrent = operations.find(isCurrentOperate);
+  if (latestCurrent) currentOperate.value = latestCurrent;
 };
 
 const instanceLoading = ref(false);
 // keepLoading=true 时不在函数内关闭 loading，由调用方在后续请求（如 getLog）完成后统一关闭
-const getInstance = async (keepLoading = false) => {
+const getInstance = async (keepLoading = false, preserveHistory = false) => {
   instanceLoading.value = true;
 
   const operationId = getCurrentOperationId();
@@ -1077,29 +1087,36 @@ const getInstance = async (keepLoading = false) => {
     return;
   }
 
-  const params = route.query.active !== 'plugin'
-    ? {
-      operation_id: operationId,
-    }
-    : {
-      operation_id: [operationId],
-    };
-  const res = await serviceCaller.call('operationInstanceList', params).catch(() => ({
-    oper_inst_data: [],
-  }));
-
-  const total = res.oper_inst_data.length;
-  curOperInstId.value = total > 0 ? res.oper_inst_data[total - 1].oper_inst_id : '';
-  curOperInstVal.value = 'latest';
-  curSortNames.value = total > 0 ? res.oper_inst_data[total - 1].action_names : [];
-  operInstList.value = [];
-  for (let i = 1; i <= total; i++) {
-    operInstList.value.push({
-      name: i < total ? getOrdinalSuffix(i) : 'latest',
-      id: res.oper_inst_data[i - 1].oper_inst_id,
-      sort_names: res.oper_inst_data[i - 1].action_names,
-    });
+  const request = isNode.value
+    ? NodeWorkflowService.NodeWorkflowOperationInstanceList({ operation_id: operationId })
+    : PluginWorkflowService.PluginWorkflowOperationInstanceList({ operation_id: [operationId] });
+  const res = await request.catch(() => null);
+  if (operationId !== getCurrentOperationId()) return;
+  if (!res && preserveHistory) {
+    if (!keepLoading) instanceLoading.value = false;
+    return;
   }
+
+  const instances = [...(res?.oper_inst_data ?? [])];
+  const instanceIds: string[] = currentOperate.value?.instance_ids ?? [];
+  const latestId = instanceIds[instanceIds.length - 1];
+  const latestIndex = instances.findIndex(item => item.oper_inst_id === latestId);
+  if (latestIndex >= 0 && latestIndex < instances.length - 1) {
+    // The operation's instance IDs are ordered; the instance list is not.
+    instances.push(instances.splice(latestIndex, 1)[0]);
+  }
+  operInstList.value = instances.map((item, index) => ({
+    name: index + 1 < instances.length ? getOrdinalSuffix(index + 1) : 'latest',
+    id: item.oper_inst_id,
+    sort_names: item.action_names,
+  }));
+  const selected = preserveHistory && curOperInstVal.value !== 'latest'
+    ? operInstList.value.find(item => item.id === curOperInstId.value)
+    : undefined;
+  const instance = selected ?? operInstList.value[operInstList.value.length - 1];
+  curOperInstId.value = instance?.id ?? '';
+  curOperInstVal.value = instance?.name ?? 'latest';
+  curSortNames.value = instance?.sort_names ?? [];
   if (!keepLoading) instanceLoading.value = false;
 };
 const hasErrorOrTimeout = ref(false);
@@ -1108,18 +1125,48 @@ const needRefreshOperateList = ref(false);
 // 记录上一次轮询的 hasRunning 状态，仅在 running→非running 边界触发一次
 // operationList 刷新，避免任务已失败/超时/终止后仍每轮重复请求。
 let prevHasRunning = false;
+
+async function pollLog(refreshOperation = false) {
+  const operationId = getCurrentOperationId();
+  // During startup, the latest saved instance may still be the previous failed attempt.
+  const viewingHistory = curOperInstVal.value !== 'latest';
+  if (refreshOperation || viewingHistory || ['init', 'launched'].includes(currentOperate.value?.state)) {
+    await getOperateList(true);
+    if (operationId !== getCurrentOperationId()) return;
+  }
+
+  const instanceIds: string[] = currentOperate.value?.instance_ids ?? [];
+  const previousInstanceId = curOperInstId.value;
+  if (instanceIds[instanceIds.length - 1] !== operInstList.value[operInstList.value.length - 1]?.id) {
+    await getInstance(false, true);
+    if (operationId !== getCurrentOperationId()) return;
+  }
+  if (previousInstanceId === curOperInstId.value && (viewingHistory || currentOperate.value?.state === 'init')) {
+    // An unchanged historical instance has no live logs to poll.
+    isInterval.value = ['init', 'launched', 'running'].includes(currentOperate.value?.state);
+    return;
+  }
+  await getLog();
+}
+
 async function getLog() {
-  if (!curOperInstId.value) return;
+  if (!curOperInstId.value) {
+    isInterval.value = ['init', 'launched', 'running'].includes(currentOperate.value?.state);
+    return;
+  }
   hasErrorOrTimeout.value = false;
   needRefreshOperateList.value = false;
   logData.value.oper_inst_logs = {};
+  const operationId = getCurrentOperationId();
+  const instanceId = curOperInstId.value;
   const res: any = await serviceCaller.call('operationInstanceLogGet', {
-    oper_inst_id: curOperInstId.value,
+    oper_inst_id: instanceId,
   }).catch(() => ({
     total: 0,
     oper_inst_logs: {},
     extra_execution_logs: { logs: [] },
   }));
+  if (operationId !== getCurrentOperationId() || instanceId !== curOperInstId.value) return;
 
   const operInstLogs = res.oper_inst_logs || {};
   const list: any[] = [];
@@ -1176,9 +1223,10 @@ async function getLog() {
     needRefreshOperateList.value = true;
   }
   prevHasRunning = hasRunning;
-  if (needRefreshOperateList.value) {
-    await getOperateList();
+  if (needRefreshOperateList.value || (!hasRunning && currentOperate.value?.state === 'running')) {
+    await getOperateList(true);
     needRefreshOperateList.value = false;
+    if (operationId !== getCurrentOperationId() || instanceId !== curOperInstId.value) return;
   }
   const operateRunning = ['running', 'launched', 'init'].includes(currentOperate.value?.state);
   isInterval.value = hasRunning || operateRunning;
@@ -1207,8 +1255,7 @@ watch(() => isInterval.value, async (val: boolean) => {
   if (!val) {
     stop();
     await getOperateList();
-    await getInstance();
-    // emit('stop');
+    await getInstance(false, true);
   }
 });
 watch(() => route.path, async () => {
@@ -1234,16 +1281,6 @@ const scrollActiveIpIntoView = async () => {
     el.scrollIntoView({ behavior: 'auto', block: 'start' });
   }
 };
-
-// launched/init 期间只轮询刷新"当前选中那一台"的 state（单请求），不再整表刷新
-const debouncedRefreshCurrentOperateState = debounce(() => {
-  refreshCurrentOperateState();
-}, 1000);
-watch(() => currentOperate.value?.state, async (state) => {
-  if (['launched', 'init'].includes(state)) {
-    await debouncedRefreshCurrentOperateState();
-  }
-});
 
 onBeforeUnmount(() => {
   stop();
