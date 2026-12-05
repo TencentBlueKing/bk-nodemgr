@@ -60,7 +60,11 @@ POST /api/v3/open/topo/accesspoint/list
           "file": ["10.0.0.10:48669"],
           "data": ["10.0.0.10:48670"]
         },
-        "cloud_security_group_pool_id": ""
+        "cloud_security_group_pool_binding": {
+          "cluster": "pool-a",
+          "file": "pool-b",
+          "data": ""
+        }
       }
     ]
   }
@@ -94,7 +98,7 @@ POST /api/v3/open/topo/accesspoint/list
 | accesspoint_name             | string   | 接入点名称                                      |
 | bk_networkarea_id            | int64    | 所属管控区域 ID                                 |
 | endpoints                    | object   | 接入点端点地址                                  |
-| cloud_security_group_pool_id | string   | 绑定的全局安全组池 ID，空表示未启用云安全组管理 |
+| cloud_security_group_pool_binding | object   | Cluster、File、Data 通道独立绑定的安全组池；字段或通道为空表示未绑定 |
 
 #### data.items[n].endpoints
 

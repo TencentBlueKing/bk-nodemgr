@@ -77,6 +77,16 @@ message CustomDeployConfig {
   PluginRuntime plugin_runtime = 3;
 }
 
+// CloudSecurityGroupPoolBinding 描述接入点各数据通道绑定的全局安全组池。
+message CloudSecurityGroupPoolBinding {
+  // cluster 通道池 ID，空表示该通道不启用云安全组管理。
+  optional string cluster = 1;
+  // file 通道池 ID，空表示该通道不启用云安全组管理。
+  optional string file = 2;
+  // data 通道池 ID，空表示该通道不启用云安全组管理。
+  optional string data = 3;
+}
+
 // AccessPoint describes the access point informations.
 message AccessPoint {
   optional string tenant_id = 1;
@@ -84,9 +94,8 @@ message AccessPoint {
   optional string accesspoint_name = 3;
   optional int64 bk_networkarea_id = 4;
   Endpoints endpoints = 5;
-  // 绑定的全局安全组池 ID，空表示未启用云安全组管理。省略该字段按空处理，
-  // 全量更新时省略会解除已有绑定。
-  optional string cloud_security_group_pool_id = 6;
+  // 三通道独立绑定；字段或通道为空表示对应通道未绑定安全组池。
+  CloudSecurityGroupPoolBinding cloud_security_group_pool_binding = 6;
 }
 
 // AccessPointBrief describes the brief access point (no endpoints for

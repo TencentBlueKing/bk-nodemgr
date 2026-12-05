@@ -291,18 +291,26 @@ func (h *handler) DeleteMany(nCtx contextx.IContext, accessPointIDs ...int64) er
 }
 
 func convertAccessPointFromTypes(accessPoint *types.AccessPoint) *AccessPoint {
-	return &AccessPoint{
-		TenantID:                 accessPoint.TenantID,
-		AccessPointID:            accessPoint.ID,
-		AccessPointName:          accessPoint.Name,
-		NetworkAreaID:            accessPoint.NetworkAreaID,
-		CloudSecurityGroupPoolID: accessPoint.CloudSecurityGroupPoolID,
+	data := &AccessPoint{
+		TenantID:        accessPoint.TenantID,
+		AccessPointID:   accessPoint.ID,
+		AccessPointName: accessPoint.Name,
+		NetworkAreaID:   accessPoint.NetworkAreaID,
 		Endpoints: &Endpoints{
 			Cluster: accessPoint.Endpoints.Cluster,
 			File:    accessPoint.Endpoints.File,
 			Data:    accessPoint.Endpoints.Data,
 		},
 	}
+	if binding := accessPoint.CloudSecurityGroupPoolBinding; binding != nil {
+		data.CloudSecurityGroupPoolBinding = &CloudSecurityGroupPoolBinding{
+			Cluster: binding.Cluster,
+			File:    binding.File,
+			Data:    binding.Data,
+		}
+	}
+
+	return data
 }
 
 func convertAccessPointToTypes(accessPoint *AccessPoint) *types.AccessPoint {
@@ -314,12 +322,20 @@ func convertAccessPointToTypes(accessPoint *AccessPoint) *types.AccessPoint {
 		endpoints.Data = accessPoint.Endpoints.Data
 	}
 
-	return &types.AccessPoint{
-		ID:                       accessPoint.AccessPointID,
-		Name:                     accessPoint.AccessPointName,
-		TenantID:                 accessPoint.TenantID,
-		NetworkAreaID:            accessPoint.NetworkAreaID,
-		Endpoints:                endpoints,
-		CloudSecurityGroupPoolID: accessPoint.CloudSecurityGroupPoolID,
+	data := &types.AccessPoint{
+		ID:            accessPoint.AccessPointID,
+		Name:          accessPoint.AccessPointName,
+		TenantID:      accessPoint.TenantID,
+		NetworkAreaID: accessPoint.NetworkAreaID,
+		Endpoints:     endpoints,
 	}
+	if binding := accessPoint.CloudSecurityGroupPoolBinding; binding != nil {
+		data.CloudSecurityGroupPoolBinding = &types.CloudSecurityGroupPoolBinding{
+			Cluster: binding.Cluster,
+			File:    binding.File,
+			Data:    binding.Data,
+		}
+	}
+
+	return data
 }

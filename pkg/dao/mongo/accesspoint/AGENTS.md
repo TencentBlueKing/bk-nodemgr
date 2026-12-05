@@ -18,7 +18,7 @@
 |Conventions:read paths require `nCtx.CheckTenantID()` then select `tenantDao(nCtx.TenantID())` and apply `base.AliveFilter()` + package `OptFn`|do not add record-level `tenantFilter`
 |Conventions:create/createMany/UpdateMany call `base.CheckTenantIDMatched` per item before database access|create/createMany draw `AccessPointID` from the global counter namespace `accesspoint`, unique across tenant collections
 |Conventions:`UpdateMany` replaces the whole `data` document via `base.BuildUpsertParam` (filter=alive+`data.accesspoint_id`,upsert=false)|callers must send the complete access point
-|Conventions:`CloudSecurityGroupPoolID` persists as `cloud_security_group_pool_id`|empty string means no pool bound|a full update that sends empty clears an existing binding|legacy documents without the field read as empty
+|Conventions:`CloudSecurityGroupPoolBinding` persists as an optional embedded document|a nil binding or an empty channel is unbound; no legacy pool field or fallback exists
 |Conventions:pool existence is not validated in the DAO|that check belongs to the router/service layer
 |Conventions:delete path is soft delete via `base.BuildDeleteParam()`|tenant collection routing is the isolation boundary|`GetIndexes` currently declares no extra indexes
 |Dependencies:shared DAO base=pkg/dao/mongo/base|ID allocation=pkg/dao/mongo/counter|domain contract=pkg/types/topo.go|main caller=internal/backend/storage/topo

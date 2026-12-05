@@ -9,7 +9,7 @@
 |Where to look:coverage semantics:pkg/cloudsg/cloud_security_group_coverage.go:{CloudSecurityGroupRuleCovers,CloudSecurityGroupRuleCoveredBy}|helpers:{cloudSGProtocolCovers,cloudSGCIDRCovers,cloudSGPortsCover,cloudSGPortRangesUnionCovered,cloudSGParsePortRanges}
 |Where to look:behavior spec:pkg/cloudsg/cloud_security_group_coverage_test.go:table tests for cidr/port/protocol/union/action cases
 |Where to look:transport conversions:pkg/proto/{application,backend}/api/v3/cloud_security_group.go:pool summary↔proto
-|Where to look:access point binding field:pkg/types/topo.go:AccessPoint.CloudSecurityGroupPoolID|stored by pkg/dao/mongo/accesspoint
+|Where to look:access point binding field:pkg/types/topo.go:AccessPoint.CloudSecurityGroupPoolBinding|stored by pkg/dao/mongo/accesspoint
 |Conventions:CloudSecurityGroupVendor is only a typed string used by pool config to select the provider implementation|concrete vendor constants belong to the provider package, not here
 |Conventions:Action empty→ACCEPT via EffectiveAction (uppercased)|coverage only considers ACCEPT rules on both sides|DROP never covers and is never covered
 |Conventions:Covers=one rule fully covers target (action, protocol, cidr, ports)|CoveredBy=union of existing ACCEPT rules whose protocol and cidr each cover the target as a whole contribute ports

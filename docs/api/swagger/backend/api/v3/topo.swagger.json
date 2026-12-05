@@ -1614,9 +1614,9 @@
         "endpoints": {
           "$ref": "#/definitions/v3Endpoints"
         },
-        "cloud_security_group_pool_id": {
-          "type": "string",
-          "title": "绑定的全局安全组池 ID，空表示未启用云安全组管理。省略该字段按空处理，\n全量更新时省略会解除已有绑定。"
+        "cloud_security_group_pool_binding": {
+          "$ref": "#/definitions/v3CloudSecurityGroupPoolBinding",
+          "title": "三通道独立绑定；字段或通道为空表示对应通道未绑定安全组池。"
         }
       },
       "description": "AccessPoint describes the access point informations."
@@ -1697,6 +1697,24 @@
         }
       },
       "title": "可供接入点绑定的全局安全组池的公开信息，不包含凭据和安全组 ID。"
+    },
+    "v3CloudSecurityGroupPoolBinding": {
+      "type": "object",
+      "properties": {
+        "cluster": {
+          "type": "string",
+          "title": "cluster 通道池 ID，空表示该通道不启用云安全组管理。"
+        },
+        "file": {
+          "type": "string",
+          "title": "file 通道池 ID，空表示该通道不启用云安全组管理。"
+        },
+        "data": {
+          "type": "string",
+          "title": "data 通道池 ID，空表示该通道不启用云安全组管理。"
+        }
+      },
+      "title": "CloudSecurityGroupPoolBinding 描述接入点各数据通道绑定的全局安全组池。"
     },
     "v3CustomDeployConfig": {
       "type": "object",

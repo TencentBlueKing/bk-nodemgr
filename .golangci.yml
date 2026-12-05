@@ -170,6 +170,8 @@ linters:
           alias: tc
         - pkg: go.mongodb.org/mongo-driver/mongo/options
           alias: mongoOptions
+        - pkg: github.com/TencentBlueKing/bk-nodemgr/internal/backend/cloudsg
+          alias: cloudsgSvc
         - pkg: github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/topo
           alias: topoStg
         - pkg: github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/operinstdata

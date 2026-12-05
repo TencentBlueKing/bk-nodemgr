@@ -179,6 +179,13 @@ type Link struct {
 	AccessPointID int64
 }
 
+// CloudSecurityGroupPoolBinding contains the independently managed pool of each access point channel.
+type CloudSecurityGroupPoolBinding struct {
+	Cluster string
+	File    string
+	Data    string
+}
+
 // AccessPoint represents an access point for connecting network units.
 type AccessPoint struct {
 	// belongs to
@@ -195,9 +202,8 @@ type AccessPoint struct {
 	// access configs.
 	Endpoints Endpoints
 
-	// CloudSecurityGroupPoolID references a globally configured cloud security group pool.
-	// Empty means cloud security group management is not configured.
-	CloudSecurityGroupPoolID string
+	// CloudSecurityGroupPoolBinding contains each channel's pool; nil or an empty channel is unbound.
+	CloudSecurityGroupPoolBinding *CloudSecurityGroupPoolBinding
 }
 
 // AccessPointList represents a list of access points.

@@ -45,7 +45,14 @@ type AccessPoint struct {
 	NetworkAreaID int64      `json:"networkarea_id" bson:"networkarea_id"`
 	Endpoints     *Endpoints `json:"endpoints" bson:"endpoints"`
 
-	CloudSecurityGroupPoolID string `json:"cloud_security_group_pool_id" bson:"cloud_security_group_pool_id"`
+	CloudSecurityGroupPoolBinding *CloudSecurityGroupPoolBinding `json:"cloud_security_group_pool_binding,omitempty" bson:"cloud_security_group_pool_binding,omitempty"` //nolint:lll
+}
+
+// CloudSecurityGroupPoolBinding stores independent pool ids for the three channels.
+type CloudSecurityGroupPoolBinding struct {
+	Cluster string `json:"cluster" bson:"cluster"`
+	File    string `json:"file" bson:"file"`
+	Data    string `json:"data" bson:"data"`
 }
 
 // Endpoints represents endpoints of access point.
