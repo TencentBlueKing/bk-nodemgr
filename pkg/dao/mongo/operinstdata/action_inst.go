@@ -22,11 +22,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/base"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/action"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/common"
+	"go.mongodb.org/mongo-driver/bson"
 )
 
 // IActionInstData defines the interface for action instance data operations.
@@ -52,7 +54,8 @@ type IActionInstData interface {
 	// GetActInstPrivateData get action inst data private data.
 	GetActInstPrivateData(nCtx contextx.IContext, operInstID string, actionName string) (map[string]any, error)
 
-	// PushActInstPrivateData add action inst data private data.
+	// PushActInstPrivateData atomically updates selected action instance private data fields.
+	// Keys must be plain identifiers; a missing action instance returns base.ErrRecordNoFound.
 	PushActInstPrivateData(nCtx contextx.IContext, operInstID string, actionName string, data map[string]any) error
 
 	// UpdateActionInstContent update the action_inst_data's content.
@@ -131,7 +134,9 @@ func (h *Handler) UpdateActionInstContent(
 	return nil
 }
 
-// PushActInstPrivateData push act inst private data.
+// PushActInstPrivateData atomically updates selected action instance private data fields.
+// Keys are written as field paths, so they must be plain identifiers. The write fails when
+// the action instance does not exist, instead of materialising a partial action document.
 func (h *Handler) PushActInstPrivateData(
 	nCtx contextx.IContext, operInstID string, actionName string, data map[string]any) error {
 
@@ -158,21 +163,26 @@ func (h *Handler) PushActInstPrivateData(
 	for _, opt := range opts {
 		filter = opt(filter)
 	}
+	// Require the action itself to exist: dotted $set would otherwise create a
+	// private_data-only shell under an unknown action name.
+	filter = append(filter, bson.E{Key: FieldKeyActionInstData(actionName), Value: bson.M{"$exists": true}})
 
-	operInstData, err := h.dao.get(nCtx, filter)
-	if err != nil {
-		return err
+	privateDataField := FieldKeyActInstPrivateData(actionName)
+	fields := make(map[string]any, len(data))
+	for key, value := range data {
+		if err := validatePrivateDataKey(key); err != nil {
+			return err
+		}
+		fields[privateDataField+"."+key] = value
 	}
 
-	for k, v := range data {
-		operInstData.ActionInstDataMap[actionName].PrivateData[k] = v
-	}
+	return h.dao.updateFields(nCtx, filter, fields)
+}
 
-	err = h.dao.updateField(nCtx, filter,
-		FieldKeyActionInstData(actionName), operInstData.ActionInstDataMap[actionName])
-
-	if err != nil {
-		return err
+// validatePrivateDataKey rejects keys that would change meaning when used as a field path.
+func validatePrivateDataKey(key string) error {
+	if key == "" || strings.HasPrefix(key, "$") || strings.Contains(key, ".") {
+		return fmt.Errorf("invalid private data key %q: must be a plain identifier", key)
 	}
 
 	return nil
