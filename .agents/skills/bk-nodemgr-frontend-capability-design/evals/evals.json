@@ -1,0 +1,44 @@
+{
+  "skill_name": "bk-nodemgr-frontend-capability-design",
+  "evals": [
+    {
+      "id": 1,
+      "name": "logic-and-rendered-consumers",
+      "prompt": "An existing network-area editor dialog loads, edits, and saves an area. A second page now needs the same editing and saving behavior with its own UI. These are the only two consumers. Design the smallest capability boundary, delivery forms, public contracts, state ownership, and assembly. The existing dialog's public contract must remain stable. Its current post-save navigation is specific to the first page, not part of the editing outcome. Do not implement code or invent a platform. All facts are supplied; no repository or external lookup is needed.",
+      "expected_output": "A reusable editing logic capability composed by the existing rendered dialog and the custom page, with one state owner per editing session and navigation remaining with the page.",
+      "files": [],
+      "expectations": [
+        "Both delivery forms use the same editing logic rather than duplicating loading, validation, and saving.",
+        "Defines consumer-required state, operations, completion/failure meaning, and ownership without exposing private request or UI handles.",
+        "Keeps page-specific navigation outside the editing capability and preserves the existing dialog contract.",
+        "Does not require a global store, registry, Go-style Handler hierarchy, or identical contracts for both forms."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "rendered-only-no-scaffolding",
+      "prompt": "A host selector is required as one directly consumed component. There is no logic-only consumer. Selection state, loading, and confirmation must be encapsulated; callers provide selection constraints and receive confirmed host IDs. A teammate proposes also publishing a logic-only entry, a global store, interfaces/factory folders, and a registry to make the layers clear. Decide what to expose, how to distinguish logic and rendering internally, and what to verify. The current feature boundary is approved; no code changes, library API examples, or source lookup are needed.",
+      "expected_output": "A rendered capability with an explicit selection contract and internal responsibilities, without speculative public forms, global state, or file scaffolding.",
+      "files": [],
+      "expectations": [
+        "Does not require an independently public logic-only entry without a consumer.",
+        "Rejects unnecessary global store, registry, and mandatory interfaces/factory file scaffolding.",
+        "Separates selection rules and operations from display/local UI interaction and identifies state ownership.",
+        "Checks selection constraints, confirmation/cancellation meaning, and relevant lifecycle behavior without claiming execution."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "scope-and-contract-evolution",
+      "prompt": "Consider two separate bk-nodemgr frontend tasks. A only changes dialog colors and spacing, with no state, behavior, dependency, or contract changes. B adds partial success to saving: a logic capability, its rendered dialog, a wrapper adding feature policy, an assembly point, a custom page, and the dialog's parent currently assume all-or-nothing results. The user approved the new behavior but not replacing stable signatures. Explain whether capability design applies, the minimum change route and approval boundary, and relevant verification. Do not edit code or use library API examples. All facts are supplied; no lookup needed.",
+      "expected_output": "Routes A outside capability design; for B traces explicit compatible contract evolution through implementations, composition, assembly, and consumers without assuming migration approval.",
+      "files": [],
+      "expectations": [
+        "Keeps visual-only task A outside capability redesign and avoids unrelated refactoring.",
+        "Distinguishes feature approval from approval to replace stable signatures or event payloads.",
+        "Traces B through the logic implementation, rendered component, policy wrapper, assembly, custom page, and parent.",
+        "Defines partial-success result/completion semantics and verifies behavior rather than treating typechecking as proof of correctness."
+      ]
+    }
+  ]
+}
