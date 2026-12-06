@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.60+.
-- Required Permission: proxy_operate (Operate Proxy).
+- Required Permission: system_access (System Access), proxy_operate (Operate Proxy).
 - Function: Batch-update out-of-band management fields for Proxy hosts and synchronize them to CMDB.
 
 ### URL

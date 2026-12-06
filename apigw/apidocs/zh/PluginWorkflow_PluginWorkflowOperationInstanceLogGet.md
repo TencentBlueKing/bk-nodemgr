@@ -2,7 +2,7 @@
 
 - 该接口提供版本：v3.0.1-alpha.1+。
 - 版本变更：`v3.0.1-alpha.13+` 增加实例级额外执行日志与权限响应字段；`v3.0.1-alpha.19+` 增加 `plugin_operate` 鉴权；`v3.0.1-alpha.83+` 调整为 `plugin_history_view` 鉴权。
-- 该接口所需权限：plugin_history_view（查看插件历史）。
+- 该接口所需权限：system_access（系统访问）、plugin_history_view（查看插件历史）。
 - 该接口功能描述：根据操作实例 ID 获取插件任务流操作实例日志，包括各 action 的生命周期、日志内容、子任务流引用及实例级额外执行日志。
 
 ### URL

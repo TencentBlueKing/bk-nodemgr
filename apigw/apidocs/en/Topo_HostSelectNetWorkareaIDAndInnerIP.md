@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.60+.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Select host network area IDs and inner IPv4 addresses in batches by host conditions.
 
 ### URL

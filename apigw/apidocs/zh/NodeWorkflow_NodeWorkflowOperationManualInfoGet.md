@@ -1,7 +1,7 @@
 ### 描述
 
 - 该接口提供版本：v3.0.1-alpha.56+。
-- 该接口所需权限：agent_operate（操作 Agent）、proxy_operate（操作 Proxy）。
+- 该接口所需权限：system_access（系统访问）、agent_operate（操作 Agent）、proxy_operate（操作 Proxy）。
 - 该接口功能描述：获取指定操作的手动处理信息，包括网络策略和手动执行命令。
 
 **权限说明**：后端根据 `workflow_id` 对应任务流的节点角色收敛 `agent_operate` 或 `proxy_operate` 权限。

@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.60+.
-- Required Permission: `agent_view` (View Agent), `proxy_view` (View Proxy).
+- Required Permission: system_access (System Access), `agent_view` (View Agent), `proxy_view` (View Proxy).
 - Function: Query the host list with pagination and filtering by host and node attributes, and return results in descending order by the latest update time.
 
 ### URL

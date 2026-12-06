@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.60+.
-- Required Permission: networkunit_view (View Network Unit).
+- Required Permission: system_access (System Access), networkunit_view (View Network Unit).
 - Function: Get network unit details by network unit ID.
 
 ### URL

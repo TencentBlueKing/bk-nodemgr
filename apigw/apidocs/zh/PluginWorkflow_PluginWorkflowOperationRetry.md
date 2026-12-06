@@ -2,7 +2,7 @@
 
 - 该接口提供版本：v3.0.1-alpha.1+。
 - 版本变更：`v3.0.1-alpha.13+` 增加权限响应字段；`v3.0.1-alpha.18+` 增加 `plugin_operate` 鉴权。
-- 该接口所需权限：plugin_operate（操作插件）。
+- 该接口所需权限：system_access（系统访问）、plugin_operate（操作插件）。
 - 该接口功能描述：重试指定插件任务流中的操作，支持全部重试或按操作 ID 部分重试。
 
 ### URL

@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1+.
-- Required Permission: networkarea_view (View network area details).
+- Required Permission: system_access (System Access), networkarea_view (View network area details).
 - Function: Query a single network area by network area ID.
 
 ### URL

@@ -1,7 +1,7 @@
 ### Description
 
 - API version: v3.0.1-alpha.72+.
-- Required permission: plugin_operate (Operate Plugin).
+- Required permission: system_access (System Access), plugin_operate (Operate Plugin).
 - Description: Starts a one-shot plugin debug workflow. The debug unit contains a target scope (host or service instance), plugin, version, config templates, and a custom config context.
 
 ### URL

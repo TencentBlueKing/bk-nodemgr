@@ -1,7 +1,7 @@
 ### 描述
 
 - 该接口提供版本：v3.0.1-alpha.60+。
-- 该接口所需权限：networkunit_create（创建管控单元）。
+- 该接口所需权限：system_access（系统访问）、networkunit_create（创建管控单元）。
 - 该接口功能描述：创建管控单元，并配置关联接入点、链路与部署配置。
 
 ### URL

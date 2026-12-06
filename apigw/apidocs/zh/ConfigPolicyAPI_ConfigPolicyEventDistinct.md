@@ -1,7 +1,7 @@
 ### 描述
 
 - 该接口提供版本：v3.0.1-alpha.18+。
-- 该接口所需权限：config_policy_history_view（查看配置策略历史）。
+- 该接口所需权限：system_access（系统访问）、config_policy_history_view（查看配置策略历史）。
 - 该接口功能描述：按过滤条件查询配置策略事件的去重字段集合。
 
 ### URL

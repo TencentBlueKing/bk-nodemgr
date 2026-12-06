@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1+.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Get the default deployment configuration for the installer, node agent, and plugins by node generation and operating system type.
 
 ### URL

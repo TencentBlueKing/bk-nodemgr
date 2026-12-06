@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.90+.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Asynchronously check plugin process status expiry for the specified hosts in the current tenant and mark expired statuses as `unknown`.
 
 ### Behavior

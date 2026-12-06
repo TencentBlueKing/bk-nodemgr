@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.0+.
-- Required Permission: none.
+- Required Permission: system_access (System Access).
 - Function: Query the authorized resource scope for the requested action-resource type pairs.
 
 ### URL

@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.1+.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Get the default RSA4096 public key used to encrypt sensitive data.
 
 ### URL

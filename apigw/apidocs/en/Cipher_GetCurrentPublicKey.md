@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1+.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Get the default public key of the globally enabled credential encryption suite (RSA4096 for CLASSIC, SM2 for SHANGMI).
 
 ### URL

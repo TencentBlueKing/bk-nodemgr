@@ -1,7 +1,7 @@
 ### 描述
 
 - 该接口提供版本：v3.0.1-alpha.60+。
-- 该接口所需权限：networkunit_view（查看管控单元）。
+- 该接口所需权限：system_access（系统访问）、networkunit_view（查看管控单元）。
 - 该接口功能描述：查询管控单元列表，支持分页和条件过滤。
 
 ### URL

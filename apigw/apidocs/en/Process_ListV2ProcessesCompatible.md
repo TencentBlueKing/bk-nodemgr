@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.106+.
-- Required Permission: plugin_view (View Plugin).
+- Required Permission: system_access (System Access), plugin_view (View Plugin).
 - Function: Query the plugin process status of hosts by business and host, returning the same content as the Node Manager V2 plugin search.
 - Scope: Used only by the monitoring platform; not open for external application.
 

@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.77+.
-- Required Permission: plugin_view (View Plugin).
+- Required Permission: system_access (System Access), plugin_view (View Plugin).
 - Function: Query the plugin configuration files on a target host by host ID and plugin name.
 
 ### URL

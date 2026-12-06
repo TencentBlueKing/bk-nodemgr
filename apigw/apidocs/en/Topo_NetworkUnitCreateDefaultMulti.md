@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.67+.
-- Required Permission: `networkunit_create (Create Network Unit)`, `networkunit_view (View Network Unit)`.
+- Required Permission: system_access (System Access), `networkunit_create (Create Network Unit)`, `networkunit_view (View Network Unit)`.
 - Function: Batch-create same-name empty non-direct network units under empty network areas for managed-environment initialization.
 
 ### URL

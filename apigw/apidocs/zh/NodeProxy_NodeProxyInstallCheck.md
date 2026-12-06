@@ -1,7 +1,7 @@
 ### 描述
 
 - 该接口提供版本：v3.0.1+。
-- 该接口所需权限：proxy_operate（操作Proxy）。
+- 该接口所需权限：system_access（系统访问）、proxy_operate（操作Proxy）。
 - 该接口功能描述：批量检查主机是否可以安装Proxy，并返回每个主机的安装前置状态。
 
 ### URL

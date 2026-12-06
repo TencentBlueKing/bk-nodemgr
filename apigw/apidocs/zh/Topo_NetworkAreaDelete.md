@@ -1,7 +1,7 @@
 ### 描述
 
 - 该接口提供版本：v3.0.1-alpha.60+。
-- 该接口所需权限：networkarea_delete（删除管控区域）。
+- 该接口所需权限：system_access（系统访问）、networkarea_delete（删除管控区域）。
 - 该接口功能描述：根据管控区域 ID 删除管控区域。
 
 ### URL

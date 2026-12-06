@@ -1,7 +1,7 @@
 ### 描述
 
 - 该接口提供版本：v3.0.1-alpha.60+。
-- 该接口所需权限：networkunit_delete（删除管控单元）。
+- 该接口所需权限：system_access（系统访问）、networkunit_delete（删除管控单元）。
 - 该接口功能描述：根据管控单元 ID 删除管控单元。
 
 ### URL

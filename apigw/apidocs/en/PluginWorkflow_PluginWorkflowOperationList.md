@@ -2,7 +2,7 @@
 
 - API Version: v3.0.1-alpha.1+.
 - Version Changes: `v3.0.1-alpha.6+` renamed the count field to `total`; `v3.0.1-alpha.13+` added the permission response field; `v3.0.1-alpha.18+` added the business ID condition field; `v3.0.1-alpha.19+` added `plugin_operate` authorization; `v3.0.1-alpha.83+` changed authorization to `plugin_history_view`.
-- Required Permission: plugin_history_view (View Plugin History).
+- Required Permission: system_access (System Access), plugin_history_view (View Plugin History).
 - Function: Query operations under a specified plugin workflow, with pagination, exact filters, and count-only mode.
 
 ### URL

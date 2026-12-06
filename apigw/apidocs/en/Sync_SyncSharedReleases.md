@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.85+.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Start a one-time workflow to synchronize shared releases from the system tenant to the current tenant.
 
 ### URL

@@ -1,7 +1,7 @@
 ### 描述
 
 - 该接口提供版本：v3.0.1-alpha.116+。
-- 该接口所需权限：agent_history_view（查看 Agent 历史）、proxy_history_view（查看 Proxy 历史）。根据历史任务流的节点角色，在任务流涉及的业务上校验对应权限；仅 Agent 角色需要前者，仅 Proxy 角色需要后者，涉及两者或角色未知、缺失时需要两者。
+- 该接口所需权限：system_access（系统访问）、agent_history_view（查看 Agent 历史）、proxy_history_view（查看 Proxy 历史）。根据历史任务流的节点角色，在任务流涉及的业务上校验对应权限；仅 Agent 角色需要前者，仅 Proxy 角色需要后者，涉及两者或角色未知、缺失时需要两者。
 - 该接口功能描述：读取所选历史 Agent / Proxy 安装操作可恢复的参数，用于填充全新安装表单；不创建安装任务、不重试操作，也不修改历史任务。
 
 **使用边界**：

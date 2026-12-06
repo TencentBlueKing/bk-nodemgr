@@ -1,7 +1,7 @@
 ### 描述
 
 - 该接口提供版本：v3.0.1-alpha.67+。
-- 该接口所需权限：`networkunit_create（创建管控单元）`、`networkunit_view（查看管控单元）`。
+- 该接口所需权限：system_access（系统访问）、`networkunit_create（创建管控单元）`、`networkunit_view（查看管控单元）`。
 - 该接口功能描述：批量在空管控区域下创建同名、同上游接入点的空非直连管控单元，用于接管环境初始化。
 
 ### URL

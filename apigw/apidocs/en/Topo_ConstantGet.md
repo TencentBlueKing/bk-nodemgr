@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1+.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Retrieve topology-related constant values on demand. The API currently supports the cloud vendor list and the OS type list.
 
 ### URL

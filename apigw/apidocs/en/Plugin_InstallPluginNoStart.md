@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1+.
-- Required Permission: plugin_operate (Operate Plugin).
+- Required Permission: system_access (System Access), plugin_operate (Operate Plugin).
 - Function: Only delivers and installs V3 plugin packages on specified hosts and renders their configs **without**
   starting the plugin processes. It applies when plugins need to be delivered first and started later. If the
   plugin process on a target host is running, the workflow stops it first.

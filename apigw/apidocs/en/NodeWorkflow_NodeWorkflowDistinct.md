@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.18+.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Get distinct candidate values of node workflow fields under filter conditions, including workflow type, business ID, operator, and
   workflow status.
 

@@ -1,7 +1,7 @@
 ### 描述
 
 - 该接口提供版本：v3.0.1-alpha.20+。
-- 该接口所需权限：networkunit_use_for_proxy（使用管控单元部署 Proxy）、proxy_operate（操作 Proxy）。
+- 该接口所需权限：system_access（系统访问）、networkunit_use_for_proxy（使用管控单元部署 Proxy）、proxy_operate（操作 Proxy）。
 - 该接口功能描述：批量将多组未分配管控单元的运行中 Proxy 主机分别分配到对应管控单元，并启动分配工作流。
 
 ### URL

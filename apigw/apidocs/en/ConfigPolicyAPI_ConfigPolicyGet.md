@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.18+.
-- Required Permission: config_policy_view (View Config Policy).
+- Required Permission: system_access (System Access), config_policy_view (View Config Policy).
 - Function: Query details of a single config policy by config policy ID.
 
 ### URL

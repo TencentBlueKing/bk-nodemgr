@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.60+.
-- Required Permission: networkunit_delete (Delete Network Unit).
+- Required Permission: system_access (System Access), networkunit_delete (Delete Network Unit).
 - Function: Delete a network unit by network unit ID.
 
 ### URL

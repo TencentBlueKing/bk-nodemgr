@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.18+.
-- Required Permission: agent_history_view (View Agent History), proxy_history_view (View Proxy History).
+- Required Permission: system_access (System Access), agent_history_view (View Agent History), proxy_history_view (View Proxy History).
   - Permission Note: Dynamically narrowed based on node roles in the workflow. If the workflow only involves Agent nodes, only agent_history_view is required; if only Proxy nodes, only proxy_history_view is required; if both or unknown roles, both are required.
 - Function: Query operation list under a specific node workflow, with pagination, exact filters on deployment dimensions, and operation state filters.
 

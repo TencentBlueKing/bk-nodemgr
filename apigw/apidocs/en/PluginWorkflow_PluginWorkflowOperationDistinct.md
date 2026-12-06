@@ -2,7 +2,7 @@
 
 - API Version: v3.0.1-alpha.4+.
 - Version Changes: `v3.0.1-alpha.13+` added the permission response field.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Get distinct operation state candidates under the specified plugin workflow.
 
 ### URL

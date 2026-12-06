@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.56+.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Get installation script, configs, precheck, and package information for an offline Proxy installation operation.
 
 **Permission Notes**: The current backend handler does not perform a direct permission check. The handler verifies that the operation is an offline Proxy installation operation and is waiting for the manual installation action.

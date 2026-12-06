@@ -2,7 +2,7 @@
 
 - 该接口提供版本：v3.0.1+。
 - 版本变更：`v3.0.1-alpha.96+` 新增 `unbind_agent_id` 参数。
-- 该接口所需权限：proxy_operate（操作Proxy）。
+- 该接口所需权限：system_access（系统访问）、proxy_operate（操作Proxy）。
 - 该接口功能描述：批量卸载节点Proxy。
 
 ### URL

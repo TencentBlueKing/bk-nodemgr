@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.112+.
-- Required Permission: plugin_operate (Operate Plugin).
+- Required Permission: system_access (System Access), plugin_operate (Operate Plugin).
 - Function: Batch stop V2 plugin processes on specified hosts.
 
 The stop task runs asynchronously and returns a workflow ID for status queries.

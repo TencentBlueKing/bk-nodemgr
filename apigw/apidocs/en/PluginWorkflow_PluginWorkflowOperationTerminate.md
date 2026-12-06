@@ -2,7 +2,7 @@
 
 - API Version: v3.0.1-alpha.1+.
 - Version Changes: `v3.0.1-alpha.13+` added the permission response field; `v3.0.1-alpha.18+` added `plugin_operate` authorization.
-- Required Permission: plugin_operate (Operate Plugin).
+- Required Permission: system_access (System Access), plugin_operate (Operate Plugin).
 - Function: Terminate the latest execution instance of one or more operations in a plugin workflow.
 
 ### URL

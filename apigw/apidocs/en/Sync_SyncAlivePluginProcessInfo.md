@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.107+.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Trigger synchronization of alive plugin process information for specified hosts.
 
 ### URL

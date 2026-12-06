@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.67+.
-- Required Permission: package_view (View Package).
+- Required Permission: system_access (System Access), package_view (View Package).
 - API Function: Query Plugin package brief list with only core fields, supports pagination and filtering.
 
 ### URL

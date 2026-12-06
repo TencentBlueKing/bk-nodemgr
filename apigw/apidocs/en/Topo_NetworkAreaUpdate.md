@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.60+.
-- Required Permission: networkarea_edit (Edit Network Area).
+- Required Permission: system_access (System Access), networkarea_edit (Edit Network Area).
 - Function: Update a network area name and cloud vendor by network area ID.
 
 ### URL

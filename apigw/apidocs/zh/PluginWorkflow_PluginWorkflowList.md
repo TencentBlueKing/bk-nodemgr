@@ -2,7 +2,7 @@
 
 - 该接口提供版本：v3.0.1-alpha.1+。
 - 版本变更：`v3.0.1-alpha.13+` 增加权限响应字段；`v3.0.1-alpha.18+` 增加主机 IP 与业务 ID 过滤；`v3.0.1-alpha.19+` 增加 `plugin_history_view` 鉴权。
-- 该接口所需权限：plugin_history_view（查看插件历史）。
+- 该接口所需权限：system_access（系统访问）、plugin_history_view（查看插件历史）。
 - 该接口功能描述：查询插件任务流列表，支持分页、精确条件过滤和操作时间范围过滤。
 
 ### URL

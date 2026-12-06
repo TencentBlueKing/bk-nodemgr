@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.96+.
-- Required Permission: `agent_view (View Agent)` for `agent` or `blank`; `proxy_view (View Proxy)` for `proxy`. Both permissions are required when no role filter is supplied or both categories are selected.
+- Required Permission: system_access (System Access); additionally, `agent_view (View Agent)` for `agent` or `blank`; `proxy_view (View Proxy)` for `proxy`. Both permissions are required when no role filter is supplied or both categories are selected.
 - Function: Query the business instance topology by business ID, with aggregated host counts for topology nodes.
 
 ### URL
@@ -10,10 +10,10 @@ POST /api/v3/topo/business/inst_topo/get
 
 ### Request Parameters
 
-| Parameter | Type  | Required | Description |
-| --------- | ----- | -------- | ----------- |
-| bk_biz_id | int64 | Yes      | Business ID |
-| node_role | array[string] | No | Filter host counts by node role: `agent`, `proxy`, or `blank`. Omitted or empty means all roles |
+| Parameter | Type          | Required | Description                                                                                     |
+| --------- | ------------- | -------- | ----------------------------------------------------------------------------------------------- |
+| bk_biz_id | int64         | Yes      | Business ID                                                                                     |
+| node_role | array[string] | No       | Filter host counts by node role: `agent`, `proxy`, or `blank`. Omitted or empty means all roles |
 
 ### Request Example
 

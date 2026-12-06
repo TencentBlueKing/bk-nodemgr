@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.18+.
-- Required Permission: agent_history_view (View Agent History), proxy_history_view (View Proxy History).
+- Required Permission: system_access (System Access), agent_history_view (View Agent History), proxy_history_view (View Proxy History).
 - Function: Query node workflow list, with pagination, exact filtering, and operation time range filtering support.
 
 ### URL

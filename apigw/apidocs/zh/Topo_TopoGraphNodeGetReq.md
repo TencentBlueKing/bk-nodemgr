@@ -1,7 +1,7 @@
 ### 描述
 
 - 该接口提供版本：v3.0.1+。
-- 该接口所需权限：networkunit_view（查看管控单元）。
+- 该接口所需权限：system_access（系统访问）、networkunit_view（查看管控单元）。
 - 该接口功能描述：获取拓扑图节点信息，返回指定管控单元的 Agent 和 Proxy 统计数据及健康状态。
 
 ### URL

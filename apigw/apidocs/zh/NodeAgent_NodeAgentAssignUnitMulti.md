@@ -1,7 +1,7 @@
 ### 描述
 
 - 该接口提供版本：v3.0.1+。
-- 该接口所需权限：networkunit_use_for_agent（使用管控单元部署 Agent）、agent_operate（操作 Agent）。
+- 该接口所需权限：system_access（系统访问）、networkunit_use_for_agent（使用管控单元部署 Agent）、agent_operate（操作 Agent）。
 - 该接口功能描述：批量将多组未分配网络单元的 Agent 主机分别分配到对应网络单元（仅修改元数据，不执行远程操作）。
 
 ### URL

@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.111+.
-- Required Permission: None.
+- Required Permission: system_access (System Access).
 - Function: Trigger synchronization of stopped V2 compatible plugin process information for all hosts.
 
 ### URL

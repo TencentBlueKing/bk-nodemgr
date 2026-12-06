@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.14+.
-- Required Permission: package_manage (Manage Package).
+- Required Permission: system_access (System Access), package_manage (Manage Package).
 - Function: Enable the specified plugin package version.
 
 ### URL

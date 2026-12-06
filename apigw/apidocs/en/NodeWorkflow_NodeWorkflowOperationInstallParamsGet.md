@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.116+.
-- Required Permission: agent_history_view (View Agent History), proxy_history_view (View Proxy History). Permissions are checked for the businesses associated with the historical workflow according to its node roles: Agent-only workflows require the former, Proxy-only workflows require the latter, and mixed, unknown, or missing roles require both.
+- Required Permission: system_access (System Access), agent_history_view (View Agent History), proxy_history_view (View Proxy History). Permissions are checked for the businesses associated with the historical workflow according to its node roles: Agent-only workflows require the former, Proxy-only workflows require the latter, and mixed, unknown, or missing roles require both.
 - Function: Read recoverable parameters from selected historical Agent / Proxy installation operations to prefill a new installation form. This API does not create installations, retry operations, or modify historical tasks.
 
 **Usage Boundaries**:

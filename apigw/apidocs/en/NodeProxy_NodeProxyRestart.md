@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1+.
-- Required Permission: proxy_operate (Operate Proxy).
+- Required Permission: system_access (System Access), proxy_operate (Operate Proxy).
 - Function: Batch restart node Proxy.
 
 ### URL

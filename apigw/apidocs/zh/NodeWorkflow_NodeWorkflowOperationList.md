@@ -1,7 +1,7 @@
 ### 描述
 
 - 该接口提供版本：v3.0.1-alpha.18+。
-- 该接口所需权限：agent_history_view（查看 Agent 历史）、proxy_history_view（查看 Proxy 历史）。
+- 该接口所需权限：system_access（系统访问）、agent_history_view（查看 Agent 历史）、proxy_history_view（查看 Proxy 历史）。
   - 权限说明：根据任务流涉及的节点角色动态收敛。若任务流仅涉及 Agent 节点，则只需 agent_history_view；若仅涉及 Proxy 节点，则只需 proxy_history_view；若涉及两者或角色未知，则需要两者。
   - 该接口功能描述：查询指定节点任务流下的操作列表，支持分页、按节点部署维度精确过滤、按操作状态过滤。
 

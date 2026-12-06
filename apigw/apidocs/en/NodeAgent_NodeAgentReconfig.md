@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.0+.
-- Required Permission: agent_operate (Operate Agent).
+- Required Permission: system_access (System Access), agent_operate (Operate Agent).
 - Function: Batch reconfigure node agents by re-delivering configuration and restarting the agents to apply changes.
 
 ### URL

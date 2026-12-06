@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.56+.
-- Required Permission: agent_operate (Operate Agent), proxy_operate (Operate Proxy).
+- Required Permission: system_access (System Access), agent_operate (Operate Agent), proxy_operate (Operate Proxy).
 - Function: Get manual handling information for a specified operation, including network policies and manual commands.
 
 **Permission Notes**: Backend narrows `agent_operate` or `proxy_operate` permissions by the node roles of the workflow identified by `workflow_id`.

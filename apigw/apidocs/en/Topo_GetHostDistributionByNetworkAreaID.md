@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.60+.
-- Required Permission: networkarea_view (View Network Area).
+- Required Permission: system_access (System Access), networkarea_view (View Network Area).
 - Function: Count the host distribution for each network area based on host filtering conditions.
 
 ### URL

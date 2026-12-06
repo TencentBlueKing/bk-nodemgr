@@ -1,7 +1,7 @@
 ### Description
 
 - API Version: v3.0.1-alpha.77+.
-- Required Permission: plugin_operate (Operate Plugin).
+- Required Permission: system_access (System Access), plugin_operate (Operate Plugin).
 - Function: Batch remove plugin sub-configuration files from specified hosts; the plugin is reloaded after removal.
 
 ### URL

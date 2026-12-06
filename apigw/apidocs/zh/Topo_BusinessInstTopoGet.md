@@ -1,7 +1,7 @@
 ### 描述
 
 - 该接口提供版本：v3.0.1-alpha.96+。
-- 该接口所需权限：筛选 `agent` 或 `blank` 时需要 `agent_view（查看 Agent）`；筛选 `proxy` 时需要 `proxy_view（查看 Proxy）`。不传角色筛选条件或同时选择两类时，需要上述两项权限。
+- 该接口所需权限：system_access（系统访问）；筛选 `agent` 或 `blank` 时需要 `agent_view（查看 Agent）`；筛选 `proxy` 时需要 `proxy_view（查看 Proxy）`。不传角色筛选条件或同时选择两类时，需要上述两项权限。
 - 该接口功能描述：根据业务 ID 查询业务实例拓扑，并返回各拓扑节点聚合后的主机数量。
 
 ### URL

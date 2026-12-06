@@ -2,7 +2,7 @@
 
 - 该接口提供版本：v3.0.1-alpha.1+。
 - 版本变更：`v3.0.1-alpha.13+` 增加权限响应字段；`v3.0.1-alpha.18+` 增加 `plugin_operate` 鉴权。
-- 该接口所需权限：plugin_operate（操作插件）。
+- 该接口所需权限：system_access（系统访问）、plugin_operate（操作插件）。
 - 该接口功能描述：终止指定插件任务流中一个或多个操作的最新执行实例。
 
 ### URL
