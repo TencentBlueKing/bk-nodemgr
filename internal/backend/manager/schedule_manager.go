@@ -50,6 +50,7 @@ const (
 	scheduledWorkflowSyncStoppedPluginProcessInfo   = "sync_stopped_plugin_process_info"
 	scheduledWorkflowSyncStoppedPluginProcessV2Info = "sync_stopped_plugin_process_v2_info"
 	scheduledWorkflowCorrectAllUnknownProcessStatus = "correct_all_unknown_process_status"
+	scheduledWorkflowCorrectAllUnknownNodeStatus    = "correct_all_unknown_node_status"
 	scheduledWorkflowWatchAndApplyCMDBResource      = "watch_and_apply_cmdb_resource"
 	scheduledWorkflowExecuteDeployPolicy            = "execute_deploy_policy"
 	scheduledWorkflowEnsureDefaultPlugin            = "ensure_default_plugin"
@@ -76,6 +77,7 @@ func (mgr *Manager) getInitScheduledWorkflowFuncs() map[string]initScheduledWork
 		scheduledWorkflowSyncStoppedPluginProcessInfo:   mgr.initSWSyncStoppedPluginProcessInfo,
 		scheduledWorkflowSyncStoppedPluginProcessV2Info: mgr.initSWSyncStoppedPluginProcessV2Info,
 		scheduledWorkflowCorrectAllUnknownProcessStatus: mgr.initSWCorrectAllUnknownProcessStatus,
+		scheduledWorkflowCorrectAllUnknownNodeStatus:    mgr.initSWCorrectAllUnknownNodeStatus,
 		scheduledWorkflowWatchAndApplyCMDBResource:      mgr.initSWWatchAndApplyCMDBResource,
 		scheduledWorkflowExecuteDeployPolicy:            mgr.initSWExecuteDeployPolicy,
 		scheduledWorkflowEnsureDefaultPlugin:            mgr.initSWEnsureDefaultPlugin,
@@ -96,6 +98,7 @@ func (mgr *Manager) getSyncScheduledWorkflowFuncs() map[string]syncScheduledWork
 		scheduledWorkflowSyncStoppedPluginProcessInfo:   mgr.syncSWSyncStoppedPluginProcessInfo,
 		scheduledWorkflowSyncStoppedPluginProcessV2Info: mgr.syncSWSyncStoppedPluginProcessV2Info,
 		scheduledWorkflowCorrectAllUnknownProcessStatus: mgr.syncSWCorrectAllUnknownProcessStatus,
+		scheduledWorkflowCorrectAllUnknownNodeStatus:    mgr.syncSWCorrectAllUnknownNodeStatus,
 		scheduledWorkflowWatchAndApplyCMDBResource:      mgr.syncSWWatchAndApplyCMDBResource,
 		scheduledWorkflowExecuteDeployPolicy:            mgr.syncSWExecuteDeployPolicy,
 		scheduledWorkflowEnsureDefaultPlugin:            mgr.syncSWEnsureDefaultPlugin,
@@ -596,6 +599,20 @@ func (mgr *Manager) syncSWCorrectAllUnknownProcessStatus(nCtx contextx.IContext,
 	}
 
 	return mgr.syncScheduledWorkflow(nCtx, sw, schedule.NewOperCorrectAllUnknownProcessStatus(schedule.OperParamCorrectAllUnknownProcessStatus{
+		ScheduleActionStandardParam: standardParam}))
+}
+
+func (mgr *Manager) initSWCorrectAllUnknownNodeStatus(nCtx contextx.IContext) error {
+	return mgr.initScheduledWorkflow(nCtx, scheduledWorkflowCorrectAllUnknownNodeStatus, scheduler.Every10m)
+}
+
+func (mgr *Manager) syncSWCorrectAllUnknownNodeStatus(nCtx contextx.IContext, sw *types.ScheduledWorkflow) error {
+	standardParam, err := buildScheduleActionStandardParam(nCtx, sw)
+	if err != nil {
+		return fmt.Errorf("failed to sync scheduled workflow correct all unknown node status: %w", err)
+	}
+
+	return mgr.syncScheduledWorkflow(nCtx, sw, schedule.NewOperCorrectAllUnknownNodeStatus(schedule.OperParamCorrectAllUnknownNodeStatus{
 		ScheduleActionStandardParam: standardParam}))
 }
 

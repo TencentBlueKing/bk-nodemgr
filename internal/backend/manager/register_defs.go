@@ -225,6 +225,8 @@ func (mgr *Manager) registerDefSyncData() error {
 		syncdata.NewActionCorrectUnknownProcessStatus(syncdataCap),
 		syncdata.NewActionCorrectRunningProcessStatus(syncdataCap),
 		syncdata.NewActionCorrectRunningProcessV2Status(syncdataCap),
+		syncdata.NewActionGenOperCorrectUnknownNodeStatus(syncdataCap),
+		syncdata.NewActionCorrectUnknownNodeStatus(syncdataCap),
 		syncdata.NewActionGenOperCleanOrphanProcess(syncdataCap),
 		syncdata.NewActionCleanOrphanProcess(syncdataCap),
 	); err != nil {
