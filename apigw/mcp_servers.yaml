@@ -5,8 +5,8 @@ mcp_servers:
     category_names:
       - "Official"
     description: >-
-      提供节点管理拓扑的只读查询能力，用于查询业务拓扑、网络区域、网络单元、
-      接入点、图节点及主机信息，不提供创建、修改或删除操作。
+      |场景:主机查找、业务与主机分布、网络接入配置核对
+      |边界:拓扑与主机信息只读查询；非任务执行诊断，不变更资源
     resource_names:
       - "OpenTopo_OpenTopoBusinessList"
       - "OpenTopo_OpenTopoBusinessHostCountGet"
@@ -30,10 +30,9 @@ mcp_servers:
     category_names:
       - "Official"
     description: >-
-      提供节点与插件执行情况的用户态只读查询。调用方需明确指定 node 或 plugin，
-      并提供 workflow_id 或 operation_id；通过工作流、操作、执行实例与步骤日志查询定位执行情况。
-      operation_id 可直接用于实例查询，无需先查询工作流。节点安装诊断可通过 workflow_id 和 operation_ids
-      查询历史 Agent 或 Proxy 安装操作可恢复的参数，不返回认证凭据。不提供重试、终止或修改操作。
+      |场景:Agent、Proxy、插件任务失败、卡住或进度异常排查
+      |判断:执行结果以实例状态与步骤日志为据；历史安装参数≠当前主机配置或实际执行结果
+      |边界:用户态、只读诊断；非平台定时任务诊断，不重试、终止或修改任务
     resource_names:
       - "OpenNodeWorkflow_OpenNodeWorkflowList"
       - "OpenNodeWorkflow_OpenNodeWorkflowOperationList"
@@ -55,17 +54,12 @@ mcp_servers:
     category_names:
       - "Official"
     description: >-
-      面向内部维护人员的非公开系统诊断只读入口，统一承载系统诊断工具，采用用户态认证。
-      当前提供定时任务调度诊断、全局配置查询和系统配置查询，用户须具备系统访问及对应功能域的平台管理资源权限。
-      全局配置查询需 global_settings 资源权限，返回全局共享数据库中的全部保存值，包括可能敏感的自定义项；
-      不读取服务启动配置，不补默认值，不保证为运行时实际生效值，不提供修改或删除。
-      系统配置查询需 system_config 资源权限，返回命中的 Backend 实例启动时加载的业务配置白名单，
-      不包含凭据、连接端点及内部观测参数；不代表所有副本配置一致或单次部署最终生效值，不提供修改能力。
-      workflow_id 查询当前触发器的 Operation，
-      operation_id 或 oper_inst_id 可直接查询实例，oper_inst_id 查询步骤及额外执行日志；
-      workflow_id 配合 parent_oper_inst_id 查询某轮派发的直接子 Operation，再沿同一实例及日志链路下钻。
-      enabled、interval 表示长期调度配置，不表示执行完成；父实例 success 不代表子任务成功。
-      仅查询当前触发器关联且尚未清理的记录，不提供完整历史归档，不提供启停、重试、终止或立即执行。
+      |场景:平台定时任务调度异常、全局配置与启动配置核对；非节点/插件部署任务诊断
+      |调度判断:启用≠执行完成；父实例成功≠子任务成功；记录非完整历史归档
+      |配置判断:数据库保存值、命中实例启动配置均不保证为运行时或单次部署最终生效值；不推断所有副本一致
+      |敏感数据:全局配置跨租户共享，自定义值可能敏感且未脱敏；限制记录与转发
+      |访问边界:内部维护、非公开、用户态；需系统访问及对应功能域的平台管理权限
+      |操作边界:只读；不修改配置，不启停、重试、终止或立即执行任务
     resource_names:
       - "OpenScheduleWorkflow_OpenScheduleWorkflowList"
       - "OpenScheduleWorkflow_OpenScheduleWorkflowOperationList"
