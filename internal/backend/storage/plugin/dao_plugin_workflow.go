@@ -288,6 +288,7 @@ func (s *Storage) convertPluginWorkflowConditionsToOptions(
 
 			opts = append(opts,
 				pluginworkflow.WithWorkflowID(condition.ExactInclude.WorkflowID...),
+				pluginworkflow.WithTriggerID(condition.ExactInclude.TriggerID...),
 				pluginworkflow.WithHostIDs(condition.ExactInclude.HostID...),
 				pluginworkflow.WithBizIDs(condition.ExactInclude.BizID...),
 				pluginworkflow.WithDeployPolicyID(condition.ExactInclude.DeployPolicyIDs...),
