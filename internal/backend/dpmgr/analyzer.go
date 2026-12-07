@@ -236,6 +236,7 @@ func (analyzer *Analyzer) analyzeSpecifyPluginSubConfig(nCtx contextx.IContext, 
 	})
 	hostIDs = conv.SliceUnique(hostIDs)
 	targetMap := groupTargetsByHost(params.Targets)
+	desiredDetailsByHost := groupDesiredSubConfigDetailsByHost(desiredDetailMap, params.Targets)
 
 	processMap, err := analyzer.listProcessMap(nCtx, param.PluginName, hostIDs)
 	if err != nil {
@@ -254,8 +255,9 @@ func (analyzer *Analyzer) analyzeSpecifyPluginSubConfig(nCtx contextx.IContext, 
 			continue
 		}
 
+		targetDetails := genServiceInstanceSubConfigDetails(desiredDetails, target.ServiceInstance.ID)
 		applyDetails := findSubConfigDetailsToApply(
-			desiredDetails, deployPolicyConfigMap[target.Host.HostID], param.CustomConfigContext,
+			targetDetails, deployPolicyConfigMap[target.Host.HostID], param.CustomConfigContext,
 		)
 		if len(applyDetails) == 0 {
 			continue
@@ -274,7 +276,7 @@ func (analyzer *Analyzer) analyzeSpecifyPluginSubConfig(nCtx contextx.IContext, 
 	}
 
 	deleteDetailsByHost := collectDeleteSubConfigDetails(
-		desiredDetailMap,
+		desiredDetailsByHost,
 		targetMap,
 		deployPolicyConfigMap,
 	)
@@ -393,6 +395,44 @@ func groupTargetsByHost(targets []*types.Target) map[int64]*types.Target {
 	return targetMap
 }
 
+func genServiceInstanceSubConfigDetails(
+	details []*types.PluginConfigDetail, serviceInstanceID int64) []*types.PluginConfigDetail {
+
+	if serviceInstanceID <= 0 {
+		return details
+	}
+
+	targetDetails := make([]*types.PluginConfigDetail, 0, len(details))
+	for _, detail := range details {
+		targetDetail := *detail
+		targetDetail.Name = genServiceInstanceSubConfigName(detail.Name, serviceInstanceID)
+		targetDetails = append(targetDetails, &targetDetail)
+	}
+
+	return targetDetails
+}
+
+func groupDesiredSubConfigDetailsByHost(
+	desiredDetailMap map[string]*types.PluginConfigDetail, targets []*types.Target,
+) map[int64]map[string]*types.PluginConfigDetail {
+
+	desiredDetailsByHost := make(map[int64]map[string]*types.PluginConfigDetail)
+	for _, target := range targets {
+		hostID := target.Host.HostID
+		if desiredDetailsByHost[hostID] == nil {
+			desiredDetailsByHost[hostID] = make(map[string]*types.PluginConfigDetail)
+		}
+		for _, detail := range desiredDetailMap {
+			targetDetail := *detail
+			targetDetail.Name = genServiceInstanceSubConfigName(detail.Name, target.ServiceInstance.ID)
+			key := genProcessConfigUniqueID(targetDetail.Name, targetDetail.IsMainConfig)
+			desiredDetailsByHost[hostID][key] = &targetDetail
+		}
+	}
+
+	return desiredDetailsByHost
+}
+
 func findStaleSubConfigDetails(
 	desiredDetailMap map[string]*types.PluginConfigDetail, currentConfigMap map[string]*types.ProcessConfig) []*types.PluginConfigDetail {
 
@@ -412,7 +452,7 @@ func findStaleSubConfigDetails(
 }
 
 func collectDeleteSubConfigDetails(
-	desiredDetailMap map[string]*types.PluginConfigDetail,
+	desiredDetailsByHost map[int64]map[string]*types.PluginConfigDetail,
 	targetMap map[int64]*types.Target,
 	deployPolicyConfigMap map[int64]map[string]*types.ProcessConfig,
 ) map[int64][]*types.PluginConfigDetail {
@@ -429,7 +469,7 @@ func collectDeleteSubConfigDetails(
 			continue
 		}
 
-		staleDetails := findStaleSubConfigDetails(desiredDetailMap, currentConfigMap)
+		staleDetails := findStaleSubConfigDetails(desiredDetailsByHost[hostID], currentConfigMap)
 		for _, detail := range staleDetails {
 			addDeleteSubConfigDetail(deleteDetailsByHost, seen, hostID, detail)
 		}

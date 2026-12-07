@@ -62,11 +62,12 @@ func (analyzer *Analyzer) analyzeSpecifyPluginSubConfigTemplate(nCtx contextx.IC
 		return nil, fmt.Errorf("failed to convert plugin config details to map, count(%d): %w", len(desiredDetails), err)
 	}
 	targetMap := groupTargetsByHost(params.Targets)
+	desiredDetailsByHost := groupDesiredSubConfigDetailsByHost(desiredDetailMap, params.Targets)
 
 	changeTasks := make([]*ChangeTask, 0)
 
 	deleteDetailsByHost := collectSpecifyPluginSubConfigTemplateDeleteDetails(
-		desiredDetailMap,
+		desiredDetailsByHost,
 		targetMap,
 		deployPolicyConfigMap,
 		processMap,
@@ -120,8 +121,9 @@ func genSpecifyPluginSubConfigTemplateApplyOrUpdateTasks(
 			continue
 		}
 
+		targetDetails := genServiceInstanceSubConfigDetails(desiredDetails, target.ServiceInstance.ID)
 		applyDetails := findApplyOrUpdateSubConfigDetails(
-			desiredDetails,
+			targetDetails,
 			deployPolicyConfigMap[target.Host.HostID],
 			customConfigContext,
 		)
@@ -218,7 +220,7 @@ func sameCustomConfigContext(currentConfigContext, desiredConfigContext map[stri
 }
 
 func collectSpecifyPluginSubConfigTemplateDeleteDetails(
-	desiredDetailMap map[string]*types.PluginConfigDetail,
+	desiredDetailsByHost map[int64]map[string]*types.PluginConfigDetail,
 	targetMap map[int64]*types.Target,
 	deployPolicyConfigMap map[int64]map[string]*types.ProcessConfig,
 	processMap map[string]*types.Process,
@@ -239,7 +241,7 @@ func collectSpecifyPluginSubConfigTemplateDeleteDetails(
 			continue
 		}
 
-		staleDetails := findStaleSubConfigDetails(desiredDetailMap, currentConfigMap)
+		staleDetails := findStaleSubConfigDetails(desiredDetailsByHost[hostID], currentConfigMap)
 		for _, detail := range staleDetails {
 			addDeleteSubConfigDetail(deleteDetailsByHost, seen, hostID, detail)
 		}

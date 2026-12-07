@@ -54,6 +54,17 @@ func genDeployPolicySubConfigNameByConfigTemplateName(configTemplateName string,
 	return fmt.Sprintf("%s_deploy_%d%s", baseName, deployPolicyID, ext)
 }
 
+func genServiceInstanceSubConfigName(configName string, serviceInstanceID int64) string {
+	if serviceInstanceID <= 0 {
+		return configName
+	}
+
+	ext := path.Ext(configName)
+	baseName := strings.TrimSuffix(configName, ext)
+
+	return fmt.Sprintf("%s_service_%d%s", baseName, serviceInstanceID, ext)
+}
+
 func genDeployPolicyProcessConfigSet(deployPolicyID int64) string {
 	return fmt.Sprintf(processConfigSetDeployPolicyFormat, deployPolicyID)
 }
