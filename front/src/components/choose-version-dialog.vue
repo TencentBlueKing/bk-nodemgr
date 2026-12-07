@@ -16,7 +16,7 @@
           class="flex items-center justify-between w-full px-[12px] hover:bg-[#E1ECFF] h-[36px] cursor-pointer"
         >
           <div class="flex items-center shrink-0 min-w-0">
-            <i :class="[os.icon, 'mr-[6px]', { 'text-[#3A84FF]': os.selected }]"></i>
+            <i :class="[getOsIcon(os.name), 'mr-[6px]', { 'text-[#3A84FF]': os.selected }]"></i>
             <span :class="{ 'text-[#3A84FF]': os.selected }">{{
               os.name.replace('_', '/')
             }}</span>
@@ -96,7 +96,7 @@
           </span>
         </div>
         <p class="text-[12px] border border-t-none h-full p-[16px]">
-          {{ selectedVersion?.description || '--' }}
+          {{ versionDescription || '--' }}
         </p>
       </div>
     </div>
@@ -128,14 +128,16 @@
 <script lang="ts" setup>
 import { Button, Dialog, Input, Radio, Tag } from 'bkui-vue';
 import { RightShape } from 'bkui-vue/lib/icon';
+import type { PropType } from 'vue';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { VxeTablePropTypes } from 'vxe-table';
 
 import { Table, TableColumn } from '@blueking/table';
 
-import { PackageService } from '@/api/modules/pkg';
-import { PACKAGE_GENERATION } from '@/common/const';
+import type { VersionSelectionTarget } from './use-version-selection';
+import useVersionSelection from './use-version-selection';
+
 import { compareVersions } from '@/common/util';
 import { useMainStore } from '@/stores/main';
 
@@ -145,21 +147,6 @@ interface RowVO {
   num: number;
 }
 
-interface IVersion {
-  version: string,
-  os_type: string,
-  cpu_arch: string,
-}
-
-interface IOsversion {
-  name: string;
-  version: string,
-  versions: IVersion[];
-  selected: boolean;
-  selectedVersion: IVersion;
-  icon: string;
-}
-
 const isShow = defineModel('isShow', { type: Boolean, default: false });
 const props = defineProps({
   title: {
@@ -167,7 +154,7 @@ const props = defineProps({
     default: '',
   },
   data: {
-    type: Array,
+    type: Array as PropType<VersionSelectionTarget[]>,
     default: [{
       os: '',
       version: '',
@@ -200,16 +187,30 @@ const { t } = useI18n();
 
 const mainStore = useMainStore();
 
-const osVersions = ref<IOsversion[]>();
+const {
+  osVersions,
+  selectedOs,
+  selectedVersion,
+  initialize,
+  selectOs,
+  selectVersion: handleChange,
+  getSelectedVersions,
+} = useVersionSelection(props);
 const title = computed(() => props.title || t('components.chooseVersion.title'));
-const selectedOs = ref();
-const selectedVersion = ref<any>();
-const selectedRadio = computed(() => selectedVersion.value.version || '');
+const selectedRadio = computed(() => selectedVersion.value?.version || '');
+const descriptionLanguage = ref(mainStore.curLanguage);
+const versionDescription = computed(() => (descriptionLanguage.value === 'zh-CN'
+  ? selectedVersion.value?.change_log_zh
+  : selectedVersion.value?.change_log_en));
+const getOsIcon = (name: string) => {
+  const osType = name.split('_')[0];
+  return `nodeman-icon nc-${osType === 'darwin' ? 'macos' : osType}`;
+};
 const force = ref(false); // 是否强制升级
 const graceful_restart_timeout_sec = ref(120);
 
 // 当前 OS 下是否有默认版本标签，没有则隐藏 tag 列
-const hasDefaultVersion = computed(() => selectedOs.value?.versions?.some((v: any) => v.as_default) ?? false);
+const hasDefaultVersion = computed(() => selectedOs.value?.versions.some(version => version.as_default) ?? false);
 
 // 根据 releaseType 动态显示版本列标题
 const versionColumnTitle = computed(() => {
@@ -221,25 +222,8 @@ const versionColumnTitle = computed(() => {
   return typeMap[props.releaseType] || t('components.chooseVersion.AgentVersion');
 });
 
-function selectOs(os: IOsversion) {
-  if (!props.batch) return;
-  osVersions.value?.forEach((o: IOsversion) => { if (o) o.selected = false; });
-  if (os) os.selected = true;
-  selectedOs.value = os;
-  selectedVersion.value = os?.selectedVersion || os?.versions?.[0];
-}
-
-const handleChange = (val: string) => {
-  selectedVersion.value = selectedOs.value?.versions?.find((item: any) => item.version === val);
-  const findOs = osVersions.value?.find(item => item.name === selectedOs.value?.name);
-  if (findOs) findOs.selectedVersion = selectedVersion.value;
-};
 function handleConfirm() {
-  emit('confirm', osVersions.value?.filter(item => item?.selectedVersion).map(item => ({
-    version: item.selectedVersion.version,
-    os_type: item.selectedVersion.os_type,
-    cpu_arch: item.selectedVersion.cpu_arch,
-  })), {
+  emit('confirm', getSelectedVersions(), {
     force: force.value,
     graceful_restart_timeout_sec: graceful_restart_timeout_sec.value,
   });
@@ -265,98 +249,12 @@ const sortConfig = ref<VxeTablePropTypes.SortConfig<RowVO>>({
   },
 });
 
-const getVersions = async () => {
-  let res;
-  if (props.releaseType === 'agent') {
-    res = await PackageService.ListReleaseAgentBrief({
-      page: { limit: 500, offset: 0 },
-      generation: PACKAGE_GENERATION,
-      exact_include_conditions: {
-        release_type: [props.releaseType],
-        enabled: [true],
-      },
-    }).catch(() => ({
-      total: 0,
-      items: [],
-    }));
-  } else if (props.releaseType === 'plugin') {
-    res = await PackageService.ListReleasePluginBrief({
-      page: { limit: 500, offset: 0 },
-      generation: PACKAGE_GENERATION,
-      exact_include_conditions: {
-        enabled: [true],
-        is_hidden: [false],
-        ...(props.pluginPkgName ? { name: [props.pluginPkgName] } : {}),
-      },
-    }).catch(() => ({
-      total: 0,
-      items: [],
-    }));
-  } else {
-    res = await PackageService.ListReleaseProxyBrief({
-      page: { limit: 500, offset: 0 },
-      generation: PACKAGE_GENERATION,
-      exact_include_conditions: {
-        release_type: [props.releaseType],
-        enabled: [true],
-      },
-    }).catch(() => ({
-      total: 0,
-      items: [],
-    }));
-  }
-  const osMap: any = {};
-  const filterOs = props.isCrossPageSelection ? ['_'] : props.data.map((el: any) => (el.os ? el.os : `${el.os_type}_${el.cpu_arch}`));
-  res.items
-    .filter(item => filterOs?.some(os => `${item.os_type}_${item.cpu_arch}`.includes(os)))
-    .forEach((item) => {
-      const key = `${item.os_type}_${item.cpu_arch}`;
-      const iconType = item.os_type === 'darwin' ? 'macos' : item.os_type;
-      if (!osMap[key]) {
-        osMap[key] = {
-          name: key,
-          version: '',
-          selected: false,
-          selectedVersion: '',
-          versions: [],
-          icon: `nodeman-icon nc-${iconType}`,
-        };
-      }
-      const versionObj = {
-        as_default: item.as_default,
-        version: item.version,
-        disabled: !item.enabled,
-        os_type: item.os_type,
-        cpu_arch: item.cpu_arch,
-        description: mainStore.curLanguage === 'zh-CN' ? item.change_log_zh : item.change_log_en,
-      };
-      osMap[key].versions.push(versionObj);
-      if (item.as_default) {
-        osMap[key].selectedVersion = versionObj;
-      }
-    });
-  osVersions.value = Object.values(osMap);
-};
 watch(
   () => isShow,
   async () => {
     if (isShow.value) {
-      await getVersions();
-      if (props.data?.[0]?.os && !props.batch) {
-        const os = props.data?.[0].os || `${props.data?.[0].os_type}_${props.data?.[0].cpu_arch}`;
-        selectedOs.value = osVersions.value?.find(item => item.name === os);
-      } else {
-        selectedOs.value = osVersions.value?.[0];
-      }
-      if (props.data?.[0]?.version && !props.batch) {
-        selectedVersion.value = selectedOs.value?.versions?.find(item => item.version === props.data?.[0]?.version);
-      } else {
-        selectedVersion.value = selectedOs.value?.versions?.find(item => item.as_default) || selectedOs.value?.versions?.[0];
-      }
-      if (selectedOs.value) {
-        selectedOs.value.selected = true;
-        selectedOs.value.selectedVersion = selectedVersion.value;
-      }
+      await initialize();
+      descriptionLanguage.value = mainStore.curLanguage;
     }
   },
   { immediate: true, deep: true },
