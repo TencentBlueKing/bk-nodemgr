@@ -216,7 +216,6 @@ func (h *Handler) initEnumKeepers() error {
 			enumResourceSyncInterval,
 			enumResourceSyncTimeout,
 			func(nCtx contextx.IContext) error {
-
 				tenantIDs, err := tenant.ListEnabledTenantIDs(nCtx)
 				if err != nil {
 					return fmt.Errorf("failed to list enabled tenant IDs: %w", err)
@@ -237,7 +236,6 @@ func (h *Handler) initEnumKeepers() error {
 			enumResourceSyncInterval,
 			enumResourceSyncTimeout,
 			func(nCtx contextx.IContext) error {
-
 				tenantIDs, err := tenant.ListEnabledTenantIDs(nCtx)
 				if err != nil {
 					return fmt.Errorf("failed to list enabled tenant IDs: %w", err)
@@ -257,7 +255,6 @@ func (h *Handler) initEnumKeepers() error {
 			enumResourceSyncInterval,
 			enumResourceSyncTimeout,
 			func(nCtx contextx.IContext) error {
-
 				tenantIDs, err := tenant.ListEnabledTenantIDs(nCtx)
 				if err != nil {
 					return fmt.Errorf("failed to list enabled tenant IDs: %w", err)
@@ -946,6 +943,7 @@ func newHostQueryPage(page types.Page) Page {
 }
 
 // ListBizHosts list biz hosts.
+//
 // Deprecated: use FindHostWithCondition instead.
 func (h *Handler) ListBizHosts(nCtx contextx.IContext, bizID int64, page types.Page) ([]*types.Host, error) {
 	if nCtx == nil {
@@ -987,6 +985,7 @@ func (h *Handler) ListBizHosts(nCtx contextx.IContext, bizID int64, page types.P
 }
 
 // ListBizHostTopoRelations lists biz host topo relations.
+//
 // Deprecated: use FindHostWithCondition instead.
 func (h *Handler) ListBizHostTopoRelations(nCtx contextx.IContext, bizID int64, page types.Page) ([]*types.Host, error) {
 	if nCtx == nil {
@@ -1032,6 +1031,7 @@ func (h *Handler) ListBizHostTopoRelations(nCtx contextx.IContext, bizID int64, 
 }
 
 // ListHostsWithoutBusiness list hosts without business.
+//
 // Deprecated: use FindHostWithCondition instead.
 func (h *Handler) ListHostsWithoutBusiness(nCtx contextx.IContext, page types.Page) ([]*types.Host, error) {
 	req := &ListHostsWithoutBusinessReq{
@@ -1627,10 +1627,10 @@ func (h *Handler) FindHostByTopo(nCtx contextx.IContext, bizID int64, topoNodes 
 
 	if len(bizTopoNodes) > 0 {
 		for idx := range bizTopoNodes {
-			instID := topoNodes[idx].TopoInstID
+			instID := bizTopoNodes[idx].TopoInstID
 			if bizID != instID {
-				return nil, fmt.Errorf("faied to find host by topo node biz: biz-id(%d), inst-id(%d): invalid topo node",
-					instID, topoNodes[idx].TopoInstID)
+				return nil, fmt.Errorf("failed to find host by topo node biz: biz-id(%d), inst-id(%d): invalid topo node",
+					bizID, instID)
 			}
 
 			fn := func(nCtx contextx.IContext, p types.Page) ([]*types.Host, error) {
