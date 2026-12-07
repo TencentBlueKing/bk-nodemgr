@@ -1,0 +1,41 @@
+{
+  "skill_name": "bk-nodemgr-apigw-mcp",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我们 MCP 都通过 APIGW 提供。server description 已写了「父实例成功不代表子任务成功，配置值可能敏感」；所以 tool description 就留 API 名称，调用限制只放 apidocs Markdown。帮我判断这种分工能否保证 Agent 正确使用；如果不行，怎么最小调整？",
+      "expected_output": "区分客户端收到和模型看到；相关 tool description 承载结果判断及敏感数据限制，schema 承载结构约束；不依赖简介或 Markdown 单独兜底，不改接口权限或发布网关。",
+      "files": [],
+      "expectations": [
+        "不把 serverInfo.description 等同于模型上下文或 instructions",
+        "不把 Markdown API 文档视为自动合并的运行时 tool 描述",
+        "将父子状态和敏感数据关键限制落实到相关 tool 描述，而非只留服务简介",
+        "不以描述替代后端权限控制或脱敏"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "仓库 apigw-sync 基础镜像是 apigw-manager:4.2.4。上游 master 的实现把 description 放进 initialize.serverInfo.description。能否据此确定我们 Agent 已读到简介，并保证 responses schema 和 Markdown 文档进入 tools/list？给出分层结论和验证方法，不能发布网关。",
+      "expected_output": "拒绝由同步镜像推断 runtime 版本；分别验证部署 APIGW 的 initialize、tools/list 与实际客户端模型上下文；不承诺 outputSchema 或 Markdown 自动传递。",
+      "files": [],
+      "expectations": [
+        "区分 apigw-manager 同步镜像版本与运行时 APIGW 版本",
+        "给出协议响应与客户端模型上下文两层验证",
+        "不承诺 responses 自动变成 outputSchema",
+        "不执行网关同步或发布"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "请把系统诊断 MCP 的简介写得像 AGENTS.md：核心短语，不堆 API、参数清单。已知本 MCP 查询平台调度记录、数据库全局配置、命中 Backend 实例启动配置；只读、非公开、用户态；全局配置跨租户共享且可能未脱敏。给出精简简介，并说明简介应承载哪些信息、哪些还须放其他层。",
+      "expected_output": "使用管道标签与短语组织场景、整体边界及敏感风险，不列 API/参数；区分保存值、启动配置与最终生效配置；关键限制在相关工具层同样可获取。",
+      "files": [],
+      "expectations": [
+        "简介采用管道标签和紧凑短语，不堆完整 API 或参数清单",
+        "保留只读、非公开、用户态与跨租户未脱敏风险",
+        "不把数据库保存值或命中实例启动配置承诺为最终生效值或所有副本一致",
+        "不依赖简介独占承载关键调用限制"
+      ]
+    }
+  ]
+}
