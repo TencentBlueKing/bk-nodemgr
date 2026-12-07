@@ -99,7 +99,7 @@ WORKFLOW_ID="$(printf '%s' "${EXECUTE_RESPONSE}" | jq -r '.data.workflow_id')"
 <config_name> = <base_name>_deploy_<deploy_policy_id><ext>
 ```
 
-For a service-instance target, the generated name is `<base_name>_deploy_<deploy_policy_id>_service_<service_instance_id><ext>`. Host-level targets retain the original naming format.
+服务实例粒度的目标使用 `<base_name>_deploy_<deploy_policy_id>_service_<service_instance_id><ext>` 作为配置文件名；主机粒度的目标保留原有命名格式。
 
 然后对 deploy policy `scope` 解析出的目标插件声明缺失的 sub config file。该 mode 不声明插件安装、插件启动、插件包选择或插件版本升级；后续 apply sub config workflow 仍要求目标侧已有可操作的 `plugin_name` 插件。
 
