@@ -97,7 +97,7 @@ WORKFLOW_ID="$(printf '%s' "${EXECUTE_RESPONSE}" | jq -r '.data.workflow_id')"
 
 ```text
 主机粒度：<config_name> = <base_name>_deploy_<deploy_policy_id>_host_<host_id><ext>
-服务实例粒度：<config_name> = <base_name>_deploy_<deploy_policy_id>_service_<service_instance_id><ext>
+服务实例粒度：<config_name> = <base_name>_deploy_<deploy_policy_id>_service_instance_<service_instance_id><ext>
 ```
 
 文件名包含目标类型及其 ID，用于区分同一策略下不同目标的配置。

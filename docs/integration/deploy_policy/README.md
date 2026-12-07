@@ -113,7 +113,7 @@ curl template 中的 `BK_NODEMGR_API_BASE` 由调用方提供，表示当前部�
 
 `specify_plugin_sub_config_template` 用于按配置模板为已安装插件声明 deploy-policy 管理的 sub config file。文档化行为是 config-only：对 deploy policy `scope` 目标生成缺失的 sub config file，不安装或升级插件。
 
-该 mode 使用 `template_name` 或 `name` 生成配置名：主机粒度为 `<base_name>_deploy_<deploy_policy_id>_host_<host_id><ext>`，服务实例粒度为 `<base_name>_deploy_<deploy_policy_id>_service_<service_instance_id><ext>`。
+该 mode 使用 `template_name` 或 `name` 生成配置名：主机粒度为 `<base_name>_deploy_<deploy_policy_id>_host_<host_id><ext>`，服务实例粒度为 `<base_name>_deploy_<deploy_policy_id>_service_instance_<service_instance_id><ext>`。
 
 详情和 curl template：[specify_plugin_sub_config_template](specify_plugin_sub_config_template.md)。
 
