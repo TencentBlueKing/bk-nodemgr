@@ -222,46 +222,42 @@ func TestIsAllowedWithCache_TenantIsolation(t *testing.T) {
 	}
 }
 
-func TestIsAllowedWithCache_EmptyTenantBypassesCache(t *testing.T) {
+func TestIsAllowedWithCache_EmptyTenantRejected(t *testing.T) {
 	var queryCalls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
-		if req.URL.Path != "/api/v2/policy/systems/bk_nodemgr/query/" {
-			rw.WriteHeader(http.StatusNotFound)
-			return
-		}
-		policy := "null"
-		if queryCalls.Add(1) == 1 {
-			policy = `{"op":"any"}`
-		}
+		queryCalls.Add(1)
 		rw.Header().Set("Content-Type", "application/json")
-		_, _ = fmt.Fprintf(rw, `{"code":0,"message":"ok","data":%s}`, policy)
+		_, _ = fmt.Fprint(rw, `{"code":0,"message":"ok","data":{"op":"any"}}`)
 	}))
 	defer server.Close()
 
 	h := newTestIAMHandler(t, server.URL)
 	ctx := newTestContext("")
 	checkReq := types.IAMCheckRequest{SystemID: "bk_nodemgr", Username: "admin", ActionID: "system_access"}
-	// An old request-only cache entry must not be read for an empty tenant.
 	wireReq := toWireRequest(checkReq)
 	cacheKey, err := wireReq.CacheKey()
 	if err != nil {
 		t.Fatalf("CacheKey() unexpected error: %v", err)
 	}
-	h.cache.Set(cacheKey, false, 5*time.Minute)
-	for i, want := range []bool{true, false, false} {
-		allowed, err := h.IsAllowedWithCache(ctx, checkReq, 5*time.Minute)
-		if err != nil {
-			t.Fatalf("IsAllowedWithCache() call %d unexpected error: %v", i+1, err)
+	// Neither a legacy entry nor an empty-tenant entry may authorize an invalid tenant.
+	h.cache.Set(cacheKey, true, 5*time.Minute)
+	h.cache.Set(cacheKey+":", true, 5*time.Minute)
+	allowed, err := h.IsAllowedWithCache(ctx, checkReq, 5*time.Minute)
+	if err != nil {
+		if !strings.Contains(err.Error(), "tenant-id not found") {
+			t.Fatalf("IsAllowedWithCache() unexpected error: %v", err)
 		}
-		if allowed != want {
-			t.Fatalf("IsAllowedWithCache() call %d = %v, want %v", i+1, allowed, want)
-		}
+	} else {
+		t.Fatal("IsAllowedWithCache() must reject an empty tenant")
 	}
-	if got := queryCalls.Load(); got != 3 {
-		t.Fatalf("policy query called %d times, want 3", got)
+	if allowed {
+		t.Fatal("IsAllowedWithCache() allowed an empty tenant")
 	}
-	if got := h.cache.ItemCount(); got != 1 {
-		t.Fatalf("cache contains %d entries, want only the pre-existing entry", got)
+	if got := queryCalls.Load(); got != 0 {
+		t.Fatalf("IAM called %d times, want 0", got)
+	}
+	if got := h.cache.ItemCount(); got != 2 {
+		t.Fatalf("cache contains %d entries, want only the two pre-existing entries", got)
 	}
 }
 

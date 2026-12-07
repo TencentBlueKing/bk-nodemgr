@@ -175,12 +175,12 @@ func (h *Handler) IsAllowed(ctx contextx.IContext, req types.IAMCheckRequest) (b
 	return policyData.Eval(objSet), nil
 }
 
-// IsAllowedWithCache caches allowed and denied results per tenant, bypassing the cache when the tenant is empty.
+// IsAllowedWithCache caches allowed and denied results per tenant, rejecting an empty tenant.
 func (h *Handler) IsAllowedWithCache(ctx contextx.IContext, req types.IAMCheckRequest, ttl time.Duration) (bool, error) {
-	tenantID := ctx.TenantID()
-	if tenantID == "" {
-		return h.IsAllowed(ctx, req)
+	if err := ctx.CheckTenantID(); err != nil {
+		return false, err
 	}
+	tenantID := ctx.TenantID()
 
 	// Generate cache key
 	wireReq := toWireRequest(req)
