@@ -164,6 +164,107 @@ func TestNew(t *testing.T) {
 	}
 }
 
+func TestIsAllowedWithCache_TenantIsolation(t *testing.T) {
+	tests := []struct {
+		name          string
+		tenantAllowed bool
+	}{
+		{name: "allowed result is tenant isolated", tenantAllowed: true},
+		{name: "denied result is tenant isolated", tenantAllowed: false},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var queryCalls atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+				if req.URL.Path != "/api/v2/policy/systems/bk_nodemgr/query/" {
+					rw.WriteHeader(http.StatusNotFound)
+					return
+				}
+				queryCalls.Add(1)
+				allowed := tc.tenantAllowed
+				if req.Header.Get(restheader.BKTenantIDKey) == "tenant-b" {
+					allowed = !allowed
+				}
+				rw.Header().Set("Content-Type", "application/json")
+				policy := "null"
+				if allowed {
+					policy = `{"op":"any"}`
+				}
+				_, _ = fmt.Fprintf(rw, `{"code":0,"message":"ok","data":%s}`, policy)
+			}))
+			defer server.Close()
+
+			h := newTestIAMHandler(t, server.URL)
+			checkReq := types.IAMCheckRequest{SystemID: "bk_nodemgr", Username: "admin", ActionID: "system_access"}
+			checks := []struct {
+				tenantID string
+				allowed  bool
+			}{
+				{tenantID: "tenant-a", allowed: tc.tenantAllowed},
+				{tenantID: "tenant-b", allowed: !tc.tenantAllowed},
+				{tenantID: "tenant-a", allowed: tc.tenantAllowed},
+				{tenantID: "tenant-b", allowed: !tc.tenantAllowed},
+			}
+			for _, check := range checks {
+				allowed, err := h.IsAllowedWithCache(newTestContext(check.tenantID), checkReq, 5*time.Minute)
+				if err != nil {
+					t.Fatalf("IsAllowedWithCache(%q) unexpected error: %v", check.tenantID, err)
+				}
+				if allowed != check.allowed {
+					t.Fatalf("IsAllowedWithCache(%q) = %v, want %v", check.tenantID, allowed, check.allowed)
+				}
+			}
+			if got := queryCalls.Load(); got != 2 {
+				t.Fatalf("policy query called %d times, want 2; both allowed and denied results must be cached", got)
+			}
+		})
+	}
+}
+
+func TestIsAllowedWithCache_EmptyTenantBypassesCache(t *testing.T) {
+	var queryCalls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+		if req.URL.Path != "/api/v2/policy/systems/bk_nodemgr/query/" {
+			rw.WriteHeader(http.StatusNotFound)
+			return
+		}
+		policy := "null"
+		if queryCalls.Add(1) == 1 {
+			policy = `{"op":"any"}`
+		}
+		rw.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprintf(rw, `{"code":0,"message":"ok","data":%s}`, policy)
+	}))
+	defer server.Close()
+
+	h := newTestIAMHandler(t, server.URL)
+	ctx := newTestContext("")
+	checkReq := types.IAMCheckRequest{SystemID: "bk_nodemgr", Username: "admin", ActionID: "system_access"}
+	// An old request-only cache entry must not be read for an empty tenant.
+	wireReq := toWireRequest(checkReq)
+	cacheKey, err := wireReq.CacheKey()
+	if err != nil {
+		t.Fatalf("CacheKey() unexpected error: %v", err)
+	}
+	h.cache.Set(cacheKey, false, 5*time.Minute)
+	for i, want := range []bool{true, false, false} {
+		allowed, err := h.IsAllowedWithCache(ctx, checkReq, 5*time.Minute)
+		if err != nil {
+			t.Fatalf("IsAllowedWithCache() call %d unexpected error: %v", i+1, err)
+		}
+		if allowed != want {
+			t.Fatalf("IsAllowedWithCache() call %d = %v, want %v", i+1, allowed, want)
+		}
+	}
+	if got := queryCalls.Load(); got != 3 {
+		t.Fatalf("policy query called %d times, want 3", got)
+	}
+	if got := h.cache.ItemCount(); got != 1 {
+		t.Fatalf("cache contains %d entries, want only the pre-existing entry", got)
+	}
+}
+
 func TestListAuthorizedInstances(t *testing.T) {
 	tests := []struct {
 		name             string
