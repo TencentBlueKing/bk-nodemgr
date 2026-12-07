@@ -25,6 +25,7 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/topo"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/file"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
 
@@ -40,6 +41,8 @@ type Analyzer struct {
 	daoProcess       pluginStg.IDaoProcess
 	daoProcessConfig pluginStg.IDaoProcessConfig
 	daoHost          topo.IStorageHost
+	daoDomainGse     topo.IStorageDomainGse
+	fileHandler      file.IPluginRequirementHandler
 }
 
 // AnalyzerConfig defines the config of analyzer.
@@ -47,6 +50,8 @@ type AnalyzerConfig struct {
 	DaoProcess       pluginStg.IDaoProcess
 	DaoProcessConfig pluginStg.IDaoProcessConfig
 	DaoHost          topo.IStorageHost
+	DaoDomainGse     topo.IStorageDomainGse
+	FileHandler      file.IPluginRequirementHandler
 }
 
 // Analyze analyzes the deploy units and design the change tasks.
@@ -81,6 +86,8 @@ func NewAnalyzer(conf *AnalyzerConfig) *Analyzer {
 		daoProcess:       conf.DaoProcess,
 		daoProcessConfig: conf.DaoProcessConfig,
 		daoHost:          conf.DaoHost,
+		daoDomainGse:     conf.DaoDomainGse,
+		fileHandler:      conf.FileHandler,
 	}
 }
 
@@ -145,9 +152,11 @@ func (analyzer *Analyzer) analyzeSpecifyPlugin(nCtx contextx.IContext, params *A
 	}
 
 	changeTasks := make([]*ChangeTask, 0)
+	requirementsCandidates := make([]*pluginRequirementsCandidate, 0)
 	for _, target := range params.Targets {
+		processKey := genProcessUniqueID(target.Host.HostID, param.PluginName)
 		//  Only one process with the same name will be used on a host.
-		process, ok := processMap[genProcessUniqueID(target.Host.HostID, param.PluginName)]
+		process, ok := processMap[processKey]
 		// if process not exist, install it.
 		if !ok {
 			changeTasks = append(changeTasks, &ChangeTask{
@@ -185,10 +194,24 @@ func (analyzer *Analyzer) analyzeSpecifyPlugin(nCtx contextx.IContext, params *A
 				Target:         target,
 				ConfigSource:   target,
 			})
+
+			continue
 		}
+
+		requirementsCandidates = append(requirementsCandidates, &pluginRequirementsCandidate{
+			processKey:   processKey,
+			process:      process,
+			target:       target,
+			configSource: target,
+		})
 	}
 
-	return changeTasks, nil
+	requirementsTasks, err := analyzer.buildPluginRequirementsChangeTasks(nCtx, params, requirementsCandidates)
+	if err != nil {
+		return nil, err
+	}
+
+	return append(changeTasks, requirementsTasks...), nil
 }
 
 func (analyzer *Analyzer) analyzeSpecifyPluginSubConfig(nCtx contextx.IContext, params *AnalyzeParams) ([]*ChangeTask, error) {

@@ -61,6 +61,8 @@ const (
 	ChangeActionPluginUpgrade ChangeAction = "plugin_upgrade"
 	// ChangeActionPluginApplyConfig applies main configs without upgrading the plugin.
 	ChangeActionPluginApplyConfig ChangeAction = "apply_plugin_config"
+	// ChangeActionPluginApplyRequirements applies or removes plugin dependency files without upgrading the plugin.
+	ChangeActionPluginApplyRequirements ChangeAction = "apply_plugin_requirements"
 
 	// ChangeActionPluginPkgInstall plugin pkg install.
 	ChangeActionPluginPkgInstall ChangeAction = "plugin_pkg_install"

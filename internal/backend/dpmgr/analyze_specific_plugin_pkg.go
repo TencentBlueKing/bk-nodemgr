@@ -65,11 +65,13 @@ func (analyzer *Analyzer) analyzeSpecifyPluginPkg(nCtx contextx.IContext, params
 	}
 
 	changeTasks := make([]*ChangeTask, 0)
+	requirementsCandidates := make([]*pluginRequirementsCandidate, 0)
 	for _, target := range params.Targets {
 		pluginName := genPluginNameForSpecifyPluginPkg(param.PluginPkgName, params.DeployPolicyID, target.ServiceInstance.ModuleID)
+		processKey := genProcessUniqueID(target.Host.HostID, pluginName)
 
 		//  Only one process with the same name will be used on a host.
-		process, ok := processMap[genProcessUniqueID(target.Host.HostID, pluginName)]
+		process, ok := processMap[processKey]
 		// if process not exist, install it.
 		if !ok {
 			changeTasks = append(changeTasks, &ChangeTask{
@@ -107,8 +109,22 @@ func (analyzer *Analyzer) analyzeSpecifyPluginPkg(nCtx contextx.IContext, params
 				Target:         target,
 				ConfigSource:   target,
 			})
+
+			continue
 		}
+
+		requirementsCandidates = append(requirementsCandidates, &pluginRequirementsCandidate{
+			processKey:   processKey,
+			process:      process,
+			target:       target,
+			configSource: target,
+		})
 	}
 
-	return changeTasks, nil
+	requirementsTasks, err := analyzer.buildPluginRequirementsChangeTasks(nCtx, params, requirementsCandidates)
+	if err != nil {
+		return nil, err
+	}
+
+	return append(changeTasks, requirementsTasks...), nil
 }
