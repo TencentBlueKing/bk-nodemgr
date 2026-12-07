@@ -25,6 +25,7 @@ import (
 
 	managerIface "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/iface"
 	pluginUtils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/plugin/utils"
+	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/plugin/utils/configcontext"
 	pluginStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/plugin"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
@@ -166,11 +167,8 @@ func composedCustomContext(options types.PluginDeploymentApplyPluginSubConfigOpt
 		}
 		customContext[mapping.BindPort] = source.BindPort
 	}
-	blacklist := getBlacklistKeys()
-	for key := range customContext {
-		if _, exists := blacklist[key]; exists {
-			return nil, fmt.Errorf("the key is reserved, cannot be used, custom-context-key(%s)", key)
-		}
+	if err := configcontext.ValidateCustomContextBlacklist(customContext); err != nil {
+		return nil, err
 	}
 
 	return customContext, nil

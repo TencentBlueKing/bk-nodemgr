@@ -93,6 +93,56 @@ func TestAssignAndFilterMatchedTopoRelationsByModuleID(t *testing.T) {
 	}
 }
 
+func TestWithMatchedTopoRelationsByHostTopo(t *testing.T) {
+	targets := []*types.Target{
+		{Host: types.Host{Static: &types.HostStatic{Topo: []*types.HostTopo{
+			{SetID: 201, ModuleID: 101},
+			{SetID: 201, ModuleID: 102},
+		}}}},
+		{Host: types.Host{Static: &types.HostStatic{Topo: []*types.HostTopo{
+			{SetID: 202, ModuleID: 103},
+		}}}},
+		{Host: types.Host{Static: &types.HostStatic{}}},
+		{Host: types.Host{}},
+		nil,
+	}
+	relationsByModuleID := map[int64][]types.TargetMatchedTopoRelation{
+		101: {{TopoObjID: TopoNodeObjIDSet, TopoInstID: 201}, {TopoObjID: TopoNodeObjIDModule, TopoInstID: 101}},
+		102: {{TopoObjID: TopoNodeObjIDSet, TopoInstID: 201}, {TopoObjID: TopoNodeObjIDModule, TopoInstID: 102}},
+	}
+
+	matchedTargets := withMatchedTopoRelationsByHostTopo(targets, relationsByModuleID)
+
+	if len(matchedTargets) != len(targets)-1 {
+		t.Fatalf("expected %d targets with the nil one skipped, got %d", len(targets)-1, len(matchedTargets))
+	}
+	// notice: the shared set relation must be deduplicated across the host modules.
+	want := []types.TargetMatchedTopoRelation{
+		{TopoObjID: TopoNodeObjIDSet, TopoInstID: 201},
+		{TopoObjID: TopoNodeObjIDModule, TopoInstID: 101},
+		{TopoObjID: TopoNodeObjIDModule, TopoInstID: 102},
+	}
+	if len(matchedTargets[0].MatchedTopoRelations) != len(want) {
+		t.Fatalf("expected %d unioned relations, got %v", len(want), matchedTargets[0].MatchedTopoRelations)
+	}
+	for idx, relation := range want {
+		if matchedTargets[0].MatchedTopoRelations[idx] != relation {
+			t.Fatalf("expected relation %v at %d, got %v", relation, idx, matchedTargets[0].MatchedTopoRelations[idx])
+		}
+	}
+	if len(matchedTargets[1].MatchedTopoRelations) != 0 {
+		t.Fatalf("expected no relations for unmatched module, got %v", matchedTargets[1].MatchedTopoRelations)
+	}
+	if len(matchedTargets[2].MatchedTopoRelations) != 0 || len(matchedTargets[3].MatchedTopoRelations) != 0 {
+		t.Fatalf("expected no relations for hosts without topo")
+	}
+	for idx, target := range targets {
+		if target != nil && len(target.MatchedTopoRelations) != 0 {
+			t.Fatalf("expected input target %d untouched, got %v", idx, target.MatchedTopoRelations)
+		}
+	}
+}
+
 func assertTargetMatchedTopoRelation(
 	t *testing.T,
 	relations []types.TargetMatchedTopoRelation,
