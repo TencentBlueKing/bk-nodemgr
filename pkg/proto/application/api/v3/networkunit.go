@@ -758,19 +758,25 @@ func convertAccessPointFromTypes(accessPoint *types.AccessPoint) *AccessPoint {
 		File:    accessPoint.Endpoints.File,
 		Data:    accessPoint.Endpoints.Data,
 	}
-	data.CloudSecurityGroupPoolId = new(string)
-	*data.CloudSecurityGroupPoolId = accessPoint.CloudSecurityGroupPoolID
+	if binding := accessPoint.CloudSecurityGroupPoolBinding; binding != nil {
+		data.CloudSecurityGroupPoolBinding = &CloudSecurityGroupPoolBinding{}
+		data.CloudSecurityGroupPoolBinding.Cluster = new(string)
+		*data.CloudSecurityGroupPoolBinding.Cluster = binding.Cluster
+		data.CloudSecurityGroupPoolBinding.File = new(string)
+		*data.CloudSecurityGroupPoolBinding.File = binding.File
+		data.CloudSecurityGroupPoolBinding.Data = new(string)
+		*data.CloudSecurityGroupPoolBinding.Data = binding.Data
+	}
 
 	return data
 }
 
 func convertAccessPointToTypes(accessPoint *AccessPoint) *types.AccessPoint {
 	data := &types.AccessPoint{
-		TenantID:                 accessPoint.GetTenantId(),
-		NetworkAreaID:            accessPoint.GetBkNetworkareaId(),
-		ID:                       accessPoint.GetAccesspointId(),
-		Name:                     accessPoint.GetAccesspointName(),
-		CloudSecurityGroupPoolID: accessPoint.GetCloudSecurityGroupPoolId(),
+		TenantID:      accessPoint.GetTenantId(),
+		NetworkAreaID: accessPoint.GetBkNetworkareaId(),
+		ID:            accessPoint.GetAccesspointId(),
+		Name:          accessPoint.GetAccesspointName(),
 	}
 
 	if endpoints := accessPoint.GetEndpoints(); endpoints != nil {
@@ -778,6 +784,13 @@ func convertAccessPointToTypes(accessPoint *AccessPoint) *types.AccessPoint {
 			Cluster: endpoints.GetCluster(),
 			File:    endpoints.GetFile(),
 			Data:    endpoints.GetData(),
+		}
+	}
+	if binding := accessPoint.GetCloudSecurityGroupPoolBinding(); binding != nil {
+		data.CloudSecurityGroupPoolBinding = &types.CloudSecurityGroupPoolBinding{
+			Cluster: binding.GetCluster(),
+			File:    binding.GetFile(),
+			Data:    binding.GetData(),
 		}
 	}
 

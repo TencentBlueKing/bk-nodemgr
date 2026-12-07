@@ -60,6 +60,7 @@ func (oper *operInstallPagentByManual) ActionDefNames() []string {
 		ActionNameWaitDetectInfoByManual,
 		ActionNameInjectNodeCustomDeployConfig,
 		ActionNameRenderNodeDeployment,
+		ActionNameAuthorizeProxyExportIP,
 		ActionNameEnsurePkgToRelay,
 		ActionNameInstallNodeByManual,
 		ActionNameWaitInstallerComplete,
@@ -80,6 +81,7 @@ func (oper *operInstallPagentByManual) DefaultParameters() operation.Param {
 		RetryStartPoint: map[string]bool{
 			ActionNameTryReuseAgentID:              true,
 			ActionNameUpsertHostToCMDB:             true,
+			ActionNameAuthorizeProxyExportIP:       true,
 			ActionNameSelectRelayHost:              true,
 			ActionNameGenManualBootstrapCommand:    true,
 			ActionNameWaitDetectInfoByManual:       false,

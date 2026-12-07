@@ -28,6 +28,20 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/criteria"
 )
 
+// GSEChannel identifies a GSE data channel.
+type GSEChannel string
+
+const (
+	// GSEChannelCluster is the GSE cluster channel.
+	GSEChannelCluster GSEChannel = "cluster"
+
+	// GSEChannelFile is the GSE file channel.
+	GSEChannelFile GSEChannel = "file"
+
+	// GSEChannelData is the GSE data channel.
+	GSEChannelData GSEChannel = "data"
+)
+
 // AgentState describes the agent state. It is a subset of AgentInfo.
 type AgentState struct {
 	AgentID        string

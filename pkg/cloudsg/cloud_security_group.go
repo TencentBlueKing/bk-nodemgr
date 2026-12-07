@@ -34,6 +34,13 @@ const (
 	CloudSecurityGroupRuleActionDrop CloudSecurityGroupRuleAction = "DROP"
 )
 
+const (
+	// CloudSecurityGroupRemarkSeparator separates components of a rule remark.
+	CloudSecurityGroupRemarkSeparator = "|"
+	// CloudSecurityGroupPortSeparator separates ports in a rule port expression.
+	CloudSecurityGroupPortSeparator = ","
+)
+
 // CloudSecurityGroupRule is one managed security group ingress rule.
 type CloudSecurityGroupRule struct {
 	// CIDR is the authorized source CIDR.

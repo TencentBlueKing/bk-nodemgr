@@ -77,6 +77,12 @@ interface CustomDeployConfig {
   plugin_runtime: PluginRuntime;
 }
 
+interface CloudSecurityGroupPoolBinding {
+  cluster: string;
+  file: string;
+  data: string;
+}
+
 // AccessPoint describes the access point informations.
 interface AccessPoint {
   tenant_id: string;
@@ -84,9 +90,8 @@ interface AccessPoint {
   accesspoint_name: string;
   bk_networkarea_id: number;
   endpoints: Endpoints;
-  // 绑定的全局安全组池 ID，空表示未启用云安全组管理。省略该字段按空处理，
-  // 全量更新时省略会解除已有绑定。
-  cloud_security_group_pool_id: string;
+  // 三通道独立绑定；字段或通道为空表示对应通道未绑定安全组池。
+  cloud_security_group_pool_binding?: CloudSecurityGroupPoolBinding;
 }
 
 // AccessPointBrief describes the brief access point (no endpoints for

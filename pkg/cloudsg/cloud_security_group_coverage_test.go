@@ -212,6 +212,61 @@ func TestCloudSecurityGroupRuleCoveredByUnionRanges(t *testing.T) {
 	}
 }
 
+func TestCloudSecurityGroupRuleCoversIPv6(t *testing.T) {
+	target := CloudSecurityGroupRule{CIDR: "2001:db8::10/128", Port: "28668", Protocol: "TCP"}
+	tests := []struct {
+		name     string
+		covering CloudSecurityGroupRule
+		want     bool
+	}{
+		{
+			name:     "exact ipv6 cidr covers",
+			covering: CloudSecurityGroupRule{CIDR: "2001:db8::10/128", Port: "28668", Protocol: "TCP"},
+			want:     true,
+		},
+		{
+			name:     "broader ipv6 cidr covers",
+			covering: CloudSecurityGroupRule{CIDR: "2001:db8::/64", Port: "28668", Protocol: "TCP"},
+			want:     true,
+		},
+		{
+			name:     "bare ipv6 address is a host prefix",
+			covering: CloudSecurityGroupRule{CIDR: "2001:db8::10", Port: "28668", Protocol: "TCP"},
+			want:     true,
+		},
+		{
+			name:     "different ipv6 address does not cover",
+			covering: CloudSecurityGroupRule{CIDR: "2001:db8::11/128", Port: "28668", Protocol: "TCP"},
+			want:     false,
+		},
+		{
+			name:     "ipv4 catch all does not cover ipv6",
+			covering: CloudSecurityGroupRule{CIDR: "0.0.0.0/0", Port: "ALL", Protocol: "ALL"},
+			want:     false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := CloudSecurityGroupRuleCovers(tt.covering, target); got != tt.want {
+				t.Fatalf("covers = %v, want %v", got, tt.want)
+			}
+		})
+	}
+
+	if CloudSecurityGroupRuleCovers(
+		CloudSecurityGroupRule{CIDR: "::/0", Port: "ALL", Protocol: "ALL"},
+		CloudSecurityGroupRule{CIDR: "192.0.2.10/32", Port: "28668", Protocol: "TCP"},
+	) {
+		t.Fatal("ipv6 catch all must not cover ipv4")
+	}
+	if !CloudSecurityGroupRuleCoveredBy(
+		[]CloudSecurityGroupRule{{CIDR: "2001:db8::/64", Port: "28668", Protocol: "TCP"}}, target,
+	) {
+		t.Fatal("broader ipv6 rule should cover the target through union coverage")
+	}
+}
+
 func TestCloudSecurityGroupRuleCoveredByScatteredRanges(t *testing.T) {
 	target := CloudSecurityGroupRule{CIDR: "1.2.3.4/32", Port: "80-82", Protocol: "TCP"}
 
