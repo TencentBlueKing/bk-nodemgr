@@ -187,8 +187,8 @@ paths:
           TopoAccessPointListReq describes the HTTP request body when list accesspoint
           in topo service.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -369,8 +369,8 @@ paths:
           TopoBusinessListReq describes the HTTP request body when list business in
           topo service.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -2289,8 +2289,8 @@ paths:
           TopoHostListReq describes the HTTP request body when list host in topo
           service.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -4342,8 +4342,8 @@ paths:
           TopoNetworkAreaGetReq describes the HTTP request body when get network-area
           in topo service.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -4530,8 +4530,8 @@ paths:
           TopoNetworkAreaListReq describes the HTTP request body when list network-area
           in topo service.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -5414,8 +5414,8 @@ paths:
           TopoNetworkUnitGetReq describes the HTTP request body when get network-unit
           in topo service.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -5723,8 +5723,8 @@ paths:
           TopoNetworkUnitListReq describes the HTTP request body when list network-unit
           in topo service.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -6993,7 +6993,7 @@ paths:
         required: true
         description: ProcessListReq describes the process list request.
       x-bk-apigateway-resource:
-        isPublic: true
+        isPublic: false
         allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
@@ -7011,153 +7011,6 @@ paths:
           oauth2PublicClientEnabled: false
           oauth2PersonalClientEnabled: false
         descriptionEn: Query the process list with pagination, count-only mode, and exact or fuzzy filters.
-  /api/v3/plugin/apply_requirements:
-    post:
-      operationId: Plugin_ApplyPluginRequirements
-      description: 下发指定插件进程的适用依赖文件，全部成功后重启进程并记录实际依赖。
-      tags:
-        - Plugin
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  code:
-                    type: integer
-                    format: int32
-                  message:
-                    type: string
-                  request_id:
-                    type: string
-                  error:
-                    type: object
-                    properties:
-                      system:
-                        type: string
-                      message:
-                        type: string
-                      details:
-                        type: array
-                        items:
-                          type: object
-                          properties:
-                            code:
-                              type: string
-                            message:
-                              type: string
-                  permission:
-                    type: object
-                    properties:
-                      system:
-                        type: string
-                      system_name:
-                        type: string
-                      apply_url:
-                        type: string
-                      actions:
-                        type: array
-                        items:
-                          type: object
-                          properties:
-                            id:
-                              type: string
-                            name:
-                              type: string
-                            related_resource_types:
-                              type: array
-                              items:
-                                type: object
-                                properties:
-                                  system_id:
-                                    type: string
-                                  system_name:
-                                    type: string
-                                  type:
-                                    type: string
-                                  type_name:
-                                    type: string
-                                  instances:
-                                    type: array
-                                    items:
-                                      type: object
-                                      properties:
-                                        type:
-                                          type: string
-                                        type_name:
-                                          type: string
-                                        id:
-                                          type: string
-                                        name:
-                                          type: string
-                  data:
-                    type: object
-                    properties:
-                      workflow_id:
-                        type: string
-                title: 已启动的插件依赖下发与重启工作流，不代表文件下发或重启已经完成。
-          description: A successful response.
-        default:
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  code:
-                    type: integer
-                    format: int32
-                  message:
-                    type: string
-                  details:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        '@type':
-                          type: string
-                      additionalProperties: {}
-          description: An unexpected error response.
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                plugin:
-                  type: array
-                  items:
-                    type: object
-                    properties:
-                      bk_host_id:
-                        type: integer
-                        format: int64
-                        title: 目标主机 ID。
-                      plugin_name:
-                        type: string
-                        title: 目标主机上的插件名称，对应进程名称。
-              title: 下发指定主机上插件进程的全部适用依赖文件，并在成功后重启进程。
-        required: true
-        description: ""
-      x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
-        matchSubpath: false
-        enableWebsocket: false
-        backend:
-          name: default
-          method: post
-          path: /api/v3/plugin/apply_requirements
-          matchSubpath: false
-          timeout: 0
-        pluginConfigs: []
-        authConfig:
-          userVerifiedRequired: false
-          appVerifiedRequired: true
-          resourcePermissionRequired: true
-          oauth2PublicClientEnabled: false
-          oauth2PersonalClientEnabled: false
-        descriptionEn: Distribute applicable dependency files to specified plugin processes and restart them after successful distribution.
   /api/v3/plugin/apply_subconfig:
     post:
       operationId: Plugin_ApplyPluginSubConfig
@@ -7299,8 +7152,8 @@ paths:
           PluginApplySubConfigReq describes the plugin apply sub-configuration
           request.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -7476,8 +7329,8 @@ paths:
         required: true
         description: PluginInstallReq describes the plugin install request.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -7671,8 +7524,8 @@ paths:
         required: true
         description: PluginListReq describes the plugin list request.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -7805,8 +7658,8 @@ paths:
         required: true
         description: PluginSetMemoReq describes the plugin set memo request.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -7954,8 +7807,8 @@ paths:
         required: true
         description: PluginUpgradeReq describes the plugin upgrade request.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -8401,7 +8254,7 @@ paths:
         required: true
         description: PluginWorkflowListReq describes the plugin workflow list request.
       x-bk-apigateway-resource:
-        isPublic: true
+        isPublic: false
         allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
@@ -8419,213 +8272,6 @@ paths:
           oauth2PublicClientEnabled: false
           oauth2PersonalClientEnabled: false
         descriptionEn:
-  /api/v3/plugin/workflow/operation/install_params/get:
-    post:
-      operationId: PluginWorkflow_PluginWorkflowOperationInstallParamsGet
-      description: |-
-        读取选中历史插件安装操作的参数，供新安装使用，不执行安装或修改历史任务。仅支持
-        install_plugin 工作流。
-      tags:
-        - PluginWorkflow
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  code:
-                    type: integer
-                    format: int32
-                  message:
-                    type: string
-                  request_id:
-                    type: string
-                  error:
-                    type: object
-                    properties:
-                      system:
-                        type: string
-                      message:
-                        type: string
-                      details:
-                        type: array
-                        items:
-                          type: object
-                          properties:
-                            code:
-                              type: string
-                            message:
-                              type: string
-                  permission:
-                    type: object
-                    properties:
-                      system:
-                        type: string
-                      system_name:
-                        type: string
-                      apply_url:
-                        type: string
-                      actions:
-                        type: array
-                        items:
-                          type: object
-                          properties:
-                            id:
-                              type: string
-                            name:
-                              type: string
-                            related_resource_types:
-                              type: array
-                              items:
-                                type: object
-                                properties:
-                                  system_id:
-                                    type: string
-                                  system_name:
-                                    type: string
-                                  type:
-                                    type: string
-                                  type_name:
-                                    type: string
-                                  instances:
-                                    type: array
-                                    items:
-                                      type: object
-                                      properties:
-                                        type:
-                                          type: string
-                                        type_name:
-                                          type: string
-                                        id:
-                                          type: string
-                                        name:
-                                          type: string
-                  data:
-                    type: object
-                    properties:
-                      type:
-                        type: string
-                        title: 历史安装工作流类型。
-                      items:
-                        type: array
-                        items:
-                          type: object
-                          properties:
-                            operation_id:
-                              type: string
-                              title: 历史操作 ID。
-                            bk_host_id:
-                              type: integer
-                              format: int64
-                              title: 安装目标主机 ID。
-                            plugin_name:
-                              type: string
-                              title: 插件名称。
-                            version:
-                              type: string
-                              title: 历史部署中保存的安装版本。
-                            custom_config_context:
-                              type: object
-                              title: 历史自定义配置参数。
-                            custom_spec:
-                              type: object
-                              properties:
-                                resource:
-                                  type: object
-                                  properties:
-                                    cpu_limit_percent:
-                                      type: number
-                                      format: double
-                                    mem_limit_percent:
-                                      type: number
-                                      format: double
-                                  description: ProcessResource describes the process resource.
-                                monitor_policy:
-                                  type: object
-                                  properties:
-                                    restart_type:
-                                      type: string
-                                    start_check_seconds:
-                                      type: integer
-                                      format: int64
-                                    stop_check_seconds:
-                                      type: integer
-                                      format: int64
-                                    operate_timeout_seconds:
-                                      type: integer
-                                      format: int64
-                                  description: ProcessMonitorPolicy describes the process monitor policy.
-                              title: 历史自定义部署规格，未指定时为空。
-                            missing_fields:
-                              type: array
-                              items:
-                                type: string
-                              title: 无法恢复的字段名称。
-                          title: 历史插件安装操作中可恢复的表单参数。
-                      unavailable_operation_ids:
-                        type: array
-                        items:
-                          type: string
-                        title: 无法恢复部署记录的操作 ID。
-                title: 返回可恢复的安装参数和无法恢复参数的操作 ID。
-          description: A successful response.
-        default:
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  code:
-                    type: integer
-                    format: int32
-                  message:
-                    type: string
-                  details:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        '@type':
-                          type: string
-                      additionalProperties: {}
-          description: An unexpected error response.
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                workflow_id:
-                  type: string
-                  title: 必填，历史工作流 ID。
-                operation_ids:
-                  type: array
-                  items:
-                    type: string
-                  title: 必填，非空且无重复 ID 的操作列表。
-              title: 按工作流及选中的操作读取历史插件安装参数。
-        required: true
-        description: ""
-      x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: false
-        matchSubpath: false
-        enableWebsocket: false
-        backend:
-          name: default
-          method: post
-          path: /api/v3/plugin/workflow/operation/install_params/get
-          matchSubpath: false
-          timeout: 0
-        pluginConfigs: []
-        authConfig:
-          userVerifiedRequired: false
-          appVerifiedRequired: true
-          resourcePermissionRequired: true
-          oauth2PublicClientEnabled: false
-          oauth2PersonalClientEnabled: false
-        descriptionEn: Read recoverable parameters from selected historical plugin installation operations for use in a new installation. Does not install, retry, or modify historical tasks.
   /api/v3/plugin/workflow/operation/instance/list:
     post:
       operationId: PluginWorkflow_PluginWorkflowOperationInstanceList
@@ -8806,7 +8452,7 @@ paths:
           PluginWorkflowOperationInstanceListReq describes the node operation instance
           list by operation-id request.
       x-bk-apigateway-resource:
-        isPublic: true
+        isPublic: false
         allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
@@ -9452,7 +9098,7 @@ paths:
           PluginWorkflowOperationListReq describes the node operation list
           request.
       x-bk-apigateway-resource:
-        isPublic: true
+        isPublic: false
         allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
@@ -11239,7 +10885,7 @@ paths:
           PackageReleaseAgentListReq describes the HTTP request body when list agent
           release.
       x-bk-apigateway-resource:
-        isPublic: true
+        isPublic: false
         allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
@@ -12392,7 +12038,7 @@ paths:
           PackageReleasePluginCancelAsDefaultReq describes the HTTP request body when
           cancel default plugin release.
       x-bk-apigateway-resource:
-        isPublic: true
+        isPublic: false
         allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
@@ -12545,7 +12191,7 @@ paths:
           PackageReleasePluginDeleteReq describes the HTTP request body when delete
           plugin release.
       x-bk-apigateway-resource:
-        isPublic: true
+        isPublic: false
         allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
@@ -12698,7 +12344,7 @@ paths:
           PackageReleasePluginDisableReq describes the HTTP request body when disable
           plugin release.
       x-bk-apigateway-resource:
-        isPublic: true
+        isPublic: false
         allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
@@ -12851,7 +12497,7 @@ paths:
           PackageReleasePluginEnableReq describes the HTTP request body when enable
           plugin release.
       x-bk-apigateway-resource:
-        isPublic: true
+        isPublic: false
         allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
@@ -13094,7 +12740,7 @@ paths:
           PackageReleasePluginListReq describes the HTTP request body when list plugin
           release.
       x-bk-apigateway-resource:
-        isPublic: true
+        isPublic: false
         allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
@@ -13247,7 +12893,7 @@ paths:
           PackageReleasePluginSetAsDefaultReq describes the HTTP request body when set
           default plugin release.
       x-bk-apigateway-resource:
-        isPublic: true
+        isPublic: false
         allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
@@ -14651,7 +14297,7 @@ paths:
           PackageReleaseProxyListReq describes the HTTP request body when list proxy
           release.
       x-bk-apigateway-resource:
-        isPublic: true
+        isPublic: false
         allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
@@ -15445,7 +15091,7 @@ paths:
         required: true
         description: NodeWorkflowListReq describes the node workflow list request.
       x-bk-apigateway-resource:
-        isPublic: true
+        isPublic: false
         allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
@@ -15647,7 +15293,7 @@ paths:
           NodeWorkflowOperationInstanceListReq describes the node operation instance
           list by operation-id request.
       x-bk-apigateway-resource:
-        isPublic: true
+        isPublic: false
         allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
@@ -16292,7 +15938,7 @@ paths:
           NodeWorkflowOperationListReq describes the node operation list
           request.
       x-bk-apigateway-resource:
-        isPublic: true
+        isPublic: false
         allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
@@ -17004,8 +16650,8 @@ paths:
         required: true
         description: NodeProxyInstallReq describes the node proxy install request.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -17152,8 +16798,8 @@ paths:
         required: true
         description: NodeProxyReconfigReq describes the node proxy reconfig request.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -17300,8 +16946,8 @@ paths:
         required: true
         description: NodeProxyRestartReq describes the node proxy restart request.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -17445,8 +17091,8 @@ paths:
         required: true
         description: NodeProxyUninstallReq describes the node proxy uninstall request.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -17618,8 +17264,8 @@ paths:
         required: true
         description: NodeProxyUpdateReq describes the node proxy update request.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -17773,8 +17419,8 @@ paths:
         required: true
         description: NodeProxyUpgradeReq describes the node proxy upgrade request.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -17974,8 +17620,8 @@ paths:
         required: true
         description: ''
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -18172,8 +17818,8 @@ paths:
         required: true
         description: ''
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -18321,8 +17967,8 @@ paths:
         required: true
         description: ''
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -18470,8 +18116,8 @@ paths:
         required: true
         description: ''
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -18616,8 +18262,8 @@ paths:
         required: true
         description: ''
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -18772,8 +18418,8 @@ paths:
         required: true
         description: ''
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -19328,7 +18974,7 @@ paths:
         required: true
         description: DeployPolicyListReq describes HTTP request body when list deploy policy.
       x-bk-apigateway-resource:
-        isPublic: true
+        isPublic: false
         allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
@@ -20532,6 +20178,10 @@ paths:
                       updated_time:
                         type: integer
                         format: int64
+                      priority_rank:
+                        type: integer
+                        title: 列表筛选结果中的优先级序号，从 1 开始。禁用策略和详情响应的值为空。
+                        format: int64
                       configs_string:
                         type: object
                         additionalProperties:
@@ -20548,10 +20198,6 @@ paths:
                         type: string
                       configpolicy_type:
                         type: string
-                      priority_rank:
-                        type: integer
-                        format: int64
-                        title: 列表筛选结果中的优先级序号，从 1 开始。禁用策略和详情响应的值为空。
                     description: ConfigPolocy decribes the config policy.
                   error:
                     type: object
@@ -20721,6 +20367,10 @@ paths:
                             updated_time:
                               type: integer
                               format: int64
+                            priority_rank:
+                              type: integer
+                              title: 列表筛选结果中的优先级序号，从 1 开始。禁用策略和详情响应的值为空。
+                              format: int64
                             configs_string:
                               type: object
                               additionalProperties:
@@ -20737,10 +20387,6 @@ paths:
                               type: string
                             configpolicy_type:
                               type: string
-                            priority_rank:
-                              type: integer
-                              format: int64
-                              title: 列表筛选结果中的优先级序号，从 1 开始。禁用策略和详情响应的值为空。
                           description: ConfigPolocy decribes the config policy.
                       total:
                         type: integer
@@ -21175,7 +20821,7 @@ paths:
         required: true
         description: GetRSAPublicKeyReq get rsa public key request message.
       x-bk-apigateway-resource:
-        isPublic: true
+        isPublic: false
         allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
@@ -21682,8 +21328,8 @@ paths:
         required: true
         description: NodeProxyInstallCheckReq describes the node proxy install check request.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -22442,8 +22088,8 @@ paths:
         required: true
         description: ''
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -22636,8 +22282,8 @@ paths:
         required: true
         description: ''
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -22835,8 +22481,8 @@ paths:
         required: true
         description: NodeProxyUpgradeCheckReq describes the node proxy upgrade check request.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -23297,8 +22943,8 @@ paths:
         required: true
         description: PluginUninstallReq describes the plugin uninstall request.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -23476,7 +23122,7 @@ paths:
           PackageReleasePluginGetConfigVariablesReq describes the HTTP request body
           when get config variables of plugin release.
       x-bk-apigateway-resource:
-        isPublic: true
+        isPublic: false
         allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
@@ -24216,8 +23862,8 @@ paths:
           TopoAccessPointListBriefReq describes the HTTP request body when list
           accesspoint brief in topo service.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -24711,8 +24357,8 @@ paths:
           TopoNetworkUnitListBriefReq describes the HTTP request body when list
           network-unit brief in topo service.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -25714,8 +25360,8 @@ paths:
           NodeProxyAssignUnitReq describes the request body for batch-assigning
           a network unit to proxy hosts.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -25859,8 +25505,8 @@ paths:
         required: true
         description: PluginRestartReq describes the plugin restart request.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -26004,8 +25650,8 @@ paths:
         required: true
         description: PluginStopReq describes the plugin stop request.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -26149,7 +25795,7 @@ paths:
         required: true
         description: PluginMigrateFromV2Req describes the plugin migrate from v2 request.
       x-bk-apigateway-resource:
-        isPublic: true
+        isPublic: false
         allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
@@ -26456,8 +26102,8 @@ paths:
           TopoBusinessInstTopoGetReq describes the HTTP request body when get business
           instance topology in topo service.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -28818,8 +28464,8 @@ paths:
         required: true
         description: ''
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -28982,8 +28628,8 @@ paths:
           NodeProxyAssignUnitMultiReq describes the request body for batch-assigning
           multiple network units to proxy hosts.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -29763,8 +29409,8 @@ paths:
           PackageExportPluginReq describes the request body when exporting a
           plugin package.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -29907,8 +29553,8 @@ paths:
         required: true
         description: PackageExportResultReq describes the package export result request.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -30059,8 +29705,8 @@ paths:
           PackageImportExternalPluginV2PkgReq describes the HTTP request body when
           import external plugin v2 package in package service.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -30211,8 +29857,8 @@ paths:
           PackageImportPluginV2PkgReq describes the HTTP request body when import
           plugin v2 package in package service.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -30363,8 +30009,8 @@ paths:
           PackageImportPluginV3PkgReq describes the HTTP request body when import
           plugin package in package service.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -30596,8 +30242,8 @@ paths:
         required: true
         description: PackageImportResultReq describes the package import result request.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -31978,8 +31624,8 @@ paths:
         required: true
         description: NodeOpsFieldsListAgentReq reads current settings for selected agent hosts.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -32290,8 +31936,8 @@ paths:
         required: true
         description: NodeOpsUpdateFieldsAgentReq describes the batch update of agent ops fields.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -34499,8 +34145,8 @@ paths:
         required: true
         description: PluginListConfigFilesReq describes the plugin config file list request.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -34667,8 +34313,8 @@ paths:
           PluginRemoveSubConfigReq describes the plugin remove sub-configuration
           request.
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -34857,8 +34503,8 @@ paths:
         required: true
         description: ''
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -35566,7 +35212,7 @@ paths:
         required: true
         description: GetCurrentPublicKeyReq get current public key request message.
       x-bk-apigateway-resource:
-        isPublic: true
+        isPublic: false
         allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
@@ -36108,8 +35754,8 @@ paths:
           TopoBusinessHostCountGetReq describes the HTTP request body when get host
           count of business in topo service.
       x-bk-apigateway-resource:
-        isPublic: false
-        allowApplyPermission: false
+        isPublic: true
+        allowApplyPermission: true
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -36619,8 +36265,8 @@ paths:
         required: true
         description: ''
       x-bk-apigateway-resource:
-        isPublic: false
-        allowApplyPermission: false
+        isPublic: true
+        allowApplyPermission: true
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -39401,213 +39047,6 @@ paths:
           oauth2PublicClientEnabled: false
           oauth2PersonalClientEnabled: false
         descriptionEn:
-  /api/v3/open/plugin/workflow/operation/install_params/get:
-    post:
-      operationId: OpenPluginWorkflow_OpenPluginWorkflowOperationInstallParamsGet
-      description: |-
-        查询选中历史插件安装操作可恢复的参数，用于执行诊断，不执行安装或修改历史任务。
-        仅支持 install_plugin 工作流。
-      tags:
-        - OpenPluginWorkflow
-      responses:
-        "200":
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  code:
-                    type: integer
-                    format: int32
-                  message:
-                    type: string
-                  request_id:
-                    type: string
-                  error:
-                    type: object
-                    properties:
-                      system:
-                        type: string
-                      message:
-                        type: string
-                      details:
-                        type: array
-                        items:
-                          type: object
-                          properties:
-                            code:
-                              type: string
-                            message:
-                              type: string
-                  permission:
-                    type: object
-                    properties:
-                      system:
-                        type: string
-                      system_name:
-                        type: string
-                      apply_url:
-                        type: string
-                      actions:
-                        type: array
-                        items:
-                          type: object
-                          properties:
-                            id:
-                              type: string
-                            name:
-                              type: string
-                            related_resource_types:
-                              type: array
-                              items:
-                                type: object
-                                properties:
-                                  system_id:
-                                    type: string
-                                  system_name:
-                                    type: string
-                                  type:
-                                    type: string
-                                  type_name:
-                                    type: string
-                                  instances:
-                                    type: array
-                                    items:
-                                      type: object
-                                      properties:
-                                        type:
-                                          type: string
-                                        type_name:
-                                          type: string
-                                        id:
-                                          type: string
-                                        name:
-                                          type: string
-                  data:
-                    type: object
-                    properties:
-                      type:
-                        type: string
-                        title: 历史安装工作流类型。
-                      items:
-                        type: array
-                        items:
-                          type: object
-                          properties:
-                            operation_id:
-                              type: string
-                              title: 历史操作 ID。
-                            bk_host_id:
-                              type: integer
-                              format: int64
-                              title: 安装目标主机 ID。
-                            plugin_name:
-                              type: string
-                              title: 插件名称。
-                            version:
-                              type: string
-                              title: 历史部署中保存的安装版本。
-                            custom_config_context:
-                              type: object
-                              title: 历史自定义配置参数。
-                            custom_spec:
-                              type: object
-                              properties:
-                                resource:
-                                  type: object
-                                  properties:
-                                    cpu_limit_percent:
-                                      type: number
-                                      format: double
-                                    mem_limit_percent:
-                                      type: number
-                                      format: double
-                                  description: ProcessResource describes the process resource.
-                                monitor_policy:
-                                  type: object
-                                  properties:
-                                    restart_type:
-                                      type: string
-                                    start_check_seconds:
-                                      type: integer
-                                      format: int64
-                                    stop_check_seconds:
-                                      type: integer
-                                      format: int64
-                                    operate_timeout_seconds:
-                                      type: integer
-                                      format: int64
-                                  description: ProcessMonitorPolicy describes the process monitor policy.
-                              title: 历史自定义部署规格，未指定时为空。
-                            missing_fields:
-                              type: array
-                              items:
-                                type: string
-                              title: 无法恢复的字段名称。
-                          title: 历史插件安装操作中可恢复的表单参数。
-                      unavailable_operation_ids:
-                        type: array
-                        items:
-                          type: string
-                        title: 无法恢复部署记录的操作 ID。
-                title: 返回可恢复的安装参数和无法恢复参数的操作 ID。
-          description: A successful response.
-        default:
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  code:
-                    type: integer
-                    format: int32
-                  message:
-                    type: string
-                  details:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        '@type':
-                          type: string
-                      additionalProperties: {}
-          description: An unexpected error response.
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                workflow_id:
-                  type: string
-                  title: 必填，历史工作流 ID。
-                operation_ids:
-                  type: array
-                  items:
-                    type: string
-                  title: 必填，非空且无重复 ID 的操作列表。
-              title: 按工作流及选中的操作读取历史插件安装参数。
-        required: true
-        description: ""
-      x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
-        matchSubpath: false
-        enableWebsocket: false
-        backend:
-          name: default
-          method: post
-          path: /api/v3/open/plugin/workflow/operation/install_params/get
-          matchSubpath: false
-          timeout: 0
-        pluginConfigs: []
-        authConfig:
-          userVerifiedRequired: true
-          appVerifiedRequired: true
-          resourcePermissionRequired: true
-          oauth2PublicClientEnabled: false
-          oauth2PersonalClientEnabled: false
-        descriptionEn: Read recoverable parameters from selected historical plugin installation operations for execution diagnosis. Does not install, retry, or modify historical tasks.
   /api/v3/open/plugin/workflow/operation/instance/list:
     post:
       operationId: OpenPluginWorkflow_OpenPluginWorkflowOperationInstanceList
@@ -41503,8 +40942,8 @@ paths:
         required: true
         description: ''
       x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
+        isPublic: false
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -41521,292 +40960,10 @@ paths:
           oauth2PublicClientEnabled: false
           oauth2PersonalClientEnabled: false
         descriptionEn: Read recoverable parameters from selected historical Agent or Proxy installation operations to prefill a new installation form, without credential contents. Does not create installations or modify historical tasks.
-  /api/v3/open/node/workflow/operation/install_params/get:
-    post:
-      operationId: OpenNodeWorkflow_OpenNodeWorkflowOperationInstallParamsGet
-      description: |-
-        查询选中历史 Agent 或 Proxy 安装操作可恢复的参数，用于执行诊断，不返回认证凭据，不执行安装或修改历史任务。
-      tags:
-        - OpenNodeWorkflow
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                type: object
-                title: 返回可恢复的安装参数和无法恢复参数的操作 ID。
-                properties:
-                  code:
-                    type: integer
-                    format: int32
-                  data:
-                    type: object
-                    properties:
-                      type:
-                        type: string
-                        title: 历史安装工作流类型。
-                      items:
-                        type: array
-                        items:
-                          type: object
-                          title: 单个历史安装操作可复制的参数。
-                          properties:
-                            host:
-                              type: object
-                              title: 可复制到新安装表单的历史主机参数，不包含凭据内容。
-                              properties:
-                                is_sudo:
-                                  type: boolean
-                                  title: 是否使用 sudo。
-                                os_type:
-                                  type: string
-                                  title: 操作系统类型。
-                                cpu_arch:
-                                  type: string
-                                  title: CPU 架构。
-                                login_ip:
-                                  type: string
-                                  title: 登录地址。
-                                bk_biz_id:
-                                  type: integer
-                                  title: 业务 ID。
-                                  format: int64
-                                export_ip:
-                                  type: string
-                                  title: 对外服务 IPv4 地址。
-                                bk_host_id:
-                                  type: integer
-                                  title: 主机 ID。
-                                  format: int64
-                                login_mode:
-                                  type: string
-                                  title: 登录认证方式，不包含认证凭据内容。
-                                login_port:
-                                  type: integer
-                                  title: 登录端口。
-                                  format: int64
-                                login_user:
-                                  type: string
-                                  title: 登录用户。
-                                proxy_tags:
-                                  type: array
-                                  items:
-                                    type: string
-                                  title: Proxy 标签。
-                                re_register:
-                                  type: boolean
-                                  title: 是否重新注册主机。
-                                advertise_ip:
-                                  type: string
-                                  title: 广播 IPv4 地址。
-                                export_ip_v6:
-                                  type: string
-                                  title: 对外服务 IPv6 地址。
-                                bk_addressing:
-                                  type: string
-                                  title: 寻址方式。
-                                install_method:
-                                  type: string
-                                  title: 安装连接方式。
-                                renew_gse_proc:
-                                  type: boolean
-                                  title: 是否更新 GSE proc 组件。
-                                renew_gse_task:
-                                  type: boolean
-                                  title: 是否更新 GSE task 组件。
-                                advertise_ip_v6:
-                                  type: string
-                                  title: 广播 IPv6 地址。
-                                bk_host_innerip:
-                                  type: array
-                                  items:
-                                    type: string
-                                  title: 内网 IPv4 地址。
-                                bk_networkarea_id:
-                                  type: integer
-                                  title: 管控区域 ID。
-                                  format: int64
-                                bk_networkunit_id:
-                                  type: integer
-                                  title: 管控单元 ID。
-                                  format: int64
-                                bk_host_innerip_v6:
-                                  type: array
-                                  items:
-                                    type: string
-                                  title: 内网 IPv6 地址。
-                                relay_callback_port:
-                                  type: integer
-                                  title: Relay 回调端口。
-                                  format: int64
-                                relay_download_port:
-                                  type: integer
-                                  title: Relay 下载端口。
-                                  format: int64
-                                install_pre_ordered_plugins:
-                                  type: boolean
-                                  title: 是否安装预订阅插件。
-                                proxy_install_origin_unit_id:
-                                  type: integer
-                                  title: Proxy 安装来源管控单元 ID。
-                                  format: int64
-                            is_manual:
-                              type: boolean
-                              title: 是否手动安装。
-                            is_offline:
-                              type: boolean
-                              title: 是否离线安装。
-                            operation_id:
-                              type: string
-                              title: 历史操作 ID。
-                            missing_fields:
-                              type: array
-                              items:
-                                type: string
-                              title: 需要在新安装表单中补充的字段。
-                            target_version:
-                              type: array
-                              items:
-                                type: object
-                                properties:
-                                  os_type:
-                                    type: string
-                                  version:
-                                    type: string
-                                  cpu_arch:
-                                    type: string
-                              title: 历史目标版本。
-                        title: 可恢复的安装参数。
-                      unavailable_operation_ids:
-                        type: array
-                        items:
-                          type: string
-                        title: 无法恢复安装参数的操作 ID。
-                  error:
-                    type: object
-                    properties:
-                      system:
-                        type: string
-                      details:
-                        type: array
-                        items:
-                          type: object
-                          properties:
-                            code:
-                              type: string
-                            message:
-                              type: string
-                      message:
-                        type: string
-                  message:
-                    type: string
-                  permission:
-                    type: object
-                    properties:
-                      system:
-                        type: string
-                      actions:
-                        type: array
-                        items:
-                          type: object
-                          properties:
-                            id:
-                              type: string
-                            name:
-                              type: string
-                            related_resource_types:
-                              type: array
-                              items:
-                                type: object
-                                properties:
-                                  type:
-                                    type: string
-                                  instances:
-                                    type: array
-                                    items:
-                                      type: object
-                                      properties:
-                                        id:
-                                          type: string
-                                        name:
-                                          type: string
-                                        type:
-                                          type: string
-                                        type_name:
-                                          type: string
-                                  system_id:
-                                    type: string
-                                  type_name:
-                                    type: string
-                                  system_name:
-                                    type: string
-                      apply_url:
-                        type: string
-                      system_name:
-                        type: string
-                  request_id:
-                    type: string
-          description: A successful response.
-        default:
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  code:
-                    type: integer
-                    format: int32
-                  details:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        '@type':
-                          type: string
-                      additionalProperties: {}
-                  message:
-                    type: string
-          description: An unexpected error response.
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              title: 按工作流及选中的操作读取历史安装参数。
-              properties:
-                workflow_id:
-                  type: string
-                  title: 必填，历史工作流 ID。
-                operation_ids:
-                  type: array
-                  items:
-                    type: string
-                  title: 必填，非空且无空白或重复 ID 的操作列表。
-        required: true
-        description: ''
-      x-bk-apigateway-resource:
-        isPublic: true
-        allowApplyPermission: true
-        matchSubpath: false
-        enableWebsocket: false
-        backend:
-          name: default
-          method: post
-          path: /api/v3/open/node/workflow/operation/install_params/get
-          matchSubpath: false
-          timeout: 0
-        pluginConfigs: []
-        authConfig:
-          userVerifiedRequired: true
-          appVerifiedRequired: true
-          resourcePermissionRequired: true
-          oauth2PublicClientEnabled: false
-          oauth2PersonalClientEnabled: false
-        descriptionEn: Query recoverable parameters from selected historical Agent or Proxy installation operations for execution diagnosis, without credential contents. Does not install nodes or modify historical tasks.
   /api/v3/open/schedule/workflow/list:
     post:
       operationId: OpenScheduleWorkflow_OpenScheduleWorkflowList
-      description: 查询当前租户的周期工作流长期调度配置，配置启用不代表某轮执行完成。
+      description: 查询指定租户的周期工作流长期调度配置，配置启用不代表某轮执行完成。
       tags:
         - OpenScheduleWorkflow
       responses:
@@ -41938,11 +41095,10 @@ paths:
           application/json:
             schema:
               type: object
-              title: 在当前租户内筛选周期工作流配置。
+              title: 在指定租户内筛选周期工作流配置。
               properties:
                 page:
                   type: object
-                  title: 分页及排序条件。
                   properties:
                     limit:
                       type: integer
@@ -41951,12 +41107,14 @@ paths:
                       type: integer
                       format: int32
                   description: Page describes the generaic conditions when paging query.
+                tenant_id:
+                  type: string
+                  title: 查询目标租户 ID，必填；单租户模式仅支持 default。
                 only_count:
                   type: boolean
                   title: 是否仅返回总数。
                 operate_time_range:
                   type: object
-                  title: 工作流配置的操作时间范围，不代表执行实例的起止时间。
                   properties:
                     end_timestamp_sec:
                       type: integer
@@ -41967,7 +41125,6 @@ paths:
                   description: TimeRange describes the time range.
                 exact_include_conditions:
                   type: object
-                  title: 工作流 ID、名称及操作人的精确筛选条件。
                   properties:
                     operator:
                       type: array
@@ -41986,15 +41143,14 @@ paths:
                     workflow list request.
                 fuzzy_include_conditions:
                   type: object
-                  title: 预留的模糊筛选条件，当前不支持模糊筛选。
                   description: |-
                     ScheduleWorkflowFuzzyConditions describes the fuzzy conditions of schedule
                     workflow list request.
         required: true
-        description: 在当前租户内筛选周期工作流配置。
+        description: ''
       x-bk-apigateway-resource:
-        isPublic: false
-        allowApplyPermission: false
+        isPublic: true
+        allowApplyPermission: true
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -42010,7 +41166,7 @@ paths:
           resourcePermissionRequired: true
           oauth2PublicClientEnabled: false
           oauth2PersonalClientEnabled: false
-        descriptionEn: Query scheduled workflow configuration summaries in the current tenant, including enabled state and interval; these do not indicate task completion or success. Use workflow_id to query operations, then instances and logs. Execution history is associated with the current trigger_id and limited by retention; it is not a complete historical archive.
+        descriptionEn: "Query scheduled workflow configuration summaries in the specified target tenant, including enabled state and interval; these do not indicate task completion or success. Use workflow_id to query operations, then instances and logs. Execution history is associated with the current trigger_id and limited by retention; it is not a complete historical archive."
   /api/v3/open/schedule/workflow/operation/list:
     post:
       operationId: OpenScheduleWorkflow_OpenScheduleWorkflowOperationList
@@ -42190,7 +41346,6 @@ paths:
               properties:
                 page:
                   type: object
-                  title: 分页及排序条件。
                   properties:
                     limit:
                       type: integer
@@ -42199,6 +41354,9 @@ paths:
                       type: integer
                       format: int32
                   description: Page describes the generaic conditions when paging query.
+                tenant_id:
+                  type: string
+                  title: 查询目标租户 ID，必填；单租户模式仅支持 default。
                 only_count:
                   type: boolean
                   title: 是否仅返回总数。
@@ -42209,10 +41367,10 @@ paths:
                   type: string
                   title: 父操作实例 ID；提供时只查询该轮实例的直接子操作，为空时查询工作流根操作。
         required: true
-        description: 查询周期工作流的操作记录，或下钻某轮父操作实例的直接子操作。
+        description: ''
       x-bk-apigateway-resource:
-        isPublic: false
-        allowApplyPermission: false
+        isPublic: true
+        allowApplyPermission: true
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -42228,7 +41386,7 @@ paths:
           resourcePermissionRequired: true
           oauth2PublicClientEnabled: false
           oauth2PersonalClientEnabled: false
-        descriptionEn: Query scheduled workflow operations and latest execution summaries by workflow_id. Supply parent_oper_inst_id to drill into direct child operations dispatched by one execution, not all descendants. Root operations use the current trigger_id; root instances have a retention limit of 100 and cleanup removes child tasks, so this is not a complete historical archive. Successful dispatch does not imply successful child workflows; inspect child instances and logs.
+        descriptionEn: "Query scheduled workflow operations and latest execution summaries by workflow_id. Supply parent_oper_inst_id to drill into direct child operations dispatched by one execution, not all descendants. Root operations use the current trigger_id; root instances have a retention limit of 100 and cleanup removes child tasks, so this is not a complete historical archive. Successful dispatch does not imply successful child workflows; inspect child instances and logs."
   /api/v3/open/schedule/workflow/operation/instance/list:
     post:
       operationId: OpenScheduleWorkflow_OpenScheduleWorkflowOperationInstanceList
@@ -42395,8 +41553,11 @@ paths:
           application/json:
             schema:
               type: object
-              title: 按操作 ID 或实例 ID 查询当前租户内周期工作流执行链的实例。
+              title: 按操作 ID 或实例 ID 查询指定租户内周期工作流执行链的实例。
               properties:
+                tenant_id:
+                  type: string
+                  title: 查询目标租户 ID，必填；单租户模式仅支持 default。
                 only_count:
                   type: boolean
                   title: 是否仅返回总数。
@@ -42411,10 +41572,10 @@ paths:
                     type: string
                   title: 操作 ID 列表，每项均不能为空；与 oper_inst_id 至少提供一类。
         required: true
-        description: 按操作 ID 或实例 ID 查询当前租户内周期工作流执行链的实例。
+        description: ''
       x-bk-apigateway-resource:
-        isPublic: false
-        allowApplyPermission: false
+        isPublic: true
+        allowApplyPermission: true
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -42430,7 +41591,7 @@ paths:
           resourcePermissionRequired: true
           oauth2PublicClientEnabled: false
           oauth2PersonalClientEnabled: false
-        descriptionEn: Directly query instances and lifecycles in the current tenant scheduled workflow execution chains using known operation_id or oper_inst_id values. Provide at least one ID list; both lists are combined with AND. History uses the current trigger_id and is limited by retention, not a complete historical archive. Use an instance ID as parent_oper_inst_id in the operation list to drill into direct children of that execution; successful dispatch does not imply successful child workflows.
+        descriptionEn: "Directly query instances and lifecycles in the specified target tenant scheduled workflow execution chains using known operation_id or oper_inst_id values. Provide at least one ID list; both lists are combined with AND. History uses the current trigger_id and is limited by retention, not a complete historical archive. Use an instance ID as parent_oper_inst_id in the operation list to drill into direct children of that execution; successful dispatch does not imply successful child workflows."
   /api/v3/open/schedule/workflow/operation/instance/log/get:
     post:
       operationId: OpenScheduleWorkflow_OpenScheduleWorkflowOperationInstanceLogGet
@@ -42624,16 +41785,19 @@ paths:
           application/json:
             schema:
               type: object
-              title: 查询当前租户内周期工作流执行链中一个实例的步骤日志。
+              title: 查询指定租户内周期工作流执行链中一个实例的步骤日志。
               properties:
+                tenant_id:
+                  type: string
+                  title: 查询目标租户 ID，必填；单租户模式仅支持 default。
                 oper_inst_id:
                   type: string
                   title: 操作实例 ID，必填。
         required: true
-        description: 查询当前租户内周期工作流执行链中一个实例的步骤日志。
+        description: ''
       x-bk-apigateway-resource:
-        isPublic: false
-        allowApplyPermission: false
+        isPublic: true
+        allowApplyPermission: true
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -42649,7 +41813,7 @@ paths:
           resourcePermissionRequired: true
           oauth2PublicClientEnabled: false
           oauth2PersonalClientEnabled: false
-        descriptionEn: Directly query action states, bilingual logs, and sub-workflow references by a known oper_inst_id in the current tenant scheduled workflow execution chains, without raw execution content or private data. Use the instance ID as parent_oper_inst_id in the operation list to drill into direct children of that execution. Neither successful dispatch nor a sub-workflow reference proves child workflow success. Records use the current trigger_id and are limited by retention and cascading cleanup, not a complete historical archive.
+        descriptionEn: "Directly query action states, bilingual logs, and sub-workflow references by a known oper_inst_id in the specified target tenant scheduled workflow execution chains, without raw execution content or private data. Use the instance ID as parent_oper_inst_id in the operation list to drill into direct children of that execution. Neither successful dispatch nor a sub-workflow reference proves child workflow success. Records use the current trigger_id and are limited by retention and cascading cleanup, not a complete historical archive."
   /api/v3/open/globalsettings/list:
     post:
       operationId: OpenGlobalSettings_OpenGlobalSettingsList
@@ -42823,8 +41987,8 @@ paths:
                         type: string
         required: true
       x-bk-apigateway-resource:
-        isPublic: false
-        allowApplyPermission: false
+        isPublic: true
+        allowApplyPermission: true
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -43178,6 +42342,9 @@ paths:
                       type: integer
                       format: int32
                   description: Page describes the generaic conditions when paging query.
+                tenant_id:
+                  type: string
+                  title: 查询目标租户 ID，必填；单租户模式仅支持 default。
                 only_count:
                   type: boolean
                 operate_time_range:
@@ -43217,6 +42384,9 @@ paths:
                 ListScheduleWorkflowReq describes the HTTP request body when list schedule
                 workflow.
         required: true
+        description: |-
+          ListScheduleWorkflowReq describes the HTTP request body when list schedule
+          workflow.
       x-bk-apigateway-resource:
         isPublic: false
         allowApplyPermission: false
@@ -43235,7 +42405,7 @@ paths:
           resourcePermissionRequired: true
           oauth2PublicClientEnabled: false
           oauth2PersonalClientEnabled: false
-        descriptionEn: List scheduled workflows.
+        descriptionEn: "List scheduled workflows."
   /api/v3/schedule/workflow/enable:
     post:
       operationId: ScheduleWorkflow_EnableScheduleWorkflow
@@ -43354,6 +42524,9 @@ paths:
                 EnableScheduleWorkflowReq describes the HTTP request body when enable
                 schedule workflow.
         required: true
+        description: |-
+          EnableScheduleWorkflowReq describes the HTTP request body when enable
+          schedule workflow.
       x-bk-apigateway-resource:
         isPublic: false
         allowApplyPermission: false
@@ -43372,7 +42545,7 @@ paths:
           resourcePermissionRequired: true
           oauth2PublicClientEnabled: false
           oauth2PersonalClientEnabled: false
-        descriptionEn: Enable a scheduled workflow.
+        descriptionEn: "Enable a scheduled workflow."
   /api/v3/schedule/workflow/disable:
     post:
       operationId: ScheduleWorkflow_DisableScheduleWorkflow
@@ -43491,6 +42664,9 @@ paths:
                 DisableScheduleWorkflowReq describes the HTTP request body when disable
                 schedule workflow.
         required: true
+        description: |-
+          DisableScheduleWorkflowReq describes the HTTP request body when disable
+          schedule workflow.
       x-bk-apigateway-resource:
         isPublic: false
         allowApplyPermission: false
@@ -43509,7 +42685,7 @@ paths:
           resourcePermissionRequired: true
           oauth2PublicClientEnabled: false
           oauth2PersonalClientEnabled: false
-        descriptionEn: Disable a scheduled workflow.
+        descriptionEn: "Disable a scheduled workflow."
   /api/v3/schedule/workflow/operation/list:
     post:
       operationId: ScheduleWorkflow_ScheduleWorkflowOperationList
@@ -43689,7 +42865,6 @@ paths:
               properties:
                 page:
                   type: object
-                  title: 分页及排序条件。
                   properties:
                     limit:
                       type: integer
@@ -43698,6 +42873,9 @@ paths:
                       type: integer
                       format: int32
                   description: Page describes the generaic conditions when paging query.
+                tenant_id:
+                  type: string
+                  title: 查询目标租户 ID，必填；单租户模式仅支持 default。
                 only_count:
                   type: boolean
                   title: 是否仅返回总数。
@@ -43708,6 +42886,7 @@ paths:
                   type: string
                   title: 父操作实例 ID；为空时不按父实例筛选。
         required: true
+        description: ''
       x-bk-apigateway-resource:
         isPublic: false
         allowApplyPermission: false
@@ -43726,7 +42905,7 @@ paths:
           resourcePermissionRequired: true
           oauth2PublicClientEnabled: false
           oauth2PersonalClientEnabled: false
-        descriptionEn: Query scheduled workflow operations and their latest execution status.
+        descriptionEn: "Query scheduled workflow operations and their latest execution status."
   /api/v3/schedule/workflow/operation/instance/list:
     post:
       operationId: ScheduleWorkflow_ScheduleWorkflowOperationInstanceList
@@ -43893,6 +43072,9 @@ paths:
               type: object
               title: 按操作 ID 或执行实例 ID 查询周期工作流实例；两类 ID 至少提供一类。
               properties:
+                tenant_id:
+                  type: string
+                  title: 查询目标租户 ID，必填；单租户模式仅支持 default。
                 only_count:
                   type: boolean
                   title: 是否仅返回总数。
@@ -43907,6 +43089,7 @@ paths:
                     type: string
                   title: 操作 ID 列表，每项均不能为空。
         required: true
+        description: ''
       x-bk-apigateway-resource:
         isPublic: false
         allowApplyPermission: false
@@ -43925,7 +43108,7 @@ paths:
           resourcePermissionRequired: true
           oauth2PublicClientEnabled: false
           oauth2PersonalClientEnabled: false
-        descriptionEn: Query scheduled workflow execution instances and their historical status by operation or instance ID.
+        descriptionEn: "Query scheduled workflow execution instances and their historical status by operation or instance ID."
   /api/v3/schedule/workflow/operation/instance/log/get:
     post:
       operationId: ScheduleWorkflow_ScheduleWorkflowOperationInstanceLogGet
@@ -44119,10 +43302,14 @@ paths:
               type: object
               title: 查询一个周期工作流操作实例的步骤日志。
               properties:
+                tenant_id:
+                  type: string
+                  title: 查询目标租户 ID，必填；单租户模式仅支持 default。
                 oper_inst_id:
                   type: string
                   title: 操作实例 ID，必填。
         required: true
+        description: ''
       x-bk-apigateway-resource:
         isPublic: false
         allowApplyPermission: false
@@ -44141,7 +43328,7 @@ paths:
           resourcePermissionRequired: true
           oauth2PublicClientEnabled: false
           oauth2PersonalClientEnabled: false
-        descriptionEn: Query step status, bilingual logs, and child workflow references by execution instance ID.
+        descriptionEn: "Query step status, bilingual logs, and child workflow references by execution instance ID."
   /api/v3/package/release/plugin/set_hidden:
     post:
       operationId: Package_SetHiddenReleasePlugin
@@ -44276,7 +43463,7 @@ paths:
                 plugin release hidden state.
         required: true
       x-bk-apigateway-resource:
-        isPublic: true
+        isPublic: false
         allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
@@ -44449,7 +43636,7 @@ paths:
         description: ''
       x-bk-apigateway-resource:
         isPublic: true
-        allowApplyPermission: false
+        allowApplyPermission: true
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -44842,8 +44029,8 @@ paths:
         required: true
         description: ''
       x-bk-apigateway-resource:
-        isPublic: false
-        allowApplyPermission: false
+        isPublic: true
+        allowApplyPermission: true
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -44859,8 +44046,7 @@ paths:
           resourcePermissionRequired: true
           oauth2PublicClientEnabled: false
           oauth2PersonalClientEnabled: false
-        descriptionEn: Query the business configuration whitelist loaded at startup by the responding Backend instance. Requires system_access
-          and platform_manage on platform_resource/system_config. Excludes credentials, connection endpoints and internal observability settings.
+        descriptionEn: Query the business configuration whitelist loaded at startup by the responding Backend instance. Requires system_access and platform_manage on platform_resource/system_config. Excludes credentials, connection endpoints and internal observability settings.
   /api/v3/system_config/get:
     post:
       operationId: SystemConfigQuery_GetSystemConfig
@@ -45082,34 +44268,49 @@ paths:
           resourcePermissionRequired: true
           oauth2PublicClientEnabled: false
           oauth2PersonalClientEnabled: false
-        descriptionEn: Query the business configuration whitelist loaded at startup by the responding Backend instance. Requires system_access
-          and platform_manage on platform_resource/system_config. Excludes credentials, connection endpoints and internal observability settings.
-  /api/v3/plugin/requirement/create:
+        descriptionEn: Query the business configuration whitelist loaded at startup by the responding Backend instance. Requires system_access and platform_manage on platform_resource/system_config. Excludes credentials, connection endpoints and internal observability settings.
+  /api/v3/open/tenant/list:
     post:
-      operationId: PluginRequirement_Create
-      description: 为指定插件创建依赖文件，返回文件记录和内容校验信息。
+      operationId: OpenTenant_OpenTenantList
+      description: |-
+        查询租户目录需要系统访问权限；多租户模式仅 system 租户可调用，单租户模式仅
+        default 租户可调用。
       tags:
-        - PluginRequirement
+        - OpenTenant
       responses:
-        "200":
+        '200':
           content:
             application/json:
               schema:
                 type: object
+                title: 用户态租户目录响应。
                 properties:
                   code:
                     type: integer
                     format: int32
-                  message:
-                    type: string
-                  request_id:
-                    type: string
+                  data:
+                    type: object
+                    title: 节点管理租户目录。单租户模式仅返回 default。
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          title: 节点管理租户目录中的一项记录。
+                          properties:
+                            enabled:
+                              type: boolean
+                              title: 租户是否启用；已停用租户仍可能保留在目录中。
+                            tenant_id:
+                              type: string
+                              title: 租户 ID。
+                            tenant_name:
+                              type: string
+                              title: 租户名称。
                   error:
                     type: object
                     properties:
                       system:
-                        type: string
-                      message:
                         type: string
                       details:
                         type: array
@@ -45120,14 +44321,14 @@ paths:
                               type: string
                             message:
                               type: string
+                      message:
+                        type: string
+                  message:
+                    type: string
                   permission:
                     type: object
                     properties:
                       system:
-                        type: string
-                      system_name:
-                        type: string
-                      apply_url:
                         type: string
                       actions:
                         type: array
@@ -45143,78 +44344,33 @@ paths:
                               items:
                                 type: object
                                 properties:
-                                  system_id:
-                                    type: string
-                                  system_name:
-                                    type: string
                                   type:
-                                    type: string
-                                  type_name:
                                     type: string
                                   instances:
                                     type: array
                                     items:
                                       type: object
                                       properties:
-                                        type:
-                                          type: string
-                                        type_name:
-                                          type: string
                                         id:
                                           type: string
                                         name:
                                           type: string
-                  data:
-                    type: object
-                    properties:
-                      file:
-                        type: object
-                        properties:
-                          requirement_file_id:
-                            type: string
-                            title: 依赖文件记录的稳定 UUID。
-                          name:
-                            type: string
-                            title: 同一租户、同一插件内唯一的依赖业务名称。
-                          file_name:
-                            type: string
-                            title: 文件在存储中的对象名称。
-                          md5:
-                            type: string
-                            title: 文件正文的 MD5。
-                          size:
-                            type: integer
-                            format: int64
-                            title: 解码后的文件大小，单位为字节。
-                          updated_at:
-                            type: integer
-                            format: int64
-                            title: 最近更新时间，Unix 时间戳，单位为秒。
-                          operator:
-                            type: string
-                            title: 最近操作人。
-                          os:
-                            type: array
-                            items:
-                              type: string
-                            title: 适用操作系统，空数组表示不限。
-                          arch:
-                            type: array
-                            items:
-                              type: string
-                            title: 适用 CPU 架构，空数组表示不限。
-                          version:
-                            type: array
-                            items:
-                              type: string
-                            title: 适用插件包版本，空数组表示不限。
-                          plugin_name:
-                            type: string
-                            title: 依赖文件归属的插件名称。
-                          target_file_name:
-                            type: string
-                            title: 下发到目标主机的文件名，不含目录。
-                        title: 当前租户中归属于指定插件的依赖文件记录。进程应用状态由下发结果决定。
+                                        type:
+                                          type: string
+                                        type_name:
+                                          type: string
+                                  system_id:
+                                    type: string
+                                  type_name:
+                                    type: string
+                                  system_name:
+                                    type: string
+                      apply_url:
+                        type: string
+                      system_name:
+                        type: string
+                  request_id:
+                    type: string
           description: A successful response.
         default:
           content:
@@ -45225,8 +44381,6 @@ paths:
                   code:
                     type: integer
                     format: int32
-                  message:
-                    type: string
                   details:
                     type: array
                     items:
@@ -45235,19 +44389,1187 @@ paths:
                         '@type':
                           type: string
                       additionalProperties: {}
+                  message:
+                    type: string
           description: An unexpected error response.
       requestBody:
         content:
           application/json:
             schema:
               type: object
+              title: 查询租户目录，无筛选参数。
+        required: true
+        description: ''
+      x-bk-apigateway-resource:
+        isPublic: true
+        allowApplyPermission: true
+        matchSubpath: false
+        enableWebsocket: false
+        backend:
+          name: default
+          method: post
+          path: /api/v3/open/tenant/list
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs: []
+        authConfig:
+          userVerifiedRequired: true
+          appVerifiedRequired: true
+          resourcePermissionRequired: true
+          oauth2PublicClientEnabled: false
+          oauth2PersonalClientEnabled: false
+        descriptionEn:
+  /api/v3/tenant/list:
+    post:
+      operationId: Tenant_TenantList
+      description: |-
+        查询租户目录需要系统访问权限；多租户模式仅 system 租户可调用，单租户模式仅
+        default 租户可调用。
+      tags:
+        - Tenant
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                title: 应用态租户目录响应。
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  data:
+                    type: object
+                    title: 节点管理租户目录。单租户模式仅返回 default。
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          title: 节点管理租户目录中的一项记录。
+                          properties:
+                            enabled:
+                              type: boolean
+                              title: 租户是否启用；已停用租户仍可能保留在目录中。
+                            tenant_id:
+                              type: string
+                              title: 租户 ID。
+                            tenant_name:
+                              type: string
+                              title: 租户名称。
+                  error:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      details:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            code:
+                              type: string
+                            message:
+                              type: string
+                      message:
+                        type: string
+                  message:
+                    type: string
+                  permission:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      actions:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                            name:
+                              type: string
+                            related_resource_types:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  type:
+                                    type: string
+                                  instances:
+                                    type: array
+                                    items:
+                                      type: object
+                                      properties:
+                                        id:
+                                          type: string
+                                        name:
+                                          type: string
+                                        type:
+                                          type: string
+                                        type_name:
+                                          type: string
+                                  system_id:
+                                    type: string
+                                  type_name:
+                                    type: string
+                                  system_name:
+                                    type: string
+                      apply_url:
+                        type: string
+                      system_name:
+                        type: string
+                  request_id:
+                    type: string
+          description: A successful response.
+        default:
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  details:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        '@type':
+                          type: string
+                      additionalProperties: {}
+                  message:
+                    type: string
+          description: An unexpected error response.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              title: 查询租户目录，无筛选参数。
+        required: true
+        description: ''
+      x-bk-apigateway-resource:
+        isPublic: false
+        allowApplyPermission: false
+        matchSubpath: false
+        enableWebsocket: false
+        backend:
+          name: default
+          method: post
+          path: /api/v3/tenant/list
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs: []
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: true
+          resourcePermissionRequired: true
+          oauth2PublicClientEnabled: false
+          oauth2PersonalClientEnabled: false
+        descriptionEn:
+  /api/v3/plugin/apply_requirements:
+    post:
+      operationId: Plugin_ApplyPluginRequirements
+      description: 下发指定插件进程的适用依赖文件，全部成功后重启进程并记录实际依赖。
+      tags:
+        - Plugin
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                title: 已启动的插件依赖下发与重启工作流，不代表文件下发或重启已经完成。
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  data:
+                    type: object
+                    properties:
+                      workflow_id:
+                        type: string
+                  error:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      details:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            code:
+                              type: string
+                            message:
+                              type: string
+                      message:
+                        type: string
+                  message:
+                    type: string
+                  permission:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      actions:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                            name:
+                              type: string
+                            related_resource_types:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  type:
+                                    type: string
+                                  instances:
+                                    type: array
+                                    items:
+                                      type: object
+                                      properties:
+                                        id:
+                                          type: string
+                                        name:
+                                          type: string
+                                        type:
+                                          type: string
+                                        type_name:
+                                          type: string
+                                  system_id:
+                                    type: string
+                                  type_name:
+                                    type: string
+                                  system_name:
+                                    type: string
+                      apply_url:
+                        type: string
+                      system_name:
+                        type: string
+                  request_id:
+                    type: string
+          description: A successful response.
+        default:
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  details:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        '@type':
+                          type: string
+                      additionalProperties: {}
+                  message:
+                    type: string
+          description: An unexpected error response.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              title: 下发指定主机上插件进程的全部适用依赖文件，并在成功后重启进程。
               properties:
-                name:
+                plugin:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      bk_host_id:
+                        type: integer
+                        title: 目标主机 ID。
+                        format: int64
+                      plugin_name:
+                        type: string
+                        title: 目标主机上的插件名称，对应进程名称。
+        required: true
+        description: ''
+      x-bk-apigateway-resource:
+        isPublic: false
+        allowApplyPermission: false
+        matchSubpath: false
+        enableWebsocket: false
+        backend:
+          name: default
+          method: post
+          path: /api/v3/plugin/apply_requirements
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs: []
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: true
+          resourcePermissionRequired: true
+          oauth2PublicClientEnabled: false
+          oauth2PersonalClientEnabled: false
+        descriptionEn: Distribute applicable dependency files to specified plugin processes and restart them after successful distribution.
+  /api/v3/plugin/workflow/operation/install_params/get:
+    post:
+      operationId: PluginWorkflow_PluginWorkflowOperationInstallParamsGet
+      description: |-
+        读取选中历史插件安装操作的参数，供新安装使用，不执行安装或修改历史任务。仅支持
+        install_plugin 工作流。
+      tags:
+        - PluginWorkflow
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                title: 返回可恢复的安装参数和无法恢复参数的操作 ID。
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  data:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                        title: 历史安装工作流类型。
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          title: 历史插件安装操作中可恢复的表单参数。
+                          properties:
+                            version:
+                              type: string
+                              title: 历史部署中保存的安装版本。
+                            bk_host_id:
+                              type: integer
+                              title: 安装目标主机 ID。
+                              format: int64
+                            custom_spec:
+                              type: object
+                              title: 历史自定义部署规格，未指定时为空。
+                              properties:
+                                resource:
+                                  type: object
+                                  properties:
+                                    cpu_limit_percent:
+                                      type: number
+                                      format: double
+                                    mem_limit_percent:
+                                      type: number
+                                      format: double
+                                  description: ProcessResource describes the process resource.
+                                monitor_policy:
+                                  type: object
+                                  properties:
+                                    restart_type:
+                                      type: string
+                                    stop_check_seconds:
+                                      type: integer
+                                      format: int64
+                                    start_check_seconds:
+                                      type: integer
+                                      format: int64
+                                    operate_timeout_seconds:
+                                      type: integer
+                                      format: int64
+                                  description: ProcessMonitorPolicy describes the process monitor policy.
+                            plugin_name:
+                              type: string
+                              title: 插件名称。
+                            operation_id:
+                              type: string
+                              title: 历史操作 ID。
+                            missing_fields:
+                              type: array
+                              items:
+                                type: string
+                              title: 无法恢复的字段名称。
+                            custom_config_context:
+                              type: object
+                              title: 历史自定义配置参数。
+                      unavailable_operation_ids:
+                        type: array
+                        items:
+                          type: string
+                        title: 无法恢复部署记录的操作 ID。
+                  error:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      details:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            code:
+                              type: string
+                            message:
+                              type: string
+                      message:
+                        type: string
+                  message:
+                    type: string
+                  permission:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      actions:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                            name:
+                              type: string
+                            related_resource_types:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  type:
+                                    type: string
+                                  instances:
+                                    type: array
+                                    items:
+                                      type: object
+                                      properties:
+                                        id:
+                                          type: string
+                                        name:
+                                          type: string
+                                        type:
+                                          type: string
+                                        type_name:
+                                          type: string
+                                  system_id:
+                                    type: string
+                                  type_name:
+                                    type: string
+                                  system_name:
+                                    type: string
+                      apply_url:
+                        type: string
+                      system_name:
+                        type: string
+                  request_id:
+                    type: string
+          description: A successful response.
+        default:
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  details:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        '@type':
+                          type: string
+                      additionalProperties: {}
+                  message:
+                    type: string
+          description: An unexpected error response.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              title: 按工作流及选中的操作读取历史插件安装参数。
+              properties:
+                workflow_id:
                   type: string
-                  title: 同一租户、同一插件内唯一的依赖业务名称。
-                content_base64:
+                  title: 必填，历史工作流 ID。
+                operation_ids:
+                  type: array
+                  items:
+                    type: string
+                  title: 必填，非空且无重复 ID 的操作列表。
+        required: true
+        description: ''
+      x-bk-apigateway-resource:
+        isPublic: false
+        allowApplyPermission: false
+        matchSubpath: false
+        enableWebsocket: false
+        backend:
+          name: default
+          method: post
+          path: /api/v3/plugin/workflow/operation/install_params/get
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs: []
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: true
+          resourcePermissionRequired: true
+          oauth2PublicClientEnabled: false
+          oauth2PersonalClientEnabled: false
+        descriptionEn: Read recoverable parameters from selected historical plugin installation operations for use in a new installation. Does not install, retry, or modify historical tasks.
+  /api/v3/open/plugin/workflow/operation/install_params/get:
+    post:
+      operationId: OpenPluginWorkflow_OpenPluginWorkflowOperationInstallParamsGet
+      description: |-
+        查询选中历史插件安装操作可恢复的参数，用于执行诊断，不执行安装或修改历史任务。
+        仅支持 install_plugin 工作流。
+      tags:
+        - OpenPluginWorkflow
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                title: 返回可恢复的安装参数和无法恢复参数的操作 ID。
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  data:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                        title: 历史安装工作流类型。
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          title: 历史插件安装操作中可恢复的表单参数。
+                          properties:
+                            version:
+                              type: string
+                              title: 历史部署中保存的安装版本。
+                            bk_host_id:
+                              type: integer
+                              title: 安装目标主机 ID。
+                              format: int64
+                            custom_spec:
+                              type: object
+                              title: 历史自定义部署规格，未指定时为空。
+                              properties:
+                                resource:
+                                  type: object
+                                  properties:
+                                    cpu_limit_percent:
+                                      type: number
+                                      format: double
+                                    mem_limit_percent:
+                                      type: number
+                                      format: double
+                                  description: ProcessResource describes the process resource.
+                                monitor_policy:
+                                  type: object
+                                  properties:
+                                    restart_type:
+                                      type: string
+                                    stop_check_seconds:
+                                      type: integer
+                                      format: int64
+                                    start_check_seconds:
+                                      type: integer
+                                      format: int64
+                                    operate_timeout_seconds:
+                                      type: integer
+                                      format: int64
+                                  description: ProcessMonitorPolicy describes the process monitor policy.
+                            plugin_name:
+                              type: string
+                              title: 插件名称。
+                            operation_id:
+                              type: string
+                              title: 历史操作 ID。
+                            missing_fields:
+                              type: array
+                              items:
+                                type: string
+                              title: 无法恢复的字段名称。
+                            custom_config_context:
+                              type: object
+                              title: 历史自定义配置参数。
+                      unavailable_operation_ids:
+                        type: array
+                        items:
+                          type: string
+                        title: 无法恢复部署记录的操作 ID。
+                  error:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      details:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            code:
+                              type: string
+                            message:
+                              type: string
+                      message:
+                        type: string
+                  message:
+                    type: string
+                  permission:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      actions:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                            name:
+                              type: string
+                            related_resource_types:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  type:
+                                    type: string
+                                  instances:
+                                    type: array
+                                    items:
+                                      type: object
+                                      properties:
+                                        id:
+                                          type: string
+                                        name:
+                                          type: string
+                                        type:
+                                          type: string
+                                        type_name:
+                                          type: string
+                                  system_id:
+                                    type: string
+                                  type_name:
+                                    type: string
+                                  system_name:
+                                    type: string
+                      apply_url:
+                        type: string
+                      system_name:
+                        type: string
+                  request_id:
+                    type: string
+          description: A successful response.
+        default:
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  details:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        '@type':
+                          type: string
+                      additionalProperties: {}
+                  message:
+                    type: string
+          description: An unexpected error response.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              title: 按工作流及选中的操作读取历史插件安装参数。
+              properties:
+                workflow_id:
                   type: string
-                  title: 文件正文的标准 Base64 编码。
+                  title: 必填，历史工作流 ID。
+                operation_ids:
+                  type: array
+                  items:
+                    type: string
+                  title: 必填，非空且无重复 ID 的操作列表。
+        required: true
+        description: ''
+      x-bk-apigateway-resource:
+        isPublic: true
+        allowApplyPermission: true
+        matchSubpath: false
+        enableWebsocket: false
+        backend:
+          name: default
+          method: post
+          path: /api/v3/open/plugin/workflow/operation/install_params/get
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs: []
+        authConfig:
+          userVerifiedRequired: true
+          appVerifiedRequired: true
+          resourcePermissionRequired: true
+          oauth2PublicClientEnabled: false
+          oauth2PersonalClientEnabled: false
+        descriptionEn: Read recoverable parameters from selected historical plugin installation operations for execution diagnosis. Does not install, retry, or modify historical tasks.
+  /api/v3/open/node/workflow/operation/install_params/get:
+    post:
+      operationId: OpenNodeWorkflow_OpenNodeWorkflowOperationInstallParamsGet
+      description: 查询选中历史 Agent 或 Proxy 安装操作可恢复的参数，用于执行诊断，不返回认证凭据，不执行安装或修改历史任务。
+      tags:
+        - OpenNodeWorkflow
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                title: 返回可恢复的安装参数和无法恢复参数的操作 ID。
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  data:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                        title: 历史安装工作流类型。
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          title: 单个历史安装操作可复制的参数。
+                          properties:
+                            host:
+                              type: object
+                              title: 可复制到新安装表单的历史主机参数，不包含凭据内容。
+                              properties:
+                                is_sudo:
+                                  type: boolean
+                                  title: 是否使用 sudo。
+                                os_type:
+                                  type: string
+                                  title: 操作系统类型。
+                                cpu_arch:
+                                  type: string
+                                  title: CPU 架构。
+                                login_ip:
+                                  type: string
+                                  title: 登录地址。
+                                bk_biz_id:
+                                  type: integer
+                                  title: 业务 ID。
+                                  format: int64
+                                export_ip:
+                                  type: string
+                                  title: 对外服务 IPv4 地址。
+                                bk_host_id:
+                                  type: integer
+                                  title: 主机 ID。
+                                  format: int64
+                                login_mode:
+                                  type: string
+                                  title: 登录认证方式，不包含认证凭据内容。
+                                login_port:
+                                  type: integer
+                                  title: 登录端口。
+                                  format: int64
+                                login_user:
+                                  type: string
+                                  title: 登录用户。
+                                proxy_tags:
+                                  type: array
+                                  items:
+                                    type: string
+                                  title: Proxy 标签。
+                                re_register:
+                                  type: boolean
+                                  title: 是否重新注册主机。
+                                advertise_ip:
+                                  type: string
+                                  title: 广播 IPv4 地址。
+                                export_ip_v6:
+                                  type: string
+                                  title: 对外服务 IPv6 地址。
+                                bk_addressing:
+                                  type: string
+                                  title: 寻址方式。
+                                install_method:
+                                  type: string
+                                  title: 安装连接方式。
+                                renew_gse_proc:
+                                  type: boolean
+                                  title: 是否更新 GSE proc 组件。
+                                renew_gse_task:
+                                  type: boolean
+                                  title: 是否更新 GSE task 组件。
+                                advertise_ip_v6:
+                                  type: string
+                                  title: 广播 IPv6 地址。
+                                bk_host_innerip:
+                                  type: array
+                                  items:
+                                    type: string
+                                  title: 内网 IPv4 地址。
+                                bk_networkarea_id:
+                                  type: integer
+                                  title: 管控区域 ID。
+                                  format: int64
+                                bk_networkunit_id:
+                                  type: integer
+                                  title: 管控单元 ID。
+                                  format: int64
+                                bk_host_innerip_v6:
+                                  type: array
+                                  items:
+                                    type: string
+                                  title: 内网 IPv6 地址。
+                                relay_callback_port:
+                                  type: integer
+                                  title: Relay 回调端口。
+                                  format: int64
+                                relay_download_port:
+                                  type: integer
+                                  title: Relay 下载端口。
+                                  format: int64
+                                install_pre_ordered_plugins:
+                                  type: boolean
+                                  title: 是否安装预订阅插件。
+                                proxy_install_origin_unit_id:
+                                  type: integer
+                                  title: Proxy 安装来源管控单元 ID。
+                                  format: int64
+                            is_manual:
+                              type: boolean
+                              title: 是否手动安装。
+                            is_offline:
+                              type: boolean
+                              title: 是否离线安装。
+                            operation_id:
+                              type: string
+                              title: 历史操作 ID。
+                            missing_fields:
+                              type: array
+                              items:
+                                type: string
+                              title: 需要在新安装表单中补充的字段。
+                            target_version:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  os_type:
+                                    type: string
+                                  version:
+                                    type: string
+                                  cpu_arch:
+                                    type: string
+                              title: 历史目标版本。
+                        title: 可恢复的安装参数。
+                      unavailable_operation_ids:
+                        type: array
+                        items:
+                          type: string
+                        title: 无法恢复安装参数的操作 ID。
+                  error:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      details:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            code:
+                              type: string
+                            message:
+                              type: string
+                      message:
+                        type: string
+                  message:
+                    type: string
+                  permission:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      actions:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                            name:
+                              type: string
+                            related_resource_types:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  type:
+                                    type: string
+                                  instances:
+                                    type: array
+                                    items:
+                                      type: object
+                                      properties:
+                                        id:
+                                          type: string
+                                        name:
+                                          type: string
+                                        type:
+                                          type: string
+                                        type_name:
+                                          type: string
+                                  system_id:
+                                    type: string
+                                  type_name:
+                                    type: string
+                                  system_name:
+                                    type: string
+                      apply_url:
+                        type: string
+                      system_name:
+                        type: string
+                  request_id:
+                    type: string
+          description: A successful response.
+        default:
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  details:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        '@type':
+                          type: string
+                      additionalProperties: {}
+                  message:
+                    type: string
+          description: An unexpected error response.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              title: 按工作流及选中的操作读取历史安装参数。
+              properties:
+                workflow_id:
+                  type: string
+                  title: 必填，历史工作流 ID。
+                operation_ids:
+                  type: array
+                  items:
+                    type: string
+                  title: 必填，非空且无空白或重复 ID 的操作列表。
+        required: true
+        description: ''
+      x-bk-apigateway-resource:
+        isPublic: true
+        allowApplyPermission: true
+        matchSubpath: false
+        enableWebsocket: false
+        backend:
+          name: default
+          method: post
+          path: /api/v3/open/node/workflow/operation/install_params/get
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs: []
+        authConfig:
+          userVerifiedRequired: true
+          appVerifiedRequired: true
+          resourcePermissionRequired: true
+          oauth2PublicClientEnabled: false
+          oauth2PersonalClientEnabled: false
+        descriptionEn: Query recoverable parameters from selected historical Agent or Proxy installation operations for execution diagnosis, without credential contents. Does not install nodes or modify historical tasks.
+  /api/v3/plugin/requirement/create:
+    post:
+      operationId: PluginRequirement_Create
+      description: 为指定插件创建依赖文件，返回文件记录和内容校验信息。
+      tags:
+        - PluginRequirement
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  data:
+                    type: object
+                    properties:
+                      file:
+                        type: object
+                        title: 当前租户中归属于指定插件的依赖文件记录。进程应用状态由下发结果决定。
+                        properties:
+                          os:
+                            type: array
+                            items:
+                              type: string
+                            title: 适用操作系统，空数组表示不限。
+                          md5:
+                            type: string
+                            title: 文件正文的 MD5。
+                          arch:
+                            type: array
+                            items:
+                              type: string
+                            title: 适用 CPU 架构，空数组表示不限。
+                          name:
+                            type: string
+                            title: 同一租户、同一插件内唯一的依赖业务名称。
+                          size:
+                            type: integer
+                            title: 解码后的文件大小，单位为字节。
+                            format: int64
+                          version:
+                            type: array
+                            items:
+                              type: string
+                            title: 适用插件包版本，空数组表示不限。
+                          operator:
+                            type: string
+                            title: 最近操作人。
+                          file_name:
+                            type: string
+                            title: 文件在存储中的对象名称。
+                          updated_at:
+                            type: integer
+                            title: 最近更新时间，Unix 时间戳，单位为秒。
+                            format: int64
+                          plugin_name:
+                            type: string
+                            title: 依赖文件归属的插件名称。
+                          target_file_name:
+                            type: string
+                            title: 下发到目标主机的文件名，不含目录。
+                          requirement_file_id:
+                            type: string
+                            title: 依赖文件记录的稳定 UUID。
+                  error:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      details:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            code:
+                              type: string
+                            message:
+                              type: string
+                      message:
+                        type: string
+                  message:
+                    type: string
+                  permission:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      actions:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                            name:
+                              type: string
+                            related_resource_types:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  type:
+                                    type: string
+                                  instances:
+                                    type: array
+                                    items:
+                                      type: object
+                                      properties:
+                                        id:
+                                          type: string
+                                        name:
+                                          type: string
+                                        type:
+                                          type: string
+                                        type_name:
+                                          type: string
+                                  system_id:
+                                    type: string
+                                  type_name:
+                                    type: string
+                                  system_name:
+                                    type: string
+                      apply_url:
+                        type: string
+                      system_name:
+                        type: string
+                  request_id:
+                    type: string
+          description: A successful response.
+        default:
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  details:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        '@type':
+                          type: string
+                      additionalProperties: {}
+                  message:
+                    type: string
+          description: An unexpected error response.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              title: 创建插件依赖文件的参数。
+              properties:
                 os:
                   type: array
                   items:
@@ -45260,6 +45582,9 @@ paths:
                   items:
                     type: string
                   title: 适用 CPU 架构，空数组或省略表示不限。
+                name:
+                  type: string
+                  title: 同一租户、同一插件内唯一的依赖业务名称。
                 version:
                   type: array
                   items:
@@ -45268,12 +45593,14 @@ paths:
                 plugin_name:
                   type: string
                   title: 依赖文件归属的插件名称。
+                content_base64:
+                  type: string
+                  title: 文件正文的标准 Base64 编码。
                 target_file_name:
                   type: string
                   title: 下发文件名，必须是安全的单个文件名。
-              title: 创建插件依赖文件的参数。
         required: true
-        description: ""
+        description: ''
       x-bk-apigateway-resource:
         isPublic: false
         allowApplyPermission: false
@@ -45300,7 +45627,7 @@ paths:
       tags:
         - PluginRequirement
       responses:
-        "200":
+        '200':
           content:
             application/octet-stream:
               schema:
@@ -45316,8 +45643,6 @@ paths:
                   code:
                     type: integer
                     format: int32
-                  message:
-                    type: string
                   details:
                     type: array
                     items:
@@ -45326,14 +45651,16 @@ paths:
                         '@type':
                           type: string
                       additionalProperties: {}
+                  message:
+                    type: string
           description: An unexpected error response.
       parameters:
-        - name: requirement_file_id
-          description: 必填。依赖文件记录的 UUID，通过查询参数传递。
-          in: query
-          required: true
+        - in: query
+          name: requirement_file_id
           schema:
             type: string
+          required: true
+          description: 必填。依赖文件记录的 UUID，通过查询参数传递。
       x-bk-apigateway-resource:
         isPublic: false
         allowApplyPermission: false
@@ -45360,7 +45687,7 @@ paths:
       tags:
         - PluginRequirement
       responses:
-        "200":
+        '200':
           content:
             application/json:
               schema:
@@ -45369,16 +45696,61 @@ paths:
                   code:
                     type: integer
                     format: int32
-                  message:
-                    type: string
-                  request_id:
-                    type: string
+                  data:
+                    type: object
+                    properties:
+                      file:
+                        type: object
+                        title: 当前租户中归属于指定插件的依赖文件记录。进程应用状态由下发结果决定。
+                        properties:
+                          os:
+                            type: array
+                            items:
+                              type: string
+                            title: 适用操作系统，空数组表示不限。
+                          md5:
+                            type: string
+                            title: 文件正文的 MD5。
+                          arch:
+                            type: array
+                            items:
+                              type: string
+                            title: 适用 CPU 架构，空数组表示不限。
+                          name:
+                            type: string
+                            title: 同一租户、同一插件内唯一的依赖业务名称。
+                          size:
+                            type: integer
+                            title: 解码后的文件大小，单位为字节。
+                            format: int64
+                          version:
+                            type: array
+                            items:
+                              type: string
+                            title: 适用插件包版本，空数组表示不限。
+                          operator:
+                            type: string
+                            title: 最近操作人。
+                          file_name:
+                            type: string
+                            title: 文件在存储中的对象名称。
+                          updated_at:
+                            type: integer
+                            title: 最近更新时间，Unix 时间戳，单位为秒。
+                            format: int64
+                          plugin_name:
+                            type: string
+                            title: 依赖文件归属的插件名称。
+                          target_file_name:
+                            type: string
+                            title: 下发到目标主机的文件名，不含目录。
+                          requirement_file_id:
+                            type: string
+                            title: 依赖文件记录的稳定 UUID。
                   error:
                     type: object
                     properties:
                       system:
-                        type: string
-                      message:
                         type: string
                       details:
                         type: array
@@ -45389,14 +45761,14 @@ paths:
                               type: string
                             message:
                               type: string
+                      message:
+                        type: string
+                  message:
+                    type: string
                   permission:
                     type: object
                     properties:
                       system:
-                        type: string
-                      system_name:
-                        type: string
-                      apply_url:
                         type: string
                       actions:
                         type: array
@@ -45412,78 +45784,33 @@ paths:
                               items:
                                 type: object
                                 properties:
-                                  system_id:
-                                    type: string
-                                  system_name:
-                                    type: string
                                   type:
-                                    type: string
-                                  type_name:
                                     type: string
                                   instances:
                                     type: array
                                     items:
                                       type: object
                                       properties:
-                                        type:
-                                          type: string
-                                        type_name:
-                                          type: string
                                         id:
                                           type: string
                                         name:
                                           type: string
-                  data:
-                    type: object
-                    properties:
-                      file:
-                        type: object
-                        properties:
-                          requirement_file_id:
-                            type: string
-                            title: 依赖文件记录的稳定 UUID。
-                          name:
-                            type: string
-                            title: 同一租户、同一插件内唯一的依赖业务名称。
-                          file_name:
-                            type: string
-                            title: 文件在存储中的对象名称。
-                          md5:
-                            type: string
-                            title: 文件正文的 MD5。
-                          size:
-                            type: integer
-                            format: int64
-                            title: 解码后的文件大小，单位为字节。
-                          updated_at:
-                            type: integer
-                            format: int64
-                            title: 最近更新时间，Unix 时间戳，单位为秒。
-                          operator:
-                            type: string
-                            title: 最近操作人。
-                          os:
-                            type: array
-                            items:
-                              type: string
-                            title: 适用操作系统，空数组表示不限。
-                          arch:
-                            type: array
-                            items:
-                              type: string
-                            title: 适用 CPU 架构，空数组表示不限。
-                          version:
-                            type: array
-                            items:
-                              type: string
-                            title: 适用插件包版本，空数组表示不限。
-                          plugin_name:
-                            type: string
-                            title: 依赖文件归属的插件名称。
-                          target_file_name:
-                            type: string
-                            title: 下发到目标主机的文件名，不含目录。
-                        title: 当前租户中归属于指定插件的依赖文件记录。进程应用状态由下发结果决定。
+                                        type:
+                                          type: string
+                                        type_name:
+                                          type: string
+                                  system_id:
+                                    type: string
+                                  type_name:
+                                    type: string
+                                  system_name:
+                                    type: string
+                      apply_url:
+                        type: string
+                      system_name:
+                        type: string
+                  request_id:
+                    type: string
           description: A successful response.
         default:
           content:
@@ -45494,8 +45821,6 @@ paths:
                   code:
                     type: integer
                     format: int32
-                  message:
-                    type: string
                   details:
                     type: array
                     items:
@@ -45504,6 +45829,8 @@ paths:
                         '@type':
                           type: string
                       additionalProperties: {}
+                  message:
+                    type: string
           description: An unexpected error response.
       requestBody:
         content:
@@ -45515,7 +45842,7 @@ paths:
                   type: string
                   title: 依赖文件记录的 UUID。
         required: true
-        description: ""
+        description: ''
       x-bk-apigateway-resource:
         isPublic: false
         allowApplyPermission: false
@@ -45542,7 +45869,7 @@ paths:
       tags:
         - PluginRequirement
       responses:
-        "200":
+        '200':
           content:
             application/json:
               schema:
@@ -45551,16 +45878,68 @@ paths:
                   code:
                     type: integer
                     format: int32
-                  message:
-                    type: string
-                  request_id:
-                    type: string
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          title: 当前租户中归属于指定插件的依赖文件记录。进程应用状态由下发结果决定。
+                          properties:
+                            os:
+                              type: array
+                              items:
+                                type: string
+                              title: 适用操作系统，空数组表示不限。
+                            md5:
+                              type: string
+                              title: 文件正文的 MD5。
+                            arch:
+                              type: array
+                              items:
+                                type: string
+                              title: 适用 CPU 架构，空数组表示不限。
+                            name:
+                              type: string
+                              title: 同一租户、同一插件内唯一的依赖业务名称。
+                            size:
+                              type: integer
+                              title: 解码后的文件大小，单位为字节。
+                              format: int64
+                            version:
+                              type: array
+                              items:
+                                type: string
+                              title: 适用插件包版本，空数组表示不限。
+                            operator:
+                              type: string
+                              title: 最近操作人。
+                            file_name:
+                              type: string
+                              title: 文件在存储中的对象名称。
+                            updated_at:
+                              type: integer
+                              title: 最近更新时间，Unix 时间戳，单位为秒。
+                              format: int64
+                            plugin_name:
+                              type: string
+                              title: 依赖文件归属的插件名称。
+                            target_file_name:
+                              type: string
+                              title: 下发到目标主机的文件名，不含目录。
+                            requirement_file_id:
+                              type: string
+                              title: 依赖文件记录的稳定 UUID。
+                        title: 当前页的依赖文件记录。
+                      total:
+                        type: integer
+                        title: 匹配条件的记录总数。
+                        format: int64
                   error:
                     type: object
                     properties:
                       system:
-                        type: string
-                      message:
                         type: string
                       details:
                         type: array
@@ -45571,14 +45950,14 @@ paths:
                               type: string
                             message:
                               type: string
+                      message:
+                        type: string
+                  message:
+                    type: string
                   permission:
                     type: object
                     properties:
                       system:
-                        type: string
-                      system_name:
-                        type: string
-                      apply_url:
                         type: string
                       actions:
                         type: array
@@ -45594,85 +45973,33 @@ paths:
                               items:
                                 type: object
                                 properties:
-                                  system_id:
-                                    type: string
-                                  system_name:
-                                    type: string
                                   type:
-                                    type: string
-                                  type_name:
                                     type: string
                                   instances:
                                     type: array
                                     items:
                                       type: object
                                       properties:
-                                        type:
-                                          type: string
-                                        type_name:
-                                          type: string
                                         id:
                                           type: string
                                         name:
                                           type: string
-                  data:
-                    type: object
-                    properties:
-                      total:
-                        type: integer
-                        format: int64
-                        title: 匹配条件的记录总数。
-                      items:
-                        type: array
-                        items:
-                          type: object
-                          properties:
-                            requirement_file_id:
-                              type: string
-                              title: 依赖文件记录的稳定 UUID。
-                            name:
-                              type: string
-                              title: 同一租户、同一插件内唯一的依赖业务名称。
-                            file_name:
-                              type: string
-                              title: 文件在存储中的对象名称。
-                            md5:
-                              type: string
-                              title: 文件正文的 MD5。
-                            size:
-                              type: integer
-                              format: int64
-                              title: 解码后的文件大小，单位为字节。
-                            updated_at:
-                              type: integer
-                              format: int64
-                              title: 最近更新时间，Unix 时间戳，单位为秒。
-                            operator:
-                              type: string
-                              title: 最近操作人。
-                            os:
-                              type: array
-                              items:
-                                type: string
-                              title: 适用操作系统，空数组表示不限。
-                            arch:
-                              type: array
-                              items:
-                                type: string
-                              title: 适用 CPU 架构，空数组表示不限。
-                            version:
-                              type: array
-                              items:
-                                type: string
-                              title: 适用插件包版本，空数组表示不限。
-                            plugin_name:
-                              type: string
-                              title: 依赖文件归属的插件名称。
-                            target_file_name:
-                              type: string
-                              title: 下发到目标主机的文件名，不含目录。
-                          title: 当前租户中归属于指定插件的依赖文件记录。进程应用状态由下发结果决定。
-                        title: 当前页的依赖文件记录。
+                                        type:
+                                          type: string
+                                        type_name:
+                                          type: string
+                                  system_id:
+                                    type: string
+                                  type_name:
+                                    type: string
+                                  system_name:
+                                    type: string
+                      apply_url:
+                        type: string
+                      system_name:
+                        type: string
+                  request_id:
+                    type: string
           description: A successful response.
         default:
           content:
@@ -45683,8 +46010,6 @@ paths:
                   code:
                     type: integer
                     format: int32
-                  message:
-                    type: string
                   details:
                     type: array
                     items:
@@ -45693,47 +46018,49 @@ paths:
                         '@type':
                           type: string
                       additionalProperties: {}
+                  message:
+                    type: string
           description: An unexpected error response.
       requestBody:
         content:
           application/json:
             schema:
               type: object
+              title: 分页查询当前租户的插件依赖文件。
               properties:
                 page:
                   type: object
+                  title: 必填分页参数。
                   properties:
-                    offset:
-                      type: integer
-                      format: int64
-                      title: 分页偏移量，从 0 开始。
-                    limit:
-                      type: integer
-                      format: int64
-                      title: 每页条数，必须大于 0。
                     sort:
                       type: string
                       title: 可选排序表达式。
-                  title: 必填分页参数。
+                    limit:
+                      type: integer
+                      title: 每页条数，必须大于 0。
+                      format: int64
+                    offset:
+                      type: integer
+                      title: 分页偏移量，从 0 开始。
+                      format: int64
                 conditions:
                   type: object
                   properties:
                     exact_include:
                       type: object
+                      title: |-
+                        按记录中保存的值精确筛选。同一字段内为或，不同字段之间为且。
+                        适用范围为空的记录不会展开为具体操作系统、架构或版本。
                       properties:
-                        requirement_file_id:
-                          type: array
-                          items:
-                            type: string
-                        name:
-                          type: array
-                          items:
-                            type: string
                         os:
                           type: array
                           items:
                             type: string
                         arch:
+                          type: array
+                          items:
+                            type: string
+                        name:
                           type: array
                           items:
                             type: string
@@ -45749,12 +46076,12 @@ paths:
                           type: array
                           items:
                             type: string
-                      title: |-
-                        按记录中保存的值精确筛选。同一字段内为或，不同字段之间为且。
-                        适用范围为空的记录不会展开为具体操作系统、架构或版本。
-              title: 分页查询当前租户的插件依赖文件。
+                        requirement_file_id:
+                          type: array
+                          items:
+                            type: string
         required: true
-        description: ""
+        description: ''
       x-bk-apigateway-resource:
         isPublic: false
         allowApplyPermission: false
@@ -45781,7 +46108,7 @@ paths:
       tags:
         - PluginRequirement
       responses:
-        "200":
+        '200':
           content:
             application/json:
               schema:
@@ -45790,16 +46117,61 @@ paths:
                   code:
                     type: integer
                     format: int32
-                  message:
-                    type: string
-                  request_id:
-                    type: string
+                  data:
+                    type: object
+                    properties:
+                      file:
+                        type: object
+                        title: 当前租户中归属于指定插件的依赖文件记录。进程应用状态由下发结果决定。
+                        properties:
+                          os:
+                            type: array
+                            items:
+                              type: string
+                            title: 适用操作系统，空数组表示不限。
+                          md5:
+                            type: string
+                            title: 文件正文的 MD5。
+                          arch:
+                            type: array
+                            items:
+                              type: string
+                            title: 适用 CPU 架构，空数组表示不限。
+                          name:
+                            type: string
+                            title: 同一租户、同一插件内唯一的依赖业务名称。
+                          size:
+                            type: integer
+                            title: 解码后的文件大小，单位为字节。
+                            format: int64
+                          version:
+                            type: array
+                            items:
+                              type: string
+                            title: 适用插件包版本，空数组表示不限。
+                          operator:
+                            type: string
+                            title: 最近操作人。
+                          file_name:
+                            type: string
+                            title: 文件在存储中的对象名称。
+                          updated_at:
+                            type: integer
+                            title: 最近更新时间，Unix 时间戳，单位为秒。
+                            format: int64
+                          plugin_name:
+                            type: string
+                            title: 依赖文件归属的插件名称。
+                          target_file_name:
+                            type: string
+                            title: 下发到目标主机的文件名，不含目录。
+                          requirement_file_id:
+                            type: string
+                            title: 依赖文件记录的稳定 UUID。
                   error:
                     type: object
                     properties:
                       system:
-                        type: string
-                      message:
                         type: string
                       details:
                         type: array
@@ -45810,14 +46182,14 @@ paths:
                               type: string
                             message:
                               type: string
+                      message:
+                        type: string
+                  message:
+                    type: string
                   permission:
                     type: object
                     properties:
                       system:
-                        type: string
-                      system_name:
-                        type: string
-                      apply_url:
                         type: string
                       actions:
                         type: array
@@ -45833,78 +46205,33 @@ paths:
                               items:
                                 type: object
                                 properties:
-                                  system_id:
-                                    type: string
-                                  system_name:
-                                    type: string
                                   type:
-                                    type: string
-                                  type_name:
                                     type: string
                                   instances:
                                     type: array
                                     items:
                                       type: object
                                       properties:
-                                        type:
-                                          type: string
-                                        type_name:
-                                          type: string
                                         id:
                                           type: string
                                         name:
                                           type: string
-                  data:
-                    type: object
-                    properties:
-                      file:
-                        type: object
-                        properties:
-                          requirement_file_id:
-                            type: string
-                            title: 依赖文件记录的稳定 UUID。
-                          name:
-                            type: string
-                            title: 同一租户、同一插件内唯一的依赖业务名称。
-                          file_name:
-                            type: string
-                            title: 文件在存储中的对象名称。
-                          md5:
-                            type: string
-                            title: 文件正文的 MD5。
-                          size:
-                            type: integer
-                            format: int64
-                            title: 解码后的文件大小，单位为字节。
-                          updated_at:
-                            type: integer
-                            format: int64
-                            title: 最近更新时间，Unix 时间戳，单位为秒。
-                          operator:
-                            type: string
-                            title: 最近操作人。
-                          os:
-                            type: array
-                            items:
-                              type: string
-                            title: 适用操作系统，空数组表示不限。
-                          arch:
-                            type: array
-                            items:
-                              type: string
-                            title: 适用 CPU 架构，空数组表示不限。
-                          version:
-                            type: array
-                            items:
-                              type: string
-                            title: 适用插件包版本，空数组表示不限。
-                          plugin_name:
-                            type: string
-                            title: 依赖文件归属的插件名称。
-                          target_file_name:
-                            type: string
-                            title: 下发到目标主机的文件名，不含目录。
-                        title: 当前租户中归属于指定插件的依赖文件记录。进程应用状态由下发结果决定。
+                                        type:
+                                          type: string
+                                        type_name:
+                                          type: string
+                                  system_id:
+                                    type: string
+                                  type_name:
+                                    type: string
+                                  system_name:
+                                    type: string
+                      apply_url:
+                        type: string
+                      system_name:
+                        type: string
+                  request_id:
+                    type: string
           description: A successful response.
         default:
           content:
@@ -45915,8 +46242,6 @@ paths:
                   code:
                     type: integer
                     format: int32
-                  message:
-                    type: string
                   details:
                     type: array
                     items:
@@ -45925,16 +46250,16 @@ paths:
                         '@type':
                           type: string
                       additionalProperties: {}
+                  message:
+                    type: string
           description: An unexpected error response.
       requestBody:
         content:
           application/json:
             schema:
               type: object
+              title: 替换依赖业务名称、下发文件名和正文的参数。
               properties:
-                requirement_file_id:
-                  type: string
-                  title: 依赖文件记录的 UUID。
                 name:
                   type: string
                   title: 替换后的依赖业务名称。
@@ -45944,9 +46269,11 @@ paths:
                 target_file_name:
                   type: string
                   title: 替换后的下发文件名，必须是安全的单个文件名。
-              title: 替换依赖业务名称、下发文件名和正文的参数。
+                requirement_file_id:
+                  type: string
+                  title: 依赖文件记录的 UUID。
         required: true
-        description: ""
+        description: ''
       x-bk-apigateway-resource:
         isPublic: false
         allowApplyPermission: false
@@ -45973,7 +46300,7 @@ paths:
       tags:
         - PluginRequirement
       responses:
-        "200":
+        '200':
           content:
             application/json:
               schema:
@@ -45982,16 +46309,61 @@ paths:
                   code:
                     type: integer
                     format: int32
-                  message:
-                    type: string
-                  request_id:
-                    type: string
+                  data:
+                    type: object
+                    properties:
+                      file:
+                        type: object
+                        title: 当前租户中归属于指定插件的依赖文件记录。进程应用状态由下发结果决定。
+                        properties:
+                          os:
+                            type: array
+                            items:
+                              type: string
+                            title: 适用操作系统，空数组表示不限。
+                          md5:
+                            type: string
+                            title: 文件正文的 MD5。
+                          arch:
+                            type: array
+                            items:
+                              type: string
+                            title: 适用 CPU 架构，空数组表示不限。
+                          name:
+                            type: string
+                            title: 同一租户、同一插件内唯一的依赖业务名称。
+                          size:
+                            type: integer
+                            title: 解码后的文件大小，单位为字节。
+                            format: int64
+                          version:
+                            type: array
+                            items:
+                              type: string
+                            title: 适用插件包版本，空数组表示不限。
+                          operator:
+                            type: string
+                            title: 最近操作人。
+                          file_name:
+                            type: string
+                            title: 文件在存储中的对象名称。
+                          updated_at:
+                            type: integer
+                            title: 最近更新时间，Unix 时间戳，单位为秒。
+                            format: int64
+                          plugin_name:
+                            type: string
+                            title: 依赖文件归属的插件名称。
+                          target_file_name:
+                            type: string
+                            title: 下发到目标主机的文件名，不含目录。
+                          requirement_file_id:
+                            type: string
+                            title: 依赖文件记录的稳定 UUID。
                   error:
                     type: object
                     properties:
                       system:
-                        type: string
-                      message:
                         type: string
                       details:
                         type: array
@@ -46002,14 +46374,14 @@ paths:
                               type: string
                             message:
                               type: string
+                      message:
+                        type: string
+                  message:
+                    type: string
                   permission:
                     type: object
                     properties:
                       system:
-                        type: string
-                      system_name:
-                        type: string
-                      apply_url:
                         type: string
                       actions:
                         type: array
@@ -46025,78 +46397,33 @@ paths:
                               items:
                                 type: object
                                 properties:
-                                  system_id:
-                                    type: string
-                                  system_name:
-                                    type: string
                                   type:
-                                    type: string
-                                  type_name:
                                     type: string
                                   instances:
                                     type: array
                                     items:
                                       type: object
                                       properties:
-                                        type:
-                                          type: string
-                                        type_name:
-                                          type: string
                                         id:
                                           type: string
                                         name:
                                           type: string
-                  data:
-                    type: object
-                    properties:
-                      file:
-                        type: object
-                        properties:
-                          requirement_file_id:
-                            type: string
-                            title: 依赖文件记录的稳定 UUID。
-                          name:
-                            type: string
-                            title: 同一租户、同一插件内唯一的依赖业务名称。
-                          file_name:
-                            type: string
-                            title: 文件在存储中的对象名称。
-                          md5:
-                            type: string
-                            title: 文件正文的 MD5。
-                          size:
-                            type: integer
-                            format: int64
-                            title: 解码后的文件大小，单位为字节。
-                          updated_at:
-                            type: integer
-                            format: int64
-                            title: 最近更新时间，Unix 时间戳，单位为秒。
-                          operator:
-                            type: string
-                            title: 最近操作人。
-                          os:
-                            type: array
-                            items:
-                              type: string
-                            title: 适用操作系统，空数组表示不限。
-                          arch:
-                            type: array
-                            items:
-                              type: string
-                            title: 适用 CPU 架构，空数组表示不限。
-                          version:
-                            type: array
-                            items:
-                              type: string
-                            title: 适用插件包版本，空数组表示不限。
-                          plugin_name:
-                            type: string
-                            title: 依赖文件归属的插件名称。
-                          target_file_name:
-                            type: string
-                            title: 下发到目标主机的文件名，不含目录。
-                        title: 当前租户中归属于指定插件的依赖文件记录。进程应用状态由下发结果决定。
+                                        type:
+                                          type: string
+                                        type_name:
+                                          type: string
+                                  system_id:
+                                    type: string
+                                  type_name:
+                                    type: string
+                                  system_name:
+                                    type: string
+                      apply_url:
+                        type: string
+                      system_name:
+                        type: string
+                  request_id:
+                    type: string
           description: A successful response.
         default:
           content:
@@ -46107,8 +46434,6 @@ paths:
                   code:
                     type: integer
                     format: int32
-                  message:
-                    type: string
                   details:
                     type: array
                     items:
@@ -46117,16 +46442,16 @@ paths:
                         '@type':
                           type: string
                       additionalProperties: {}
+                  message:
+                    type: string
           description: An unexpected error response.
       requestBody:
         content:
           application/json:
             schema:
               type: object
+              title: 整体替换依赖文件适用范围的参数。
               properties:
-                requirement_file_id:
-                  type: string
-                  title: 依赖文件记录的 UUID。
                 os:
                   type: array
                   items:
@@ -46144,9 +46469,11 @@ paths:
                   items:
                     type: string
                   title: 替换后的插件包版本范围，空数组或省略表示不限。
-              title: 整体替换依赖文件适用范围的参数。
+                requirement_file_id:
+                  type: string
+                  title: 依赖文件记录的 UUID。
         required: true
-        description: ""
+        description: ''
       x-bk-apigateway-resource:
         isPublic: false
         allowApplyPermission: false
