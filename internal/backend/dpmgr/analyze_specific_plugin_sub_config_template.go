@@ -121,7 +121,7 @@ func genSpecifyPluginSubConfigTemplateApplyOrUpdateTasks(
 			continue
 		}
 
-		targetDetails := genServiceInstanceSubConfigDetails(desiredDetails, target.ServiceInstance.ID)
+		targetDetails := genTargetSubConfigDetails(desiredDetails, target)
 		applyDetails := findApplyOrUpdateSubConfigDetails(
 			targetDetails,
 			deployPolicyConfigMap[target.Host.HostID],

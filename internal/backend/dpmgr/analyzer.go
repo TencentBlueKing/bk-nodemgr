@@ -255,7 +255,7 @@ func (analyzer *Analyzer) analyzeSpecifyPluginSubConfig(nCtx contextx.IContext, 
 			continue
 		}
 
-		targetDetails := genServiceInstanceSubConfigDetails(desiredDetails, target.ServiceInstance.ID)
+		targetDetails := genTargetSubConfigDetails(desiredDetails, target)
 		applyDetails := findSubConfigDetailsToApply(
 			targetDetails, deployPolicyConfigMap[target.Host.HostID], param.CustomConfigContext,
 		)
@@ -395,17 +395,13 @@ func groupTargetsByHost(targets []*types.Target) map[int64]*types.Target {
 	return targetMap
 }
 
-func genServiceInstanceSubConfigDetails(
-	details []*types.PluginConfigDetail, serviceInstanceID int64) []*types.PluginConfigDetail {
-
-	if serviceInstanceID <= 0 {
-		return details
-	}
+func genTargetSubConfigDetails(
+	details []*types.PluginConfigDetail, target *types.Target) []*types.PluginConfigDetail {
 
 	targetDetails := make([]*types.PluginConfigDetail, 0, len(details))
 	for _, detail := range details {
 		targetDetail := *detail
-		targetDetail.Name = genServiceInstanceSubConfigName(detail.Name, serviceInstanceID)
+		targetDetail.Name = genTargetSubConfigName(detail.Name, target)
 		targetDetails = append(targetDetails, &targetDetail)
 	}
 
@@ -424,7 +420,7 @@ func groupDesiredSubConfigDetailsByHost(
 		}
 		for _, detail := range desiredDetailMap {
 			targetDetail := *detail
-			targetDetail.Name = genServiceInstanceSubConfigName(detail.Name, target.ServiceInstance.ID)
+			targetDetail.Name = genTargetSubConfigName(detail.Name, target)
 			key := genProcessConfigUniqueID(targetDetail.Name, targetDetail.IsMainConfig)
 			desiredDetailsByHost[hostID][key] = &targetDetail
 		}

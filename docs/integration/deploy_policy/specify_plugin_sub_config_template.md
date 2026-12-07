@@ -96,10 +96,11 @@ WORKFLOW_ID="$(printf '%s' "${EXECUTE_RESPONSE}" | jq -r '.data.workflow_id')"
 系统先根据 `template_name` 或 `name` 生成 deploy-policy 管理的配置文件名称：
 
 ```text
-<config_name> = <base_name>_deploy_<deploy_policy_id><ext>
+主机粒度：<config_name> = <base_name>_deploy_<deploy_policy_id>_host_<host_id><ext>
+服务实例粒度：<config_name> = <base_name>_deploy_<deploy_policy_id>_service_<service_instance_id><ext>
 ```
 
-服务实例粒度的目标使用 `<base_name>_deploy_<deploy_policy_id>_service_<service_instance_id><ext>` 作为配置文件名；主机粒度的目标保留原有命名格式。
+文件名包含目标类型及其 ID，用于区分同一策略下不同目标的配置。
 
 然后对 deploy policy `scope` 解析出的目标插件声明缺失的 sub config file。该 mode 不声明插件安装、插件启动、插件包选择或插件版本升级；后续 apply sub config workflow 仍要求目标侧已有可操作的 `plugin_name` 插件。
 
@@ -124,7 +125,7 @@ execute 返回 `data.workflow_id`，用于标识已发起的配置收敛任务�
 本页示例最终生成的配置名称为：
 
 ```text
-target_deploy_<deploy_policy_id>.conf
+target_deploy_<deploy_policy_id>_host_<host_id>.conf
 ```
 
 Windows 使用 `\` 作为路径分隔符。配置文件写入与删除按进程状态路由：运行中进程使用原工作流，执行后系统 reload 目标插件；非运行态进程使用 NoReload 工作流，执行后不 reload 或启动目标插件；无进程记录的目标不下发。

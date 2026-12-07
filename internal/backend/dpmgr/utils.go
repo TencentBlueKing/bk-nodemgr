@@ -22,6 +22,8 @@ import (
 	"fmt"
 	"path"
 	"strings"
+
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
 
 func genPluginNameForSpecifyPluginPkg(pluginPkgName string, deployPolicyID int64, moduleID int64) string {
@@ -54,15 +56,15 @@ func genDeployPolicySubConfigNameByConfigTemplateName(configTemplateName string,
 	return fmt.Sprintf("%s_deploy_%d%s", baseName, deployPolicyID, ext)
 }
 
-func genServiceInstanceSubConfigName(configName string, serviceInstanceID int64) string {
-	if serviceInstanceID <= 0 {
-		return configName
-	}
-
+func genTargetSubConfigName(configName string, target *types.Target) string {
 	ext := path.Ext(configName)
 	baseName := strings.TrimSuffix(configName, ext)
 
-	return fmt.Sprintf("%s_service_%d%s", baseName, serviceInstanceID, ext)
+	if target.ServiceInstance.ID > 0 {
+		return fmt.Sprintf("%s_service_%d%s", baseName, target.ServiceInstance.ID, ext)
+	}
+
+	return fmt.Sprintf("%s_host_%d%s", baseName, target.Host.HostID, ext)
 }
 
 func genDeployPolicyProcessConfigSet(deployPolicyID int64) string {
