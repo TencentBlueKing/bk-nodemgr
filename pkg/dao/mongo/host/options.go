@@ -19,6 +19,8 @@
 package host
 
 import (
+	"time"
+
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/base"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 	"go.mongodb.org/mongo-driver/bson"
@@ -26,6 +28,17 @@ import (
 
 // OptFn provides filtering options.
 type OptFn = base.OptFn
+
+// WithDynamicLastSyncAtBefore filters hosts whose dynamic sync time is stale or absent.
+func WithDynamicLastSyncAtBefore(deadline time.Time) OptFn {
+	return func(filter bson.D) bson.D {
+		return append(filter, bson.E{Key: "$or", Value: bson.A{
+			bson.D{{Key: FieldKeyDynamicLastSyncAt, Value: bson.D{{Key: "$lt", Value: deadline}}}},
+			bson.D{{Key: FieldKeyDynamicLastSyncAt, Value: bson.D{{Key: "$exists", Value: false}}}},
+			bson.D{{Key: FieldKeyDynamicLastSyncAt, Value: nil}},
+		}})
+	}
+}
 
 // WithHostID filters by host-id.
 func WithHostID(hostIDs ...int64) OptFn {

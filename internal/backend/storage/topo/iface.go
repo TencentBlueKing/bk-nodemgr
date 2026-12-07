@@ -216,6 +216,9 @@ type IStorageHost interface {
 	// TouchHostDynamicLastSyncAt sets the host dynamic sync time for the given host IDs.
 	TouchHostDynamicLastSyncAt(nCtx contextx.IContext, lastSyncAt time.Time, hostIDs ...int64) error
 
+	// MarkExpiredNodesUnknown marks stale nodes unknown and refreshes their last sync time for the specified hosts.
+	MarkExpiredNodesUnknown(nCtx contextx.IContext, hostIDs []int64, deadline time.Time) error
+
 	// DistinctHost distincts host fields.
 	DistinctHost(nCtx contextx.IContext, request types.HostDistinctRequest, conditions ...*types.HostCondition) (
 		*types.HostDistinctResult, error)

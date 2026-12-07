@@ -21,6 +21,8 @@ package topo
 
 import (
 	"errors"
+	"fmt"
+	"time"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/basestorage"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
@@ -86,6 +88,7 @@ const (
 	metricOperationUpdateHostDynamicFields                   = "update_host_dynamic_fields"
 	metricOperationTouchHostOperationTime                    = "touch_host_operation_time"
 	metricOperationTouchHostDynamicLastSyncAt                = "touch_host_dynamic_last_sync_at"
+	metricOperationMarkExpiredNodesUnknown                   = "mark_expired_nodes_unknown"
 	metricOperationGetV4AgentAccessEndpoints                 = "get_v4_agent_access_endpoints"
 	metricOperationGetV6AgentAccessEndpoints                 = "get_v6_agent_access_endpoints"
 	metricOperationGetProxyUpstreamAccessPoints              = "get_proxy_upstream_accesspoints"
@@ -248,6 +251,17 @@ func (s *Storage) ListHostWithFields(nCtx contextx.IContext, page types.Page,
 	})
 
 	return results, num, err
+}
+
+// MarkExpiredNodesUnknown marks stale nodes unknown and refreshes their last sync time.
+func (s *Storage) MarkExpiredNodesUnknown(nCtx contextx.IContext, hostIDs []int64, deadline time.Time) error {
+	if err := s.WrapFn(nCtx, metricOperationMarkExpiredNodesUnknown, func(nCtx contextx.IContext) error {
+		return s.markExpiredNodesUnknown(nCtx, hostIDs, deadline)
+	}); err != nil {
+		return fmt.Errorf("failed to mark expired nodes unknown: %w", err)
+	}
+
+	return nil
 }
 
 // ScanAllHostWithFields scans all hosts with fields.
