@@ -411,15 +411,6 @@ func (s *Storage) upsertActionInstancePrivateData(
 		return nil
 	}
 
-	if err := s.existsAction(nCtx, operInstID, actionName); err != nil {
-		return fmt.Errorf("action does not exist, operation-inst-id(%s), action-name(%s): %w",
-			operInstID, actionName, err)
-	}
-
-	if len(privateData) == 0 {
-		return nil
-	}
-
 	return s.daoOperInstData.PushActInstPrivateData(nCtx, operInstID, actionName, privateData)
 }
 
