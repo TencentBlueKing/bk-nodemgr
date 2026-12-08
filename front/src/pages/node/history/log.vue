@@ -140,7 +140,7 @@
           <TableColumn
             field="state"
             :title="$t('platform.nodeMan.log.executionStatus')"
-            :min-width="isManual || isOffline ? 260 : 180">
+            :min-width="stateColumnMinWidth">
             <template #default="{ row }">
               <div class="flex items-center gap-[5px]">
                 <div class="flex items-center flex-1 min-w-0">
@@ -156,15 +156,14 @@
                     height="12.25px"
                   />
                   <span class="nodeman-icon nc-unknown status-icon" v-else></span>
-                  <div :class="['ml-[5px]', 'min-w-0', 'break-words']">
+                  <div :class="['ml-[5px]', 'min-w-0', 'break-words', 'whitespace-normal']">
                     <div v-if="showOfflineGuideButton(row)">
                       {{ $t('platform.nodeMan.log.waitOfflineOperation') }}
                       <Button class="ml-[2px]" text theme="primary" @click="handleOfflineGuide">
                         {{ $t('platform.nodeMan.log.offlineGuide') }}
                       </Button>
                     </div>
-                    <!-- eslint-disable-next-line max-len -->
-                    <div v-else-if="isManual && last_oper_inst_step_key === row.stepKey && currentOperate?.state === 'running'">
+                    <div v-else-if="showManualGuideButton(row)">
                       {{ $t('platform.nodeMan.log.waitManualOperation') }}
                       <Button class="ml-[2px]" text theme="primary" @click="handleOperateGuide">
                         {{ $t('platform.nodeMan.log.operationGuide') }}
@@ -382,7 +381,7 @@ import { Table, TableColumn } from '@blueking/table';
 import JumpLink from '../../../../public/images/jump-link.svg';
 
 import guide from './guide.vue';
-import { isOfflineGuideStep, STEP_KEY_WAIT_OFFLINE_MANUAL_INSTALL } from './offline-package';
+import { STEP_KEY_WAIT_OFFLINE_MANUAL_INSTALL } from './offline-package';
 
 import { NodeWorkflowService } from '@/api/modules/node_workflow';
 import { PluginWorkflowService } from '@/api/modules/plugin_workflow';
@@ -474,7 +473,6 @@ const locateCurrentOperate = () => {
   currentOperate.value = operateList.value.find(isCurrentOperate) ?? null;
 };
 const isManual = computed(() => !!currentOperate.value?.latest_action_inst_brief_data?.tags?.includes('need_manual_exec_install_script'));
-const isOffline = computed(() => isOfflineGuideStep(currentOperate.value?.latest_action_inst_brief_data?.tags ?? []));
 
 const openSubWorkflowDetail = (ref: { workflow_id: string; workflow_domain: 'node' | 'plugin' }) => {
   const loc = router.resolve({
@@ -527,6 +525,18 @@ const last_oper_inst_step_key = computed(() => {
   }
   return '';
 });
+// The manual-install waiting row renders a guide link before the terminate button.
+const showManualGuideButton = (row: { stepKey: string }): boolean => (
+  isManual.value
+    && last_oper_inst_step_key.value === row.stepKey
+    && currentOperate.value?.state === 'running'
+);
+// Rows that render a guide link need a wider status column: at 180px the sentence
+// and the link overflow the cell and cover the terminate button on small viewports.
+// The middle table scrolls horizontally, so widening it here is safe.
+const stateColumnMinWidth = computed(() => (
+  tableData.value.some(row => showOfflineGuideButton(row) || showManualGuideButton(row)) ? 320 : 180
+));
 const statusMap = computed(() => ({
   running: {
     text: t('platform.nodeMan.log.state.running'),
