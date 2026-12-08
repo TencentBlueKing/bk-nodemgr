@@ -19,15 +19,138 @@
 package workflow
 
 import (
+	"errors"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/action"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/common"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/operation"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/trigger"
 )
+
+type controllerOwnershipStorage struct {
+	IStorageOperation
+	operations []*operation.Operation
+	writes     atomic.Int32
+}
+
+func (s *controllerOwnershipStorage) ListOperationByOperationID(_ contextx.IContext, _ ...string) ([]*operation.Operation, int64, error) {
+	return s.operations, int64(len(s.operations)), nil
+}
+
+func (s *controllerOwnershipStorage) UpsertOperation(_ contextx.IContext, _ *operation.Operation) error {
+	s.writes.Add(1)
+
+	return nil
+}
+
+func TestController_ListOperationOwnership(t *testing.T) {
+	tests := []struct {
+		name       string
+		triggerIDs []string
+		wantDenied bool
+	}{
+		{name: "same trigger", triggerIDs: []string{"trigger-a", "trigger-a"}},
+		{name: "foreign trigger", triggerIDs: []string{"trigger-b"}, wantDenied: true},
+		{name: "owned then foreign", triggerIDs: []string{"trigger-a", "trigger-b"}, wantDenied: true},
+		{name: "foreign then owned", triggerIDs: []string{"trigger-b", "trigger-a"}, wantDenied: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			operations := make([]*operation.Operation, len(tt.triggerIDs))
+			ids := make([]string, len(tt.triggerIDs))
+			for idx, triggerID := range tt.triggerIDs {
+				ids[idx] = []string{"operation-a", "operation-b"}[idx]
+				operations[idx] = &operation.Operation{OperationID: ids[idx], TriggerID: triggerID}
+			}
+			ctl := &controller{
+				mgr:  &manager{stgOperation: &controllerOwnershipStorage{operations: operations}},
+				trig: &trigger.Trigger{TriggerID: "trigger-a"},
+			}
+
+			got, err := ctl.ListOperation(contextx.Background(), ids...)
+			if tt.wantDenied {
+				if !errors.Is(err, common.ErrInvalidParameters()) {
+					t.Fatalf("ListOperation() error = %v, want invalid parameters", err)
+				}
+				if got != nil {
+					t.Fatal("rejected batch returned operation controllers")
+				}
+
+				return
+			}
+
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got) != len(ids) {
+				t.Fatalf("ListOperation() count = %d, want %d", len(got), len(ids))
+			}
+			for idx, operCtl := range got {
+				if operCtl.GetOperationID() != ids[idx] {
+					t.Fatalf("operation ID = %s, want %s", operCtl.GetOperationID(), ids[idx])
+				}
+			}
+		})
+	}
+}
+
+func TestController_UpdateOperationRetryFlagRejectsForeignOperations(t *testing.T) {
+	tests := []struct {
+		name       string
+		triggerIDs []string
+	}{
+		{name: "foreign trigger", triggerIDs: []string{"trigger-b"}},
+		{name: "owned then foreign", triggerIDs: []string{"trigger-a", "trigger-b"}},
+		{name: "foreign then owned", triggerIDs: []string{"trigger-b", "trigger-a"}},
+	}
+
+	for _, mode := range []operation.RetryMode{operation.RetryModeAll, operation.RetryModePartial} {
+		t.Run(string(mode), func(t *testing.T) {
+			for _, tt := range tests {
+				t.Run(tt.name, func(t *testing.T) {
+					previous := &operation.InstanceBriefData{
+						Metadata:  &operation.InstanceMetadata{OperationInstanceID: "previous"},
+						Lifecycle: &operation.Lifecycle{State: operation.StateFailed},
+					}
+					storage := &controllerOwnershipStorage{}
+					ids := make([]string, len(tt.triggerIDs))
+					for idx, triggerID := range tt.triggerIDs {
+						ids[idx] = []string{"operation-a", "operation-b"}[idx]
+						storage.operations = append(storage.operations, &operation.Operation{
+							OperationID: ids[idx], TriggerID: triggerID,
+							InstanceIDs: []string{"previous"}, LatestInstBriefData: previous,
+						})
+					}
+					ctl := &controller{
+						mgr: &manager{
+							stgOperation: storage, stgOperationInstance: &retrySummaryInstanceStorage{previous: previous},
+						},
+						trig: &trigger.Trigger{TriggerID: "trigger-a"},
+					}
+
+					err := ctl.UpdateOperationRetryFlag(contextx.Background(), mode, ids...)
+					if !errors.Is(err, common.ErrInvalidParameters()) {
+						t.Fatalf("UpdateOperationRetryFlag() error = %v, want invalid parameters", err)
+					}
+					if storage.writes.Load() != 0 {
+						t.Fatal("rejected batch persisted retry changes")
+					}
+					for _, oper := range storage.operations {
+						if len(oper.RetryFlags) != 0 || oper.LatestInstBriefData != previous {
+							t.Fatalf("rejected batch changed operation %s", oper.OperationID)
+						}
+					}
+				})
+			}
+		})
+	}
+}
 
 type retrySummaryStorage struct {
 	IStorageOperation
@@ -65,11 +188,12 @@ func TestUpdateOperationRetryFlagResetsSummary(t *testing.T) {
 				LatestActionInstBriefData: &action.InstanceBriefData{Name: "failed-action"},
 			}
 			storage := &retrySummaryStorage{oper: &operation.Operation{
-				OperationID: "operation", InstanceIDs: []string{"previous"}, LatestInstBriefData: previous,
+				OperationID: "operation", TriggerID: "trigger-a",
+				InstanceIDs: []string{"previous"}, LatestInstBriefData: previous,
 			}}
 			ctl := &controller{mgr: &manager{
 				stgOperation: storage, stgOperationInstance: &retrySummaryInstanceStorage{previous: previous},
-			}, trig: &trigger.Trigger{}}
+			}, trig: &trigger.Trigger{TriggerID: "trigger-a"}}
 			before := time.Now()
 			if err := ctl.UpdateOperationRetryFlag(contextx.Background(), mode, "operation"); err != nil {
 				t.Fatal(err)

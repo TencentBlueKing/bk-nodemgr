@@ -294,6 +294,11 @@ func (ctl *controller) ListOperation(nCtx contextx.IContext, operationID ...stri
 
 	ctls := make([]IOperationCtl, len(opers))
 	for idx, oper := range opers {
+		if oper.TriggerID != ctl.trig.TriggerID {
+			return nil, errors.Join(common.ErrInvalidParameters(),
+				fmt.Errorf("operation(%s) not belong to trigger(%s)", oper.OperationID, ctl.trig.TriggerID))
+		}
+
 		ctls[idx] = &controller{
 			mgr:  ctl.mgr,
 			trig: ctl.trig,
@@ -337,6 +342,11 @@ func (ctl *controller) UpdateOperationRetryFlag(nCtx contextx.IContext, mode ope
 	}
 
 	for _, oper := range operations {
+		if oper.TriggerID != ctl.trig.TriggerID {
+			return errors.Join(common.ErrInvalidParameters(),
+				fmt.Errorf("operation(%s) not belong to trigger(%s)", oper.OperationID, ctl.trig.TriggerID))
+		}
+
 		if err := oper.CheckEnforceability(); err != nil {
 			return err
 		}
