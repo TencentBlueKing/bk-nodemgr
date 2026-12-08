@@ -174,6 +174,7 @@ Params: dict "root" . "workflow" <workflow config values>
           portAll: true
           {{- end }}
           securityGroupIDs: {{ .securityGroupIDs | toYaml | nindent 10 }}
+          {{- if .tencent }}
           tencent:
             region: {{ .tencent.region | quote }}
             {{- if .tencent.endpoint }}
@@ -183,6 +184,7 @@ Params: dict "root" . "workflow" <workflow config values>
             {{- if .tencent.secretKey }}
             secretKey: {{ .tencent.secretKey | quote }}
             {{- end }}
+          {{- end }}
         {{- end }}
         {{- else }}
         []
