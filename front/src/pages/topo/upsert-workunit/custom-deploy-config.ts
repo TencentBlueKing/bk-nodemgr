@@ -51,39 +51,29 @@ const getConfigKeys = (
   ...Object.keys(config ?? {}),
 ])).filter(Boolean);
 
-const trimConfigValue = (value: string): string => value.trim();
+const trimConfigValue = (value?: string): string => (value ?? '').trim();
 
-// normalizeFieldForValidation: 'default' placeholder 视为空，不算"已填"
-const normalizeFieldForValidation = (value: string): string => {
-  const trimmed = trimConfigValue(value);
-  return trimmed === 'default' ? '' : trimmed;
-};
-
-// 校验字段：zone_id/city_id 值为 'default' 时视为未填
 const getAllConfigValues = (config: CustomDeployConfig): string[] => [
   config.installer_runtime.base_work_dir,
   config.node_runtime.base_deploy_dir,
   config.node_runtime.data_ipc,
   config.node_runtime.plugin_ipc,
   config.node_runtime.log_dir,
-  normalizeFieldForValidation(config.node_runtime.zone_id),
-  normalizeFieldForValidation(config.node_runtime.city_id),
+  config.node_runtime.zone_id,
+  config.node_runtime.city_id,
   config.plugin_runtime.base_deploy_dir,
   config.plugin_runtime.log_dir,
 ];
 
-const getValidationValues = (_config: CustomDeployConfig): string[] => getAllConfigValues(_config);
-
 const hasEffectiveValue = (config: DeployConfig): boolean => (
-  getAllConfigValues(config).some(value => value !== '')
+  getAllConfigValues(config).some(value => trimConfigValue(value) !== '')
 );
 
 // validateCustomDeployConfigAllOrNothing returns true when the config is either
 // entirely empty (all fields blank) or entirely filled (no field blank). Returns
-// false when only some fields are filled, which is disallowed. zone_id and city_id
-// are treated as empty when their value is 'default' (the placeholder).
+// false when only some fields are filled, which is disallowed.
 export const validateCustomDeployConfigAllOrNothing = (config: DeployConfig): boolean => {
-  const values = getValidationValues(config);
+  const values = getAllConfigValues(config).map(trimConfigValue);
   const filledCount = values.filter(v => v !== '').length;
   return filledCount === 0 || filledCount === values.length;
 };
