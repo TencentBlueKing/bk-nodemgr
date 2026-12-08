@@ -286,6 +286,7 @@ import { Table, TableColumn } from '@blueking/table';
 import type { ConfigPolicyPreviewRespPreviewItem } from '@/@types/configpolicy';
 import { ConfigPolicyAPIService } from '@/api/modules/configpolicy';
 import IpSelector from '@/components/IpSelector';
+import { highlightJsonLines } from '@/pages/rules/json-highlight';
 import { setPolicyType, setStrategyBizId } from '@/services/ip-selector';
 import * as IpSelectorService from '@/services/ip-selector';
 import { TopoService } from '@/api/modules/topo';
@@ -615,35 +616,7 @@ const isShowConfigDetail = ref(false);
 const configDetailJson = ref('');
 const activeLine = ref(-1);
 
-/** 将 JSON 字符串按行拆分并语法高亮，括号按层级黄紫交替 */
-const configDetailLines = computed(() => {
-  const raw = configDetailJson.value;
-  if (!raw) return [];
-  const lines = raw.split('\n');
-  const bracketColors = ['json-bracket-y', 'json-bracket-p']; // 黄/紫交替
-
-  let depth = 0;
-  const highlight = (text: string) => text
-    .replace(/"([^"]+)"(\s*:)/g, '<span class="json-key">"$1"</span>$2')
-    .replace(/:\s*"([^"]*)"/g, ':  <span class="json-string">"$1"</span>')
-    .replace(/:\s*(true|false)/g, ':  <span class="json-bool">$1</span>')
-    .replace(/:\s*(-?\d+\.?\d*)/g, ':  <span class="json-num">$1</span>')
-    .replace(/:(\s*)([{\[])/g, ':  $2')
-    .replace(/\b(null)\b/g, '<span class="json-null">$1</span>')
-    // 括号：开括号先用当前depth着色再++，闭括号先--用新depth着色
-    .replace(/[{}\[\]]/g, (match) => {
-      let cls;
-      if (match === '{' || match === '[') {
-        cls = bracketColors[depth % 2];
-        depth++;
-      } else {
-        depth--;
-        cls = bracketColors[depth % 2];
-      }
-      return `<span class="${cls}">${match}</span>`;
-    });
-  return lines.map((line) => highlight(line));
-});
+const configDetailLines = computed(() => highlightJsonLines(configDetailJson.value));
 
 const handleViewConfigDetail = (row: ConfigPolicyPreviewRespPreviewItem) => {
   activeLine.value = -1;
