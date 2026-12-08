@@ -4,11 +4,12 @@
 |Compression Rule:Follow references/AGENTS-compression-guide.md (pipe-index format, concise, no prose/code blocks)
 |Scope:internal/backend/router
 |Overview:Backend router adapters own route registration|request bind/validation|response shaping|auth checks|delegate business logic to manager/storage
-|Structure:internal/backend/router:{admin,api-v3,healthz}
+|Structure:internal/backend/router:{admin,api-v3,healthz,jinja2x}
 |Child AGENTS:internal/backend/router/api-v3/iam/v3/provider/AGENTS.md
 |Where to look:new API domain:internal/backend/router/api-v3|api-v3.go:add package+Load() wiring
 |Where to look:add route to existing domain:internal/backend/router/api-v3/{domain}/{domain}.go:register in Load()+implement handler
 |Where to look:callback flow:internal/backend/router/api-v3/callback/README.md:raw gin callback conventions
+|Where to look:jinja2x callback:internal/backend/router/jinja2x/:loopback-only renderer callback (/jinja2x/functions/*) with TokenAuthIdentity
 |Where to look:service wiring:internal/backend/service/:LoadBasicAPIs|LoadCallbackAPIs|LoadProxyAPIs
 |Where to look:handler deps:internal/backend/options/capability.go:manager|storage|authorizer deps live here
 |Where to look:proto req/resp:pkg/proto/backend/api/v3/:request binding and boundary conversion

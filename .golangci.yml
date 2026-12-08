@@ -158,6 +158,8 @@ linters:
           alias: protoFile
         - pkg: github.com/TencentBlueKing/bk-nodemgr/internal/backend/router/api-v3/auth
           alias: authRouter
+        - pkg: github.com/TencentBlueKing/bk-nodemgr/internal/backend/router/jinja2x
+          alias: jinja2xRouter
         - pkg: github.com/TencentBlueKing/bk-nodemgr/internal/backend/auth/v3/provider
           alias: providerV3
         - pkg: github.com/TencentBlueKing/bk-nodemgr/internal/backend/auth/v4/provider

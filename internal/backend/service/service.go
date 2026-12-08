@@ -21,11 +21,14 @@ package service
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/tls"
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net"
 	"runtime"
+	"strconv"
 	"sync"
 	"time"
 
@@ -39,6 +42,7 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/router/admin"
 	backendapiv3 "github.com/TencentBlueKing/bk-nodemgr/internal/backend/router/api-v3"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/router/healthz"
+	jinja2xRouter "github.com/TencentBlueKing/bk-nodemgr/internal/backend/router/jinja2x"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/bizeventdataidconf"
 	cipherStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/cipher"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/configpolicy"
@@ -119,7 +123,8 @@ const (
 	mongoMinPoolSize     = uint64(5)
 	mongoMaxConnIdleTime = 3 * time.Minute
 
-	serverName = "backend"
+	serverName        = "backend"
+	jinja2xServerName = "backend-jinja2x"
 )
 
 // Service defines a apigwserver that provides backend services.
@@ -136,7 +141,8 @@ type Service struct {
 	cancelFunc context.CancelFunc
 
 	// router is the entry point of the service, routing requests to different capabilities.
-	servers []*restserver.Server
+	servers       []*restserver.Server
+	jinja2xServer *restserver.Server
 
 	// Note: Cap is initialized in the Start() and could not be used in other package.
 	// Cap is the capability of the service.
@@ -1141,6 +1147,10 @@ func (svc *Service) registerRestServer() error {
 		return fmt.Errorf("failed to register proxy server: %w", err)
 	}
 
+	if err := svc.registerJinja2xServer(); err != nil {
+		return fmt.Errorf("failed to register jinja2x server: %w", err)
+	}
+
 	return nil
 }
 
@@ -1380,6 +1390,50 @@ func (svc *Service) registerProxyServer() error {
 	return nil
 }
 
+func (svc *Service) registerJinja2xServer() error {
+	conf := svc.conf.Jinja2xServer
+	if err := conf.Validate(); err != nil {
+		return fmt.Errorf("invalid jinja2xServer config: %w", err)
+	}
+
+	host := conf.BindIP
+	if host == "" {
+		host = conf.BindIPV6
+	}
+
+	baseURL := "http://" + net.JoinHostPort(host, strconv.Itoa(conf.Port))
+	token := rand.Text()
+
+	server, err := restserver.NewServer(
+		svc.ctx,
+		restserver.Options{
+			Name:             jinja2xServerName,
+			IP:               conf.BindIP,
+			IPV6:             conf.BindIPV6,
+			Port:             conf.Port,
+			ShutdownTimeout:  time.Duration(conf.GracefulShutdownTimeoutSec) * time.Second,
+			RequestIDSetter:  restserver.NewRequestIDSetter(),
+			TraceServiceName: conf.TraceServiceName,
+			TraceSampleRate:  conf.TraceSampleRate,
+		},
+		restserver.WithPing(),
+		func(rg *gin.RouterGroup) {
+			jinja2xRouter.Load(rg, svc.Cap, restserver.MiddlewareAuth(jinja2xRouter.NewTokenAuthIdentity(token)))
+		},
+	)
+	if err != nil {
+		return fmt.Errorf("failed to register jinja2x server: %w", err)
+	}
+
+	if err := jinja2x.SetCallbackConfig(jinja2x.CallbackConfig{BaseURL: baseURL, Token: token}); err != nil {
+		return fmt.Errorf("failed to set jinja2x callback config: %w", err)
+	}
+
+	svc.jinja2xServer = server
+
+	return nil
+}
+
 // withHealthz load healthz.
 func withHealthz(capability *options.Capability, middleware ...gin.HandlerFunc) restserver.OptionFunc {
 	return func(rg *gin.RouterGroup) {
@@ -1501,12 +1555,22 @@ func (svc *Service) Start() error {
 	logger.G.Sys().Info("try to start backend service")
 
 	runtime.GOMAXPROCS(runtime.NumCPU())
+
+	gp := gopool.NewPool()
+	// Start the loopback callback server before workflow workers can render templates.
+	if svc.jinja2xServer != nil {
+		gp.Go(svc.jinja2xServer.Start)
+	}
+
 	if err := svc.Cap.Start(svc.ctx); err != nil {
+		if svc.jinja2xServer != nil {
+			_ = svc.jinja2xServer.Shutdown(context.Background())
+		}
+
 		return err
 	}
 
 	// start servers
-	gp := gopool.NewPool()
 	for idx := range svc.servers {
 		server := svc.servers[idx]
 
@@ -1553,7 +1617,6 @@ func (svc *Service) GracefulShutdown() error {
 	}
 
 	defer svc.cancelFunc()
-	defer jinja2x.Close()
 	defer wmix.Close()
 
 	serverErr := svc.shutdownRestServers(context.Background())
@@ -1566,7 +1629,18 @@ func (svc *Service) GracefulShutdown() error {
 		logger.G.Sys().WithErr(capErr).Error("failed to gracefully shutdown capability")
 	}
 
-	if err := errors.Join(serverErr, capErr); err != nil {
+	// Keep jinja2xServer alive until workflows drain and the embedded renderer stops.
+	jinja2x.Close()
+
+	var jinja2xServerErr error
+	if svc.jinja2xServer != nil {
+		if err := svc.jinja2xServer.Shutdown(context.Background()); err != nil {
+			jinja2xServerErr = fmt.Errorf("failed to shutdown rest server %s: %w", svc.jinja2xServer.Name(), err)
+			logger.G.Sys().WithErr(jinja2xServerErr).Error("failed to gracefully shutdown jinja2x server")
+		}
+	}
+
+	if err := errors.Join(serverErr, capErr, jinja2xServerErr); err != nil {
 		return err
 	}
 

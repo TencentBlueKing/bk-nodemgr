@@ -23,6 +23,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"sync"
@@ -30,6 +31,7 @@ import (
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	restclient "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/client"
+	restheader "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/header"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/tracing"
 )
 
@@ -128,13 +130,24 @@ func (cli *client) request(ctx context.Context, method, path string, body []byte
 	default:
 		return fmt.Errorf("unsupported jinja2 HTTP method %s", method)
 	}
-	resp := req.WithContext(contextx.FromContext(ctx)).WithURL(&endpoint).
-		WithHeaders(http.Header{"Authorization": {cli.token}}).Do()
+	headers := http.Header{"Authorization": {cli.token}}
+	if tenantID := contextx.FromContext(ctx).TenantID(); tenantID != "" {
+		headers.Set(restheader.BKTenantIDKey, tenantID)
+	}
+	resp := req.WithContext(contextx.FromContext(ctx)).WithURL(&endpoint).WithHeaders(headers).Do()
 	if resp.Err != nil {
 		return fmt.Errorf("jinja2 server request failed: %w", resp.Err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
+		var errResp struct {
+			Error string `json:"error"`
+		}
+		// nolint: mnd
+		if err := json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&errResp); err == nil && errResp.Error != "" {
+			return fmt.Errorf("jinja2 server returned HTTP %d: %s", resp.StatusCode, errResp.Error)
+		}
+
 		return fmt.Errorf("jinja2 server returned HTTP %d", resp.StatusCode)
 	}
 	if err := json.NewDecoder(resp.Body).Decode(result); err != nil {

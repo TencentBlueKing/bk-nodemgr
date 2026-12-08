@@ -77,6 +77,11 @@ const (
 	defaultBackendProxyTraceServiceName           = "backend-server-proxy"
 	defaultBackendProxyAuthIdentity               = AuthIdentityNone
 
+	defaultBackendJinja2xServerBindIP                     = "127.0.0.1"
+	defaultBackendJinja2xServerPort                       = 28105
+	defaultBackendJinja2xServerGracefulShutdownTimeoutSec = 60
+	defaultBackendJinja2xServerTraceServiceName           = "backend-server-jinja2x"
+
 	defaultBackendLogDir       = "/bk-nodemgr/log/"
 	defaultBackendLogMaxNum    = 10
 	defaultBackendLogMaxSizeMB = 200
@@ -189,6 +194,7 @@ type BackendService struct {
 	BasicServer        HTTPServer         `yaml:"basicServer" usage:"basic server config of backend service"`
 	CallbackServer     CallbackServer     `yaml:"callbackServer" usage:"callback server config of backend service"`
 	ProxyServer        ProxyServer        `yaml:"proxyServer" usage:"proxy server config of backend service"`
+	Jinja2xServer      Jinja2xServer      `yaml:"jinja2xServer" usage:"loopback callback server config for the embedded jinja2 renderer"`
 	Etcd               Etcd               `yaml:"etcd" usage:"etcd config of backend service"`
 	Redis              Redis              `yaml:"redis" usage:"redis config of backend service"`
 	MongoDB            MongoDB            `yaml:"mongodb" usage:"mongodb config of backend service"`
@@ -290,6 +296,50 @@ func (pool *CloudSecurityGroupTencentPool) validate() error {
 	}
 	if pool.SecretKey == "" {
 		return fmt.Errorf("secret key is empty")
+	}
+
+	return nil
+}
+
+// Jinja2xServer configures the loopback callback server for the embedded Jinja2 renderer.
+type Jinja2xServer struct {
+	BindIP                     string `yaml:"bindIP" usage:"loopback IPv4 address for the jinja2x callback server"`
+	BindIPV6                   string `yaml:"bindIPV6" usage:"loopback IPv6 address for the jinja2x callback server"`
+	Port                       int    `yaml:"port" usage:"port of the jinja2x callback server"`
+	GracefulShutdownTimeoutSec int    `yaml:"gracefulShutdownTimeoutSec" usage:"graceful shutdown timeout in seconds"`
+	TraceService               `yaml:",inline"`
+}
+
+// Validate validates the loopback callback server configuration.
+func (conf Jinja2xServer) Validate() error {
+	if conf.BindIP == "" && conf.BindIPV6 == "" {
+		return fmt.Errorf("jinja2xServer bindIP and bindIPV6 are both empty")
+	}
+
+	if conf.BindIP != "" {
+		addr, err := netip.ParseAddr(conf.BindIP)
+		if err != nil || !addr.Is4() || !addr.IsLoopback() {
+			return fmt.Errorf("jinja2xServer bindIP(%s) must be an IPv4 loopback address", conf.BindIP)
+		}
+	}
+
+	if conf.BindIPV6 != "" {
+		addr, err := netip.ParseAddr(conf.BindIPV6)
+		if err != nil || !addr.Is6() || !addr.IsLoopback() {
+			return fmt.Errorf("jinja2xServer bindIPV6(%s) must be an IPv6 loopback address", conf.BindIPV6)
+		}
+	}
+
+	if conf.Port < 1 || conf.Port > 65535 {
+		return fmt.Errorf("jinja2xServer port(%d) must be between 1 and 65535", conf.Port)
+	}
+
+	if conf.GracefulShutdownTimeoutSec <= 0 {
+		return fmt.Errorf("jinja2xServer gracefulShutdownTimeoutSec(%d) must be greater than 0", conf.GracefulShutdownTimeoutSec)
+	}
+
+	if err := conf.TraceService.Validate(); err != nil {
+		return err
 	}
 
 	return nil
@@ -491,6 +541,14 @@ func NewBackendService() *BackendService {
 				AdvertiseIPV6: defaultBackendAdvertiseIPv6,
 			},
 		},
+		Jinja2xServer: Jinja2xServer{
+			BindIP:                     defaultBackendJinja2xServerBindIP,
+			Port:                       defaultBackendJinja2xServerPort,
+			GracefulShutdownTimeoutSec: defaultBackendJinja2xServerGracefulShutdownTimeoutSec,
+			TraceService: TraceService{
+				TraceServiceName: defaultBackendJinja2xServerTraceServiceName,
+			},
+		},
 		Etcd: Etcd{},
 		Redis: Redis{
 			TraceService: TraceService{
@@ -650,6 +708,10 @@ func (svc *BackendService) Validate() error {
 
 	if err := svc.ProxyServer.Validate(); err != nil {
 		return fmt.Errorf("failed to validate proxy service config: %w", err)
+	}
+
+	if err := svc.Jinja2xServer.Validate(); err != nil {
+		return fmt.Errorf("failed to validate jinja2x service config: %w", err)
 	}
 
 	if err := svc.Access.Validate(); err != nil {
