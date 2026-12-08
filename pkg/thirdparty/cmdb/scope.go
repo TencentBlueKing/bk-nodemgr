@@ -383,9 +383,21 @@ func (h *Handler) getHostTargetByScopeTopo(nCtx contextx.IContext, scope *types.
 		return nil, fmt.Errorf("failed to get target by scope topo: %w", err)
 	}
 
+	// notice: hosts from FindHostByTopo carry no topo relations; fill them so the matched
+	// scope nodes can be derived from the host modules, same semantics as the service path.
+	if err := h.fillHostTopoRelations(nCtx, hosts); err != nil {
+		return nil, fmt.Errorf("failed to fill host topo relations: %w", err)
+	}
+
 	targets := convHostToTarget(hosts)
 
-	return targets, nil
+	moduleIDs := collectTargetModuleIDs(targets)
+	relationsByModuleID, err := h.getMatchedTopoRelationsByModuleID(nCtx, scope.BizID, moduleIDs, scope.Paths)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get matched topo relations by module ID: %w", err)
+	}
+
+	return withMatchedTopoRelationsByHostTopo(targets, relationsByModuleID), nil
 }
 
 // nolint: gocognit
@@ -544,9 +556,33 @@ func (h *Handler) getHostTargetByScopeDynamicGroup(nCtx contextx.IContext, scope
 		return nil, fmt.Errorf("failed to get target by scope dynamic group: %w", err)
 	}
 
-	targets := convHostToTarget(hosts)
+	if err := h.fillHostTopoRelations(nCtx, hosts); err != nil {
+		return nil, fmt.Errorf("failed to fill host topo relations: %w", err)
+	}
 
-	return targets, nil
+	targets := convHostToTarget(hosts)
+	moduleIDs := collectTargetModuleIDs(targets)
+	relationsByModuleID := buildModuleMatchedTopoRelationsByModuleID(moduleIDs)
+
+	return withMatchedTopoRelationsByHostTopo(targets, relationsByModuleID), nil
+}
+
+// collectTargetModuleIDs collects the module IDs of host targets.
+func collectTargetModuleIDs(targets []*types.Target) []int64 {
+	moduleIDs := make([]int64, 0, len(targets))
+	for _, target := range targets {
+		if target == nil || target.Host.Static == nil {
+			continue
+		}
+		for _, topo := range target.Host.Static.Topo {
+			if topo == nil {
+				continue
+			}
+			moduleIDs = append(moduleIDs, topo.ModuleID)
+		}
+	}
+
+	return moduleIDs
 }
 
 func (h *Handler) buildListServiceInstanceDetailByHostFn(bizID int64, hostIDs []int64,
@@ -626,6 +662,7 @@ func (h *Handler) getModuleIDsByServiceTemplateIDs(
 	serviceTemplateIDs []int64,
 	moduleIDs []int64,
 ) ([]int64, error) {
+
 	if len(serviceTemplateIDs) == 0 {
 		return conv.SliceUnique(moduleIDs), nil
 	}
@@ -687,6 +724,7 @@ func (h *Handler) getModuleIDsBySetTemplateIDs(
 	setTemplateIDs []int64,
 	setIDs []int64,
 ) ([]int64, error) {
+
 	if len(setTemplateIDs) == 0 && len(setIDs) == 0 {
 		return []int64{}, nil
 	}
@@ -812,6 +850,7 @@ func (h *Handler) getMatchedTopoRelationsByModuleID(
 	moduleIDs []int64,
 	topoNodes []*types.ScopeTopoNode,
 ) (map[int64][]types.TargetMatchedTopoRelation, error) {
+
 	uniqueModuleIDs := conv.SliceUnique(moduleIDs)
 	relationsByModuleID := make(map[int64][]types.TargetMatchedTopoRelation, len(uniqueModuleIDs))
 	if len(uniqueModuleIDs) == 0 || len(topoNodes) == 0 {
@@ -862,6 +901,7 @@ func topoNodeMatchesModulePaths(
 	modulePaths [][]*Node,
 	topoNode *types.ScopeTopoNode,
 ) bool {
+
 	if topoNode == nil {
 		return false
 	}
@@ -891,6 +931,7 @@ func assignMatchedTopoRelationsByModuleID(
 	targets []*types.Target,
 	relationsByModuleID map[int64][]types.TargetMatchedTopoRelation,
 ) {
+
 	for _, target := range targets {
 		if target == nil {
 			continue
@@ -903,6 +944,44 @@ func assignMatchedTopoRelationsByModuleID(
 
 		target.MatchedTopoRelations = append([]types.TargetMatchedTopoRelation(nil), relations...)
 	}
+}
+
+// withMatchedTopoRelationsByHostTopo returns copies of the host targets carrying the matched
+// topo relations unioned from every module the host belongs to. The input targets are not modified.
+func withMatchedTopoRelationsByHostTopo(targets []*types.Target, relationsByModuleID map[int64][]types.TargetMatchedTopoRelation) []*types.Target {
+	matchedTargets := make([]*types.Target, 0, len(targets))
+	for _, target := range targets {
+		if target == nil {
+			continue
+		}
+
+		matchedTarget := *target
+		matchedTargets = append(matchedTargets, &matchedTarget)
+		if target.Host.Static == nil {
+			continue
+		}
+
+		var relations []types.TargetMatchedTopoRelation
+		// notice: dedup via seen+append instead of a map flatten to keep first-seen order deterministic.
+		seen := make(map[types.TargetMatchedTopoRelation]struct{})
+		for _, topo := range target.Host.Static.Topo {
+			if topo == nil {
+				continue
+			}
+			for _, relation := range relationsByModuleID[topo.ModuleID] {
+				if _, ok := seen[relation]; ok {
+					continue
+				}
+				seen[relation] = struct{}{}
+				relations = append(relations, relation)
+			}
+		}
+		if len(relations) > 0 {
+			matchedTarget.MatchedTopoRelations = relations
+		}
+	}
+
+	return matchedTargets
 }
 
 func scopeTopoHasHostNode(topoNodes []*types.ScopeTopoNode) bool {
@@ -939,6 +1018,21 @@ func convHostToTarget(hosts []*types.Host) []*types.Target {
 	return targets
 }
 
+// convServiceInstanceDetailToTypes converts a service instance detail to the domain service instance.
+func convServiceInstanceDetailToTypes(detail *ServiceInstanceDetailInfo) *types.ServiceInstance {
+	return &types.ServiceInstance{
+		ID:                detail.ID,
+		Name:              detail.Name,
+		Labels:            detail.Labels,
+		Processes:         convServiceInstanceProcessesToTypes(detail),
+		BizID:             detail.BKBizID,
+		HostID:            detail.BKHostID,
+		ModuleID:          detail.BKModuleID,
+		ServiceTemplateID: detail.ServiceTemplateID,
+		ServiceCategoryID: detail.ServiceCategoryID,
+	}
+}
+
 func convServiceInstanceDetailToTarget(
 	serviceInstanceDetails []*ServiceInstanceDetailInfo,
 	hosts []*types.Host,
@@ -960,18 +1054,8 @@ func convServiceInstanceDetailToTarget(
 		}
 
 		targets = append(targets, &types.Target{
-			Host: *host,
-			ServiceInstance: types.ServiceInstance{
-				ID:                detail.ID,
-				Name:              detail.Name,
-				Labels:            detail.Labels,
-				Processes:         convServiceInstanceProcessesToTypes(detail),
-				BizID:             detail.BKBizID,
-				HostID:            detail.BKHostID,
-				ModuleID:          detail.BKModuleID,
-				ServiceTemplateID: detail.ServiceTemplateID,
-				ServiceCategoryID: detail.ServiceCategoryID,
-			},
+			Host:            *host,
+			ServiceInstance: *convServiceInstanceDetailToTypes(detail),
 		})
 	}
 
@@ -983,32 +1067,33 @@ func convServiceInstanceProcessesToTypes(detail *ServiceInstanceDetailInfo) map[
 	for _, processInstance := range detail.ProcessInstances {
 		process := processInstance.Process
 		processes[process.BKProcessName] = types.ServiceInstanceProcess{
-			AutoStart:       process.AutoStart,
-			BizID:           process.BKBizID,
-			FuncName:        process.BKFuncName,
-			ProcessID:       process.BKProcessID,
-			ProcessName:     process.BKProcessName,
-			StartParamRegex: process.BKStartParamRegex,
-			SupplierAccount: process.BKSupplierAccount,
-			CreateTime:      process.CreateTime,
-			LastTime:        process.LastTime,
-			Description:     process.Description,
-			FaceStopCmd:     process.FaceStopCMD,
-			PidFile:         process.PidFile,
-			Priority:        process.Priority,
-			ProcNum:         process.ProcNum,
-			ReloadCmd:       process.ReloadCMD,
-			RestartCmd:      process.RestartCMD,
-			StartCmd:        process.StartCMD,
-			StopCmd:         process.StopCMD,
-			Timeout:         process.Timeout,
-			User:            process.User,
-			WorkPath:        process.WorkPath,
-			CreateAt:        process.BKCreateAt,
-			CreateBy:        process.BKCreateBy,
-			UpdateAt:        process.BKUpdateAt,
-			UpdateBy:        process.BKUpdateBy,
-			BindInfo:        convServiceInstanceProcessBindInfoToTypes(process.BindInfo),
+			AutoStart:         process.AutoStart,
+			BizID:             process.BKBizID,
+			FuncName:          process.BKFuncName,
+			ProcessID:         process.BKProcessID,
+			ProcessTemplateID: processInstance.Relation.ProcessTemplateID,
+			ProcessName:       process.BKProcessName,
+			StartParamRegex:   process.BKStartParamRegex,
+			SupplierAccount:   process.BKSupplierAccount,
+			CreateTime:        process.CreateTime,
+			LastTime:          process.LastTime,
+			Description:       process.Description,
+			FaceStopCmd:       process.FaceStopCMD,
+			PidFile:           process.PidFile,
+			Priority:          process.Priority,
+			ProcNum:           process.ProcNum,
+			ReloadCmd:         process.ReloadCMD,
+			RestartCmd:        process.RestartCMD,
+			StartCmd:          process.StartCMD,
+			StopCmd:           process.StopCMD,
+			Timeout:           process.Timeout,
+			User:              process.User,
+			WorkPath:          process.WorkPath,
+			CreateAt:          process.BKCreateAt,
+			CreateBy:          process.BKCreateBy,
+			UpdateAt:          process.BKUpdateAt,
+			UpdateBy:          process.BKUpdateBy,
+			BindInfo:          convServiceInstanceProcessBindInfoToTypes(process.BindInfo),
 		}
 	}
 
@@ -1024,6 +1109,7 @@ func convServiceInstanceProcessBindInfoToTypes(
 		TemplateRowID int64  `json:"template_row_id"`
 	},
 ) []types.ServiceInstanceProcessBindInfo {
+
 	return conv.SliceToSlice(bindInfo, func(info struct {
 		Enable        bool   `json:"enable"`
 		IP            string `json:"ip"`
@@ -1031,6 +1117,7 @@ func convServiceInstanceProcessBindInfoToTypes(
 		Protocol      string `json:"protocol"`
 		TemplateRowID int64  `json:"template_row_id"`
 	}) types.ServiceInstanceProcessBindInfo {
+
 		return types.ServiceInstanceProcessBindInfo{
 			Enable:        info.Enable,
 			IP:            info.IP,

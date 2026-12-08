@@ -59,6 +59,16 @@ PluginInfo:
   BindIP: 插件监听的绑定IP
   BindPort: 插件监听的绑定端口
   PortRange: 插件监听的端口范围
+  StartCmd: 插件启动命令
+  StopCmd: 插件停止命令
+  RestartCmd: 插件重启命令
+  ReloadCmd: 插件重载命令
+  KillCmd: 插件强制停止命令
+  VersionCmd: 插件版本查询命令
+  HealthCmd: 插件健康检查命令
+  DebugCmd: 插件调试命令
+  ProcessName: 插件进程名称
+  OS: 插件运行的操作系统类型
 NodeInfo:
   HostID: 主机ID
   TenantID: 租户ID
@@ -81,6 +91,9 @@ NodeInfo:
     Operator: 操作人
     ZoneID: 所属可用区ID（来源于CMDB bk_idc_area_id）
     CityID: 所属城市ID
+    BizName: 业务名称
+    NetworkAreaName: 管控区域名称
+    Topo: 主机所属的集群/模块拓扑列表，每项含 SetID（集群ID）与 ModuleID（模块ID）
   Dynamic:
     AgentID: 获取自GSE Agent的实际Agent ID
     AdvertiseIP: 节点使用的实际网卡的IP
@@ -95,6 +108,8 @@ NodeInfo:
     NodeGeneration: 节点Agent的版本代数, 1对应1.x版本的Agent, 2对应2.x版本的Agent
     NodeStatus: 节点状态
     LoginUser: 登录用户
+    LoginIP: 登录IP
+    LoginMode: 登录认证方式
     RelayDownloadPort: relay的下载端口
     RelayCallbackPort: relay的回调端口
     ProxyClusterPort: Proxy的gse_agent监听的端口
@@ -103,6 +118,50 @@ NodeInfo:
     ProxyAccessDisabled: 此节点是否建立新的代理访问连接
     ProxyInstallOriginUnitID: 代理安装时所在的管控单元ID
     ProxyTags: Proxy节点的标签列表
+ScopeInfo:
+  TopoRelations: 部署目标命中的 scope 拓扑节点列表，每项含 TopoObjID（拓扑对象类型，如 biz/set/module）与 TopoInstID（拓扑实例ID）；主机/服务实例粒度部署时为空列表，其身份信息见 NodeInfo/ServiceInfo
+ServiceInfo:
+  # 服务实例粒度部署时提供；主机粒度部署时为 null，模板可据此判空
+  ID: 服务实例ID
+  Name: 服务实例名称
+  Labels: 服务实例标签
+  BizID: 业务ID
+  HostID: 主机ID
+  ModuleID: 模块ID
+  ServiceTemplateID: 服务模板ID
+  ServiceCategoryID: 服务分类ID
+ServiceProcessInfo:
+  # 进程信息列表：服务实例粒度部署时为服务实例进程；主机粒度部署时为主机进程（额外含 ServiceInstanceID/HostID/ProcessTemplateID），仅当配置模板引用 ServiceProcessInfo 时才查询填充；按 ProcessName 排序，模板可用 range 迭代
+  # 每个进程对象的字段如下：
+  - AutoStart: 是否自动启动
+    BizID: 业务ID
+    FuncName: 进程功能名称
+    ProcessID: 进程ID
+    ProcessName: 进程名称
+    StartParamRegex: 启动参数正则
+    SupplierAccount: 供应商账号
+    CreateTime: 创建时间
+    LastTime: 最后更新时间
+    Description: 描述
+    FaceStopCmd: 强制停止命令
+    PidFile: PID文件路径
+    Priority: 优先级
+    ProcNum: 进程数量
+    ReloadCmd: 重载命令
+    RestartCmd: 重启命令
+    StartCmd: 启动命令
+    StopCmd: 停止命令
+    Timeout: 超时时间
+    User: 运行用户
+    WorkPath: 工作目录
+    CreateAt: 创建时间（CMDB）
+    CreateBy: 创建人
+    UpdateAt: 更新时间（CMDB）
+    UpdateBy: 更新人
+    BindInfo: 绑定信息列表，每项含 Enable/IP/Port/Protocol/TemplateRowID
+    ServiceInstanceID: 所属服务实例ID（主机粒度进程提供）
+    HostID: 所属主机ID（主机粒度进程提供）
+    ProcessTemplateID: 进程模板ID（主机粒度进程提供）
 CustomContext:
   # 自定义变量，安装时由用户在请求参数中提供，请规范使用驼峰命名法定义变量名称
   # variables的配置内容也会出现在这里

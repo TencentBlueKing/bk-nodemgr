@@ -25,6 +25,7 @@ import (
 	"time"
 
 	pluginUtils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/plugin/utils"
+	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/plugin/utils/configcontext"
 	pluginStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/plugin"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/renderer"
@@ -191,7 +192,7 @@ func (act *actionRenderPluginConfig) renderPluginConf(std *pluginUtils.PluginAct
 		maps.Copy(renderContext, renderedCustomContext)
 	case types.TemplateRendererTypeGoTemplate:
 		maps.Copy(renderContext, systemContext)
-		renderContext[keyCustomContext] = renderedCustomContext
+		renderContext[configcontext.GoTemplateKeyCustomContext] = renderedCustomContext
 	default:
 		return fmt.Errorf("unsupported template renderer type: %s", pluginConf.TemplateRenderer)
 	}

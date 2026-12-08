@@ -16,7 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-package plugin
+package configcontext
 
 import (
 	"testing"
@@ -28,7 +28,7 @@ func TestConvertHostTypeToContextNodeInfoKeepsNumericZoneID(t *testing.T) {
 	nodeInfo := convertHostTypeToContextNodeInfo(&types.Host{
 		Static:  &types.HostStatic{ZoneID: 42},
 		Dynamic: &types.HostDynamic{},
-	})
+	}, "", "")
 
 	if nodeInfo.Static.ZoneID != 42 {
 		t.Fatalf("ZoneID = %d, want 42", nodeInfo.Static.ZoneID)

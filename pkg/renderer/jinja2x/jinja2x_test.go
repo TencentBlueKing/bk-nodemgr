@@ -34,6 +34,19 @@ func TestRender(t *testing.T) {
 		wantErr bool
 	}{
 		{
+			name: "nil value renders as None and stays falsy for emptiness checks",
+			args: args{
+				tmpl: "{{ cmdb_instance.service }}|{% if cmdb_instance.service %}set{% else %}none{% endif %}",
+				context: map[string]any{
+					"cmdb_instance": map[string]any{
+						"service": nil,
+					},
+				},
+			},
+			want:    "None|none",
+			wantErr: false,
+		},
+		{
 			name: "simple variable substitution",
 			args: args{
 				tmpl: "Hello {{ name }}!",

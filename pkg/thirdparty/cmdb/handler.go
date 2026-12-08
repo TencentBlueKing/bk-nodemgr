@@ -54,6 +54,7 @@ type IHandler interface {
 	IObjectAttribute
 	IDynamicGroup
 	IServiceTemplate
+	IServiceInstances
 	IWatch
 	IScope
 }
@@ -133,6 +134,12 @@ type IUpdateHostOpsFields interface {
 type IServiceTemplate interface {
 	// ListServiceTemplate list service template.
 	ListServiceTemplate(nCtx contextx.IContext, bizID int64, page types.Page) ([]*types.ServiceTemplate, error)
+}
+
+// IServiceInstances this interface is used to list service instances.
+type IServiceInstances interface {
+	// ListServiceInstancesByHost lists service instances with processes for the given hosts.
+	ListServiceInstancesByHost(nCtx contextx.IContext, bizID int64, hostIDs []int64) ([]*types.ServiceInstance, error)
 }
 
 // IWatch this interface is used to watch resource event.
@@ -747,6 +754,30 @@ func (h *Handler) ListServiceTemplate(nCtx contextx.IContext, bizID int64, page 
 	}
 
 	return serviceTemplates, nil
+}
+
+// ListServiceInstancesByHost lists service instances with processes for the given hosts.
+func (h *Handler) ListServiceInstancesByHost(nCtx contextx.IContext, bizID int64, hostIDs []int64) ([]*types.ServiceInstance, error) {
+	if nCtx == nil {
+		return nil, fmt.Errorf("failed to list service instances by host, nCtx is nil")
+	}
+	if len(hostIDs) == 0 {
+		return []*types.ServiceInstance{}, nil
+	}
+
+	executor := pageexecutor.NewPageExecutor[*ServiceInstanceDetailInfo](CCPageSizeLimit, ccQueryTimeout)
+	detailFn := h.buildListServiceInstanceDetailByHostFn(bizID, hostIDs)
+	result, err := executor.Execute(nCtx, types.UnlimitedPage(), detailFn)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list service instance detail by host: %w", err)
+	}
+
+	instances := make([]*types.ServiceInstance, 0, len(result.Items))
+	for _, detail := range result.Items {
+		instances = append(instances, convServiceInstanceDetailToTypes(detail))
+	}
+
+	return instances, nil
 }
 
 // ipSeparator is the separator of inner and outer ip.
