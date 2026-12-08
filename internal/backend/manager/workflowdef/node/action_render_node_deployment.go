@@ -195,13 +195,13 @@ func (act *actionRenderNodeDeployment) Do(ctx *action.InstanceContext) (err erro
 		return fmt.Errorf("failed to render logic setting: %w", err)
 	}
 
-	logger.G.Sys().Ctx(std.Context()).With("token", std.Token()).Info("rendered logic setting")
+	logger.G.Sys().Ctx(std.Context()).With("host-id", std.DeployInfo().Host.HostID).Info("rendered logic setting")
 
 	if err := act.renderCustomSetting(std, nodeConf); err != nil {
 		return fmt.Errorf("failed to render custom setting: %w", err)
 	}
 
-	logger.G.Sys().Ctx(std.Context()).With("token", std.Token()).Info("rendered custom setting")
+	logger.G.Sys().Ctx(std.Context()).With("host-id", std.DeployInfo().Host.HostID).Info("rendered custom setting")
 
 	if err := act.storageNodeDeployment.SetNodeDeploymentNodeConf(std.Context(), std.Token(), nodeConf); err != nil {
 		return fmt.Errorf("failed to set node conf: %w", err)
@@ -366,7 +366,7 @@ func (act *actionRenderNodeDeployment) logReleaseFallback(
 	originalVersion, fallbackVersion string,
 ) {
 
-	logger.G.Sys().Ctx(std.Context()).With("token", std.Token()).
+	logger.G.Sys().Ctx(std.Context()).With("host-id", std.DeployInfo().Host.HostID).
 		With("original_version", originalVersion).
 		With("fallback_version", fallbackVersion).
 		Warn("release not found, fallback to default release for reconfig")

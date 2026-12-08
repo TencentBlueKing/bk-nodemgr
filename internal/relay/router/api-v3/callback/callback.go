@@ -20,6 +20,7 @@
 package callback
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"time"
@@ -32,7 +33,8 @@ import (
 )
 
 const (
-	defaultRequestTimeout = 5 * time.Second
+	defaultRequestTimeout      = 5 * time.Second
+	maxCallbackRequestBodySize = 1 << 20
 )
 
 type handler struct {
@@ -41,8 +43,16 @@ type handler struct {
 }
 
 func (h *handler) request(gCtx *gin.Context) {
+	gCtx.Request.Body = http.MaxBytesReader(gCtx.Writer, gCtx.Request.Body, maxCallbackRequestBodySize)
 	content, err := io.ReadAll(gCtx.Request.Body)
 	if err != nil {
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			gCtx.JSON(http.StatusRequestEntityTooLarge, gin.H{"message": "request body too large"})
+
+			return
+		}
+
 		gCtx.JSON(http.StatusInternalServerError, err)
 
 		return
@@ -52,7 +62,7 @@ func (h *handler) request(gCtx *gin.Context) {
 	nCtx, cancel := contextx.WithTimeout(contextx.New(gCtx), defaultRequestTimeout)
 	defer cancel()
 
-	logger.G.Biz(nCtx).With("url", gCtx.Request.URL.Path, "content", string(content)).Info("request to callback")
+	logger.G.Biz(nCtx).With("url", gCtx.Request.URL.Path).Info("request to callback")
 	resp, statusCode, err := h.client.RequestCallback(nCtx, gCtx.Request.Method, gCtx.Request.URL.EscapedPath(), gCtx.Request.URL.RawQuery, content)
 	if err != nil {
 		logger.G.Biz(nCtx).WithErr(err).With("url", gCtx.Request.URL.Path).Error("failed to request to callback")
@@ -61,7 +71,7 @@ func (h *handler) request(gCtx *gin.Context) {
 		return
 	}
 
-	logger.G.Biz(nCtx).With("url", gCtx.Request.URL.Path, "content", string(resp)).Info("response from callback")
+	logger.G.Biz(nCtx).With("url", gCtx.Request.URL.Path).Info("response from callback")
 	gCtx.Data(statusCode, "application/json; charset=utf-8", resp)
 }
 
