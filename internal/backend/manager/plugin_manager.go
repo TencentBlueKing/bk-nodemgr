@@ -142,7 +142,7 @@ func (mgr *Manager) createInstallPluginOper(
 	if err := mgr.conf.StoragePlugin.CreatePluginDeployment(nCtx, deploy); err != nil {
 		logger.G.Biz(nCtx).WithErr(err).
 			With("trigger-id", triggerCtl.GetTriggerID()).
-			With("plugin-token", deploy.Token).
+			With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 			Error("failed to create plugin deployment.")
 
 		return err
@@ -156,7 +156,7 @@ func (mgr *Manager) createInstallPluginOper(
 	if err != nil {
 		logger.G.Biz(nCtx).WithErr(err).
 			With("trigger-id", triggerCtl.GetTriggerID()).
-			With("plugin-token", deploy.Token).
+			With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 			Error("failed to launch install plugin task.")
 
 		return err
@@ -165,7 +165,7 @@ func (mgr *Manager) createInstallPluginOper(
 	logger.G.Biz(nCtx).
 		With("trigger-id", triggerCtl.GetTriggerID()).
 		With("operation-id", operCtl.GetOperationID()).
-		With("plugin-token", deploy.Token).
+		With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 		Info("launched install plugin task.")
 
 	return nil
@@ -268,7 +268,7 @@ func (mgr *Manager) createInstallPluginNoStartOper(
 	if err := mgr.conf.StoragePlugin.CreatePluginDeployment(nCtx, deploy); err != nil {
 		logger.G.Biz(nCtx).WithErr(err).
 			With("trigger-id", triggerCtl.GetTriggerID()).
-			With("plugin-token", deploy.Token).
+			With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 			Error("failed to create plugin deployment.")
 
 		return err
@@ -282,7 +282,7 @@ func (mgr *Manager) createInstallPluginNoStartOper(
 	if err != nil {
 		logger.G.Biz(nCtx).WithErr(err).
 			With("trigger-id", triggerCtl.GetTriggerID()).
-			With("plugin-token", deploy.Token).
+			With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 			Error("failed to launch install plugin no start task.")
 
 		return err
@@ -291,7 +291,7 @@ func (mgr *Manager) createInstallPluginNoStartOper(
 	logger.G.Biz(nCtx).
 		With("trigger-id", triggerCtl.GetTriggerID()).
 		With("operation-id", operCtl.GetOperationID()).
-		With("plugin-token", deploy.Token).
+		With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 		Info("launched install plugin no start task.")
 
 	return nil
@@ -386,7 +386,7 @@ func (mgr *Manager) createUpgradePluginOper(
 		logger.G.Biz(nCtx).
 			WithErr(err).
 			With("trigger-id", triggerCtl.GetTriggerID()).
-			With("plugin-token", deploy.Token).
+			With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 			Error("failed to create plugin deployment.")
 
 		return err
@@ -400,7 +400,7 @@ func (mgr *Manager) createUpgradePluginOper(
 	if err != nil {
 		logger.G.Biz(nCtx).WithErr(err).
 			With("trigger-id", triggerCtl.GetTriggerID()).
-			With("plugin-token", deploy.Token).
+			With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 			Error("failed to launch upgrade plugin task.")
 
 		return err
@@ -409,7 +409,7 @@ func (mgr *Manager) createUpgradePluginOper(
 	logger.G.Biz(nCtx).
 		With("trigger-id", triggerCtl.GetTriggerID()).
 		With("operation-id", operCtl.GetOperationID()).
-		With("plugin-token", deploy.Token).
+		With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 		Info("launched upgrade plugin task.")
 
 	return nil
@@ -505,7 +505,7 @@ func (mgr *Manager) createUninstallPluginOper(
 		logger.G.Biz(nCtx).
 			WithErr(err).
 			With("trigger-id", triggerCtl.GetTriggerID()).
-			With("plugin-token", deploy.Token).
+			With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 			Error("failed to create plugin deployment.")
 
 		return err
@@ -519,7 +519,7 @@ func (mgr *Manager) createUninstallPluginOper(
 	if err != nil {
 		logger.G.Biz(nCtx).WithErr(err).
 			With("trigger-id", triggerCtl.GetTriggerID()).
-			With("plugin-token", deploy.Token).
+			With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 			Error("failed to launch uninstall plugin task.")
 
 		return err
@@ -528,7 +528,7 @@ func (mgr *Manager) createUninstallPluginOper(
 	logger.G.Biz(nCtx).
 		With("trigger-id", triggerCtl.GetTriggerID()).
 		With("operation-id", operCtl.GetOperationID()).
-		With("plugin-token", deploy.Token).
+		With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 		Info("launched uninstall plugin task.")
 
 	return nil
@@ -614,7 +614,8 @@ func (mgr *Manager) createApplyPluginConfigOper(
 ) error {
 
 	if err := mgr.conf.StoragePlugin.CreatePluginDeployment(nCtx, deploy); err != nil {
-		return fmt.Errorf("failed to create plugin deployment for token %s: %w", deploy.Token, err)
+		return fmt.Errorf("failed to create plugin deployment for host-id(%d), plugin-name(%s): %w",
+			deploy.Info.Process.HostID, deploy.Info.Process.PluginName, err)
 	}
 
 	operationDef := plugin.NewOperApplyPluginConfig(plugin.OperParamApplyPluginConfig{
@@ -626,7 +627,8 @@ func (mgr *Manager) createApplyPluginConfigOper(
 		OnlyPushSubConfig: false,
 	})
 	if _, err := triggerCtl.CreateOperation(nCtx, operationDef, operationDef.DefaultParameters()); err != nil {
-		return fmt.Errorf("failed to create apply plugin config operation for token %s: %w", deploy.Token, err)
+		return fmt.Errorf("failed to create apply plugin config operation for host-id(%d), plugin-name(%s): %w",
+			deploy.Info.Process.HostID, deploy.Info.Process.PluginName, err)
 	}
 
 	return nil
@@ -686,7 +688,7 @@ func (mgr *Manager) LaunchApplyPluginSubConfig(nCtx contextx.IContext, param typ
 				logger.G.Biz(nCtx).
 					WithErr(err).
 					With("trigger-id", triggerCtl.GetTriggerID()).
-					With("plugin-token", deploy.Token).
+					With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 					Error("failed to create plugin deployment.")
 
 				return err
@@ -707,7 +709,7 @@ func (mgr *Manager) LaunchApplyPluginSubConfig(nCtx contextx.IContext, param typ
 			if err != nil {
 				logger.G.Biz(nCtx).WithErr(err).
 					With("trigger-id", triggerCtl.GetTriggerID()).
-					With("plugin-token", deploy.Token).
+					With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 					Error("failed to launch apply plugin subconfig task.")
 
 				return err
@@ -716,7 +718,7 @@ func (mgr *Manager) LaunchApplyPluginSubConfig(nCtx contextx.IContext, param typ
 			logger.G.Biz(nCtx).
 				With("trigger-id", triggerCtl.GetTriggerID()).
 				With("operation-id", operCtl.GetOperationID()).
-				With("plugin-token", deploy.Token).
+				With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 				Info("launched apply plugin subconfig task.")
 
 			return nil
@@ -790,7 +792,7 @@ func (mgr *Manager) LaunchApplyPluginSubConfigNoReload(nCtx contextx.IContext, p
 				logger.G.Biz(nCtx).
 					WithErr(err).
 					With("trigger-id", triggerCtl.GetTriggerID()).
-					With("plugin-token", deploy.Token).
+					With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 					Error("failed to create plugin deployment.")
 
 				return err
@@ -811,7 +813,7 @@ func (mgr *Manager) LaunchApplyPluginSubConfigNoReload(nCtx contextx.IContext, p
 			if err != nil {
 				logger.G.Biz(nCtx).WithErr(err).
 					With("trigger-id", triggerCtl.GetTriggerID()).
-					With("plugin-token", deploy.Token).
+					With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 					Error("failed to launch apply plugin subconfig no reload task.")
 
 				return err
@@ -820,7 +822,7 @@ func (mgr *Manager) LaunchApplyPluginSubConfigNoReload(nCtx contextx.IContext, p
 			logger.G.Biz(nCtx).
 				With("trigger-id", triggerCtl.GetTriggerID()).
 				With("operation-id", operCtl.GetOperationID()).
-				With("plugin-token", deploy.Token).
+				With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 				Info("launched apply plugin subconfig no reload task.")
 
 			return nil
@@ -894,7 +896,7 @@ func (mgr *Manager) LaunchRemovePluginSubConfig(nCtx contextx.IContext, param ty
 				logger.G.Biz(nCtx).
 					WithErr(err).
 					With("trigger-id", triggerCtl.GetTriggerID()).
-					With("plugin-token", deploy.Token).
+					With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 					Error("failed to create plugin deployment.")
 
 				return err
@@ -914,7 +916,7 @@ func (mgr *Manager) LaunchRemovePluginSubConfig(nCtx contextx.IContext, param ty
 			if err != nil {
 				logger.G.Biz(nCtx).WithErr(err).
 					With("trigger-id", triggerCtl.GetTriggerID()).
-					With("plugin-token", deploy.Token).
+					With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 					Error("failed to launch remove plugin subconfig task.")
 
 				return err
@@ -923,7 +925,7 @@ func (mgr *Manager) LaunchRemovePluginSubConfig(nCtx contextx.IContext, param ty
 			logger.G.Biz(nCtx).
 				With("trigger-id", triggerCtl.GetTriggerID()).
 				With("operation-id", operCtl.GetOperationID()).
-				With("plugin-token", deploy.Token).
+				With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 				Info("launched remove plugin subconfig task.")
 
 			return nil
@@ -997,7 +999,7 @@ func (mgr *Manager) LaunchRemovePluginSubConfigNoReload(nCtx contextx.IContext, 
 				logger.G.Biz(nCtx).
 					WithErr(err).
 					With("trigger-id", triggerCtl.GetTriggerID()).
-					With("plugin-token", deploy.Token).
+					With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 					Error("failed to create plugin deployment.")
 
 				return err
@@ -1017,7 +1019,7 @@ func (mgr *Manager) LaunchRemovePluginSubConfigNoReload(nCtx contextx.IContext, 
 			if err != nil {
 				logger.G.Biz(nCtx).WithErr(err).
 					With("trigger-id", triggerCtl.GetTriggerID()).
-					With("plugin-token", deploy.Token).
+					With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 					Error("failed to launch remove plugin subconfig no reload task.")
 
 				return err
@@ -1026,7 +1028,7 @@ func (mgr *Manager) LaunchRemovePluginSubConfigNoReload(nCtx contextx.IContext, 
 			logger.G.Biz(nCtx).
 				With("trigger-id", triggerCtl.GetTriggerID()).
 				With("operation-id", operCtl.GetOperationID()).
-				With("plugin-token", deploy.Token).
+				With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 				Info("launched remove plugin subconfig no reload task.")
 
 			return nil
@@ -1120,7 +1122,7 @@ func (mgr *Manager) createStartProcessOper(
 		logger.G.Biz(nCtx).
 			WithErr(err).
 			With("trigger-id", triggerCtl.GetTriggerID()).
-			With("plugin-token", deploy.Token).
+			With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 			Error("failed to create plugin deployment.")
 
 		return err
@@ -1134,7 +1136,7 @@ func (mgr *Manager) createStartProcessOper(
 	if err != nil {
 		logger.G.Biz(nCtx).WithErr(err).
 			With("trigger-id", triggerCtl.GetTriggerID()).
-			With("plugin-token", deploy.Token).
+			With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 			Error("failed to launch start process task.")
 
 		return err
@@ -1143,7 +1145,7 @@ func (mgr *Manager) createStartProcessOper(
 	logger.G.Biz(nCtx).
 		With("trigger-id", triggerCtl.GetTriggerID()).
 		With("operation-id", operCtl.GetOperationID()).
-		With("plugin-token", deploy.Token).
+		With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 		Info("launched start process task.")
 
 	return nil
@@ -1233,7 +1235,7 @@ func (mgr *Manager) createRestartProcessOper(
 		logger.G.Biz(nCtx).
 			WithErr(err).
 			With("trigger-id", triggerCtl.GetTriggerID()).
-			With("plugin-token", deploy.Token).
+			With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 			Error("failed to create plugin deployment.")
 
 		return err
@@ -1247,7 +1249,7 @@ func (mgr *Manager) createRestartProcessOper(
 	if err != nil {
 		logger.G.Biz(nCtx).WithErr(err).
 			With("trigger-id", triggerCtl.GetTriggerID()).
-			With("plugin-token", deploy.Token).
+			With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 			Error("failed to launch restart process task.")
 
 		return err
@@ -1256,7 +1258,7 @@ func (mgr *Manager) createRestartProcessOper(
 	logger.G.Biz(nCtx).
 		With("trigger-id", triggerCtl.GetTriggerID()).
 		With("operation-id", operCtl.GetOperationID()).
-		With("plugin-token", deploy.Token).
+		With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 		Info("launched restart process task.")
 
 	return nil
@@ -1349,7 +1351,7 @@ func (mgr *Manager) createApplyPluginRequirementsOper(
 		logger.G.Biz(nCtx).
 			WithErr(err).
 			With("trigger-id", triggerCtl.GetTriggerID()).
-			With("plugin-token", deploy.Token).
+			With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 			Error("failed to create plugin deployment.")
 
 		return err
@@ -1360,7 +1362,7 @@ func (mgr *Manager) createApplyPluginRequirementsOper(
 	if err != nil {
 		logger.G.Biz(nCtx).WithErr(err).
 			With("trigger-id", triggerCtl.GetTriggerID()).
-			With("plugin-token", deploy.Token).
+			With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 			Error("failed to launch apply plugin requirements task.")
 
 		return err
@@ -1369,7 +1371,7 @@ func (mgr *Manager) createApplyPluginRequirementsOper(
 	logger.G.Biz(nCtx).
 		With("trigger-id", triggerCtl.GetTriggerID()).
 		With("operation-id", operCtl.GetOperationID()).
-		With("plugin-token", deploy.Token).
+		With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 		Info("launched apply plugin requirements task.")
 
 	return nil
@@ -1463,7 +1465,7 @@ func (mgr *Manager) createMigrateFromV2Oper(
 		logger.G.Biz(nCtx).
 			WithErr(err).
 			With("trigger-id", triggerCtl.GetTriggerID()).
-			With("plugin-token", deploy.Token).
+			With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 			Error("failed to create plugin deployment.")
 
 		return err
@@ -1477,7 +1479,7 @@ func (mgr *Manager) createMigrateFromV2Oper(
 	if err != nil {
 		logger.G.Biz(nCtx).WithErr(err).
 			With("trigger-id", triggerCtl.GetTriggerID()).
-			With("plugin-token", deploy.Token).
+			With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 			Error("failed to launch migrate plugin process from v2 task.")
 
 		return err
@@ -1486,7 +1488,7 @@ func (mgr *Manager) createMigrateFromV2Oper(
 	logger.G.Biz(nCtx).
 		With("trigger-id", triggerCtl.GetTriggerID()).
 		With("operation-id", operCtl.GetOperationID()).
-		With("plugin-token", deploy.Token).
+		With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 		Info("launched migrate plugin process from v2 task.")
 
 	return nil
@@ -1580,7 +1582,7 @@ func (mgr *Manager) createStopProcessOper(
 		logger.G.Biz(nCtx).
 			WithErr(err).
 			With("trigger-id", triggerCtl.GetTriggerID()).
-			With("plugin-token", deploy.Token).
+			With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 			Error("failed to create plugin deployment.")
 
 		return err
@@ -1594,7 +1596,7 @@ func (mgr *Manager) createStopProcessOper(
 	if err != nil {
 		logger.G.Biz(nCtx).WithErr(err).
 			With("trigger-id", triggerCtl.GetTriggerID()).
-			With("plugin-token", deploy.Token).
+			With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 			Error("failed to launch stop process task.")
 
 		return err
@@ -1603,7 +1605,7 @@ func (mgr *Manager) createStopProcessOper(
 	logger.G.Biz(nCtx).
 		With("trigger-id", triggerCtl.GetTriggerID()).
 		With("operation-id", operCtl.GetOperationID()).
-		With("plugin-token", deploy.Token).
+		With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 		Info("launched stop process task.")
 
 	return nil
@@ -1693,7 +1695,7 @@ func (mgr *Manager) createStartDebugProcessOper(
 		logger.G.Biz(nCtx).
 			WithErr(err).
 			With("trigger-id", triggerCtl.GetTriggerID()).
-			With("plugin-token", deploy.Token).
+			With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 			Error("failed to create plugin deployment.")
 
 		return err
@@ -1707,7 +1709,7 @@ func (mgr *Manager) createStartDebugProcessOper(
 	if err != nil {
 		logger.G.Biz(nCtx).WithErr(err).
 			With("trigger-id", triggerCtl.GetTriggerID()).
-			With("plugin-token", deploy.Token).
+			With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 			Error("failed to launch start debug process task.")
 
 		return err
@@ -1716,7 +1718,7 @@ func (mgr *Manager) createStartDebugProcessOper(
 	logger.G.Biz(nCtx).
 		With("trigger-id", triggerCtl.GetTriggerID()).
 		With("operation-id", operCtl.GetOperationID()).
-		With("plugin-token", deploy.Token).
+		With("host-id", deploy.Info.Process.HostID, "plugin-name", deploy.Info.Process.PluginName).
 		Info("launched start debug process task.")
 
 	return nil
