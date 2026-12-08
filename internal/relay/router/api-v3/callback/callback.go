@@ -20,6 +20,7 @@
 package callback
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"time"
@@ -32,7 +33,8 @@ import (
 )
 
 const (
-	defaultRequestTimeout = 5 * time.Second
+	defaultRequestTimeout      = 5 * time.Second
+	maxCallbackRequestBodySize = 1 << 20
 )
 
 type handler struct {
@@ -41,8 +43,16 @@ type handler struct {
 }
 
 func (h *handler) request(gCtx *gin.Context) {
+	gCtx.Request.Body = http.MaxBytesReader(gCtx.Writer, gCtx.Request.Body, maxCallbackRequestBodySize)
 	content, err := io.ReadAll(gCtx.Request.Body)
 	if err != nil {
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			gCtx.JSON(http.StatusRequestEntityTooLarge, gin.H{"message": "request body too large"})
+
+			return
+		}
+
 		gCtx.JSON(http.StatusInternalServerError, err)
 
 		return
