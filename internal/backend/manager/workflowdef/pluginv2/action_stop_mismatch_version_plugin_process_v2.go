@@ -246,11 +246,13 @@ func (act *actionStopMismatchVersionPluginProcessV2) buildStopProcessSpec(std *p
 	return processSpec, nil
 }
 
-// getRunningProcessPluginPkg gets the plugin package of the running process.
+// getRunningProcessPluginPkg gets the plugin package of the running process, falling back to target then default version.
 func (act *actionStopMismatchVersionPluginProcessV2) getRunningProcessPluginPkg(
 	std *pluginV2Utils.PluginActionStandarder, version string) (*types.ReleasePlugin, error) {
 
-	deployProcess := std.DeployInfo().Process
+	nCtx := std.Context()
+	deployInfo := std.DeployInfo()
+	deployProcess := deployInfo.Process
 	releaseKey := types.ReleasePluginKey{
 		Generation: deployProcess.Generation,
 		Platform:   deployProcess.Platform,
@@ -258,27 +260,56 @@ func (act *actionStopMismatchVersionPluginProcessV2) getRunningProcessPluginPkg(
 		Name:       deployProcess.PluginPkgName,
 	}
 
-	pluginPkg, err := act.fileHandler.GetReleasePlugin(std.Context(), releaseKey)
-	if err == nil {
-		return pluginPkg, nil
+	if releaseKey.Version != "" {
+		pluginPkg, exist, err := act.fileHandler.GetExistingReleasePlugin(nCtx, releaseKey)
+		if err != nil {
+			return nil, err
+		}
+		if exist {
+			return pluginPkg, nil
+		}
+
+		std.InstanceData().Log().
+			Zh("运行版本(%s)的 V2 插件包不存在, 尝试回退获取插件包, 主机id(%d), 插件名(%s)",
+				releaseKey.Version, deployProcess.HostID, deployProcess.PluginName).
+			En("plugin package of running version(%s) does not exist, falling back to another release, "+
+				"host-id(%d), plugin-name(%s)",
+				releaseKey.Version, deployProcess.HostID, deployProcess.PluginName).
+			Warn()
 	}
 
-	std.InstanceData().Log().
-		Zh("未获取到运行版本(%s)的插件包信息, 改用默认版本的插件包信息拼接停止进程参数, 主机id(%d), 插件名(%s), 错误(%s)",
-			version, deployProcess.HostID, deployProcess.PluginName, err).
-		En("failed to get the plugin package of the running version(%s), use the default version plugin "+
-			"package to build the stop process spec instead, host-id(%d), plugin-name(%s), error(%s)",
-			version, deployProcess.HostID, deployProcess.PluginName, err).
-		Warn()
+	fallbackTargetVersion := deployInfo.InstallOptions.Version
+	if fallbackTargetVersion != "" && fallbackTargetVersion != releaseKey.Version {
+		targetKey := releaseKey
+		targetKey.Version = fallbackTargetVersion
+		pluginPkg, exist, err := act.fileHandler.GetExistingReleasePlugin(nCtx, targetKey)
+		if err != nil {
+			return nil, err
+		}
+		if exist {
+			return pluginPkg, nil
+		}
 
-	if releaseKey.Version, err = act.fileHandler.GetReleasePluginDefaultVersion(
-		std.Context(), releaseKey.Name, releaseKey.Generation, releaseKey.Platform); err != nil {
+		std.InstanceData().Log().
+			Zh("目标版本(%s)的 V2 插件包不存在, 改用默认版本的插件包信息, 主机id(%d), 插件名(%s)",
+				fallbackTargetVersion, deployProcess.HostID, deployProcess.PluginName).
+			En("plugin package of target version(%s) does not exist, falling back to the default version, "+
+				"host-id(%d), plugin-name(%s)",
+				fallbackTargetVersion, deployProcess.HostID, deployProcess.PluginName).
+			Warn()
+	}
+
+	defaultVersion, err := act.fileHandler.GetReleasePluginDefaultVersion(
+		nCtx, releaseKey.Name, releaseKey.Generation, releaseKey.Platform)
+	if err != nil {
 		return nil, fmt.Errorf("failed to get the default version of plugin-pkg(%s): %w", releaseKey.Name, err)
 	}
 
-	pluginPkg, err = act.fileHandler.GetReleasePlugin(std.Context(), releaseKey)
+	defaultKey := releaseKey
+	defaultKey.Version = defaultVersion
+	pluginPkg, err := act.fileHandler.GetReleasePlugin(nCtx, defaultKey)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get the plugin package of the default version(%s): %w", releaseKey.Version, err)
+		return nil, fmt.Errorf("failed to get the plugin package of the default version(%s): %w", defaultVersion, err)
 	}
 
 	return pluginPkg, nil

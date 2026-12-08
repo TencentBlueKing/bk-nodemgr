@@ -263,25 +263,9 @@ func (act *actTryStopProcess) buildStopProcessSpec(std *pluginUtils.PluginAction
 		Version:    version,
 		Name:       plugin.PkgName,
 	}
-	pluginPkg, err := act.fileHandler.GetReleasePlugin(nCtx, releaseKey)
+	pluginPkg, err := act.resolveReleasePluginWithFallback(std, releaseKey, std.DeployInfo().InstallOptions.Version)
 	if err != nil {
-		std.InstanceData().Log().
-			Zh("查询运行版本的插件包失败, 回退到用户指定版本, plugin-pkg-name(%s), version(%s), fallback-version(%s): %s",
-				releaseKey.Name, version, std.DeployInfo().InstallOptions.Version, err.Error()).
-			En("failed to get plugin release for running version, falling back to user-specified version, "+
-				"plugin-pkg-name(%s), version(%s), fallback-version(%s): %s",
-				releaseKey.Name, version, std.DeployInfo().InstallOptions.Version, err.Error()).
-			Warn()
-
-		// When taking over a legacy plugin whose reported release cannot be retrieved,
-		// fall back to the user-specified release to build stop parameters, even though
-		// its version may not match the running plugin.
-		releaseKey.Version = std.DeployInfo().InstallOptions.Version
-		pluginPkg, err = act.fileHandler.GetReleasePlugin(nCtx, releaseKey)
-	}
-	if err != nil {
-		return types.ProcessSpec{}, fmt.Errorf("failed to get plugin release, name(%s), version(%s): %w",
-			releaseKey.Name, releaseKey.Version, err)
+		return types.ProcessSpec{}, err
 	}
 
 	pluginConstant, err := deployconstant.GetPluginDeployConf(host.Dynamic.NodeGeneration, host.Dynamic.NodeOsType)
@@ -314,6 +298,66 @@ func (act *actTryStopProcess) buildStopProcessSpec(std *pluginUtils.PluginAction
 	}
 
 	return buildPluginProcessSpec(process, host, pluginPkg, runtime), nil
+}
+
+// resolveReleasePluginWithFallback resolves a plugin release by running version, then optional target version,
+// and finally falls back to the plugin's default release version.
+func (act *actTryStopProcess) resolveReleasePluginWithFallback(
+	std *pluginUtils.PluginActionStandarder, releaseKey types.ReleasePluginKey, fallbackTargetVersion string) (
+	*types.ReleasePlugin, error) {
+
+	nCtx := std.Context()
+	deployProcess := std.DeployInfo().Process
+
+	if releaseKey.Version != "" {
+		pluginPkg, exist, err := act.fileHandler.GetExistingReleasePlugin(nCtx, releaseKey)
+		if err != nil {
+			return nil, err
+		}
+		if exist {
+			return pluginPkg, nil
+		}
+
+		std.InstanceData().Log().
+			Zh("运行版本(%s)的插件包不存在, 尝试回退获取插件包, 主机id(%d), 插件名(%s)",
+				releaseKey.Version, deployProcess.HostID, deployProcess.PluginName).
+			En("plugin package of running version(%s) does not exist, falling back to another release, host-id(%d), plugin-name(%s)",
+				releaseKey.Version, deployProcess.HostID, deployProcess.PluginName).
+			Warn()
+	}
+
+	if fallbackTargetVersion != "" && fallbackTargetVersion != releaseKey.Version {
+		targetKey := releaseKey
+		targetKey.Version = fallbackTargetVersion
+		pluginPkg, exist, err := act.fileHandler.GetExistingReleasePlugin(nCtx, targetKey)
+		if err != nil {
+			return nil, err
+		}
+		if exist {
+			return pluginPkg, nil
+		}
+
+		std.InstanceData().Log().
+			Zh("目标版本(%s)的插件包不存在, 改用默认版本的插件包信息, 主机id(%d), 插件名(%s)",
+				fallbackTargetVersion, deployProcess.HostID, deployProcess.PluginName).
+			En("plugin package of target version(%s) does not exist, falling back to the default version, host-id(%d), plugin-name(%s)",
+				fallbackTargetVersion, deployProcess.HostID, deployProcess.PluginName).
+			Warn()
+	}
+
+	defaultVersion, err := act.fileHandler.GetReleasePluginDefaultVersion(nCtx, releaseKey.Name, releaseKey.Generation, releaseKey.Platform)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get the default version of plugin-pkg(%s): %w", releaseKey.Name, err)
+	}
+
+	defaultKey := releaseKey
+	defaultKey.Version = defaultVersion
+	pluginPkg, err := act.fileHandler.GetReleasePlugin(nCtx, defaultKey)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get the plugin package of the default version(%s): %w", defaultVersion, err)
+	}
+
+	return pluginPkg, nil
 }
 
 // DisplayNameZh returns the Chinese display name of the action.

@@ -44,6 +44,7 @@ const (
 func NewActionFetchPluginProcessV2(capability *Capability) action.Definition {
 	return &actionFetchPluginProcessV2{
 		daoPluginDeployment: capability.StoragePlugin,
+		daoPlugin:           capability.StoragePlugin,
 		fileHandler:         capability.FileHandler,
 		daoHost:             capability.StorageTopo,
 		gseHandlerProc:      capability.GSEHandler.NewHandlerProc(gse.WithProcNameSpace(procNameSpaceNodeMan)),
@@ -57,6 +58,7 @@ type ActParamFetchPluginProcessV2 struct {
 
 type actionFetchPluginProcessV2 struct {
 	daoPluginDeployment pluginStg.IDaoPluginDeployment
+	daoPlugin           pluginStg.IDaoPlugin
 	fileHandler         file.IReleasePluginHandler
 	daoHost             topoStg.IStorageHost
 	gseHandlerProc      gse.IHandlerProc
@@ -150,12 +152,25 @@ func (act *actionFetchPluginProcessV2) Do(ctx *action.InstanceContext) (err erro
 		return err
 	}
 
+	plugin, err := act.daoPlugin.GetPlugin(nCtx, deployInfo.Process.PluginName)
+	if err != nil {
+		std.InstanceData().Log().
+			Zh("获取插件信息失败, 主机id(%d), 插件名(%s), 错误(%s)", deployInfo.Process.HostID, deployInfo.Process.PluginName, err).
+			En("fetch plugin info failed, host-id(%d), plugin-name(%s), error(%s)", deployInfo.Process.HostID, deployInfo.Process.PluginName, err).
+			Error()
+
+		return fmt.Errorf("failed to get plugin: %w", err)
+	}
+
 	deployInfo.Process.HostID = host.HostID
 	deployInfo.Process.BizID = host.Static.BizID
+	deployInfo.Process.PluginName = plugin.Name
+	deployInfo.Process.PluginGroup = plugin.Group
+	deployInfo.Process.PluginPkgName = plugin.PkgName
 	deployInfo.Process.Generation = host.Dynamic.NodeGeneration
 	deployInfo.Process.Platform = platform.NewPlatform(host.Dynamic.NodeOsType, host.Dynamic.NodeCPUArch)
 
-	// In the v2 process, we can consider the process name and the plugin name to be consistent
+	// In the v2 process, we can consider the process name and the plugin name to be consistent.
 	processInfo, err := act.gseHandlerProc.QueryProcessInfo(nCtx, deployInfo.Process.PluginName, deployInfo.Process.PluginName, host.Dynamic.AgentID)
 	if err != nil {
 		return fmt.Errorf("failed to query process info: %w", err)
@@ -168,31 +183,17 @@ func (act *actionFetchPluginProcessV2) Do(ctx *action.InstanceContext) (err erro
 		Info()
 
 	deployInfo.Process.Info = *processInfo
-	if conv.IsEmpty(deployInfo.Process.Info.Version) {
-		version, err := act.fileHandler.GetReleasePluginDefaultVersion(
-			nCtx, deployInfo.Process.PluginName, deployInfo.Process.Generation, deployInfo.Process.Platform)
-		if err != nil {
-			std.InstanceData().Log().
-				Zh("获取插件默认版本失败, 主机id(%d), 插件名(%s), 错误(%s)", deployInfo.Process.HostID, deployInfo.Process.PluginName, err).
-				En("fetch plugin default version failed, host-id(%d), plugin-name(%s), error(%s)",
-					deployInfo.Process.HostID, deployInfo.Process.PluginName, err).
-				Error()
 
-			return err
-		}
-
-		deployInfo.Process.Info.Version = version
-	}
-
-	pkg, err := act.fileHandler.GetReleasePlugin(nCtx, types.ReleasePluginKey{
+	pkg, err := act.getReleasePluginWithDefaultFallback(std, types.ReleasePluginKey{
 		Generation: deployInfo.Process.Generation,
 		Platform:   deployInfo.Process.Platform,
-		Version:    deployInfo.Process.Info.Version,
-		Name:       deployInfo.Process.PluginName,
+		Version:    processInfo.Version,
+		Name:       plugin.PkgName,
 	})
 	if err != nil {
 		std.InstanceData().Log().
-			Zh("获取插件包信息失败, 主机id(%d), 插件名(%s), 错误(%s)", deployInfo.Process.HostID, deployInfo.Process.PluginName, err).
+			Zh("获取插件包信息失败, 主机id(%d), 插件名(%s), 错误(%s)",
+				deployInfo.Process.HostID, deployInfo.Process.PluginName, err).
 			En("fetch plugin package info failed, host-id(%d), plugin-name(%s), error(%s)",
 				deployInfo.Process.HostID, deployInfo.Process.PluginName, err).
 			Error()
@@ -203,18 +204,12 @@ func (act *actionFetchPluginProcessV2) Do(ctx *action.InstanceContext) (err erro
 	deployInfo.Process.Platform = pkg.Platform
 	deployInfo.Process.Generation = pkg.Generation
 	deployInfo.Process.PluginPkgName = pkg.Name
-	deployInfo.Process.Controller = pkg.PluginController
 
-	pidFileName := fmt.Sprintf("%s.pid", deployInfo.Process.PluginPkgName)
-	pidFilePath := tool.JoinPath(deployInfo.Process.Platform.OS, deployInfo.BaseRuntime.RunDir, pidFileName)
-	deployInfo.Process.Identity = types.ProcessIdentity{
-		Name:       deployInfo.Process.PluginName,
-		SetupPath:  deployInfo.BaseRuntime.PluginHomeDir,
-		PidPath:    pidFilePath,
-		ConfigPath: deployInfo.BaseRuntime.ConfigDir,
-		LogPath:    deployInfo.BaseRuntime.LogDir,
-		User:       host.Dynamic.OperateUser,
-	}
+	processSpec := buildPluginV2ProcessSpec(deployInfo.Process, host, pkg, deployInfo.BaseRuntime)
+	deployInfo.Process.Identity = processSpec.Identity
+	deployInfo.Process.Controller = processSpec.Controller
+	deployInfo.Process.Resource = processSpec.Resource
+	deployInfo.Process.MonitorPolicy = processSpec.MonitorPolicy
 
 	std.InstanceData().Log().
 		Zh("成功获取插件进程信息, 主机id(%d), 插件名(%s), 进程信息(%+v)",
@@ -224,6 +219,96 @@ func (act *actionFetchPluginProcessV2) Do(ctx *action.InstanceContext) (err erro
 		Info()
 
 	return nil
+}
+
+// getReleasePluginWithDefaultFallback resolves the running V2 plugin release and falls back to the default release.
+func (act *actionFetchPluginProcessV2) getReleasePluginWithDefaultFallback(
+	std *pluginV2Utils.PluginActionStandarder, releaseKey types.ReleasePluginKey) (
+	*types.ReleasePlugin, error) {
+
+	nCtx := std.Context()
+	deployProcess := std.DeployInfo().Process
+
+	if releaseKey.Version != "" {
+		pluginPkg, exist, err := act.fileHandler.GetExistingReleasePlugin(nCtx, releaseKey)
+		if err != nil {
+			return nil, err
+		}
+		if exist {
+			return pluginPkg, nil
+		}
+
+		std.InstanceData().Log().
+			Zh("运行版本(%s)的 V2 插件包不存在, 改用默认版本的插件包信息, 主机id(%d), 插件名(%s)",
+				releaseKey.Version, deployProcess.HostID, deployProcess.PluginName).
+			En("plugin package of running version(%s) does not exist, falling back to the default version, host-id(%d), plugin-name(%s)",
+				releaseKey.Version, deployProcess.HostID, deployProcess.PluginName).
+			Warn()
+	}
+
+	defaultVersion, err := act.fileHandler.GetReleasePluginDefaultVersion(
+		nCtx, releaseKey.Name, releaseKey.Generation, releaseKey.Platform)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get the default version of plugin-pkg(%s): %w", releaseKey.Name, err)
+	}
+
+	defaultKey := releaseKey
+	defaultKey.Version = defaultVersion
+	pluginPkg, err := act.fileHandler.GetReleasePlugin(nCtx, defaultKey)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get the plugin package of the default version(%s): %w", defaultVersion, err)
+	}
+
+	return pluginPkg, nil
+}
+
+// buildPluginV2ProcessSpec assembles shared defaults; callers own release selection and policy overrides.
+func buildPluginV2ProcessSpec(
+	process types.Process, host *types.Host, pluginPkg *types.ReleasePlugin, runtime types.PluginDeploymentBaseRuntime) types.ProcessSpec {
+
+	osType := process.Platform.OS
+	var mainConfigPath string
+	for _, configTemplate := range pluginPkg.ConfigTemplates {
+		if !configTemplate.IsMainConfig {
+			continue
+		}
+		mainConfigPath = tool.JoinPath(osType, runtime.PluginHomeDir, configTemplate.FilePath, configTemplate.Name)
+
+		break
+	}
+
+	// the operate user is ensured by callers via pluginV2Utils.EnsureHostOperateUser;
+	// fall back to the os default here as defense in depth for legacy hosts.
+	user := host.Dynamic.OperateUser
+	if user == "" {
+		defaultUser, _ := gse.DefaultOperateUser(host.Dynamic.NodeOsType)
+		user = defaultUser.String()
+	}
+
+	// nolint: mnd
+	return types.ProcessSpec{
+		PluginName: process.PluginName,
+		AgentID:    host.Dynamic.AgentID,
+		Identity: types.ProcessIdentity{
+			Name:       process.PluginName,
+			SetupPath:  runtime.PluginHomeDir,
+			PidPath:    tool.JoinPath(osType, runtime.RunDir, process.PluginPkgName+".pid"),
+			ConfigPath: conv.NonEmptyOr(mainConfigPath, runtime.ConfigDir),
+			LogPath:    runtime.LogDir,
+			User:       user,
+		},
+		Controller: pluginPkg.PluginController,
+		Resource: types.ProcessResource{
+			CPULimitPercent: 10,
+			MemLimitPercent: 10,
+		},
+		MonitorPolicy: types.ProcessMonitorPolicy{
+			RestartType:    types.ProcessRestartTypeAuto,
+			StartCheckSecs: 5,
+			StopCheckSecs:  5,
+			OpTimeoutSecs:  5,
+		},
+	}
 }
 
 // DisplayNameZh returns the Chinese display name of the action.
