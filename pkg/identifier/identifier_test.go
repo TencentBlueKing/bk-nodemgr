@@ -48,3 +48,92 @@ func Test_GenID(t *testing.T) {
 		GenServiceID()
 	}
 }
+
+func TestIsValidID(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		tag      string
+		generate func() string
+		validate func(string) bool
+	}{
+		{tag: tagRequestID, generate: GenRequestID, validate: IsValidRequestID},
+		{tag: tagMessageID, generate: GenMessageID, validate: IsValidMessageID},
+		{tag: tagWorkflowID, generate: GenWorkflowID, validate: IsValidWorkflowID},
+		{tag: tagTriggerID, generate: GenTriggerID, validate: IsValidTriggerID},
+		{tag: tagOperationID, generate: GenOperationID, validate: IsValidOperationID},
+		{tag: tagOperationInstanceID, generate: GenOperationInstanceID, validate: IsValidOperationInstanceID},
+		{tag: tagActionInstanceID, generate: GenActionInstanceID, validate: IsValidActionInstanceID},
+		{tag: tagServiceID, generate: GenServiceID, validate: IsValidServiceID},
+		{tag: tagUploadID, generate: GenUploadID, validate: IsValidUploadID},
+		{tag: tagExportID, generate: GenExportID, validate: IsValidExportID},
+		{tag: tagOpsOperateID, generate: GenOpsOperateID, validate: IsValidOpsOperateID},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.tag, func(t *testing.T) {
+			t.Parallel()
+
+			id := tt.generate()
+			if !tt.validate(id) {
+				t.Fatalf("generated ID %q did not pass its validator", id)
+			}
+
+			wrongTagID := "invalid:" + id[len(tt.tag)+1:]
+			if tt.validate(wrongTagID) {
+				t.Fatalf("ID %q with the wrong tag passed its validator", wrongTagID)
+			}
+		})
+	}
+}
+
+func TestIsValidMessageID(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		id   string
+		want bool
+	}{
+		{
+			name: "generated message id",
+			id:   GenMessageID(),
+			want: true,
+		},
+		{
+			name: "wrong tag",
+			id:   "rid:0123456789abcdef0123456789abcdef",
+			want: false,
+		},
+		{
+			name: "incorrect length",
+			id:   "mid:0123456789abcdef",
+			want: false,
+		},
+		{
+			name: "non-hex suffix",
+			id:   "mid:0123456789abcdef0123456789abcdeg",
+			want: false,
+		},
+		{
+			name: "relative path traversal",
+			id:   "x/../../outside",
+			want: false,
+		},
+		{
+			name: "windows path separators",
+			id:   `x\..\..\outside`,
+			want: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := IsValidMessageID(tt.id); got != tt.want {
+				t.Fatalf("IsValidMessageID(%q) = %t, want %t", tt.id, got, tt.want)
+			}
+		})
+	}
+}
