@@ -169,6 +169,13 @@ func (h *handler) SetReleaseAgentLabelsMany(rCtx restserver.IContext) (interface
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
+	// Check permission.
+	resources := auth.BuildPackageResources(string(types.ReleaseTypeAgent))
+	if err := h.authorizer.Check(rCtx, auth.ActionPackageManage, resources); err != nil {
+		logger.G.Biz(rCtx).WithErr(err).Error("failed to set many agent release labels, permission denied")
+		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, err)
+	}
+
 	gen := types.Generation(req.GetGeneration())
 	exactIncludeCond := req.ConvertExactIncludeConditionsToTypes()
 	exactIncludeCond.Generation = append(exactIncludeCond.Generation, gen)
