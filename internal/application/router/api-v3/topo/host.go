@@ -22,6 +22,7 @@ import (
 	"fmt"
 
 	"github.com/TencentBlueKing/bk-nodemgr/internal/application/distinctcache"
+	"github.com/TencentBlueKing/bk-nodemgr/internal/application/router/api-v3/auth"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
 	protoApplication "github.com/TencentBlueKing/bk-nodemgr/pkg/proto/application/api/v3"
 	resterrf "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/errf"
@@ -179,6 +180,10 @@ func (h *handler) DistinctHost(rCtx restserver.IContext) (interface{}, error) {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to distinct host, invalid role_type")
 
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
+	}
+
+	if err := auth.CheckSystemAccess(rCtx, h.backendHandler); err != nil {
+		return nil, err
 	}
 
 	result := h.distinctCache.GetHost(rCtx.TenantID(), roleType)

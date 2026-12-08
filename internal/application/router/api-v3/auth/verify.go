@@ -27,6 +27,18 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
 
+// CheckSystemAccess checks system access permission through the backend auth API.
+func CheckSystemAccess(rCtx restserver.IContext, backendHandler backend.IHandlerAuth) error {
+	_, err := backendHandler.VerifyAuth(rCtx, []*types.AuthVerifyItem{{Action: "system_access"}})
+	if err != nil {
+		logger.G.Biz(rCtx).WithErr(err).Error("failed to verify system access permission")
+
+		return resterrf.ErrWrap(resterrf.ThirdpartyRequestFailed, err)
+	}
+
+	return nil
+}
+
 // CheckPackageTypeUpload checks package upload permission through the backend auth API.
 func CheckPackageTypeUpload(rCtx restserver.IContext, backendHandler backend.IHandlerAuth, releaseType types.ReleaseType) error {
 	_, err := backendHandler.VerifyAuth(rCtx, []*types.AuthVerifyItem{{

@@ -20,6 +20,7 @@
 package process
 
 import (
+	"github.com/TencentBlueKing/bk-nodemgr/internal/application/router/api-v3/auth"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
 	protoApplication "github.com/TencentBlueKing/bk-nodemgr/pkg/proto/application/api/v3"
 	resterrf "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/errf"
@@ -41,6 +42,10 @@ func (h *handler) Distinct(rCtx restserver.IContext) (interface{}, error) {
 	}
 
 	if pluginName := req.GetPluginName(); pluginName != "" {
+		if err := auth.CheckSystemAccess(rCtx, h.backendHandler); err != nil {
+			return nil, err
+		}
+
 		result := h.distinctCache.GetProcess(rCtx.TenantID(), pluginName)
 		if result == nil {
 			// cold-start window before the first sync completes; real sync
