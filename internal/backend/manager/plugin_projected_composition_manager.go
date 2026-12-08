@@ -79,7 +79,7 @@ func (mgr *Manager) LaunchComposeProjectedPluginSubConfigs(
 	}
 	def := plugin.NewOperComposeProjectedPluginSubConfigs(plugin.OperParamComposeProjectedPluginSubConfigs{
 		TenantID: nCtx.TenantID(), HostID: param.HostID, Operator: param.Operator,
-		SourceTokens: tokens, SourceOperation: param.SourceOperation,
+		SourceTokens: tokens, SourceOperation: param.SourceOperation, SourceOperations: param.SourceOperations,
 	})
 	if _, err := triggerCtl.CreateOperation(nCtx, def, def.DefaultParameters()); err != nil {
 		return "", fmt.Errorf("failed to create projection operation: %w", err)
@@ -96,32 +96,54 @@ func validateProjectionDeployments(nCtx contextx.IContext, param types.ComposePr
 	if nCtx.TenantID() == "" || param.HostID <= 0 {
 		return fmt.Errorf("projection tenant and execution host are required")
 	}
-	if err := param.SourceOperation.Validate(); err != nil {
+	if err := types.ValidatePluginSubConfigSourceOperations(param.SourceOperation, param.SourceOperations,
+		len(param.PluginDeployments)); err != nil {
 		return err
 	}
 	if err := validateCompositionDeployments(nCtx, param.PluginDeployments); err != nil {
 		return err
 	}
-	sources := make(map[string]bool, len(param.PluginDeployments))
 	tokens := make(map[string]bool, len(param.PluginDeployments))
-	targetSets := make(map[string]map[string]bool)
+	targetNames := make(map[string]map[string]bool)
 	for _, deploy := range param.PluginDeployments {
 		info := deploy.Info
 		if info.Process.HostID != param.HostID {
 			return fmt.Errorf("projection sources must share the execution host")
 		}
-		if sources[info.Process.PluginName] || tokens[deploy.Token] {
-			return fmt.Errorf("duplicate projection source identity or token")
+		if tokens[deploy.Token] {
+			return fmt.Errorf("duplicate projection source token")
 		}
-		sources[info.Process.PluginName], tokens[deploy.Token] = true, true
+		tokens[deploy.Token] = true
 		options := info.ApplyPluginSubConfigOptions
-		if targetSets[options.PluginName] == nil {
-			targetSets[options.PluginName] = make(map[string]bool)
+		if targetNames[options.PluginName] == nil {
+			targetNames[options.PluginName] = make(map[string]bool)
 		}
-		if targetSets[options.PluginName][options.Set] {
-			return fmt.Errorf("duplicate projection target config set")
+		if err := validateProjectionTargetNames(options, targetNames[options.PluginName]); err != nil {
+			return err
 		}
-		targetSets[options.PluginName][options.Set] = true
+	}
+
+	return nil
+}
+
+func validateProjectionTargetNames(options types.PluginDeploymentApplyPluginSubConfigOptions, names map[string]bool) error {
+	fileNames := make([]string, 0, len(options.ConfigFilesDetail)+len(options.RemoveConfigFileName))
+	for _, detail := range options.ConfigFilesDetail {
+		if detail == nil {
+			return fmt.Errorf("projection target config detail is required")
+		}
+		// The existing template resolver uses TemplateName when Name is omitted.
+		fileNames = append(fileNames, conv.NonEmptyOr(detail.Name, detail.TemplateName))
+	}
+	fileNames = append(fileNames, options.RemoveConfigFileName...)
+	for _, name := range fileNames {
+		if name == "" {
+			return fmt.Errorf("projection target config name is required")
+		}
+		if names[name] {
+			return fmt.Errorf("duplicate projection target config name(%s), plugin(%s)", name, options.PluginName)
+		}
+		names[name] = true
 	}
 
 	return nil

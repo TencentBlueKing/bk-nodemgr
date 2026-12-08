@@ -95,6 +95,52 @@ message SpecifyPluginSubConfigTemplateParam {
   google.protobuf.Struct custom_config_context = 3;
 }
 
+// 源插件连接信息注入目标配置模板时使用的变量名；空值表示不注入该字段。
+message PluginInfoFieldMapping {
+  // 源插件绑定 IP 对应的模板变量名。
+  string bind_ip = 1;
+  // 源插件绑定端口对应的模板变量名。
+  string bind_port = 2;
+}
+
+// 为目标已安装插件生成子配置；不安装或升级目标插件。
+message ApplyPluginSubConfigParam {
+  // 接收子配置的目标插件名称。
+  string plugin_name = 1;
+  // 子配置模板详情；每项必须指定 template_name，且 is_main_config 为 false。
+  repeated PluginConfigDetail config_files_detail = 2;
+  // 目标子配置模板使用的自定义上下文，与源插件上下文独立。
+  google.protobuf.Struct custom_config_context = 3;
+  // 源插件连接信息的模板变量映射。
+  PluginInfoFieldMapping plugin_info_field_mapping = 4;
+}
+
+// 在 scope 目标部署源插件包，并向目标插件应用关联子配置。
+message SpecifyPluginPkgAndApplySubConfigParam {
+  // 源插件包名称。
+  string plugin_pkg_name = 1;
+  // 源插件包版本。
+  string version = 2;
+  // 源插件配置模板使用的自定义上下文。
+  google.protobuf.Struct custom_config_context = 3;
+  // 目标插件的子配置声明。
+  ApplyPluginSubConfigParam apply_plugin_sub_config = 4;
+}
+
+// 将源插件包投射到承载主机，并向目标插件应用关联子配置。
+message ProjectPluginPkgToHostsAndApplySubConfigParam {
+  // 源插件包名称。
+  string plugin_pkg_name = 1;
+  // 源插件包版本。
+  string version = 2;
+  // 源插件配置模板使用的自定义上下文。
+  google.protobuf.Struct custom_config_context = 3;
+  // 源插件进程实际运行的承载主机 ID 列表。
+  repeated int64 placement_host_ids = 4;
+  // 目标插件的子配置声明。
+  ApplyPluginSubConfigParam apply_plugin_sub_config = 5;
+}
+
 // DeploySpec describes the spec of deploy policy.
 message DeploySpec {
   string type = 1;
@@ -110,6 +156,10 @@ message DeploySpec {
   // - For "specify_plugin_sub_config": see SpecifyPluginSubConfigParam
   // - For "specify_plugin_sub_config_template": see
   // SpecifyPluginSubConfigTemplateParam
+  // - "specify_plugin_pkg_and_apply_sub_config"：参见
+  // SpecifyPluginPkgAndApplySubConfigParam
+  // - "project_plugin_pkg_to_hosts_and_apply_sub_config"：参见
+  // ProjectPluginPkgToHostsAndApplySubConfigParam
   google.protobuf.Struct param = 2;
 }
 

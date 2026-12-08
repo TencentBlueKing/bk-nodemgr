@@ -72,7 +72,11 @@ func buildPolicyPreview(policy *types.DeployPolicy, calculation *policyCalculati
 		if _, ok := unsatisfied[task.specIndex]; !ok {
 			unsatisfied[task.specIndex] = make(map[string]struct{})
 		}
-		unsatisfied[task.specIndex][task.Target.UniqueID()] = struct{}{}
+		target := task.Target
+		if task.ConfigSource != nil {
+			target = task.ConfigSource
+		}
+		unsatisfied[task.specIndex][target.UniqueID()] = struct{}{}
 	}
 
 	items := make([]*types.DeployPolicySpecPreview, len(policy.Specs))

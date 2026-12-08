@@ -43,6 +43,7 @@ type Analyzer struct {
 	daoHost          topo.IStorageHost
 	daoDomainGse     topo.IStorageDomainGse
 	fileHandler      file.IPluginRequirementHandler
+	renderSubConfig  func(contextx.IContext, *types.PluginDeploymentInfo, *types.PluginDeploymentPluginConf) error
 }
 
 // AnalyzerConfig defines the config of analyzer.
@@ -52,6 +53,8 @@ type AnalyzerConfig struct {
 	DaoHost          topo.IStorageHost
 	DaoDomainGse     topo.IStorageDomainGse
 	FileHandler      file.IPluginRequirementHandler
+	// RenderPluginSubConfig renders the desired target configs using the execution renderer.
+	RenderPluginSubConfig func(contextx.IContext, *types.PluginDeploymentInfo, *types.PluginDeploymentPluginConf) error
 }
 
 // Analyze analyzes the deploy units and design the change tasks.
@@ -59,11 +62,17 @@ func (analyzer *Analyzer) Analyze(nCtx contextx.IContext, units ...*DeployUnit) 
 	changeTasks := make([]*ChangeTask, 0)
 
 	for _, unit := range units {
+		configs, err := analyzer.listCompositeConfigs(nCtx, unit.DeployPolicyID)
+		if err != nil {
+			return nil, err
+		}
 		for specIndex, spec := range unit.Specs {
 			params := &AnalyzeParams{
-				DeployPolicyID: unit.DeployPolicyID,
-				Spec:           spec,
-				Targets:        unit.Targets,
+				DeployPolicyID:   unit.DeployPolicyID,
+				Spec:             spec,
+				Targets:          unit.Targets,
+				specIndex:        specIndex,
+				compositeConfigs: configs,
 			}
 			unitChangeTasks, err := analyzer.analyze(nCtx, params)
 			if err != nil {
@@ -75,6 +84,11 @@ func (analyzer *Analyzer) Analyze(nCtx contextx.IContext, units ...*DeployUnit) 
 			}
 			changeTasks = append(changeTasks, unitChangeTasks...)
 		}
+		cleanupTasks, err := analyzeCompositeCleanup(unit, configs)
+		if err != nil {
+			return nil, fmt.Errorf("failed to analyze composite cleanup for policy %d: %w", unit.DeployPolicyID, err)
+		}
+		changeTasks = append(changeTasks, cleanupTasks...)
 	}
 
 	return changeTasks, nil
@@ -88,6 +102,7 @@ func NewAnalyzer(conf *AnalyzerConfig) *Analyzer {
 		daoHost:          conf.DaoHost,
 		daoDomainGse:     conf.DaoDomainGse,
 		fileHandler:      conf.FileHandler,
+		renderSubConfig:  conf.RenderPluginSubConfig,
 	}
 }
 
@@ -106,6 +121,9 @@ func (analyzer *Analyzer) analyze(nCtx contextx.IContext, params *AnalyzeParams)
 		return analyzer.analyzeProjectPluginPkgToHosts(nCtx, params)
 	case types.DeploySpecTypeSpecifyPluginSubConfigTemplate:
 		return analyzer.analyzeSpecifyPluginSubConfigTemplate(nCtx, params)
+	case types.DeploySpecTypeSpecifyPluginPkgAndApplySubConfig,
+		types.DeploySpecTypeProjectPluginPkgToHostsAndApplySubConfig:
+		return analyzer.analyzeCompositePluginSubConfig(nCtx, params)
 	default:
 		return nil, fmt.Errorf("failed to analyze deploy unit, spec(%+v)", params.Spec)
 	}

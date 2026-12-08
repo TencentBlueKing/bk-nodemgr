@@ -70,15 +70,50 @@ type Meta struct {
 
 // Spec represents the spec of deploy policy.
 type Spec struct {
-	Type                                    string                                       `json:"type" bson:"type"`
-	ParamSpecifyAgent                       *SpecParamSpecifyAgent                       `json:"param_specify_agent,omitempty" bson:"param_specify_agent,omitempty"`
-	ParamSpecifyProxy                       *SpecParamSpecifyProxy                       `json:"param_specify_proxy,omitempty" bson:"param_specify_proxy,omitempty"`
-	ParamSpecifyPlugin                      *SpecParamSpecifyPlugin                      `json:"param_specify_plugin,omitempty" bson:"param_specify_plugin,omitempty"`
-	ParamSpecifyPluginPkg                   *SpecParamSpecifyPluginPkg                   `json:"param_specify_plugin_pkg,omitempty" bson:"param_specify_plugin_pkg,omitempty"`
+	Type                  string                     `json:"type" bson:"type"`
+	ParamSpecifyAgent     *SpecParamSpecifyAgent     `json:"param_specify_agent,omitempty" bson:"param_specify_agent,omitempty"`
+	ParamSpecifyProxy     *SpecParamSpecifyProxy     `json:"param_specify_proxy,omitempty" bson:"param_specify_proxy,omitempty"`
+	ParamSpecifyPlugin    *SpecParamSpecifyPlugin    `json:"param_specify_plugin,omitempty" bson:"param_specify_plugin,omitempty"`
+	ParamSpecifyPluginPkg *SpecParamSpecifyPluginPkg `json:"param_specify_plugin_pkg,omitempty" bson:"param_specify_plugin_pkg,omitempty"`
+
 	ParamProjectPluginPkgToHosts            *SpecParamProjectPluginPkgToHosts            `json:"param_project_plugin_pkg_to_hosts,omitempty" bson:"param_project_plugin_pkg_to_hosts,omitempty"`                         //nolint:lll
 	ParamProjectPluginConfigTemplateToHosts *SpecParamProjectPluginConfigTemplateToHosts `json:"param_project_plugin_config_template_to_hosts,omitempty" bson:"param_project_plugin_config_template_to_hosts,omitempty"` //nolint:lll
 	ParamSpecifyPluginSubConfig             *SpecParamSpecifyPluginSubConfig             `json:"param_specify_plugin_sub_config,omitempty" bson:"param_specify_plugin_sub_config,omitempty"`                             //nolint:lll
 	ParamSpecifyPluginSubConfigTemplate     *SpecParamSpecifyPluginSubConfigTemplate     `json:"param_specify_plugin_sub_config_template,omitempty" bson:"param_specify_plugin_sub_config_template,omitempty"`           //nolint:lll
+
+	ParamSpecifyPluginPkgAndApplySubConfig        *SpecParamSpecifyPluginPkgAndApplySubConfig        `json:"param_specify_plugin_pkg_and_apply_sub_config,omitempty" bson:"param_specify_plugin_pkg_and_apply_sub_config,omitempty"`                   //nolint:lll
+	ParamProjectPluginPkgToHostsAndApplySubConfig *SpecParamProjectPluginPkgToHostsAndApplySubConfig `json:"param_project_plugin_pkg_to_hosts_and_apply_sub_config,omitempty" bson:"param_project_plugin_pkg_to_hosts_and_apply_sub_config,omitempty"` //nolint:lll
+}
+
+// SpecParamSpecifyPluginPkgAndApplySubConfig represents the composite plugin package spec.
+type SpecParamSpecifyPluginPkgAndApplySubConfig struct {
+	PluginPkgName        string                    `json:"plugin_pkg_name" bson:"plugin_pkg_name"`
+	Version              string                    `json:"version" bson:"version"`
+	CustomConfigContext  map[string]any            `json:"custom_config_context,omitempty" bson:"custom_config_context,omitempty"`
+	ApplyPluginSubConfig *SpecApplyPluginSubConfig `json:"apply_plugin_sub_config" bson:"apply_plugin_sub_config"`
+}
+
+// SpecParamProjectPluginPkgToHostsAndApplySubConfig represents the projected composite spec.
+type SpecParamProjectPluginPkgToHostsAndApplySubConfig struct {
+	PluginPkgName        string                    `json:"plugin_pkg_name" bson:"plugin_pkg_name"`
+	Version              string                    `json:"version" bson:"version"`
+	CustomConfigContext  map[string]any            `json:"custom_config_context,omitempty" bson:"custom_config_context,omitempty"`
+	PlacementHostIDs     []int64                   `json:"placement_host_ids" bson:"placement_host_ids"`
+	ApplyPluginSubConfig *SpecApplyPluginSubConfig `json:"apply_plugin_sub_config" bson:"apply_plugin_sub_config"`
+}
+
+// SpecApplyPluginSubConfig represents target sub configurations in a composite spec.
+type SpecApplyPluginSubConfig struct {
+	PluginName             string                     `json:"plugin_name" bson:"plugin_name"`
+	ConfigFilesDetail      []*SpecPluginConfigDetail  `json:"config_files_detail" bson:"config_files_detail"`
+	CustomConfigContext    map[string]any             `json:"custom_config_context,omitempty" bson:"custom_config_context,omitempty"`
+	PluginInfoFieldMapping SpecPluginInfoFieldMapping `json:"plugin_info_field_mapping" bson:"plugin_info_field_mapping"`
+}
+
+// SpecPluginInfoFieldMapping represents source plugin information variable names.
+type SpecPluginInfoFieldMapping struct {
+	BindIP   string `json:"bind_ip" bson:"bind_ip"`
+	BindPort string `json:"bind_port" bson:"bind_port"`
 }
 
 // SpecParamSpecifyAgent represents the parameter for specify agent spec.

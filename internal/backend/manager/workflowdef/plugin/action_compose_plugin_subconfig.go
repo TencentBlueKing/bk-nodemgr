@@ -56,6 +56,9 @@ func saveCompositionChild(storageAction workflow.IStorageActionInstance, std *pl
 	if err != nil {
 		return fmt.Errorf("failed to serialize composition child references: %w", err)
 	}
+	if std.InstanceData().PrivateData == nil {
+		std.InstanceData().PrivateData = make(map[string]any)
+	}
 	std.InstanceData().PrivateData[types.PDKeySubWorkflowRefs] = serialized
 	if err := storageAction.UpsertActionInstancePrivateData(std.Context(), std.InstanceData().OperationInstanceID,
 		actionName, map[string]any{types.PDKeySubWorkflowRefs: serialized}); err != nil {

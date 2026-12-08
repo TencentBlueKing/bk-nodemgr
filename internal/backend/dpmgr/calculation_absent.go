@@ -76,28 +76,45 @@ func (calculation *absentCalculation) calculateAbsentChanges(
 	nCtx contextx.IContext, policy *types.DeployPolicy,
 ) ([]*ChangeTask, error) {
 
-	changeTasks := make([]*ChangeTask, 0)
-	seen := make(map[string]struct{})
+	targets := make(map[int64]*types.Target)
+	changeTasks, err := calculation.calculateAbsentCompositeConfigs(nCtx, policy.DeployPolicyID, targets)
+	if err != nil {
+		return nil, err
+	}
 	for specIndex, spec := range policy.Specs {
-		tasks, err := calculation.calculateSpecAbsentChanges(nCtx, policy.DeployPolicyID, spec)
+		var tasks []*ChangeTask
+		var err error
+		switch spec.Type() {
+		case types.DeploySpecTypeSpecifyPluginPkgAndApplySubConfig,
+			types.DeploySpecTypeProjectPluginPkgToHostsAndApplySubConfig:
+			tasks, err = calculation.calculateAbsentCompositeSources(nCtx, policy.DeployPolicyID, spec, targets)
+		default:
+			tasks, err = calculation.calculateSpecAbsentChanges(nCtx, policy.DeployPolicyID, spec)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("failed to calculate absent spec %d (%s): %w", specIndex, spec.Type(), err)
 		}
 		for _, task := range tasks {
-			key, err := absentTaskKey(task)
-			if err != nil {
-				return nil, err
-			}
-			if _, ok := seen[key]; ok {
-				continue
-			}
-			seen[key] = struct{}{}
 			task.specIndex = specIndex
 			changeTasks = append(changeTasks, task)
 		}
 	}
 
-	return changeTasks, nil
+	seen := make(map[string]struct{})
+	uniqueTasks := make([]*ChangeTask, 0, len(changeTasks))
+	for _, task := range changeTasks {
+		key, err := absentTaskKey(task)
+		if err != nil {
+			return nil, err
+		}
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		uniqueTasks = append(uniqueTasks, task)
+	}
+
+	return uniqueTasks, nil
 }
 
 func (calculation *absentCalculation) calculateSpecAbsentChanges(
@@ -221,6 +238,9 @@ func (calculation *absentCalculation) calculateAbsentConfigs(
 }
 
 func absentTaskKey(task *ChangeTask) (string, error) {
+	if task.Action == ChangeActionComposePluginSubConfig {
+		return absentCompositeTaskKey(task)
+	}
 	if task.Spec.Type() == types.DeploySpecTypeSpecifyPlugin {
 		param, err := task.Spec.GetSpecifyPluginParam()
 		if err != nil {

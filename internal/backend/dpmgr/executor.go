@@ -85,7 +85,8 @@ func (action ChangeAction) isPolicyScopedChildWorkflowAction() bool {
 		ChangeActionPluginApplyConfig, ChangeActionPluginApplyRequirements,
 		ChangeActionPluginApplySubConfig, ChangeActionPluginDeleteSubConfig,
 		ChangeActionPluginApplySubConfigNoReload, ChangeActionPluginDeleteSubConfigNoReload,
-		ChangeActionPluginPkgInstall, ChangeActionPluginPkgUpgrade, ChangeActionPluginPkgUninstall:
+		ChangeActionPluginPkgInstall, ChangeActionPluginPkgUpgrade, ChangeActionPluginPkgUninstall,
+		ChangeActionComposePluginSubConfig:
 		return true
 	default:
 		return false
@@ -165,6 +166,10 @@ func (executor *Executor) Execute(nCtx contextx.IContext, execution ExecutionPar
 		// ===============================================================================
 		// Plugin Related Change Actions
 		// ===============================================================================
+		case ChangeActionComposePluginSubConfig:
+			if err := executor.executeCompositePluginSubConfig(nCtx, execution, tasks); err != nil {
+				return fmt.Errorf("failed to execute composite plugin changes: %w", err)
+			}
 		case ChangeActionPluginInstall:
 			err := executor.executeChangeActionPluginInstall(nCtx, execution, tasks)
 			if err != nil {

@@ -108,7 +108,7 @@ func (act *actionPrepareSubConfigSource) Do(ctx *action.InstanceContext) error {
 func (act *actionPrepareSubConfigSource) launchSource(std *pluginUtils.PluginActionStandarder,
 	sourceOperation types.PluginSubConfigSourceOperation) (string, error) {
 
-	if sourceOperation == types.PluginSubConfigSourceNone {
+	if sourceOperation == types.PluginSubConfigSourceNone || sourceOperation == types.PluginSubConfigSourceUninstall {
 		return "", nil
 	}
 	// Only the copied options value is changed here. Child launch persists a new token;

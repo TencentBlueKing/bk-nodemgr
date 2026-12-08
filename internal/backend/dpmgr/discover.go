@@ -212,7 +212,9 @@ func (discover *PolicyDiscovery) discoverEnabledPoliciesBySpec(nCtx contextx.ICo
 		}
 
 		return policies, nil
-	case types.DeploySpecTypeSpecifyPluginPkg:
+	case types.DeploySpecTypeSpecifyPluginPkg, types.DeploySpecTypeProjectPluginPkgToHosts,
+		types.DeploySpecTypeSpecifyPluginPkgAndApplySubConfig,
+		types.DeploySpecTypeProjectPluginPkgToHostsAndApplySubConfig:
 		// spec specify plugin pkg no need to discover other policies, it's a leaf node
 		return []*types.DeployPolicy{}, nil
 	case types.DeploySpecTypeSpecifyPluginSubConfig:

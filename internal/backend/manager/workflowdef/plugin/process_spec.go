@@ -33,6 +33,14 @@ func pluginProgramName(pkgName string, osType criteria.OSType) string {
 	return pkgName
 }
 
+// BuildPluginProcessSpec assembles shared defaults; callers own release selection and policy overrides.
+func BuildPluginProcessSpec(process types.Process, host *types.Host, pluginPkg *types.ReleasePlugin,
+	runtime types.PluginDeploymentBaseRuntime,
+) types.ProcessSpec {
+
+	return buildPluginProcessSpec(process, host, pluginPkg, runtime)
+}
+
 // buildPluginProcessSpec assembles shared defaults; callers own release selection and policy overrides.
 func buildPluginProcessSpec(process types.Process, host *types.Host, pluginPkg *types.ReleasePlugin,
 	runtime types.PluginDeploymentBaseRuntime,
