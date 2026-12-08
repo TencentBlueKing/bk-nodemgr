@@ -156,75 +156,19 @@ func (act *actionEnsureAndUpdatePluginConfigDetails) Do(ctx *action.InstanceCont
 		return err
 	}
 
-	if err = pluginUtils.CheckDirPathSafe(std.DeployInfo().BaseRuntime.SubConfigDir, std.DeployInfo().Process.Platform.OS); err != nil {
-		return fmt.Errorf("check subconfig dir safe failed, dir(%s): %w", std.DeployInfo().BaseRuntime.SubConfigDir, err)
-	}
-
-	var renderContext map[string]any
-	switch pluginRelease.TemplateRendererType {
-	case types.TemplateRendererTypeGoTemplate:
-		renderContext, err = configcontext.BuildGoTemplateContext(std.Context(), act.source, std.DeployInfo(), hostInfo, pluginRelease)
-		if err != nil {
-			return fmt.Errorf("failed to generate go-template system config context: %w", err)
+	if err := PreparePluginConfig(std.Context(), act.source, std.DeployInfo(), hostInfo, pluginRelease, pluginConf); err != nil {
+		var unmatched *pluginConfigTemplateNotFoundError
+		if errors.As(err, &unmatched) {
+			std.InstanceData().Log().Zh("未匹配到模板, template-name(%s), plugin-name(%s)", unmatched.templateName, pluginRelease.Name).
+				En("no matched template, template-name(%s), plugin-name(%s)", unmatched.templateName, pluginRelease.Name).
+				Error()
 		}
-	case types.TemplateRendererTypeJinja2:
-		renderContext, err = configcontext.BuildJinja2Context(std.Context(), act.source, std.DeployInfo(), hostInfo, pluginRelease)
-		if err != nil {
-			return fmt.Errorf("failed to generate jinja2 system config context: %w", err)
-		}
-	default:
-		return fmt.Errorf("unsupported template renderer: %s", pluginRelease.TemplateRendererType)
-	}
 
-	if err := configcontext.ValidateCustomContextBlacklist(pluginConf.CustomConfigContext); err != nil {
-		return fmt.Errorf("custom context validation failed: %w", err)
-	}
-
-	pluginConf.TemplateRenderer = pluginRelease.TemplateRendererType
-	pluginConf.SystemConfigContext = renderContext
-	if err := act.fillConfigDetails(std, pluginRelease, pluginConf); err != nil {
-		return fmt.Errorf("failed to fill config details: %w", err)
+		return err
 	}
 
 	if err := act.daoPluginDeployment.UpdatePluginDeploymentPluginConf(std.Context(), std.Token(), pluginConf); err != nil {
 		return fmt.Errorf("failed to update plugin deployment plugin conf: %w", err)
-	}
-
-	return nil
-}
-
-func (act *actionEnsureAndUpdatePluginConfigDetails) fillConfigDetails(std *pluginUtils.PluginActionStandarder, pluginRelease *types.ReleasePlugin,
-	pluginConf *types.PluginDeploymentPluginConf) error {
-
-	templateMap := make(map[types.PluginPkgConfigTemplateKey]types.PluginPkgConfigTemplate, len(pluginRelease.ConfigTemplates))
-
-	for _, tpl := range pluginRelease.ConfigTemplates {
-		templateMap[tpl.GetUniqueKey()] = tpl
-	}
-
-	for idx, detail := range pluginConf.ConfigFilesDetail {
-		tpl, ok := templateMap[types.PluginPkgConfigTemplateKey{
-			Name:         detail.TemplateName,
-			IsMainConfig: detail.IsMainConfig,
-		}]
-		if !ok {
-			std.InstanceData().Log().Zh("未匹配到模板, template-name(%s), plugin-name(%s)", detail.TemplateName, pluginRelease.Name).
-				En("no matched template, template-name(%s), plugin-name(%s)", detail.TemplateName, pluginRelease.Name).
-				Error()
-
-			return fmt.Errorf("no matched template for config detail, template-name(%s)", detail.TemplateName)
-		}
-
-		name := detail.Name
-		if name == "" {
-			name = tpl.Name
-		}
-
-		pluginConf.ConfigFilesDetail[idx].Name = name
-		pluginConf.ConfigFilesDetail[idx].TemplateName = tpl.Name
-		pluginConf.ConfigFilesDetail[idx].Content = tpl.SourceContent
-		pluginConf.ConfigFilesDetail[idx].IsMainConfig = tpl.IsMainConfig
-		pluginConf.ConfigFilesDetail[idx].FilePath = splitPathAndCombineByOS(tpl.FilePath, pluginRelease.Platform.OS)
 	}
 
 	return nil

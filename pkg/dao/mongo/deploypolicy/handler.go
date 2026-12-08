@@ -221,6 +221,10 @@ func convSpecFromTypes(spec *types.DeploySpec) (*Spec, error) {
 			PlacementHostIDs:    param.PlacementHostIDs,
 		}
 
+	case types.DeploySpecTypeSpecifyPluginPkgAndApplySubConfig,
+		types.DeploySpecTypeProjectPluginPkgToHostsAndApplySubConfig:
+		return convCompositeSpecFromTypes(spec)
+
 	case types.DeploySpecTypeProjectPluginConfigTemplateToHosts:
 		param, err := spec.GetProjectPluginConfigTemplateToHostsParam()
 		if err != nil {
@@ -684,6 +688,10 @@ func convSpecToTypes(data *Spec) (*types.DeploySpec, error) {
 			PlacementHostIDs:    data.ParamProjectPluginPkgToHosts.PlacementHostIDs,
 		})
 
+	case types.DeploySpecTypeSpecifyPluginPkgAndApplySubConfig,
+		types.DeploySpecTypeProjectPluginPkgToHostsAndApplySubConfig:
+		return convCompositeSpecToTypes(data)
+
 	case types.DeploySpecTypeProjectPluginConfigTemplateToHosts:
 		if data.ParamProjectPluginConfigTemplateToHosts == nil {
 			return nil, fmt.Errorf("param_project_plugin_config_template_to_hosts is required for type %s", data.Type)
@@ -736,6 +744,109 @@ func convSpecToTypes(data *Spec) (*types.DeploySpec, error) {
 
 	default:
 		return nil, fmt.Errorf("unknown deploy spec type: %s", data.Type)
+	}
+}
+
+func convCompositeSpecFromTypes(spec *types.DeploySpec) (*Spec, error) {
+	dbSpec := &Spec{Type: string(spec.Type())}
+
+	switch spec.Type() {
+	case types.DeploySpecTypeSpecifyPluginPkgAndApplySubConfig:
+		param, err := spec.GetSpecifyPluginPkgAndApplySubConfigParam()
+		if err != nil {
+			return nil, fmt.Errorf("failed to get composite plugin pkg param: %w", err)
+		}
+		dbSpec.ParamSpecifyPluginPkgAndApplySubConfig = &SpecParamSpecifyPluginPkgAndApplySubConfig{
+			PluginPkgName:        param.PluginPkgName,
+			Version:              param.Version,
+			CustomConfigContext:  param.CustomConfigContext,
+			ApplyPluginSubConfig: convApplyPluginSubConfigFromTypes(param.ApplyPluginSubConfig),
+		}
+
+	case types.DeploySpecTypeProjectPluginPkgToHostsAndApplySubConfig:
+		param, err := spec.GetProjectPluginPkgToHostsAndApplySubConfigParam()
+		if err != nil {
+			return nil, fmt.Errorf("failed to get projected composite plugin pkg param: %w", err)
+		}
+		dbSpec.ParamProjectPluginPkgToHostsAndApplySubConfig = &SpecParamProjectPluginPkgToHostsAndApplySubConfig{
+			PluginPkgName:        param.PluginPkgName,
+			Version:              param.Version,
+			CustomConfigContext:  param.CustomConfigContext,
+			PlacementHostIDs:     param.PlacementHostIDs,
+			ApplyPluginSubConfig: convApplyPluginSubConfigFromTypes(param.ApplyPluginSubConfig),
+		}
+
+	default:
+		return nil, fmt.Errorf("unknown deploy spec type: %s", spec.Type())
+	}
+
+	return dbSpec, nil
+}
+
+func convCompositeSpecToTypes(data *Spec) (*types.DeploySpec, error) {
+	switch types.DeploySpecType(data.Type) {
+	case types.DeploySpecTypeSpecifyPluginPkgAndApplySubConfig:
+		param := data.ParamSpecifyPluginPkgAndApplySubConfig
+		if param == nil {
+			return nil, fmt.Errorf("param_specify_plugin_pkg_and_apply_sub_config is required for type %s", data.Type)
+		}
+
+		return types.NewDeploySpecWithSpecifyPluginPkgAndApplySubConfig(&types.SpecifyPluginPkgAndApplySubConfigParam{
+			PluginPkgName:        param.PluginPkgName,
+			Version:              param.Version,
+			CustomConfigContext:  convCustomConfigContextToTypes(param.CustomConfigContext),
+			ApplyPluginSubConfig: convApplyPluginSubConfigToTypes(param.ApplyPluginSubConfig),
+		})
+
+	case types.DeploySpecTypeProjectPluginPkgToHostsAndApplySubConfig:
+		param := data.ParamProjectPluginPkgToHostsAndApplySubConfig
+		if param == nil {
+			return nil, fmt.Errorf("param_project_plugin_pkg_to_hosts_and_apply_sub_config is required for type %s", data.Type)
+		}
+
+		return types.NewDeploySpecWithProjectPluginPkgToHostsAndApplySubConfig(
+			&types.ProjectPluginPkgToHostsAndApplySubConfigParam{
+				PluginPkgName:        param.PluginPkgName,
+				Version:              param.Version,
+				CustomConfigContext:  convCustomConfigContextToTypes(param.CustomConfigContext),
+				PlacementHostIDs:     param.PlacementHostIDs,
+				ApplyPluginSubConfig: convApplyPluginSubConfigToTypes(param.ApplyPluginSubConfig),
+			})
+
+	default:
+		return nil, fmt.Errorf("unknown deploy spec type: %s", data.Type)
+	}
+}
+
+func convApplyPluginSubConfigFromTypes(param *types.DeploySpecApplyPluginSubConfigParam) *SpecApplyPluginSubConfig {
+	if param == nil {
+		return nil
+	}
+
+	return &SpecApplyPluginSubConfig{
+		PluginName:          param.PluginName,
+		ConfigFilesDetail:   convPluginConfigDetailsFromTypes(param.ConfigFilesDetail),
+		CustomConfigContext: param.CustomConfigContext,
+		PluginInfoFieldMapping: SpecPluginInfoFieldMapping{
+			BindIP:   param.PluginInfoFieldMapping.BindIP,
+			BindPort: param.PluginInfoFieldMapping.BindPort,
+		},
+	}
+}
+
+func convApplyPluginSubConfigToTypes(param *SpecApplyPluginSubConfig) *types.DeploySpecApplyPluginSubConfigParam {
+	if param == nil {
+		return nil
+	}
+
+	return &types.DeploySpecApplyPluginSubConfigParam{
+		PluginName:          param.PluginName,
+		ConfigFilesDetail:   convPluginConfigDetailsToTypes(param.ConfigFilesDetail),
+		CustomConfigContext: convCustomConfigContextToTypes(param.CustomConfigContext),
+		PluginInfoFieldMapping: types.PluginInfoFieldMapping{
+			BindIP:   param.PluginInfoFieldMapping.BindIP,
+			BindPort: param.PluginInfoFieldMapping.BindPort,
+		},
 	}
 }
 

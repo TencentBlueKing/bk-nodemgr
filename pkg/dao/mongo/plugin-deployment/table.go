@@ -60,6 +60,7 @@ type applyPluginSubConfigOptions struct {
 	PluginName             string                 `json:"plugin_name" bson:"plugin_name"`
 	Set                    string                 `json:"set" bson:"set"`
 	ConfigFilesDetail      []configDetail         `json:"config_files_detail" bson:"config_files_detail"`
+	RemoveConfigFileName   []string               `json:"remove_config_file_name" bson:"remove_config_file_name"`
 	CustomConfigContext    map[string]any         `json:"custom_config_context" bson:"custom_config_context"`
 	PluginInfoFieldMapping pluginInfoFieldMapping `json:"plugin_info_field_mapping" bson:"plugin_info_field_mapping"`
 }

@@ -23,7 +23,9 @@ import (
 	"time"
 
 	managerIface "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/iface"
+	pluginUtils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/plugin/utils"
 	pluginStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/plugin"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/action"
@@ -93,26 +95,79 @@ func (act *actionApplyProjectedPluginSubConfigs) Do(ctx *action.InstanceContext)
 	}
 	target := &actionApplyComposedPluginSubConfig{storagePlugin: act.storagePlugin, pluginManager: act.pluginManager}
 	refs := make([]types.SubWorkflowRef, 0, len(param.SourceTokens))
-	for _, token := range param.SourceTokens {
+	uninstalls := make(map[string]*pluginUtils.PluginActionStandarder)
+	for index, token := range param.SourceTokens {
 		std, err := projectionSource(ctx, act.storagePlugin, param, token)
 		if err != nil {
 			return err
+		}
+		operation := param.SourceOperation
+		if len(param.SourceOperations) > 0 {
+			operation = param.SourceOperations[index]
+		}
+		if operation == types.PluginSubConfigSourceUninstall {
+			uninstalls[std.DeployInfo().Process.PluginName] = std
+			continue
 		}
 		workflowID, err := target.launchTarget(std)
 		if err != nil {
 			return fmt.Errorf("failed to launch projection target for source(%s): %w", token, err)
 		}
 		if workflowID == "" {
+			if len(std.DeployInfo().ApplyPluginSubConfigOptions.RemoveConfigFileName) > 0 {
+				continue
+			}
+
 			return fmt.Errorf("projection target workflow id is empty, source(%s)", token)
 		}
 		refs = append(refs, types.SubWorkflowRef{WorkflowID: workflowID, WorkflowDomain: types.WorkflowDomainPlugin})
-		if err := saveProjectionChildren(act.storageAction, &action.InstanceContext{Ctx: std.Context(), Data: ctx.Data}, act.Name(), refs); err != nil {
-			return err
+		saveErr := saveProjectionChildren(act.storageAction, &action.InstanceContext{Ctx: std.Context(), Data: ctx.Data}, act.Name(), refs)
+		waitErr := waitCompositionChild(act.storagePlugin, std, workflowID, act.Timeout())
+		if saveErr != nil {
+			return saveErr
 		}
-		if err := waitCompositionChild(act.storagePlugin, std, workflowID, act.Timeout()); err != nil {
-			return fmt.Errorf("failed to apply projection target for source(%s): %w", token, err)
+		if waitErr != nil {
+			return fmt.Errorf("failed to apply projection target for source(%s): %w", token, waitErr)
 		}
 	}
 
-	return nil
+	if len(uninstalls) == 0 {
+		return nil
+	}
+
+	return act.uninstallSources(ctx, param, refs, uninstalls)
+}
+
+func (act *actionApplyProjectedPluginSubConfigs) uninstallSources(ctx *action.InstanceContext,
+	param *OperParamComposeProjectedPluginSubConfigs, refs []types.SubWorkflowRef,
+	sources map[string]*pluginUtils.PluginActionStandarder) error {
+
+	deployments := make([]*types.PluginDeployment, 0, len(sources))
+	bizIDs := make([]int64, 0, len(sources))
+	var std *pluginUtils.PluginActionStandarder
+	for _, name := range conv.MapKeyToSlice(sources) {
+		std = sources[name]
+		info := *std.DeployInfo()
+		info.ApplyPluginSubConfigOptions = types.PluginDeploymentApplyPluginSubConfigOptions{}
+		deployments = append(deployments, types.NewPluginDeployment(&info, &types.PluginDeploymentPluginConf{}))
+		bizIDs = append(bizIDs, info.Process.BizID)
+	}
+	workflowID, err := act.pluginManager.LaunchUninstallPlugin(std.Context(), types.UninstallPluginParam{
+		Type: types.PluginWorkflowTypeUninstall, HostIDs: []int64{param.HostID}, BizIDs: conv.SliceUnique(bizIDs),
+		Operator: param.Operator, PluginDeployments: deployments,
+	})
+	if err != nil {
+		return fmt.Errorf("failed to uninstall cleaned projection sources: %w", err)
+	}
+	if workflowID == "" {
+		return fmt.Errorf("source uninstall workflow id is empty")
+	}
+	refs = append(refs, types.SubWorkflowRef{WorkflowID: workflowID, WorkflowDomain: types.WorkflowDomainPlugin})
+	saveErr := saveProjectionChildren(act.storageAction, &action.InstanceContext{Ctx: std.Context(), Data: ctx.Data}, act.Name(), refs)
+	waitErr := waitCompositionChild(act.storagePlugin, std, workflowID, act.Timeout())
+	if saveErr != nil {
+		return saveErr
+	}
+
+	return waitErr
 }

@@ -67,11 +67,12 @@ func NewHandler(conf *Config) *Handler {
 	conflictResolver := NewConflictResolver()
 
 	analyzer := NewAnalyzer(&AnalyzerConfig{
-		DaoProcess:       conf.DaoProcess,
-		DaoProcessConfig: conf.DaoProcessConfig,
-		DaoHost:          conf.DaoHost,
-		DaoDomainGse:     conf.DaoDomainGse,
-		FileHandler:      conf.FileHandler,
+		DaoProcess:            conf.DaoProcess,
+		DaoProcessConfig:      conf.DaoProcessConfig,
+		DaoHost:               conf.DaoHost,
+		DaoDomainGse:          conf.DaoDomainGse,
+		FileHandler:           conf.FileHandler,
+		RenderPluginSubConfig: conf.RenderPluginSubConfig,
 	})
 	executor := NewExecutor(&ExecutorConfig{
 		NodeManager:             conf.NodeManager,

@@ -38,7 +38,8 @@ func parseProjectionParam(ctx *action.InstanceContext) (*OperParamComposeProject
 	if param.TenantID == "" || param.HostID <= 0 || len(param.SourceTokens) == 0 {
 		return nil, fmt.Errorf("projection tenant, execution host and source tokens are required")
 	}
-	if err := param.SourceOperation.Validate(); err != nil {
+	if err := types.ValidatePluginSubConfigSourceOperations(param.SourceOperation, param.SourceOperations,
+		len(param.SourceTokens)); err != nil {
 		return nil, err
 	}
 
@@ -74,14 +75,14 @@ func saveProjectionChildren(storage workflow.IStorageActionInstance, ctx *action
 	if err != nil {
 		return fmt.Errorf("failed to serialize projection children: %w", err)
 	}
-	if err := storage.UpsertActionInstancePrivateData(ctx.Ctx, ctx.Data.OperationInstanceID,
-		actionName, map[string]any{types.PDKeySubWorkflowRefs: serialized}); err != nil {
-		return fmt.Errorf("failed to save projection children: %w", err)
-	}
 	if ctx.Data.PrivateData == nil {
 		ctx.Data.PrivateData = make(map[string]any)
 	}
 	ctx.Data.PrivateData[types.PDKeySubWorkflowRefs] = serialized
+	if err := storage.UpsertActionInstancePrivateData(ctx.Ctx, ctx.Data.OperationInstanceID,
+		actionName, map[string]any{types.PDKeySubWorkflowRefs: serialized}); err != nil {
+		return fmt.Errorf("failed to save projection children: %w", err)
+	}
 
 	return nil
 }

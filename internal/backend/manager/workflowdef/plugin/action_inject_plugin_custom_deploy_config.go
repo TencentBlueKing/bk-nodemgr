@@ -26,6 +26,7 @@ import (
 	pluginUtils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/plugin/utils"
 	pluginStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/plugin"
 	topoStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/topo"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/deployconstant"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/gse"
@@ -133,6 +134,22 @@ func (act *actionInjectPluginCustomDeployConfig) Do(ctx *action.InstanceContext)
 		return fmt.Errorf("failed to get host by ID: %w", err)
 	}
 
+	if err := PreparePluginRuntime(std.Context(), act.daoDomainGse, host, std.DeployInfo()); err != nil {
+		return err
+	}
+
+	std.InstanceData().Log().
+		Zh("注入插件自定义部署配置成功, 当前部署配置为(%+v), Installer部署配置为(%+v)", std.DeployInfo().BaseRuntime, std.DeployInfo().InstallerRuntime).
+		En("inject plugin custom deploy config successfully, current deploy config(%+v), Installer deploy config(%+v)", std.DeployInfo().BaseRuntime, std.DeployInfo().InstallerRuntime).
+		Info()
+
+	return nil
+}
+
+// PreparePluginRuntime fills plugin deployment paths and installer defaults without persistence or logging.
+func PreparePluginRuntime(nCtx contextx.IContext, daoDomainGse topoStg.IStorageDomainGse,
+	host *types.Host, info *types.PluginDeploymentInfo) error {
+
 	nodeConstant, err := deployconstant.GetNodeDeployConf(host.Dynamic.NodeGeneration, host.Dynamic.NodeOsType)
 	if err != nil {
 		return fmt.Errorf("failed to get node deploy conf: %w", err)
@@ -143,32 +160,33 @@ func (act *actionInjectPluginCustomDeployConfig) Do(ctx *action.InstanceContext)
 		return fmt.Errorf("failed to get plugin deploy conf: %w", err)
 	}
 
-	customDeployConfig, err := act.daoDomainGse.GetNetworkUnitCustomDeployConfig(std.Context(), host.Dynamic.NetworkUnitID, host.Dynamic.NodeOsType)
+	customDeployConfig, err := daoDomainGse.GetNetworkUnitCustomDeployConfig(nCtx, host.Dynamic.NetworkUnitID, host.Dynamic.NodeOsType)
 	if err != nil {
 		return fmt.Errorf("failed to get network unit custom deploy config: %w", err)
 	}
 
+	if customDeployConfig == nil {
+		customDeployConfig = new(types.CustomDeployConfig)
+	}
+
 	nodeRole := host.Dynamic.NodeRole
-	// update deploy constant with custom deploy config if custom deploy config exists
-	if customDeployConfig != nil {
-		// override BaseDeployDir and generate corresponding configuration
-		if customDeployConfig.PluginRuntime.BaseDeployDir != "" {
-			pluginConstant.BaseDeployDir = customDeployConfig.PluginRuntime.BaseDeployDir
-		}
+	// override BaseDeployDir and generate corresponding configuration
+	if customDeployConfig.PluginRuntime.BaseDeployDir != "" {
+		pluginConstant.BaseDeployDir = customDeployConfig.PluginRuntime.BaseDeployDir
+	}
 
-		if customDeployConfig.NodeRuntime.BaseDeployDir != "" {
-			nodeConstant.BaseDeployDir = customDeployConfig.NodeRuntime.BaseDeployDir
-		}
+	if customDeployConfig.NodeRuntime.BaseDeployDir != "" {
+		nodeConstant.BaseDeployDir = customDeployConfig.NodeRuntime.BaseDeployDir
+	}
 
-		// override BaseWorkDir and generate corresponding configuration
-		if customDeployConfig.InstallerRuntime.BaseWorkDir != "" {
-			pluginConstant.BaseWorkDir = customDeployConfig.InstallerRuntime.BaseWorkDir
-		}
+	// override BaseWorkDir and generate corresponding configuration
+	if customDeployConfig.InstallerRuntime.BaseWorkDir != "" {
+		pluginConstant.BaseWorkDir = customDeployConfig.InstallerRuntime.BaseWorkDir
 	}
 
 	// installer workdir priority: user specified in info > network unit custom deploy config > deploy constant default.
-	if std.DeployInfo().InstallerRuntime.BaseWorkDir != "" {
-		pluginConstant.BaseWorkDir = std.DeployInfo().InstallerRuntime.BaseWorkDir
+	if info.InstallerRuntime.BaseWorkDir != "" {
+		pluginConstant.BaseWorkDir = info.InstallerRuntime.BaseWorkDir
 	}
 
 	if err := deployconstant.ValidateDeployDir(host.Dynamic.NodeOsType, pluginConstant.BaseWorkDir); err != nil {
@@ -182,38 +200,33 @@ func (act *actionInjectPluginCustomDeployConfig) Do(ctx *action.InstanceContext)
 	}
 
 	// installer workdir priority: user specified in info > network unit custom deploy config > deploy constant default.
-	std.DeployInfo().InstallerRuntime.BaseWorkDir = pluginConstant.BaseWorkDir
+	info.InstallerRuntime.BaseWorkDir = pluginConstant.BaseWorkDir
 	// plugin operations always run through the GSE channel, so the workdir is isolated
 	// under the operate user, away from the login user's install workspace.
 	operateUser, err := gse.DefaultOperateUser(host.Dynamic.NodeOsType)
 	if err != nil {
 		return fmt.Errorf("failed to get default operate user, os-type(%s): %w", host.Dynamic.NodeOsType, err)
 	}
-	std.DeployInfo().InstallerRuntime.OperateWorkDir = pluginConstant.GenerateWorkDir(operateUser.String())
-	std.DeployInfo().InstallerRuntime.HTTPProxyOverride = pluginConstant.HTTPProxyOverride
-	std.DeployInfo().InstallerRuntime.HTTPProxyAddress = pluginConstant.HTTPProxyAddress
+	info.InstallerRuntime.OperateWorkDir = pluginConstant.GenerateWorkDir(operateUser.String())
+	info.InstallerRuntime.HTTPProxyOverride = pluginConstant.HTTPProxyOverride
+	info.InstallerRuntime.HTTPProxyAddress = pluginConstant.HTTPProxyAddress
 
-	std.DeployInfo().BaseRuntime = types.PluginDeploymentBaseRuntime{
+	info.BaseRuntime = types.PluginDeploymentBaseRuntime{
 		BaseDeployDir:         pluginConstant.BaseDeployDir,
 		DeployDir:             pluginConstant.GeneratePluginDeployDir(),
 		GSEHomeDir:            nodeConstant.GenerateNodeHomeDir(nodeRole),
-		PluginHomeDir:         pluginConstant.GeneratePluginHomeDir(std.DeployInfo().Process.PluginGroup, std.DeployInfo().Process.PluginName),
+		PluginHomeDir:         pluginConstant.GeneratePluginHomeDir(info.Process.PluginGroup, info.Process.PluginName),
 		DataIPC:               conv.NonEmptyOr(customDeployConfig.NodeRuntime.DataIPC, nodeConstant.GenerateDataIPC(nodeRole)),
 		PluginIPC:             conv.NonEmptyOr(customDeployConfig.NodeRuntime.PluginIPC, nodeConstant.GeneratePluginIPC(nodeRole)),
 		HostIDPath:            pluginConstant.HostIDPath,
 		LogDir:                conv.NonEmptyOr(customDeployConfig.PluginRuntime.LogDir, pluginConstant.LogDir),
-		DataDir:               pluginConstant.GeneratePluginDataDir(std.DeployInfo().Process.PluginGroup, std.DeployInfo().Process.PluginName),
-		RunDir:                pluginConstant.GeneratePluginRunDir(std.DeployInfo().Process.PluginGroup, std.DeployInfo().Process.PluginName),
-		ConfigDir:             pluginConstant.GeneratePluginConfigDir(std.DeployInfo().Process.PluginGroup, std.DeployInfo().Process.PluginName),
-		SubConfigDir:          pluginConstant.GeneratePluginSubConfigDir(std.DeployInfo().Process.PluginGroup, std.DeployInfo().Process.PluginName),
-		PluginCommonConstants: pluginConstant.GetPluginCommonConstants(std.DeployInfo().Process.PluginPkgName),
+		DataDir:               pluginConstant.GeneratePluginDataDir(info.Process.PluginGroup, info.Process.PluginName),
+		RunDir:                pluginConstant.GeneratePluginRunDir(info.Process.PluginGroup, info.Process.PluginName),
+		ConfigDir:             pluginConstant.GeneratePluginConfigDir(info.Process.PluginGroup, info.Process.PluginName),
+		SubConfigDir:          pluginConstant.GeneratePluginSubConfigDir(info.Process.PluginGroup, info.Process.PluginName),
+		PluginCommonConstants: pluginConstant.GetPluginCommonConstants(info.Process.PluginPkgName),
 		GlobalCommonConstants: pluginConstant.GetGlobalCommonConstants(),
 	}
-
-	std.InstanceData().Log().
-		Zh("注入插件自定义部署配置成功, 当前部署配置为(%+v), Installer部署配置为(%+v)", std.DeployInfo().BaseRuntime, std.DeployInfo().InstallerRuntime).
-		En("inject plugin custom deploy config successfully, current deploy config(%+v), Installer deploy config(%+v)", std.DeployInfo().BaseRuntime, std.DeployInfo().InstallerRuntime).
-		Info()
 
 	return nil
 }

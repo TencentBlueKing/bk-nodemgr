@@ -21,14 +21,11 @@ package plugin
 import (
 	"errors"
 	"fmt"
-	"maps"
 	"time"
 
 	pluginUtils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/plugin/utils"
-	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/plugin/utils/configcontext"
 	pluginStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/plugin"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/renderer"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/crypter"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
@@ -163,48 +160,22 @@ func (act *actionRenderPluginConfig) Do(ctx *action.InstanceContext) (err error)
 }
 
 func (act *actionRenderPluginConfig) renderPluginConf(std *pluginUtils.PluginActionStandarder, pluginConf *types.PluginDeploymentPluginConf) error {
-	customContext := pluginConf.CustomConfigContext
-	systemContext := pluginConf.SystemConfigContext
-	renderContext := make(map[string]any)
-
 	std.InstanceData().Log().
 		Zh("插件模板类型为(%s)", pluginConf.TemplateRenderer).
 		En("plugin template type is(%s)", pluginConf.TemplateRenderer).
 		Info()
 
-	renderHandler, err := renderer.NewRenderer(pluginConf.TemplateRenderer)
+	err := RenderPluginConfig(std.Context(), pluginConf)
+	completed := len(pluginConf.ConfigFilesDetail)
+	var renderErr *pluginConfigRenderError
 	if err != nil {
-		return fmt.Errorf("failed to create template renderer: %w", err)
-	}
-
-	// Render custom context against system context before merging.
-	customValueContext := make(map[string]any, len(systemContext))
-	maps.Copy(customValueContext, systemContext)
-
-	renderedCustomContext, err := renderer.RenderNestedMapWithContext(std.Context(), renderHandler, customContext, customValueContext)
-	if err != nil {
-		return fmt.Errorf("failed to render custom config context: %w", err)
-	}
-
-	switch pluginConf.TemplateRenderer {
-	case types.TemplateRendererTypeJinja2:
-		maps.Copy(renderContext, systemContext)
-		maps.Copy(renderContext, renderedCustomContext)
-	case types.TemplateRendererTypeGoTemplate:
-		maps.Copy(renderContext, systemContext)
-		renderContext[configcontext.GoTemplateKeyCustomContext] = renderedCustomContext
-	default:
-		return fmt.Errorf("unsupported template renderer type: %s", pluginConf.TemplateRenderer)
-	}
-
-	for idx := range pluginConf.ConfigFilesDetail {
-		pluginConf.ConfigFilesDetail[idx].Content, err = renderer.RenderWithContext(
-			std.Context(), renderHandler, pluginConf.ConfigFilesDetail[idx].Content, renderContext)
-		if err != nil {
-			logger.G.Sys().WithErr(err).Error("failed to render config template")
-			return fmt.Errorf("failed to render sub config template: %w", err)
+		if !errors.As(err, &renderErr) {
+			return err
 		}
+		completed = renderErr.index
+	}
 
+	for idx := range completed {
 		std.InstanceData().Log().
 			Zh("渲染插件配置成功, plugin-name(%s), platform(%s), version(%s), config-file-name(%s)",
 				std.DeployInfo().Process.PluginName, std.DeployInfo().Process.Platform.String(),
@@ -213,6 +184,10 @@ func (act *actionRenderPluginConfig) renderPluginConf(std *pluginUtils.PluginAct
 				std.DeployInfo().Process.PluginName, std.DeployInfo().Process.Platform.String(),
 				std.DeployInfo().Process.Info.Version, pluginConf.ConfigFilesDetail[idx].Name).
 			Info()
+	}
+	if err != nil {
+		logger.G.Sys().WithErr(renderErr.cause).Error("failed to render config template")
+		return err
 	}
 
 	return nil
