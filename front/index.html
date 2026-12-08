@@ -66,6 +66,26 @@
           USER_EMAIL,
         }
       })()
+
+      // Canonicalize missing trailing slash and collapsed duplicate slashes (/nodemgr, /nodemgr// -> /nodemgr/) before router and storage init.
+      ;(function () {
+        const raw = window.PROJECT_CONFIG.BK_SITE_URL
+        const site = typeof raw === 'string' && !/\{\{/.test(raw) ? raw.trim() : ''
+        if (!site.startsWith('/') || site.includes('//')) return
+        const normalized = `${site.replace(/\/+$/, '')}/`
+        const collapsed = window.location.pathname.replace(/\/+/g, '/').replace(/\/+$/, '')
+        if (collapsed === normalized.slice(0, -1) && window.location.pathname !== normalized) {
+          try {
+            window.history.replaceState(
+              window.history.state,
+              '',
+              `${normalized}${window.location.search}${window.location.hash}`,
+            )
+          } catch {
+            // History API may be restricted; explicit BK_SITE_URL prefixes still keep resources working.
+          }
+        }
+      })()
     </script>
     <script>
       // Initialize before the first paint; application modules use the same storage adapters.

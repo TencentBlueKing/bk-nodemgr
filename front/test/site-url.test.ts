@@ -129,4 +129,56 @@ describe('wiki document URLs and router configuration under subpath', () => {
     expect(source).toContain('history: createWebHashHistory(getSiteURL()),');
     expect(source).not.toContain('import.meta.env.BK_SITE_URL');
   });
+
+  it('canonicalizes bare subpath URLs in index.html without losing query or hash', () => {
+    const html = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
+    const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
+    expect(scriptMatch).not.toBeNull();
+
+    const runBootstrapScript = (siteURL: string, initialURL: string) => {
+      window.history.replaceState(null, '', initialURL);
+      const rendered = scriptMatch![1]
+        .replace(/\{\{\s*\.BK_SITE_URL\s*\}\}/g, siteURL)
+        .replace(/\{\{\s*\.\w+\s*\}\}/g, '');
+      const script = document.createElement('script');
+      script.textContent = rendered;
+      document.head.appendChild(script);
+      script.remove();
+    };
+
+    runBootstrapScript('/nodemgr/', '/nodemgr?biz=2#/node-list');
+    expect(window.location.pathname).toBe('/nodemgr/');
+    expect(window.location.search).toBe('?biz=2');
+    expect(window.location.hash).toBe('#/node-list');
+
+    runBootstrapScript('/nodemgr/', '/nodemgr//?biz=2#/node-list');
+    expect(window.location.pathname).toBe('/nodemgr/');
+    expect(window.location.search).toBe('?biz=2');
+    expect(window.location.hash).toBe('#/node-list');
+
+    runBootstrapScript('/o/nodemgr/', '/o//nodemgr///#/node-list');
+    expect(window.location.pathname).toBe('/o/nodemgr/');
+    expect(window.location.hash).toBe('#/node-list');
+
+    runBootstrapScript('/nodemgr/', '/nodemgr-other?biz=2#/node-list');
+    expect(window.location.pathname).toBe('/nodemgr-other');
+
+    runBootstrapScript('/', '/nodemgr');
+    expect(window.location.pathname).toBe('/nodemgr');
+
+    runBootstrapScript('/o//nodemgr/', '/o/nodemgr');
+    expect(window.location.pathname).toBe('/o/nodemgr');
+
+    runBootstrapScript('{{ .BK_SITE_URL }}', '/nodemgr');
+    expect(window.location.pathname).toBe('/nodemgr');
+
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('configures vite.config.mts to emit BK_SITE_URL asset prefixes for HTML output', () => {
+    const source = readFileSync(resolve(__dirname, '../vite.config.mts'), 'utf8');
+    expect(source).toContain('renderBuiltUrl(filename, { hostType })');
+    expect(source).toContain('return `{{ .BK_SITE_URL }}${filename.replace(/^\\/+/, \'\')}`;');
+    expect(source).toContain('return { relative: true };');
+  });
 });
