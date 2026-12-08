@@ -205,7 +205,7 @@ func isSpecifyPluginSubConfigTemplateDeclarationChanged(
 		return true
 	}
 
-	if currentConfig.TemplateName != desiredDetail.TemplateName || currentConfig.EffectiveFileName() != desiredDetail.EffectiveFileName() {
+	if currentConfig.TemplateName != desiredDetail.TemplateName || currentConfig.FileName != desiredDetail.FileName {
 		return true
 	}
 
@@ -369,7 +369,7 @@ func findSubConfigDetailsToApply(
 		}
 
 		currentConfig := currentConfigMap[genProcessConfigUniqueID(detail.Name, detail.IsMainConfig)]
-		if currentConfig != nil && currentConfig.EffectiveFileName() == detail.EffectiveFileName() &&
+		if currentConfig != nil && currentConfig.FileName == detail.FileName &&
 			sameCustomConfigContext(currentConfig.CustomConfigContext, customConfigContext) {
 
 			continue

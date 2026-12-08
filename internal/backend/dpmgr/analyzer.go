@@ -403,6 +403,9 @@ func genTargetSubConfigDetails(
 	for _, detail := range details {
 		targetDetail := *detail
 		targetDetail.Name = genTargetSubConfigName(detail.Name, target)
+		if targetDetail.FileName == "" {
+			targetDetail.FileName = targetDetail.Name
+		}
 		targetDetails = append(targetDetails, &targetDetail)
 	}
 
@@ -422,6 +425,9 @@ func groupDesiredSubConfigDetailsByHost(
 		for _, detail := range desiredDetailMap {
 			targetDetail := *detail
 			targetDetail.Name = genTargetSubConfigName(detail.Name, target)
+			if targetDetail.FileName == "" {
+				targetDetail.FileName = targetDetail.Name
+			}
 			key := genProcessConfigUniqueID(targetDetail.Name, targetDetail.IsMainConfig)
 			desiredDetailsByHost[hostID][key] = &targetDetail
 		}

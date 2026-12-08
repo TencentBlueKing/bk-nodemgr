@@ -221,7 +221,7 @@ func (act *actionRemovePluginSubConfig) fetchRemoveSubConfigs(
 				continue
 			}
 			names = append(names, detail.Name)
-			fileNames[detail.Name] = detail.EffectiveFileName()
+			fileNames[detail.Name] = detail.FileName
 		}
 		if len(names) == 0 {
 			return nil, nil
@@ -245,7 +245,7 @@ func (act *actionRemovePluginSubConfig) fetchRemoveSubConfigs(
 		renamed := make([]*types.ProcessConfig, 0, len(configs))
 		for _, config := range configs {
 			fileName, ok := fileNames[config.Name]
-			if ok && config.EffectiveFileName() != fileName {
+			if ok && config.FileName != fileName {
 				renamed = append(renamed, config)
 			}
 		}
@@ -400,7 +400,7 @@ func (act *actionRemovePluginSubConfig) buildRemoveSubConfigFullPaths(
 	pathSet := make(map[string]struct{}, len(configs))
 	paths := make([]string, 0, len(configs))
 	for _, config := range configs {
-		fileName := config.EffectiveFileName()
+		fileName := config.FileName
 		fullPath, err := act.buildRemoveSubConfigFullPath(subConfigDir, osType, fileName)
 		if err != nil {
 			return nil, fmt.Errorf("failed to build remove sub config path, file-name(%s): %w", fileName, err)

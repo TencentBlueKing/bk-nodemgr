@@ -79,7 +79,7 @@ type PluginConfigDetail struct {
 	// Name identifies the config independently of its destination filename.
 	Name string
 
-	// FileName is the destination filename. Empty values use Name.
+	// FileName is the destination filename, resolved by the configuration entry point.
 	FileName string
 
 	// TemplateName is the original plugin template config name.
@@ -93,15 +93,6 @@ type PluginConfigDetail struct {
 
 	// FilePath is the relative path of the config file to the deploydir deployed by the plugin
 	FilePath string
-}
-
-// EffectiveFileName returns the destination filename, falling back to the config identity.
-func (detail *PluginConfigDetail) EffectiveFileName() string {
-	if detail.FileName != "" {
-		return detail.FileName
-	}
-
-	return detail.Name
 }
 
 // PluginDeploymentInfo defines the plugin deployment info.

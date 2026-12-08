@@ -200,6 +200,7 @@ func (act *actionEnsureAndUpdatePluginConfigDetailsV2) fillConfigDetails(std *pl
 		if tpl.IsMainConfig && mainTemplate == nil {
 			mainTemplate = &types.PluginConfigDetail{
 				Name:         tpl.Name,
+				FileName:     tpl.Name,
 				TemplateName: tpl.Name,
 				Content:      tpl.SourceContent,
 				IsMainConfig: tpl.IsMainConfig,
@@ -227,6 +228,9 @@ func (act *actionEnsureAndUpdatePluginConfigDetailsV2) fillConfigDetails(std *pl
 		}
 
 		pluginConf.ConfigFilesDetail[idx].Name = name
+		if detail.FileName == "" {
+			pluginConf.ConfigFilesDetail[idx].FileName = name
+		}
 		pluginConf.ConfigFilesDetail[idx].TemplateName = tpl.Name
 		pluginConf.ConfigFilesDetail[idx].Content = tpl.SourceContent
 		pluginConf.ConfigFilesDetail[idx].IsMainConfig = tpl.IsMainConfig

@@ -221,6 +221,9 @@ func (act *actionEnsureAndUpdatePluginConfigDetails) fillConfigDetails(std *plug
 		}
 
 		pluginConf.ConfigFilesDetail[idx].Name = name
+		if detail.FileName == "" {
+			pluginConf.ConfigFilesDetail[idx].FileName = name
+		}
 		pluginConf.ConfigFilesDetail[idx].TemplateName = tpl.Name
 		pluginConf.ConfigFilesDetail[idx].Content = tpl.SourceContent
 		pluginConf.ConfigFilesDetail[idx].IsMainConfig = tpl.IsMainConfig

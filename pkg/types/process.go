@@ -344,7 +344,7 @@ type ProcessAgentGroup struct {
 // ProcessConfig process configuration.
 type ProcessConfig struct {
 	Name                string
-	FileName            string // Destination filename; empty values use Name.
+	FileName            string // Destination filename, resolved before persistence.
 	TemplateName        string
 	ProcessName         string
 	HostID              int64
@@ -354,15 +354,6 @@ type ProcessConfig struct {
 	MD5                 string
 	FilePath            string
 	CustomConfigContext map[string]any
-}
-
-// EffectiveFileName returns the destination filename, falling back to the config identity.
-func (config *ProcessConfig) EffectiveFileName() string {
-	if config.FileName != "" {
-		return config.FileName
-	}
-
-	return config.Name
 }
 
 // ProcessConfigUniqueKey process config unique key.
