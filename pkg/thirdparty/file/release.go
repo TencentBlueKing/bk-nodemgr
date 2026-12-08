@@ -19,6 +19,8 @@
 package file
 
 import (
+	"fmt"
+
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	platfmt "github.com/TencentBlueKing/bk-nodemgr/pkg/format/platform"
 	protoFile "github.com/TencentBlueKing/bk-nodemgr/pkg/proto/file/api/v3"
@@ -114,6 +116,9 @@ type IReleasePluginHandler interface {
 
 	// GetReleasePlugin queries plugin release metadata.
 	GetReleasePlugin(nCtx contextx.IContext, key types.ReleasePluginKey) (*types.ReleasePlugin, error)
+
+	// GetExistingReleasePlugin checks existence and queries plugin release metadata when present.
+	GetExistingReleasePlugin(nCtx contextx.IContext, key types.ReleasePluginKey) (*types.ReleasePlugin, bool, error)
 
 	// DistinctReleasePlugin queries plugin release metadata.
 	DistinctReleasePlugin(nCtx contextx.IContext, fields types.ReleaseDistinctField, conditions ...*types.ReleaseCondition) (
@@ -564,6 +569,24 @@ func (h *handler) GetReleasePlugin(nCtx contextx.IContext, key types.ReleasePlug
 	}
 
 	return data.ConvertToTypes()
+}
+
+// GetExistingReleasePlugin checks existence and queries plugin release metadata when present.
+func (h *handler) GetExistingReleasePlugin(nCtx contextx.IContext, key types.ReleasePluginKey) (*types.ReleasePlugin, bool, error) {
+	exist, err := h.ExistReleasePlugin(nCtx, key)
+	if err != nil {
+		return nil, false, fmt.Errorf("failed to check plugin release existence, name(%s), version(%s): %w", key.Name, key.Version, err)
+	}
+	if !exist {
+		return nil, false, nil
+	}
+
+	pluginPkg, err := h.GetReleasePlugin(nCtx, key)
+	if err != nil {
+		return nil, false, fmt.Errorf("failed to get plugin release, name(%s), version(%s): %w", key.Name, key.Version, err)
+	}
+
+	return pluginPkg, true, nil
 }
 
 // DistinctReleasePlugin queries plugin release metadata.
