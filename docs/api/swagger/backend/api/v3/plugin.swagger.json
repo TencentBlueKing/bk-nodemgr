@@ -866,6 +866,10 @@
         },
         "custom_config_context": {
           "type": "object"
+        },
+        "file_name": {
+          "type": "string",
+          "title": "实际落地文件名；为空时使用 name，显式值原样使用，不追加后缀。"
         }
       }
     },

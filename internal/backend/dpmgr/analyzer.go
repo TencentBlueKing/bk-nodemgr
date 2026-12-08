@@ -357,6 +357,7 @@ func genDeployPolicySubConfigDetails(deployPolicyID int64, details []*types.Plug
 
 		desiredDetails = append(desiredDetails, &types.PluginConfigDetail{
 			Name:         genDeployPolicySubConfigName(templateName, deployPolicyID),
+			FileName:     detail.FileName,
 			TemplateName: templateName,
 			Content:      detail.Content,
 			IsMainConfig: detail.IsMainConfig,
@@ -541,6 +542,7 @@ func convProcessConfigToPluginConfigDetail(config *types.ProcessConfig) *types.P
 
 	return &types.PluginConfigDetail{
 		Name:         config.Name,
+		FileName:     config.FileName,
 		TemplateName: config.TemplateName,
 		Content:      config.Content,
 		IsMainConfig: config.IsMainConfig,

@@ -23,6 +23,7 @@ import (
 	"testing"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
+	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"google.golang.org/protobuf/types/known/structpb"
 )
@@ -110,6 +111,7 @@ func TestConvSpecFromTypes_ToDAO_AndBack(t *testing.T) {
 					ConfigFilesDetail: []*types.PluginConfigDetail{
 						{
 							Name:         "config.conf",
+							FileName:     "rendered.yaml",
 							TemplateName: "template.conf",
 							Content:      "content",
 							IsMainConfig: true,
@@ -128,6 +130,7 @@ func TestConvSpecFromTypes_ToDAO_AndBack(t *testing.T) {
 					ConfigFilesDetail: []*types.PluginConfigDetail{
 						{
 							Name:         "config_deploy_1.conf",
+							FileName:     "rendered.conf",
 							TemplateName: "template.conf",
 							Content:      "content",
 							IsMainConfig: false,
@@ -148,8 +151,17 @@ func TestConvSpecFromTypes_ToDAO_AndBack(t *testing.T) {
 				t.Fatalf("convSpecFromTypes() error = %v", err)
 			}
 
+			encoded, err := bson.Marshal(daoSpec)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var decoded Spec
+			if err := bson.Unmarshal(encoded, &decoded); err != nil {
+				t.Fatal(err)
+			}
+
 			// Convert dao -> types
-			backSpec, err := convSpecToTypes(daoSpec)
+			backSpec, err := convSpecToTypes(&decoded)
 			if err != nil {
 				t.Fatalf("convSpecToTypes() error = %v", err)
 			}

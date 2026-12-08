@@ -122,7 +122,8 @@ func TestPluginDeploymentApplyPluginSubConfigOptions(t *testing.T) {
 				PluginName: "target_plugin",
 				Set:        "deploy_policy_42",
 				ConfigFilesDetail: []*types.PluginConfigDetail{{
-					Name: "source.conf", TemplateName: "source.conf.tpl", Content: "endpoint", FilePath: "sub/source.conf",
+					Name: "source.conf", FileName: "rendered.conf", TemplateName: "source.conf.tpl",
+					Content: "endpoint", FilePath: "sub/rendered.conf",
 				}},
 				CustomConfigContext:    map[string]any{"label": "source"},
 				PluginInfoFieldMapping: mapping.value,
@@ -137,7 +138,7 @@ func TestPluginDeploymentApplyPluginSubConfigOptions(t *testing.T) {
 				PluginConf: &types.PluginDeploymentPluginConf{
 					Set: "source_set",
 					ConfigFilesDetail: []*types.PluginConfigDetail{{
-						Name: "source-main.conf", Content: "source content", IsMainConfig: true,
+						Name: "source-main.conf", FileName: "main.yaml", Content: "source content", IsMainConfig: true,
 					}},
 					CustomConfigContext: map[string]any{"source_label": "unchanged"},
 				},

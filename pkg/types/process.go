@@ -344,6 +344,7 @@ type ProcessAgentGroup struct {
 // ProcessConfig process configuration.
 type ProcessConfig struct {
 	Name                string
+	FileName            string // Destination filename; empty values use Name.
 	TemplateName        string
 	ProcessName         string
 	HostID              int64
@@ -355,9 +356,18 @@ type ProcessConfig struct {
 	CustomConfigContext map[string]any
 }
 
+// EffectiveFileName returns the destination filename, falling back to the config identity.
+func (config *ProcessConfig) EffectiveFileName() string {
+	if config.FileName != "" {
+		return config.FileName
+	}
+
+	return config.Name
+}
+
 // ProcessConfigUniqueKey process config unique key.
 type ProcessConfigUniqueKey struct {
-	// Name is the config file name.
+	// Name is the config identity, independent of its destination filename.
 	Name string
 	// ProcessName is the plugin name that owns the config.
 	ProcessName string

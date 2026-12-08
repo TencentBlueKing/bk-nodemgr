@@ -763,6 +763,7 @@ func convPluginConfigDetailsFromTypes(details []*types.PluginConfigDetail) []*Sp
 
 		configFilesDetail = append(configFilesDetail, &SpecPluginConfigDetail{
 			Name:         detail.Name,
+			FileName:     detail.FileName,
 			TemplateName: detail.TemplateName,
 			Content:      detail.Content,
 			IsMainConfig: detail.IsMainConfig,
@@ -781,6 +782,7 @@ func convPluginConfigDetailsToTypes(details []*SpecPluginConfigDetail) []*types.
 
 		configFilesDetail = append(configFilesDetail, &types.PluginConfigDetail{
 			Name:         detail.Name,
+			FileName:     detail.FileName,
 			TemplateName: detail.TemplateName,
 			Content:      detail.Content,
 			IsMainConfig: detail.IsMainConfig,

@@ -163,6 +163,7 @@ func genDeployPolicySubConfigDetailsByConfigTemplateName(deployPolicyID int64, d
 
 		desiredDetails = append(desiredDetails, &types.PluginConfigDetail{
 			Name:         genDeployPolicySubConfigNameByConfigTemplateName(templateName, deployPolicyID),
+			FileName:     detail.FileName,
 			TemplateName: templateName,
 			Content:      detail.Content,
 			IsMainConfig: detail.IsMainConfig,
@@ -204,7 +205,7 @@ func isSpecifyPluginSubConfigTemplateDeclarationChanged(
 		return true
 	}
 
-	if currentConfig.TemplateName != desiredDetail.TemplateName {
+	if currentConfig.TemplateName != desiredDetail.TemplateName || currentConfig.EffectiveFileName() != desiredDetail.EffectiveFileName() {
 		return true
 	}
 
@@ -368,7 +369,9 @@ func findSubConfigDetailsToApply(
 		}
 
 		currentConfig := currentConfigMap[genProcessConfigUniqueID(detail.Name, detail.IsMainConfig)]
-		if currentConfig != nil && sameCustomConfigContext(currentConfig.CustomConfigContext, customConfigContext) {
+		if currentConfig != nil && currentConfig.EffectiveFileName() == detail.EffectiveFileName() &&
+			sameCustomConfigContext(currentConfig.CustomConfigContext, customConfigContext) {
+
 			continue
 		}
 
