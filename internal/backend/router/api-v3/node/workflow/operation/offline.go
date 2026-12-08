@@ -81,6 +81,10 @@ func (h *handler) GetOfflineInstallInfo(rCtx restserver.IContext) (interface{}, 
 				req.GetOperationId(), oper.Definition.Name()))
 	}
 
+	if err = h.checkWorkflowOperatePermissionForOperation(rCtx, req.GetWorkflowId(), oper); err != nil {
+		return nil, err
+	}
+
 	// extract token and load node deployment data.
 	param := new(utils.NodeActionStandardParam)
 	if err = conv.MapToStruct(oper.Param.InitContent, param); err != nil {
@@ -251,6 +255,10 @@ func (h *handler) SubmitOfflineInstallResult(rCtx restserver.IContext) (interfac
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter,
 			fmt.Errorf("operation(%s) is not an offline install operation, got def(%s)",
 				req.GetOperationId(), oper.Definition.Name()))
+	}
+
+	if err = h.checkWorkflowOperatePermissionForOperation(rCtx, req.GetWorkflowId(), oper); err != nil {
+		return nil, err
 	}
 
 	// validate WaitOfflineManualInstall action is in running state.

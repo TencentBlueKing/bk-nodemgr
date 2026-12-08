@@ -333,6 +333,7 @@ message NodeWorkflowOperationInstanceStatusDistributionListResp {
 // info get request.
 message NodeWorkflowOperationOfflineInstallInfoGetReq {
   string operation_id = 1;
+  string workflow_id = 2;
 }
 
 // NodeWorkflowOperationOfflineInstallInfoGetResp describes the offline install
@@ -374,6 +375,7 @@ message NodeWorkflowOperationOfflineInstallInfoGetResp {
 message NodeWorkflowOperationOfflineInstallResultSubmitReq {
   string operation_id = 1;
   string result_data = 2;
+  string workflow_id = 3;
 }
 
 // NodeWorkflowOperationOfflineInstallResultSubmitResp describes the offline

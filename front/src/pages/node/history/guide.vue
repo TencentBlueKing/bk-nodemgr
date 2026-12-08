@@ -366,7 +366,7 @@ const parseFilenameFromContentDisposition = (header: string | null): string => {
 };
 
 const handleDownloadPackage = async () => {
-  if (!props.data.operation_id) return;
+  if (!props.data.workflow_id || !props.data.operation_id) return;
   isDownloading.value = true;
   try {
     const url = resolveApiURL(OFFLINE_PACKAGE_DOWNLOAD_PATH);
@@ -376,7 +376,10 @@ const handleDownloadPackage = async () => {
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ operation_id: String(props.data.operation_id) }),
+      body: JSON.stringify({
+        workflow_id: String(props.data.workflow_id),
+        operation_id: String(props.data.operation_id),
+      }),
       originalResponse: true,
       validateCode: false,
       interceptorErr: false,
@@ -408,12 +411,13 @@ const handleDownloadPackage = async () => {
 
 const handleSubmitResult = async () => {
   const raw = resultData.value.trim();
-  if (!raw) return;
+  if (!raw || !props.data.workflow_id || !props.data.operation_id) return;
 
   isSubmitting.value = true;
   submitSuccess.value = false;
   try {
     await NodeWorkflowService.NodeWorkflowOperationOfflineInstallResultSubmit({
+      workflow_id: String(props.data.workflow_id),
       operation_id: String(props.data.operation_id),
       result_data: raw,
     });

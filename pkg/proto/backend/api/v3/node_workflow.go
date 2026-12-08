@@ -781,6 +781,10 @@ func (x *NodeWorkflowOperationInstanceStatusDistributionListReq) AutoConvert() {
 
 // Validate validates the request.
 func (x *NodeWorkflowOperationOfflineInstallInfoGetReq) Validate() error {
+	if x.GetWorkflowId() == "" {
+		return errors.New("workflow_id is required")
+	}
+
 	if x.GetOperationId() == "" {
 		return errors.New("operation_id is required")
 	}
@@ -794,6 +798,10 @@ func (x *NodeWorkflowOperationOfflineInstallInfoGetReq) AutoConvert() {
 
 // Validate validates the request.
 func (x *NodeWorkflowOperationOfflineInstallResultSubmitReq) Validate() error {
+	if x.GetWorkflowId() == "" {
+		return errors.New("workflow_id is required")
+	}
+
 	if x.GetOperationId() == "" {
 		return errors.New("operation_id is required")
 	}

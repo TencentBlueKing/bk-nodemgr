@@ -23,5 +23,5 @@ export const isOfflineGuideStep = (tags: string[]): boolean => (
 );
 
 // OFFLINE_PACKAGE_DOWNLOAD_PATH is the application-layer POST path for streaming the offline
-// install package (body: { operation_id }).
+// install package (body: { workflow_id, operation_id }).
 export const OFFLINE_PACKAGE_DOWNLOAD_PATH = '/api/v3/node/workflow/operation/offline/download';

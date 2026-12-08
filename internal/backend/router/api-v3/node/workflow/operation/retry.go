@@ -48,7 +48,7 @@ func (h *handler) RetryOperation(rCtx restserver.IContext) (interface{}, error) 
 		OperationIDs: req.GetOperationIds(),
 	})
 	if err != nil {
-		logger.G.Biz(rCtx).WithErr(err).Error("failed to retry operation: %w", err)
+		logger.G.Biz(rCtx).WithErr(err).Error("failed to retry operation: %v", err)
 		return nil, resterrf.ErrWrap(resterrf.BackendOperateFailed, err)
 	}
 

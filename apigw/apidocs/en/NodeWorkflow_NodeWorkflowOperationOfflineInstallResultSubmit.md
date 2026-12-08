@@ -1,8 +1,10 @@
 ### Description
 
 - API Version: v3.0.1-alpha.18+.
-- Required Permission: system_access (System Access).
+- Required Permission: system_access (System Access), agent_operate (Operate Agent), proxy_operate (Operate Proxy).
 - Function: Submit offline install result data to resume and continue the corresponding offline install operation step.
+
+**Permission Notes**: The backend loads the workflow identified by workflow_id and verifies that it owns the operation. Required permissions are narrowed by the workflow's node roles: Agent-only workflows require agent_operate, Proxy-only workflows require proxy_operate, and mixed or unknown roles require both.
 
 ### URL
 
@@ -12,6 +14,7 @@ POST /api/v3/node/workflow/operation/offline/result
 
 | Parameter Name | Parameter Type | Required | Description                                                                    |
 | -------------- | -------------- | -------- | ------------------------------------------------------------------------------ |
+| workflow_id    | string         | Yes      | Node workflow ID, must match the workflow that owns operation_id                |
 | operation_id   | string         | Yes      | Operation ID, must point to an offline install operation                       |
 | result_data    | string         | Yes      | Offline install result JSON string, usually the content of installer.data.json |
 
@@ -19,6 +22,7 @@ POST /api/v3/node/workflow/operation/offline/result
 
 ```json
 {
+  "workflow_id": "wf-20260421-0001",
   "operation_id": "oper-20260421-0001",
   "result_data": "{\"status\":\"success\",\"message\":\"offline install completed\",\"instance_id\":\"inst-123\"}"
 }

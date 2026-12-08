@@ -751,6 +751,10 @@ func newEmptyNodeWorkflowStatistics() *WorkflowStatisticsInfo {
 
 // Validate check body.
 func (x *NodeWorkflowOperationOfflinePackageDownloadReq) Validate() error {
+	if x.GetWorkflowId() == "" {
+		return errors.New("workflow_id is required")
+	}
+
 	if x.GetOperationId() == "" {
 		return errors.New("operation_id is required")
 	}
@@ -764,6 +768,10 @@ func (x *NodeWorkflowOperationOfflinePackageDownloadReq) AutoConvert() {
 
 // Validate check body.
 func (x *NodeWorkflowOperationOfflineInstallResultSubmitReq) Validate() error {
+	if x.GetWorkflowId() == "" {
+		return errors.New("workflow_id is required")
+	}
+
 	if x.GetOperationId() == "" {
 		return errors.New("operation_id is required")
 	}

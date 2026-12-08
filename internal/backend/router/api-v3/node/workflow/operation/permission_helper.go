@@ -28,6 +28,7 @@ import (
 	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
+	workoper "github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/operation"
 )
 
 func (h *handler) checkWorkflowHistoryViewPermission(rCtx restserver.IContext, workflowID string) error {
@@ -116,8 +117,32 @@ func (h *handler) checkWorkflowOperatePermission(rCtx restserver.IContext, workf
 		return resterrf.ErrWrap(resterrf.BackendOperateFailed, err)
 	}
 
-	bizIDs := nodeWorkflow.BizIDs
-	resources := authRouter.BuildBizResources(bizIDs...)
+	return h.checkNodeWorkflowOperatePermission(rCtx, nodeWorkflow)
+}
+
+func (h *handler) checkWorkflowOperatePermissionForOperation(
+	rCtx restserver.IContext, workflowID string, oper *workoper.Operation,
+) error {
+
+	nodeWorkflow, err := h.daoNodeWorkflow.GetNodeWorkflow(rCtx, workflowID)
+	if err != nil {
+		logger.G.Biz(rCtx).WithErr(err).Error("failed to check workflow operate permission, failed to get the target node workflow")
+		return resterrf.ErrWrap(resterrf.BackendOperateFailed, err)
+	}
+
+	if nodeWorkflow.TriggerID != oper.TriggerID {
+		err = fmt.Errorf("workflow(%s) trigger_id(%s) does not match operation(%s) trigger_id(%s)",
+			workflowID, nodeWorkflow.TriggerID, oper.OperationID, oper.TriggerID)
+		logger.G.Biz(rCtx).WithErr(err).Error("failed to check workflow operate permission, workflow and operation mismatch")
+
+		return resterrf.ErrWrap(resterrf.InvalidParameter, err)
+	}
+
+	return h.checkNodeWorkflowOperatePermission(rCtx, nodeWorkflow)
+}
+
+func (h *handler) checkNodeWorkflowOperatePermission(rCtx restserver.IContext, nodeWorkflow *types.NodeWorkflow) error {
+	resources := authRouter.BuildBizResources(nodeWorkflow.BizIDs...)
 	actions := workflowOperateActions(nodeWorkflow.NodeRoles)
 
 	actionResources := make(map[auth.Action][]types.AuthResource, len(actions))
