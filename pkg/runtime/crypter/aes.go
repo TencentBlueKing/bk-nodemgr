@@ -16,13 +16,13 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-// Package crypter provides encryption utilities based on AES-CBC mode
+// Package crypter provides encryption utilities based on AES-GCM mode.
 package crypter
 
 import (
-	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/rand"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -31,15 +31,22 @@ import (
 const (
 	// AESDefaultSalt is the default salt used to derive the AES key.
 	AESDefaultSalt = "com.example.crypto.v1"
-	// AESVersion the version of AES-GCM algorithm.
+	// AESVersion is the version of the legacy AES-CBC algorithm.
 	AESVersion = 1
+	// AESGCMVersion is the version of the AES-256-GCM algorithm.
+	AESGCMVersion = 3
+
+	// aesGCMNonceLen is the GCM nonce length in bytes.
+	aesGCMNonceLen = 12
+	// aesGCMTagLen is the GCM authentication tag length in bytes.
+	aesGCMTagLen = 16
 )
 
 // AES defines the crypter instance based on AES algorithm.
 type AES struct {
-	key   []byte
 	block cipher.Block
 	salt  []byte
+	aead  cipher.AEAD
 }
 
 // Option is an option for the AES crypter.
@@ -52,32 +59,37 @@ func WithSalt(salt []byte) Option {
 	}
 }
 
-// NewAESCrypter creates a new AES crypter instance.
+// NewAESCrypter creates an AES-256-GCM crypter with legacy AES-CBC decryption support.
 func NewAESCrypter(key []byte, opts ...Option) (Crypter, error) {
 	if len(key) == 0 {
 		return nil, errors.New("key cannot be empty")
 	}
 
-	a := &AES{
+	crypt := &AES{
 		salt: []byte(AESDefaultSalt),
 	}
 
 	for _, opt := range opts {
-		opt(a)
+		opt(crypt)
 	}
 
-	// use hkdf derived fixed length keys
-	derivedKey := deriveKey(key, a.salt)
+	// Derive a fixed-length 32-byte AES-256 key.
+	derivedKey := deriveKey(key, crypt.salt)
 
 	block, err := aes.NewCipher(derivedKey)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create cipher: %w", err)
 	}
 
-	a.block = block
-	a.key = derivedKey
+	aead, err := cipher.NewGCM(block)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create aes-gcm: %w", err)
+	}
 
-	return a, nil
+	crypt.block = block
+	crypt.aead = aead
+
+	return crypt, nil
 }
 
 // deriveKey define key derivation function.
@@ -90,79 +102,80 @@ func deriveKey(key, salt []byte) []byte {
 	return h.Sum(nil)
 }
 
-// generating deterministic ivs.
-func (a *AES) generateIV(plaintext []byte) []byte {
-	// Using the hash of the plaintext as part of the IV ensures that the same plaintext produces the same IV
-	h := sha256.New()
-	h.Write(plaintext)
-	h.Write(a.key)
-	hash := h.Sum(nil)
-
-	// take the first 16 bytes as iv.
-	return hash[:16]
-}
-
-// Encrypt encrypts the plaintext.
-func (a *AES) Encrypt(plaintext []byte) ([]byte, error) {
+// Encrypt encrypts the plaintext using AES-256-GCM with a random nonce.
+func (crypt *AES) Encrypt(plaintext []byte) ([]byte, error) {
 	if len(plaintext) == 0 {
 		return nil, errors.New("plaintext cannot be empty")
 	}
 
-	// generating deterministic ivs.
-	iv := a.generateIV(plaintext)
+	nonce := make([]byte, aesGCMNonceLen)
+	if _, err := rand.Read(nonce); err != nil {
+		return nil, fmt.Errorf("failed to generate gcm nonce: %w", err)
+	}
 
-	// encryption using cbc mode.
-	mode := cipher.NewCBCEncrypter(a.block, iv)
+	ciphertext := crypt.aead.Seal(nil, nonce, plaintext, nil)
 
-	// PKCS7 padding.
-	paddedPlaintext := pkcs7Pad(plaintext, aes.BlockSize)
-	ciphertext := make([]byte, len(paddedPlaintext))
-	mode.CryptBlocks(ciphertext, paddedPlaintext)
-
-	// assembling the final ciphertext: AESVersion(1) + IV(16) + Ciphertext
-	result := make([]byte, 1+len(iv)+len(ciphertext))
-	result[0] = AESVersion
-	copy(result[1:], iv)
-	copy(result[1+len(iv):], ciphertext)
+	// Assemble AESGCMVersion(1) + nonce(12) + ciphertext(including tag).
+	result := make([]byte, 1+len(nonce)+len(ciphertext))
+	result[0] = AESGCMVersion
+	copy(result[1:], nonce)
+	copy(result[1+len(nonce):], ciphertext)
 
 	return result, nil
 }
 
-// Decrypt decrypts the ciphertext.
-func (a *AES) Decrypt(ciphertext []byte) ([]byte, error) {
+// Decrypt decrypts AES-GCM ciphertext and legacy AES-CBC ciphertext.
+func (crypt *AES) Decrypt(ciphertext []byte) ([]byte, error) {
+	if len(ciphertext) < 1 {
+		return nil, errors.New("invalid ciphertext length")
+	}
+
+	switch ciphertext[0] {
+	case AESVersion:
+		return crypt.decryptCBC(ciphertext)
+	case AESGCMVersion:
+		return crypt.decryptGCM(ciphertext)
+	default:
+		return nil, fmt.Errorf("unsupported version: %d", ciphertext[0])
+	}
+}
+
+func (crypt *AES) decryptGCM(ciphertext []byte) ([]byte, error) {
+	if len(ciphertext) < 1+aesGCMNonceLen+aesGCMTagLen+1 {
+		return nil, errors.New("invalid ciphertext length")
+	}
+
+	nonce := ciphertext[1 : 1+aesGCMNonceLen]
+	actualCiphertext := ciphertext[1+aesGCMNonceLen:]
+	plaintext, err := crypt.aead.Open(nil, nonce, actualCiphertext, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to decrypt with aes-gcm: %w", err)
+	}
+
+	return plaintext, nil
+}
+
+func (crypt *AES) decryptCBC(ciphertext []byte) ([]byte, error) {
 	if len(ciphertext) < 1+16+aes.BlockSize {
 		return nil, errors.New("invalid ciphertext length")
 	}
 
-	// verification version.
-	if ciphertext[0] != AESVersion {
-		return nil, fmt.Errorf("unsupported version: %d", ciphertext[0])
-	}
-
-	// extract iv and ciphertext.
 	iv := ciphertext[1:17]
 	actualCiphertext := ciphertext[17:]
+	if len(actualCiphertext)%aes.BlockSize != 0 {
+		return nil, errors.New("invalid ciphertext length")
+	}
 
-	// decryption using cbc mode.
-	mode := cipher.NewCBCDecrypter(a.block, iv)
+	mode := cipher.NewCBCDecrypter(crypt.block, iv)
 	plaintext := make([]byte, len(actualCiphertext))
 	mode.CryptBlocks(plaintext, actualCiphertext)
 
-	// PKCS7 unpadding.
 	unpaddedPlaintext, err := pkcs7Unpad(plaintext)
 	if err != nil {
 		return nil, fmt.Errorf("failed to unpad: %w", err)
 	}
 
 	return unpaddedPlaintext, nil
-}
-
-// PKCS7 padding.
-func pkcs7Pad(data []byte, blockSize int) []byte {
-	padding := blockSize - len(data)%blockSize
-	padtext := bytes.Repeat([]byte{byte(padding)}, padding)
-
-	return append(data, padtext...)
 }
 
 // PKCS7 unpadding.

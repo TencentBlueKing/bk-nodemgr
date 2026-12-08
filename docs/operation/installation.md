@@ -99,11 +99,11 @@ config:
   # 服务实例配置
   workflow:
     workerNum: 4096 # 单台Pod的工作流上限, 直接影响Pod的服务效率
-  cryptoType: "CLASSIC" # 对称加密套件: CLASSIC(AES-CBC) 或 SHANGMI(SM4-GCM 国密)。
+  cryptoType: "CLASSIC" # 对称加密套件: CLASSIC(AES-GCM) 或 SHANGMI(SM4-GCM 国密)。
   # 注意: 全局只启用一种加密套件, 加解密均受当前配置约束; 切换套件后, 切换前落库的
   # 临时凭据(登录密码/密钥文件, 均带过期时间)将全部失效, 需在安装时重新输入凭据,
   # 不提供跨套件数据迁移。详见 docs/developer/credential-encryption-contract.md
-  encryptKey: "1234567890abcdef" # 内部信息对称加密密钥
+  encryptKey: "<ENV_ENCRYPT_KEY>" # 内部信息对称加密密钥，必须替换为环境专用值
 
   # 第三方依赖配置
   cmdb: # cmdb连接配置
@@ -181,6 +181,9 @@ config:
     bindIP: "0.0.0.0"
     port: 28204
     authIdentity: none
+    jwtServerConfig:
+      # 导出下载令牌签名密钥，使用环境专用的随机密钥，建议至少 32 字节
+      symmetricKey: "<EXPORT_DOWNLOAD_TOKEN_KEY_32_BYTES_OR_MORE>"
 
   # 服务实例配置
   mountHostDir: "/data/bk-nodemgr-file-mount/" # 母机上的文件缓存目录, 将被挂载到Pod里

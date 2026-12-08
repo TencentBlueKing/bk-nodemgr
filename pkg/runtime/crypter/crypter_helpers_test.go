@@ -78,9 +78,9 @@ func TestParseRSAPrivateKeyFromPEM(t *testing.T) {
 	}
 }
 
-// TestCrypterOptions checks the salt/label options are applied: the derived
-// key changes with the salt (so the same plaintext yields a different
-// ciphertext), while a custom label still round-trips through the OAEP path.
+// TestCrypterOptions checks the salt/label options are applied: an AES salt
+// changes the derived key enough to fail GCM authentication, while a custom
+// RSA label still round-trips through the OAEP path.
 func TestCrypterOptions(t *testing.T) {
 	key := []byte("unit-test-key")
 
@@ -101,13 +101,15 @@ func TestCrypterOptions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	saltedCt, err := aesSalted.Encrypt(plaintext)
-	if err != nil {
-		t.Fatal(err)
+	if _, err = aesSalted.Decrypt(defaultCt); err == nil {
+		t.Error("WithSalt should change the derived key and fail GCM authentication")
 	}
-
-	if bytes.Equal(defaultCt, saltedCt) {
-		t.Error("WithSalt should change the derived key and thus the ciphertext")
+	decoded, err := aesDefault.Decrypt(defaultCt)
+	if err != nil {
+		t.Fatalf("Decrypt() with the default salt error = %v", err)
+	}
+	if !bytes.Equal(decoded, plaintext) {
+		t.Errorf("Decrypt() with the default salt got = %q, want %q", decoded, plaintext)
 	}
 
 	privPEM, _, err := GenerateRSAKeyPairPEM(RSAKeySize2048)
@@ -125,7 +127,7 @@ func TestCrypterOptions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	decoded, err := rsaCrypter.Decrypt(ciphertext)
+	decoded, err = rsaCrypter.Decrypt(ciphertext)
 	if err != nil {
 		t.Fatalf("Decrypt() with a custom label error = %v", err)
 	}

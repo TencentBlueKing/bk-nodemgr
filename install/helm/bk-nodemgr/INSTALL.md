@@ -52,7 +52,8 @@
 | `file.config.repo`                                                                                                                                              | BKRepo 直连 `endpoint/projectID/repoName/accessKey/secretKey`，不是 APIGateway 地址。多租户模式仍填写原始 `projectID`，请求时会转换为 `system.<projectID>`                                                  |
 | `backend.config.basicServer.jwtServerConfig.publicKeyPem`                                                                                                       | Backend 校验 APIGateway JWT 的 PEM 公钥，由网关平台提供，不是服务间共享密钥                                                                                                                                 |
 | `*.config.adminServer.jwtServerConfig.symmetricKey`、`application.config.file.jwtClientConfig.symmetricKey`、`backend.config.file.jwtClientConfig.symmetricKey` | 配置服务间 JWT，并配置 `file.config.basicServer.jwtServerConfig.symmetricKey`；下方片段采用同一份环境专用密钥，File 客户端密钥必须与 File basic 服务端匹配                                                  |
-| `backend.config.encryptKey`                                                                                                                                     | 安装前替换示例加密密钥，并安全保存；不要在已有数据的环境中随意轮换密钥或加密套件                                                                                                                            |
+| `file.config.exportServer.jwtServerConfig.symmetricKey`                                                                                                   | 默认值仅用于开发及模板渲染，部署前必须替换为环境专用的随机密钥，建议至少 32 字节；密钥变更会使已有下载链接失效                                                                                                |
+| `backend.config.encryptKey`                                                                                                                                     | 默认值仅用于开发及模板渲染，部署前必须替换为环境专用加密密钥并安全保存；不要在已有数据的环境中随意轮换密钥或加密套件                                                                                          |
 | `backend.config.iamV3`、`backend.config.iamV4`、`application.config.iamV3`                                                                                      | 明确选择运行时权限方案，Backend 的 V3/V4 不能同时启用；两者都关闭会跳过 Backend 授权，不应以关闭鉴权作为部署排障手段。网关地址、应用凭证、system ID 与回调地址需匹配已注册模型                              |
 | `backend.config.system`、`backend.config.gseDeployConfs`                                                                                                        | 确认 GSE 环境标识、版本类型、节点操作系统及安装路径；列表覆盖时必须保留所需的完整操作系统配置                                                                                                               |
 | `backend.config.networkUnit.defaultDirectUnit`                                                                                                                  | 新环境按 [默认直连网络单元配置](https://github.com/TencentBlueKing/bk-nodemgr/blob/master/docs/operation/installation/default_direct_unit.md) 准备真实 GSE 通道；默认关闭，不能仅开启开关而保留空 endpoints |
@@ -98,6 +99,9 @@ file:
       jwtServerConfig:
         cryptoType: symmetric
         symmetricKey: "<SERVICE_JWT_KEY>"
+    exportServer:
+      jwtServerConfig:
+        symmetricKey: "<EXPORT_DOWNLOAD_TOKEN_KEY_32_BYTES_OR_MORE>"
     repo:
       endpoint: "https://<BKREPO_HOST>"
       projectID: "<BKREPO_PROJECT>"

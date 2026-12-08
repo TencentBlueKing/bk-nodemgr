@@ -15,18 +15,20 @@
 
 ### AES
 
-- 算法：AES-CBC + PKCS7 padding
+- 算法：AES-256-GCM（认证加密）
 - 密钥派生：`SHA-256(key || salt)`（派生出固定 32 字节 key）
-- IV：确定性 IV，取 `SHA-256(plaintext || derivedKey)` 的前 16 字节
+- Nonce：每次加密随机生成 12 字节 nonce
 
 **密文布局**
 
-`AESVersion(1 byte) || IV(16 bytes) || ciphertext`
+`AESGCMVersion(1 byte) || nonce(12 bytes) || GCM ciphertext + tag(16 bytes)`
 
 说明：
 
-- `AESVersion` 当前为 `1`。
-- 因为 IV 是确定性的，所以同一把 key 加密相同 plaintext 会得到相同 ciphertext。
+- `AESGCMVersion` 当前为 `3`。
+- GCM 认证会拒绝错误密钥和被篡改的密文。
+- 同一明文重复加密会得到不同密文。
+- 解密同时支持 `AESVersion = 1` 的 AES-CBC 格式 `version || IV || ciphertext`；新密文只使用 AES-GCM v3。
 
 ### SM4
 
@@ -41,7 +43,7 @@
 
 说明：
 
-- `SM4Version` 当前为 `2`（与 `AESVersion = 1` 在同一对称密文空间内互不冲突）。
+- `SM4Version` 当前为 `2`（与 `AESVersion = 1`、`AESGCMVersion = 3` 在同一对称密文空间内互不冲突）。
 - **带认证性**：错误密钥或被篡改的密文解密直接报错（区别于无认证的流模式设计）。
 - 运行时算法选择由 backend 配置 `cryptoType: CLASSIC | SHANGMI` 控制（默认 CLASSIC）；**全局只启用一种套件**，非当前套件的密文按版本字节显式拒绝，不做跨套件解密分发。
 - 选型背景：蓝鲸 crypto SDK 家族的后端本就按语言生态各选（Java 用 TencentKonaSMSuite、Python 用 tongsuopy），统一的是接口与配置约定；Go 侧选用纯 Go 的 gmsm，接口与 `cryptoType` 约定保持家族一致。

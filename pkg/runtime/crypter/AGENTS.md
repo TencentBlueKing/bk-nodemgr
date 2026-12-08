@@ -5,7 +5,7 @@
 `pkg/runtime/crypter` provides portable cryptographic primitives behind a small interface:
 
 * `Crypter` interface: `Encrypt([]byte) ([]byte, error)` / `Decrypt([]byte) ([]byte, error)`
-* Implementations: RSA-OAEP, AES-CBC, plus a non-security MD5 helper.
+* Implementations: RSA-OAEP, AES-GCM with legacy AES-CBC decryption, SM4-GCM, plus a non-security MD5 helper.
 
 This package does **not** manage keys, storage, rotation, permissions, or any business rules. Callers are responsible for key retrieval and policy decisions.
 
@@ -16,7 +16,7 @@ This package does **not** manage keys, storage, rotation, permissions, or any bu
 | Crypter interface | `crypter.go` |
 | RSA key gen / PEM parse / Encrypt-Decrypt | `rsa.go` |
 | Base64 decrypt helper | `rsa.go` → `DecryptBase64Ciphertext` |
-| AES-CBC crypter | `aes.go` → `NewAESCrypter` |
+| AES-GCM crypter and legacy CBC decryption | `aes.go` → `NewAESCrypter` |
 | SM4-GCM crypter (pure Go) | `sm4.go` → `NewSM4Crypter` |
 | SM2 crypter / keygen / PEM parse | `sm2.go` → `NewSM2CrypterFromPrivateKey`, `GenerateSM2KeyPairPEM` |
 | MD5 helper (non-security) | `md5.go` → `MD5Sum` |
@@ -45,31 +45,32 @@ This package does **not** manage keys, storage, rotation, permissions, or any bu
   * Expects: `base64.StdEncoding` of `version byte + algorithm-specific ciphertext`
     (RSA v1/v2, SM2 v3); the crypter rejects version bytes of other suites.
 
-## AES (AES-CBC)
+## AES (AES-256-GCM)
 
 ### Constants / format
 
-* Version byte: `AESVersion = 1`
+* GCM version byte: `AESGCMVersion = 3`; legacy CBC version byte: `AESVersion = 1`
 * Salt default: `AESDefaultSalt = "com.example.crypto.v1"`
-* Ciphertext layout (binary): `AESVersion(1 byte) + IV(16 bytes) + CBC ciphertext`
+* GCM ciphertext layout (binary): `AESGCMVersion(1 byte) + nonce(12 bytes) + GCM ciphertext incl. tag(16 bytes)`
+* Legacy CBC layout accepted for decryption: `AESVersion(1 byte) + IV(16 bytes) + CBC ciphertext`
 
 ### Construction
 
 * `NewAESCrypter(key []byte, opts ...Option) (Crypter, error)`
-  * Derives a fixed-length 32-byte AES key via SHA-256 over `(key || salt)`.
-  * Uses AES-CBC with PKCS7 padding.
+* Derives a fixed-length 32-byte AES key via SHA-256 over `(key || salt)`.
+* Uses AES-256-GCM with a random 12-byte nonce for every encryption.
 
 ### Important behavior
 
-* IV is **deterministically** generated from `(plaintext, derivedKey)`:
-  * `IV = sha256(plaintext || derivedKey)[:16]`
-  * This means encrypting the same plaintext with the same key produces the same ciphertext.
+* Encryption emits only v3 GCM envelopes; decryption dispatches v1 CBC and v3 GCM by version byte.
+* GCM authenticates ciphertext: wrong keys and tampering fail decryption.
+* Consumers must not rely on deterministic ciphertext.
 
 ## SM4 (SM4-GCM, pure Go)
 
 ### Constants / format
 
-* Version byte: `SM4Version = 2` (shares the symmetric ciphertext space with `AESVersion = 1`)
+* Version byte: `SM4Version = 2` (shares the symmetric ciphertext space with `AESVersion = 1` and `AESGCMVersion = 3`)
 * Salt default: `SM4DefaultSalt = "com.example.crypto.sm4.v1"`
 * Ciphertext layout (binary): `SM4Version(1 byte) + Nonce(12 bytes) + GCM ciphertext incl. tag(16 bytes)`
 
@@ -131,7 +132,7 @@ This package does **not** manage keys, storage, rotation, permissions, or any bu
 ## ANTI-PATTERNS
 
 * Do not add key storage/retrieval, configuration, or business logic here.
-* Do not change version bytes (`RSAVersion`, `AESVersion`, `SM4Version`) or `RSADefaultLabel` without coordinating with all callers/clients.
+* Do not change version bytes (`RSAVersion`, `AESVersion`, `AESGCMVersion`, `SM4Version`) or `RSADefaultLabel` without coordinating with all callers/clients.
 * Do not use `MD5Sum` for security-sensitive purposes.
 * Do not reintroduce CGO-backed implementations without weighing the build-chain
   cost (cross-compilation, CI toolchains, runtime image portability).

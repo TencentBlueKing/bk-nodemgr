@@ -150,7 +150,7 @@ const (
 type EncryptCryptoType string
 
 const (
-	// EncryptCryptoTypeClassic uses AES-CBC (Go standard library).
+	// EncryptCryptoTypeClassic uses AES-GCM and decrypts legacy AES-CBC (Go standard library).
 	EncryptCryptoTypeClassic EncryptCryptoType = "CLASSIC"
 	// EncryptCryptoTypeShangmi uses SM4-GCM (emmansun/gmsm, pure Go).
 	EncryptCryptoTypeShangmi EncryptCryptoType = "SHANGMI"

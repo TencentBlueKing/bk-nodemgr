@@ -1708,13 +1708,14 @@ backend:
       # the in-memory index at startup. Defaults to false (cache starts empty).
       restoreOnStart: false
 
-    ## cryptoType: symmetric crypto suite for sensitive data, CLASSIC(AES-CBC) or SHANGMI(SM4-GCM, GM).
+    ## cryptoType: symmetric crypto suite for sensitive data, CLASSIC(AES-GCM) or SHANGMI(SM4-GCM, GM).
     ## Only one suite is enabled globally; after switching, previously stored temporary
     ## credentials become invalid and must be re-entered at install time (no migration):
     ## see docs/developer/credential-encryption-contract.md
     cryptoType: "CLASSIC"
 
     ## encryptKey: define the key used to encrypt the sensitive data.
+    ## Replace the default value with an environment-specific key before deployment.
     encryptKey: "1234567890abcdef"
 
     ## defines the backend server advertise-ip, if not set then will use the pod-ip.
@@ -2372,8 +2373,9 @@ file:
       jwtServerConfig:
         # JWT encryption type: symmetric or asymmetric
         cryptoType: symmetric
-        # symmetric key for JWT HMAC algorithms (HS256, HS384, HS512)
-        symmetricKey: ""
+        # symmetric key for export download tokens and JWT HMAC algorithms (HS256, HS384, HS512)
+        # Replace the default value before deployment; a random key of at least 32 bytes is recommended.
+        symmetricKey: "bk-nodemgr-file-export-server-jwt-secret"
     ## downloader defines the remote package downloader settings.
     ## allowHosts allows exact hostnames/literal IPs to download from.
     ## Example:
