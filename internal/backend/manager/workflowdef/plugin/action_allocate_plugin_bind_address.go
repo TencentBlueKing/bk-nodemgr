@@ -153,6 +153,11 @@ func (act *actionAllocatePluginBindAddress) Do(ctx *action.InstanceContext) (err
 		En("allocating a plugin listen port requires netstat on the target host").
 		Info()
 
+	operateUser, err := gse.ResolveOperateUser(process.Platform.OS, process.Identity.User)
+	if err != nil {
+		return fmt.Errorf("failed to resolve operate user, os-type(%s): %w", process.Platform.OS, err)
+	}
+
 	scriptType, script := buildAllocatePluginBindAddressScript(process.Platform.OS, allocation.BindPortAvailableRange)
 	endpoint := types.Endpoint{AgentID: process.Info.AgentID}
 	taskID, err := act.gseHandler.ExecuteScript(
@@ -160,7 +165,7 @@ func (act *actionAllocatePluginBindAddress) Do(ctx *action.InstanceContext) (err
 		scriptType,
 		script,
 		allocatePluginBindAddressScriptTimeout,
-		&types.EndpointWithAuth{Endpoint: endpoint},
+		&types.EndpointWithAuth{Endpoint: endpoint, User: operateUser.String()},
 	)
 	if err != nil {
 		return fmt.Errorf("failed to execute plugin bind address allocation script: %w", err)

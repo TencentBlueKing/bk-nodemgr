@@ -156,13 +156,10 @@ func (h *handler) generateInstallNodeDeployments(
 
 	compatibilityPolicy := h.readCompatibilityModePolicy(nCtx)
 
-	// fetch host.
-	existedHostMap := make(map[int64]*types.Host)
-	if !skipSSH {
-		existedHostMap, err = h.fetchExistedHosts(nCtx, reqHosts)
-		if err != nil {
-			return nil, nil, fmt.Errorf("failed to fetch existed hosts: %w", err)
-		}
+	// Preserve existing node properties even when installation does not require SSH.
+	existedHostMap, err := h.fetchExistedHosts(nCtx, reqHosts)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to fetch existed hosts: %w", err)
 	}
 
 	var credentialCrypter crypter.Crypter
@@ -202,9 +199,13 @@ func (h *handler) generateInstallNodeDeployments(
 			}
 
 			loginCreditID := ""
+			operateUser := ""
 			existedHost, ok := existedHostMap[reqHost.GetBkHostId()]
 			if ok {
-				loginCreditID = existedHost.Dynamic.LoginCreditID
+				operateUser = existedHost.Dynamic.OperateUser
+				if !skipSSH {
+					loginCreditID = existedHost.Dynamic.LoginCreditID
+				}
 			}
 			logger.G.Biz(nCtx).
 				With("host-id", reqHost.GetBkHostId(), "inner-ip", reqHost.GetBkHostInnerip(), "host-exited", ok).Info("generating node deployment")
@@ -243,6 +244,7 @@ func (h *handler) generateInstallNodeDeployments(
 							LoginIP:                  reqHost.GetLoginIp(),
 							LoginPort:                reqHost.GetLoginPort(),
 							LoginUser:                reqHost.GetLoginUser(),
+							OperateUser:              operateUser,
 							LoginMode:                types.LoginMode(reqHost.GetLoginMode()),
 							LoginCreditID:            loginCreditID,
 							ExportIP:                 reqHost.GetExportIp(),

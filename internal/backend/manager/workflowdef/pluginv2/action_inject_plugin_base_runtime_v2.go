@@ -190,9 +190,9 @@ func (act *actionInjectPluginBaseRuntimeV2) Do(ctx *action.InstanceContext) (err
 	std.DeployInfo().InstallerRuntime.BaseWorkDir = pluginV2Constant.BaseWorkDir
 	// plugin operations always run through the GSE channel, so the workdir is isolated
 	// under the operate user, away from the login user's install workspace.
-	operateUser, err := gse.DefaultOperateUser(host.Dynamic.NodeOsType)
+	operateUser, err := gse.ResolveOperateUser(host.Dynamic.NodeOsType, host.Dynamic.OperateUser)
 	if err != nil {
-		return fmt.Errorf("failed to get default operate user, os-type(%s): %w", host.Dynamic.NodeOsType, err)
+		return fmt.Errorf("failed to resolve operate user, os-type(%s): %w", host.Dynamic.NodeOsType, err)
 	}
 	std.DeployInfo().InstallerRuntime.OperateWorkDir = pluginV2Constant.GenerateWorkDir(operateUser.String())
 	std.DeployInfo().InstallerRuntime.HTTPProxyOverride = pluginV2Constant.HTTPProxyOverride

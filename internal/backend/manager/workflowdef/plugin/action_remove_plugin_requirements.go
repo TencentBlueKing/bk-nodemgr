@@ -263,6 +263,10 @@ func (act *actionRemovePluginRequirements) executeRemoveRequirementsScript(
 
 	nCtx := std.Context()
 	process := &std.DeployInfo().Process
+	operateUser, err := gse.ResolveOperateUser(process.Platform.OS, process.Identity.User)
+	if err != nil {
+		return fmt.Errorf("failed to resolve operate user, os-type(%s): %w", process.Platform.OS, err)
+	}
 
 	var scriptType types.ScriptType
 	var scriptContent string
@@ -279,7 +283,7 @@ func (act *actionRemovePluginRequirements) executeRemoveRequirementsScript(
 
 	endpoint := types.Endpoint{AgentID: process.Info.AgentID}
 	taskID, err := act.gseHandler.ExecuteScript(nCtx, scriptType, scriptContent, removePluginRequirementsScriptTimeout,
-		&types.EndpointWithAuth{Endpoint: endpoint})
+		&types.EndpointWithAuth{Endpoint: endpoint, User: operateUser.String()})
 	if err != nil {
 		return fmt.Errorf("failed to execute remove dependency files script: %w", err)
 	}

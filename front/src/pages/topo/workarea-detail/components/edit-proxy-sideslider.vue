@@ -119,6 +119,12 @@
         <Form.FormItem :label="$t('topoManager.installProxy.form.account')" property="login_user">
           <Input v-model="formData.login_user" />
         </Form.FormItem>
+        <Form.FormItem :label="$t('installProxy.operateUser')" property="operate_user">
+          <Input v-model="formData.operate_user" :disabled="isWindows" />
+          <p class="text-[12px] text-[#979ba5]">
+            {{ isWindows ? t('installProxy.operateUserWindowsTip') : t('installProxy.operateUserTip') }}
+          </p>
+        </Form.FormItem>
         <Form.FormItem
           property="relay_callback_port"
           required
@@ -332,6 +338,7 @@ const initData = {
   bk_host_innerip_v6: '',
   login_port: '',
   login_user: '',
+  operate_user: '',
   login_mode: getDefaultLoginMode(),
   login_password: '',
   login_key_file: '',
@@ -347,6 +354,7 @@ const initData = {
   relay_download_port: '',
   relay_callback_port: '',
 };
+const isWindows = computed(() => props.data?.info.os_type === 'windows');
 const isPasswordVaultEnabled = computed(() => window.PROJECT_CONFIG.PASSWORD_VAULT_SWITCH === 'true');
 
 const authenticationTypes = ref([
@@ -448,6 +456,9 @@ const handleSave = async () => {
     export_ip: formData.export_ip || '',
     advertise_ip: formData.advertise_ip || '',
   };
+  if (formData.operate_user !== originData.value.operate_user) {
+    params.operate_user = formData.operate_user;
+  }
   if (authChanged) {
     params.login_mode = formData.login_mode;
     params.login_password = formData.login_password;
@@ -467,6 +478,7 @@ const handleSave = async () => {
 watch(() => isShow.value, () => {
   if (isShow.value && props.data) {
     Object.assign(formData, props.data);
+    formData.operate_user = props.data.info.operate_user || (isWindows.value ? 'system' : 'root');
     formData.login_mode = resolveLoginMode(formData.login_mode);
     proxyTags.forEach((key) => {
       formData[key] = props.data?.proxy_tags.includes(key);
@@ -481,6 +493,7 @@ watch(() => isShow.value, () => {
     formData.advertise_ip = '';
     formData.login_ip = '';
     formData.login_user = '';
+    formData.operate_user = '';
     formData.login_mode = '';
     formData.login_password = '';
     formData.login_key_file = '';

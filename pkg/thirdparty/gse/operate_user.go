@@ -58,14 +58,47 @@ func DefaultOperateUser(osType criteria.OSType) (OperateUser, error) {
 	}
 }
 
-// Validate checks if the operate user is valid.
-func (user OperateUser) Validate() error {
-	switch user {
-	case OperateUserUnixRoot, OperateUserWindowsSystem:
-		return nil
-	default:
-		return fmt.Errorf("invalid operate user: %s", user)
+// ResolveOperateUser validates the configured GSE identity, using the OS default when empty.
+// Windows named accounts require credentials and are not supported by this contract.
+func ResolveOperateUser(osType criteria.OSType, configured string) (OperateUser, error) {
+	defaultUser, err := DefaultOperateUser(osType)
+	if err != nil {
+		return "", err
 	}
+	if configured == "" {
+		return defaultUser, nil
+	}
+	user := OperateUser(configured)
+	if err := user.Validate(); err != nil {
+		return "", err
+	}
+	if osType == criteria.OSWindows && user != OperateUserWindowsSystem {
+		return "", fmt.Errorf("windows operate user must be system")
+	}
+
+	return user, nil
+}
+
+// Validate checks that the account name is safe as an execution identity and workspace key.
+func (user OperateUser) Validate() error {
+	if user == "" || user == "." || user == ".." {
+		return fmt.Errorf("invalid operate user: %q", user)
+	}
+	for index, char := range user {
+		if char >= 'a' && char <= 'z' || char >= 'A' && char <= 'Z' || char == '_' {
+			continue
+		}
+		if index > 0 && (char >= '0' && char <= '9' || char == '-' || char == '.') {
+			continue
+		}
+		if index > 0 && char == '$' && index == len(user)-1 {
+			continue
+		}
+
+		return fmt.Errorf("invalid operate user: %q", user)
+	}
+
+	return nil
 }
 
 // String converts the OperateUser to its string representation.

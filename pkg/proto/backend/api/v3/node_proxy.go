@@ -431,6 +431,7 @@ func (x *NodeProxyUpdateReq) ConvertHostToTypes() []*types.Host {
 		hosts = append(hosts, &types.Host{
 			HostID: host.GetBkHostId(),
 			Dynamic: &types.HostDynamic{
+				OperateUser:       host.GetOperateUser(),
 				LoginIP:           host.GetLoginIp(),
 				LoginPort:         host.GetLoginPort(),
 				LoginUser:         host.GetLoginUser(),
@@ -454,6 +455,7 @@ func (x *NodeProxyUpdateReq) ConvertParamFromTypes(updateParam *types.NodeProxyU
 	hostsParam := make([]*NodeProxyUpdateHost, len(updateParam.Hosts))
 	for idx, host := range updateParam.Hosts {
 		hostsParam[idx] = &NodeProxyUpdateHost{
+			OperateUser:       host.OperateUser,
 			BkHostId:          host.HostID,
 			LoginIp:           host.LoginIP,
 			LoginPort:         host.LoginPort,

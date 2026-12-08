@@ -174,11 +174,17 @@ func (act *actionUpgradePluginV2) Do(ctx *action.InstanceContext) (err error) {
 		En("upgrade script: \n%s\n", upgradeScriptContext).
 		Info()
 
+	operateUser, err := gse.ResolveOperateUser(targetHost.Dynamic.NodeOsType, targetHost.Dynamic.OperateUser)
+	if err != nil {
+		return fmt.Errorf("failed to resolve operate user: %w", err)
+	}
+
 	taskID, err := act.gseHandler.ExecuteScript(nCtx,
 		upgradeScriptType,
 		upgradeScriptContext,
 		pluginUpgradeScriptTimeout,
 		&types.EndpointWithAuth{
+			User: operateUser.String(),
 			Endpoint: types.Endpoint{
 				AgentID: targetHost.Dynamic.AgentID,
 			},

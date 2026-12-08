@@ -446,6 +446,7 @@ func (x *NodeProxyUpdateReq) ConvertParamToTypes() *types.NodeProxyUpdateParam {
 
 	for idx, host := range hosts {
 		hostsParam[idx] = &types.NodeProxyUpdateHost{
+			OperateUser:       host.OperateUser,
 			HostID:            host.GetBkHostId(),
 			LoginIP:           host.GetLoginIp(),
 			LoginPort:         host.GetLoginPort(),

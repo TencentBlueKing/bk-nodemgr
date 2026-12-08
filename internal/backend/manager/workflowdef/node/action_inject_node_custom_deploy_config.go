@@ -237,9 +237,9 @@ func nodeWorkDirs(std *nodeUtils.NodeActionStandarder, deployConf deployconstant
 		loginKey += "_sudo"
 	}
 
-	operateUser, err := gse.DefaultOperateUser(host.NodeOsType)
+	operateUser, err := gse.ResolveOperateUser(host.NodeOsType, host.OperateUser)
 	if err != nil {
-		return "", "", fmt.Errorf("failed to get default operate user, os-type(%s): %w", host.NodeOsType, err)
+		return "", "", fmt.Errorf("failed to resolve operate user, os-type(%s): %w", host.NodeOsType, err)
 	}
 
 	return deployConf.GenerateWorkDir(loginKey), deployConf.GenerateWorkDir(operateUser.String()), nil

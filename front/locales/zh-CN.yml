@@ -1511,6 +1511,9 @@ installProxy:
   proxyVersionTooltipDefault: 若无特殊要求可以不填写，将会匹配并安装默认版本
   relayDownloadPortTooltip: Proxy上提供给下属Agent下载安装包的服务端口
   relayCallbackPortTooltip: Proxy上提供给下属Agent上报任务状态的服务端口
+  operateUser: GSE 操作用户
+  operateUserTip: 用于 GSE 执行任务和管理插件，与 SSH 登录账号无关；留空恢复默认用户 root
+  operateUserWindowsTip: 用于 GSE 执行任务和管理插件，与 SSH 登录账号无关；Windows 仅支持 system 用户
   noAvailableVersion: 当前无可用版本
   osArch: 操作系统/架构
   version: 版本

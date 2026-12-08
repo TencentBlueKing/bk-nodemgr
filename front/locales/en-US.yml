@@ -1508,6 +1508,9 @@ installProxy:
   proxyVersionTooltipDefault: Leave blank if no specific requirement; the default version will be matched and installed
   relayDownloadPortTooltip: Service port on the Proxy for subordinate Agents to download installation packages
   relayCallbackPortTooltip: Service port on the Proxy for subordinate Agents to report task status
+  operateUser: GSE Operation User
+  operateUserTip: Used by GSE to execute tasks and manage plugins, independently of the SSH login account. Leave blank to restore the default user root
+  operateUserWindowsTip: Used by GSE to execute tasks and manage plugins, independently of the SSH login account. Windows only supports the system user
   noAvailableVersion: No version available
   osArch: OS / Arch
   version: Version

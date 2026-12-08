@@ -168,11 +168,17 @@ func (act *actionUninstallPluginV2) Do(ctx *action.InstanceContext) (err error) 
 		En("uninstall script: \n%s\n", uninstallScriptContext).
 		Info()
 
+	operateUser, err := gse.ResolveOperateUser(targetHost.Dynamic.NodeOsType, targetHost.Dynamic.OperateUser)
+	if err != nil {
+		return fmt.Errorf("failed to resolve operate user: %w", err)
+	}
+
 	taskID, err := act.gseHandler.ExecuteScript(nCtx,
 		uninstallScriptType,
 		uninstallScriptContext,
 		pluginUninstallScriptTimeout,
 		&types.EndpointWithAuth{
+			User: operateUser.String(),
 			Endpoint: types.Endpoint{
 				AgentID: targetHost.Dynamic.AgentID,
 			},
