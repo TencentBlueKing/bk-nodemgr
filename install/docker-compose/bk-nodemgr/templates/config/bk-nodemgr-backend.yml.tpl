@@ -151,7 +151,7 @@ gseDeployConfs:
       v2RunDir: ""
       v2DataDir: ""
 
-# cryptoType: symmetric crypto suite for sensitive data, CLASSIC(AES-CBC) or SHANGMI(SM4-GCM, GM).
+# cryptoType: symmetric crypto suite for sensitive data, CLASSIC(AES-GCM) or SHANGMI(SM4-GCM, GM).
 # Only one suite is enabled globally; after switching, previously stored temporary
 # credentials become invalid and must be re-entered at install time (no migration):
 # see docs/developer/credential-encryption-contract.md

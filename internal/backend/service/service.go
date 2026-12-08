@@ -312,9 +312,9 @@ func (svc *Service) initialStaticsConfigs() error {
 }
 
 // newSymmetricCrypter builds the storage crypter of the globally configured
-// suite: CLASSIC(AES-CBC) or SHANGMI(SM4-GCM). Only the configured suite is
-// accepted for both encryption and decryption; ciphertexts of the other
-// suite are explicitly rejected by their version byte.
+// suite: CLASSIC(AES-GCM with legacy AES-CBC decryption) or SHANGMI(SM4-GCM).
+// Only the configured suite is accepted for both encryption and decryption;
+// ciphertexts of the other suite are explicitly rejected by their version byte.
 func newSymmetricCrypter(conf *config.BackendService) (crypter.Crypter, error) {
 	switch conf.CryptoType {
 	case config.EncryptCryptoTypeShangmi:

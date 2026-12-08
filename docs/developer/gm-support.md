@@ -9,7 +9,7 @@
 | 场景 | 经典套件（CLASSIC） | 国密套件（SHANGMI） | 说明 |
 | --- | --- | --- | --- |
 | 前端凭据加密传输（非对称） | RSA-4096（OAEP / 混合加密） | SM2 | 密码/密钥文件内容的端到端加密 |
-| 凭据落库加密（对称） | AES-CBC | SM4-GCM | 主机凭据存 Mongo 前的加密 |
+| 凭据落库加密（对称） | AES-GCM | SM4-GCM | 主机凭据存 Mongo 前的加密 |
 | 出站传输加密（TLS） | 标准 TLS | TLCP（GB/T 38636 双证书） | 访问 apigw 类 HTTPS 端点，配置驱动 |
 | apigw JWT 验签 | RSA 验签 | 不支持 | apigw 为外部网关，算法选择权不在 nodemgr |
 
@@ -25,7 +25,7 @@
 国密能力由部署级配置 `cryptoType` 统一切换（backend 配置 / helm `backend.config.cryptoType` /
 docker-compose `BK_NODEMGR_BACKEND_CRYPTO_TYPE`）：
 
-- `CLASSIC`（默认）：RSA-4096 + AES-CBC，Go 标准库实现
+- `CLASSIC`（默认）：RSA-4096 + AES-GCM，Go 标准库实现
 - `SHANGMI`：SM2 + SM4-GCM，纯 Go 实现（`github.com/emmansun/gmsm`）
 
 设计要点：
@@ -69,7 +69,7 @@ docker-compose `BK_NODEMGR_BACKEND_CRYPTO_TYPE`）：
 ### 3.2 凭据落库加密（对称）
 
 - `internal/backend/service` 启动时按 `cryptoType` 构造全局对称 crypter
-  （`newSymmetricCrypter`）：CLASSIC→AES-CBC，SHANGMI→SM4-GCM
+  （`newSymmetricCrypter`）：CLASSIC→AES-GCM，SHANGMI→SM4-GCM
 - 密钥来自部署配置 `encryptKey`，经固定 salt 派生
 - 消费方为 `internal/backend/storage/credit`（主机凭据存取），接口不变，底层算法可替换
 

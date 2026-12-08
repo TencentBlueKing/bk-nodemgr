@@ -35,7 +35,6 @@ const (
 	tagSize        = 12
 	minimumSize    = headerSize + 1 + tagSize
 	defaultTTL     = 24 * time.Hour
-	defaultKey     = "bk-nodemgr/runtime/token/default-key"
 	maxUnixSeconds = int64(1<<32 - 1)
 	signingDomain  = "bk-nodemgr/runtime/token/v1"
 )
@@ -72,10 +71,10 @@ type Generator struct {
 }
 
 // New creates a Generator with a default TTL of 24 hours.
-// An empty key uses the package default key; a non-empty key overrides it.
+// The key must not be empty. Non-empty short keys are accepted for backward compatibility.
 func New(key []byte, opts ...Option) (*Generator, error) {
 	if len(key) == 0 {
-		key = []byte(defaultKey)
+		return nil, errors.New("token: key cannot be empty")
 	}
 
 	generator := &Generator{
