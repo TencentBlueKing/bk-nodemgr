@@ -249,7 +249,14 @@ cd install/helmfile/bk-nodemgr
 
 `render-values` 使用当前环境指定的 Chart（本地 Chart 或指定版本的远程 Chart），通过 Helm 原生渲染导出最终 `.Values`，包含 Chart 及启用的子 Chart 默认值、Helmfile 模板生成值和用户 override。覆盖优先级与部署时一致：Chart 默认值 < 模板生成值 < `overrides/<module>.yaml` < 命令行 `--values` / `--set`。
 
-导出时只精简当前[主 Chart 的外部依赖子 Chart](../../helm/bk-nodemgr/Chart.yaml)（如 Alloy、Redis 和 `opentelemetryGateway`），以及 `iamV3`、`iamV4`、`apigwSync` 同步组件：合并后的一级配置块若为 `enabled: false`（布尔值），则只导出该开关。没有 `enabled` 开关的依赖、启用的组件和其他配置块保持完整。该精简不改变部署配置；如需查看禁用组件的完整配置，请查看原始输入。
+导出时仅对以下一级配置块进行精简：
+
+- 当前[主 Chart 的外部依赖子 Chart](../../helm/bk-nodemgr/Chart.yaml)（如 Alloy、Redis 和 `opentelemetryGateway`）。
+- 同步与初始化组件：`iamV3`、`iamV4`、`apigwSync`、`initPackages`。
+- 可选集成：`kms`、`bkLogConfig`、`serviceMonitor`。
+- 内部服务：`application`、`backend`、`file`、`backend_extra_worker`。
+
+合并后的配置块若为 `enabled: false`（布尔值），则只导出该开关。没有 `enabled` 开关的依赖、启用的组件及白名单之外的配置块（包括探针、安全上下文和 `autoscaling`）保持完整，不递归精简嵌套配置。该精简不改变部署配置；如需查看禁用组件的完整配置，请查看原始输入。
 
 默认追加 `--skip-deps`，需要 Chart 已包含所需依赖；使用远程 Chart 时需确保对应 Helm 仓库已配置且可访问。渲染仅使用临时 Chart 副本，不修改原始 Chart，也不部署到集群。输出到：
 

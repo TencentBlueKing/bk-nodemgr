@@ -178,10 +178,10 @@ function render_module_values() (
 	local namespace=${chart_dir#"$temp_dir/"}
 	namespace=${namespace%%/*}
 
-	# Compact only reviewed external subcharts and optional sync components in the export.
+	# Compact only explicitly listed top-level components in the export.
 	cat >"$chart_dir/templates/rendered-values.yaml" <<'EOF'
 {{- $values := deepCopy .Values }}
-{{- range $name := list "etcd" "redis" "mongodb" "grafana" "tempo" "pyroscope" "opentelemetryGateway" "prometheus" "loki" "alloy" "iamV3" "iamV4" "apigwSync" }}
+{{- range $name := list "etcd" "redis" "mongodb" "grafana" "tempo" "pyroscope" "opentelemetryGateway" "prometheus" "loki" "alloy" "iamV3" "iamV4" "apigwSync" "initPackages" "kms" "bkLogConfig" "serviceMonitor" "application" "backend" "file" "backend_extra_worker" }}
 {{- $value := index $values $name }}
 {{- if kindIs "map" $value }}
 {{- if and (kindIs "bool" $value.enabled) (not $value.enabled) }}
