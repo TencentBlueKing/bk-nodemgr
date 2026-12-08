@@ -32,9 +32,17 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-type testFrontSetting struct{}
+type testFrontSetting struct {
+	siteURL string
+}
 
-func (testFrontSetting) BKSiteURL() string                    { return "/" }
+func (s testFrontSetting) BKSiteURL() string {
+	if s.siteURL != "" {
+		return s.siteURL
+	}
+
+	return "/"
+}
 func (testFrontSetting) BKLoginURL() string                   { return "https://bklogin.example.com" }
 func (testFrontSetting) BKRequestIDHeaderKey() string         { return "X-Request-Id" }
 func (testFrontSetting) BKPassAnalyticsScript() template.HTML { return "" }
@@ -170,5 +178,62 @@ func TestHandlerIndexFallbackWhenGetWebUserInfoFailed(t *testing.T) {
 	}
 	if body := recorder.Body.String(); body != "" {
 		t.Fatalf("Index() body = %q, want empty", body)
+	}
+}
+
+func TestHandlerIndexRendersSiteURLAssetPrefixes(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	const indexTmpl = `<script type="module" crossorigin src="{{ .BK_SITE_URL }}assets/index.js"></script>` +
+		`<link rel="stylesheet" crossorigin href="{{ .BK_SITE_URL }}assets/index.css">`
+
+	tests := []struct {
+		name    string
+		siteURL string
+		want    string
+	}{
+		{
+			name:    "root",
+			siteURL: "/",
+			want: `<script type="module" crossorigin src="/assets/index.js"></script>` +
+				`<link rel="stylesheet" crossorigin href="/assets/index.css">`,
+		},
+		{
+			name:    "subpath",
+			siteURL: "/nodemgr/",
+			want: `<script type="module" crossorigin src="/nodemgr/assets/index.js"></script>` +
+				`<link rel="stylesheet" crossorigin href="/nodemgr/assets/index.css">`,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			ctx, engine := gin.CreateTestContext(recorder)
+			engine.SetHTMLTemplate(template.Must(template.New("index.html").Parse(indexTmpl)))
+
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			req.AddCookie(&http.Cookie{
+				Name:  bksaasbklogin.CookieKeyBKToken,
+				Value: "token-value",
+			})
+			ctx.Request = req
+
+			h := &handler{
+				frontSetting: testFrontSetting{siteURL: tt.siteURL},
+				bkloginHandler: &testBKLoginHandler{
+					authType: bksaasbklogin.CookieKeyBKToken,
+				},
+			}
+
+			h.Index(ctx)
+
+			if recorder.Code != http.StatusOK {
+				t.Fatalf("Index() status = %d, want %d", recorder.Code, http.StatusOK)
+			}
+			if body := recorder.Body.String(); body != tt.want {
+				t.Fatalf("Index() body = %q, want %q", body, tt.want)
+			}
+		})
 	}
 }

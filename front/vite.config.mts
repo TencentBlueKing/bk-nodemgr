@@ -17,9 +17,21 @@ export default ({ mode }: { mode: string }) => {
   const stripSitePrefix = sitePrefix
     ? (reqPath: string) => reqPath.slice(sitePrefix.length) || '/'
     : undefined;
+  const staticURL = (env.BK_STATIC_URL || '').trim();
 
   return defineConfig({
-    base: env.BK_STATIC_URL || './',
+    base: staticURL || './',
+    experimental: staticURL
+      ? undefined
+      : {
+          // Use runtime Go template prefix in index.html so bare subpath access (/nodemgr) never resolves ./assets/ to /assets/.
+          renderBuiltUrl(filename, { hostType }) {
+            if (hostType === 'html') {
+              return `{{ .BK_SITE_URL }}${filename.replace(/^\/+/, '')}`;
+            }
+            return { relative: true };
+          },
+        },
 
     server: {
       host: env.BK_APP_HOST,
