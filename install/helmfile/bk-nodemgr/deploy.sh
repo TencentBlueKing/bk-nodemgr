@@ -178,10 +178,10 @@ function render_module_values() (
 	local namespace=${chart_dir#"$temp_dir/"}
 	namespace=${namespace%%/*}
 
-	# Compact only the external subcharts with an enabled condition in the main Chart.yaml.
+	# Compact only reviewed external subcharts and optional sync components in the export.
 	cat >"$chart_dir/templates/rendered-values.yaml" <<'EOF'
 {{- $values := deepCopy .Values }}
-{{- range $name := list "etcd" "redis" "mongodb" "grafana" "tempo" "pyroscope" "opentelemetryGateway" "prometheus" "loki" "alloy" }}
+{{- range $name := list "etcd" "redis" "mongodb" "grafana" "tempo" "pyroscope" "opentelemetryGateway" "prometheus" "loki" "alloy" "iamV3" "iamV4" "apigwSync" }}
 {{- $value := index $values $name }}
 {{- if kindIs "map" $value }}
 {{- if and (kindIs "bool" $value.enabled) (not $value.enabled) }}
