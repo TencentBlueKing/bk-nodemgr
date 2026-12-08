@@ -16,10 +16,8 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-// Package configcontext builds the plugin config render context (GoTemplate and Jinja2) shared by
-// the plugin and pluginv2 install workflows: it acquires raw domain data and returns finished
-// render contexts, keeping the actions thin. It has no plugin-action-specific dependency, so both
-// plugin and pluginv2 import it.
+// Package configcontext builds the plugin config render context (GoTemplate and Jinja2)
+// for the plugin install workflow.
 package configcontext
 
 import (
