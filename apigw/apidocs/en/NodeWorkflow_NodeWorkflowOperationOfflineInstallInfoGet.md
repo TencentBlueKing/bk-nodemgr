@@ -1,10 +1,10 @@
 ### Description
 
 - API Version: v3.0.1-alpha.56+.
-- Required Permission: system_access (System Access).
+- Required Permission: system_access (System Access), agent_operate (Operate Agent), proxy_operate (Operate Proxy).
 - Function: Get installation script, configs, precheck, and package information for an offline Proxy installation operation.
 
-**Permission Notes**: The current backend handler does not perform a direct permission check. The handler verifies that the operation is an offline Proxy installation operation and is waiting for the manual installation action.
+**Permission Notes**: The backend loads the workflow identified by workflow_id and verifies that it owns the operation. Required permissions are narrowed by the workflow's node roles: Agent-only workflows require agent_operate, Proxy-only workflows require proxy_operate, and mixed or unknown roles require both. It also verifies that the operation is an offline Proxy installation operation and is waiting for the manual installation action.
 
 ### URL
 
@@ -14,12 +14,14 @@ POST /api/v3/node/workflow/operation/offline/info
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
+| workflow_id | string | Yes | Node workflow ID, must match the workflow that owns operation_id |
 | operation_id | string | Yes | Offline Proxy installation operation ID |
 
 ### Request Example
 
 ```json
 {
+  "workflow_id": "wf-20240601-0001",
   "operation_id": "op-20240601-0001"
 }
 ```

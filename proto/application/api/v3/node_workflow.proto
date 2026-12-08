@@ -305,6 +305,7 @@ message NodeWorkflowOperationManualSolutionGetResp {
 // download request.
 message NodeWorkflowOperationOfflinePackageDownloadReq {
   string operation_id = 1;
+  string workflow_id = 2;
 }
 
 // NodeWorkflowOperationOfflineInstallResultSubmitReq describes the offline
@@ -312,6 +313,7 @@ message NodeWorkflowOperationOfflinePackageDownloadReq {
 message NodeWorkflowOperationOfflineInstallResultSubmitReq {
   string operation_id = 1;
   string result_data = 2;
+  string workflow_id = 3;
 }
 
 // NodeWorkflowOperationOfflineInstallResultSubmitResp describes the offline

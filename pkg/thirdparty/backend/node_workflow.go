@@ -126,17 +126,19 @@ type IHandlerNodeWorkflow interface {
 
 	// GetNodeWorkflowOperationOfflineInstallInfo gets offline install info for an operation.
 	// @param nCtx contextx.IContext, contains tenant-id and username.
+	// @param workflowID the workflow id.
 	// @param operationID the operation id.
 	// @return the offline install info data and error.
-	GetNodeWorkflowOperationOfflineInstallInfo(nCtx contextx.IContext, operationID string) (
+	GetNodeWorkflowOperationOfflineInstallInfo(nCtx contextx.IContext, workflowID, operationID string) (
 		*protoBackend.NodeWorkflowOperationOfflineInstallInfoGetResp_Data, error)
 
 	// SubmitNodeWorkflowOperationOfflineInstallResult submits the offline install result for an operation.
 	// @param nCtx contextx.IContext, contains tenant-id and username.
+	// @param workflowID the workflow id.
 	// @param operationID the operation id.
 	// @param resultData the result data (JSON string of installer.data.json).
 	// @return error.
-	SubmitNodeWorkflowOperationOfflineInstallResult(nCtx contextx.IContext, operationID, resultData string) error
+	SubmitNodeWorkflowOperationOfflineInstallResult(nCtx contextx.IContext, workflowID, operationID, resultData string) error
 }
 
 // ListNodeWorkflow list node workflow within specified tenant in contextx.
@@ -384,10 +386,11 @@ func (h *Handler) GetNodeWorkflowOperationManualInfo(nCtx contextx.IContext, wor
 }
 
 // GetNodeWorkflowOperationOfflineInstallInfo gets offline install info for an operation.
-func (h *Handler) GetNodeWorkflowOperationOfflineInstallInfo(nCtx contextx.IContext, operationID string) (
+func (h *Handler) GetNodeWorkflowOperationOfflineInstallInfo(nCtx contextx.IContext, workflowID, operationID string) (
 	*protoBackend.NodeWorkflowOperationOfflineInstallInfoGetResp_Data, error) {
 
 	req := &protoBackend.NodeWorkflowOperationOfflineInstallInfoGetReq{
+		WorkflowId:  workflowID,
 		OperationId: operationID,
 	}
 
@@ -400,8 +403,9 @@ func (h *Handler) GetNodeWorkflowOperationOfflineInstallInfo(nCtx contextx.ICont
 }
 
 // SubmitNodeWorkflowOperationOfflineInstallResult submits the offline install result for an operation.
-func (h *Handler) SubmitNodeWorkflowOperationOfflineInstallResult(nCtx contextx.IContext, operationID, resultData string) error {
+func (h *Handler) SubmitNodeWorkflowOperationOfflineInstallResult(nCtx contextx.IContext, workflowID, operationID, resultData string) error {
 	req := &protoBackend.NodeWorkflowOperationOfflineInstallResultSubmitReq{
+		WorkflowId:  workflowID,
 		OperationId: operationID,
 		ResultData:  resultData,
 	}

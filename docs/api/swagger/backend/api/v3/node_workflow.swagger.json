@@ -1814,6 +1814,9 @@
       "properties": {
         "operation_id": {
           "type": "string"
+        },
+        "workflow_id": {
+          "type": "string"
         }
       },
       "description": "NodeWorkflowOperationOfflineInstallInfoGetReq describes the offline install\ninfo get request."
@@ -1879,6 +1882,9 @@
           "type": "string"
         },
         "result_data": {
+          "type": "string"
+        },
+        "workflow_id": {
           "type": "string"
         }
       },

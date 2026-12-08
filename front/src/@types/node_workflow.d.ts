@@ -306,6 +306,7 @@ export interface NodeWorkflowOperationManualSolutionGetResp {
 // download request.
 export interface NodeWorkflowOperationOfflinePackageDownloadReq {
   operation_id: string;
+  workflow_id: string;
 }
 
 // NodeWorkflowOperationOfflineInstallResultSubmitReq describes the offline
@@ -313,6 +314,7 @@ export interface NodeWorkflowOperationOfflinePackageDownloadReq {
 export interface NodeWorkflowOperationOfflineInstallResultSubmitReq {
   operation_id: string;
   result_data: string;
+  workflow_id: string;
 }
 
 // NodeWorkflowOperationOfflineInstallResultSubmitResp describes the offline

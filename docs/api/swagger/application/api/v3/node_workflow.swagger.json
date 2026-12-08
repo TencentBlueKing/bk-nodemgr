@@ -1478,6 +1478,9 @@
         },
         "result_data": {
           "type": "string"
+        },
+        "workflow_id": {
+          "type": "string"
         }
       },
       "description": "NodeWorkflowOperationOfflineInstallResultSubmitReq describes the offline\ninstall result submit request."
@@ -1508,6 +1511,9 @@
       "type": "object",
       "properties": {
         "operation_id": {
+          "type": "string"
+        },
+        "workflow_id": {
           "type": "string"
         }
       },

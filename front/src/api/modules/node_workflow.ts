@@ -37,7 +37,7 @@ export const NodeWorkflowService = {
   NodeWorkflowOperationManualSolutionGet: async <Request = NodeWorkflowOperationManualSolutionGetReq, ResponseData = NodeWorkflowOperationManualSolutionGetResp['data']>(params?: Request, config?: Config) => await fetch.post<Request, ResponseData>('/api/v3/node/workflow/operation/manual/solution/get')(params, config),
   // NodeWorkflowOperationOfflinePackageDownload streams the tar.gz offline
   // install bundle for an operation (POST
-  // /api/v3/node/workflow/operation/offline/download, body: operation_id).
+  // /api/v3/node/workflow/operation/offline/download, body: workflow_id, operation_id).
   NodeWorkflowOperationOfflinePackageDownload: async <Request = NodeWorkflowOperationOfflinePackageDownloadReq, ResponseData = FileChunk>(params?: Request, config?: Config) => await fetch.post<Request, ResponseData>('/api/v3/node/workflow/operation/offline/download')(params, config),
   // NodeWorkflowOperationOfflineInstallResultSubmit forwards offline install
   // result JSON to the backend (POST

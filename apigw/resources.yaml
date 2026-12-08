@@ -22650,6 +22650,8 @@ paths:
               properties:
                 operation_id:
                   type: string
+                workflow_id:
+                  type: string
               description: |-
                 NodeWorkflowOperationOfflineInstallInfoGetReq describes the offline install
                 info get request.
@@ -22789,6 +22791,8 @@ paths:
                 result_data:
                   type: string
                 operation_id:
+                  type: string
+                workflow_id:
                   type: string
               description: |-
                 NodeWorkflowOperationOfflineInstallResultSubmitReq describes the offline

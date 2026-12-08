@@ -64,6 +64,7 @@ func (h *handler) GetOfflinePackageDownload(rCtx restserver.IContext) (*restserv
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
+	workflowID := req.GetWorkflowId()
 	operationID := req.GetOperationId()
 	if operationID == "" {
 		logger.G.Biz(rCtx).Error("failed to get offline package, operation_id is required")
@@ -72,7 +73,7 @@ func (h *handler) GetOfflinePackageDownload(rCtx restserver.IContext) (*restserv
 	}
 
 	// Get offline install info from backend (configs, scripts, metadata, installer info).
-	infoData, err := h.backendHandler.GetNodeWorkflowOperationOfflineInstallInfo(rCtx, operationID)
+	infoData, err := h.backendHandler.GetNodeWorkflowOperationOfflineInstallInfo(rCtx, workflowID, operationID)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to get offline package, failed to get offline install info")
 
@@ -250,6 +251,7 @@ func (h *handler) SubmitOfflineInstallResult(rCtx restserver.IContext) (interfac
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
+	workflowID := req.GetWorkflowId()
 	operationID := req.GetOperationId()
 	resultDataRaw := req.GetResultData()
 
@@ -273,7 +275,7 @@ func (h *handler) SubmitOfflineInstallResult(rCtx restserver.IContext) (interfac
 	}
 
 	// fetch offline install info to get the expected instance_id for comparison.
-	infoData, err := h.backendHandler.GetNodeWorkflowOperationOfflineInstallInfo(rCtx, operationID)
+	infoData, err := h.backendHandler.GetNodeWorkflowOperationOfflineInstallInfo(rCtx, workflowID, operationID)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to submit offline install result, failed to get offline install info")
 
@@ -301,7 +303,7 @@ func (h *handler) SubmitOfflineInstallResult(rCtx restserver.IContext) (interfac
 
 	// all pre-checks passed, forward to backend.
 	if err := h.backendHandler.SubmitNodeWorkflowOperationOfflineInstallResult(
-		rCtx, operationID, resultDataRaw); err != nil {
+		rCtx, workflowID, operationID, resultDataRaw); err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to submit offline install result")
 
 		return nil, resterrf.ErrWrap(resterrf.ThirdpartyRequestFailed, err)
