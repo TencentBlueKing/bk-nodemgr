@@ -47112,3 +47112,717 @@ paths:
           oauth2PublicClientEnabled: false
           oauth2PersonalClientEnabled: false
         descriptionEn: Install the same plugin on multiple hosts using shared installation parameters.
+  /api/v3/open/deploy_policy/list:
+    post:
+      operationId: OpenDeployPolicy_OpenDeployPolicyList
+      description: >-
+        Backend 用户态只读接口；须有 system_access（系统访问）和 deploy_policy_view（查看部署策略）权限。
+        只读查询当前租户内已保存的部署策略，支持分页和条件过滤；可按 deploy_policy_id 查询指定策略。
+        返回策略声明，不表示实际部署结果，不触发执行。除 only_count=true 外须提供有效分页，page.limit 范围为 (0, 1000]。
+        specs 中的自定义配置可能包含敏感内容，按需查询并限制记录与转发。
+        策略 ID 过滤条件与授权策略范围取交集；total、only_count 与 items 均限授权范围，无授权匹配时返回空结果。
+      tags:
+        - OpenDeployPolicy
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            meta:
+                              type: object
+                              properties:
+                                name:
+                                  type: string
+                                description:
+                                  type: string
+                              description: DeployPolicyMeta describes the meta of deploy policy.
+                            specs:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  type:
+                                    type: string
+                                  param:
+                                    type: object
+                                    title: "param is a google.protobuf.Struct that contains the parameters for the\\ndeploy spec. The structure of param depends on the type field:\\n- For 'specify_agent': see SpecifyAgentParam\\n- For 'specify_proxy': see SpecifyProxyParam\\n- For 'specify_plugin': see SpecifyPluginParam\\n- For 'specify_plugin_pkg': see SpecifyPluginPkgParam\\n- For 'project_plugin_pkg_to_hosts': see ProjectPluginPkgToHostsParam\\n- For 'project_plugin_config_template_to_hosts': see\\nProjectPluginConfigTemplateToHostsParam\\n- For 'specify_plugin_sub_config': see SpecifyPluginSubConfigParam\\n- For 'specify_plugin_sub_config_template': see\\nSpecifyPluginSubConfigTemplateParam"
+                                description: DeploySpec describes the spec of deploy policy.
+                            dsu_id:
+                              type: integer
+                              format: int64
+                            scopes:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  type:
+                                    type: string
+                                  scope:
+                                    type: object
+                                    title: "scope is a google.protobuf.Struct that contains the details for the scope.\\nThe structure of scope depends on the type field:\\n- For 'service_template': see ScopeServiceTemplate\\n- For 'set_template': see ScopeSetTemplate\\n- For 'instance': see ScopeInstance\\n- For 'topo': see ScopeTopo\\n- For 'dynamic_group': see ScopeDynamicGroup"
+                                description: Scope describes the scope of deploy policy.
+                            enabled:
+                              type: boolean
+                            operator:
+                              type: string
+                            ensure_absent:
+                              type: boolean
+                              description: Whether all specs should ensure absence. Defaults to false (forward).\nCurrently stored only; execution does not interpret this field yet.
+                            deploy_policy_id:
+                              type: integer
+                              format: int64
+                          description: DeployPolicy describes the deploy policy.
+                      total:
+                        type: integer
+                        format: int64
+                  error:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      details:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            code:
+                              type: string
+                            message:
+                              type: string
+                      message:
+                        type: string
+                  message:
+                    type: string
+                  permission:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      actions:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                            name:
+                              type: string
+                            related_resource_types:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  type:
+                                    type: string
+                                  instances:
+                                    type: array
+                                    items:
+                                      type: object
+                                      properties:
+                                        id:
+                                          type: string
+                                        name:
+                                          type: string
+                                        type:
+                                          type: string
+                                        type_name:
+                                          type: string
+                                  system_id:
+                                    type: string
+                                  type_name:
+                                    type: string
+                                  system_name:
+                                    type: string
+                      apply_url:
+                        type: string
+                      system_name:
+                        type: string
+                  request_id:
+                    type: string
+                description: OpenDeployPolicyListResp describes HTTP response body when list deploy policy.
+          description: A successful response.
+        default:
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  details:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        '@type':
+                          type: string
+                      additionalProperties: {}
+                  message:
+                    type: string
+          description: An unexpected error response.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                page:
+                  type: object
+                  properties:
+                    limit:
+                      type: integer
+                      format: int32
+                    offset:
+                      type: integer
+                      format: int32
+                  description: Page describes the generaic conditions when paging query.
+                only_count:
+                  type: boolean
+                executed_time_range:
+                  type: object
+                  properties:
+                    end_timestamp_sec:
+                      type: integer
+                      format: int64
+                    start_timestamp_sec:
+                      type: integer
+                      format: int64
+                  description: TimeRange describes the time range.
+                exact_exclude_conditions:
+                  type: object
+                  properties:
+                    dsu_id:
+                      type: array
+                      items:
+                        type: integer
+                        format: int64
+                    enabled:
+                      type: array
+                      items:
+                        type: boolean
+                    operator:
+                      type: array
+                      items:
+                        type: string
+                    deploy_policy_id:
+                      type: array
+                      items:
+                        type: integer
+                        format: int64
+                    deploy_policy_name:
+                      type: array
+                      items:
+                        type: string
+                  description: DeployPolicyExactConditions describes exact conditions of deploy policy.
+                exact_include_conditions:
+                  type: object
+                  properties:
+                    dsu_id:
+                      type: array
+                      items:
+                        type: integer
+                        format: int64
+                    enabled:
+                      type: array
+                      items:
+                        type: boolean
+                    operator:
+                      type: array
+                      items:
+                        type: string
+                    deploy_policy_id:
+                      type: array
+                      items:
+                        type: integer
+                        format: int64
+                    deploy_policy_name:
+                      type: array
+                      items:
+                        type: string
+                  description: DeployPolicyExactConditions describes exact conditions of deploy policy.
+                fuzzy_exclude_conditions:
+                  type: object
+                  properties:
+                    operator:
+                      type: array
+                      items:
+                        type: string
+                    deploy_policy_name:
+                      type: array
+                      items:
+                        type: string
+                  description: DeployPolicyFuzzyConditions describes fuzzy conditions of deploy policy.
+                fuzzy_include_conditions:
+                  type: object
+                  properties:
+                    operator:
+                      type: array
+                      items:
+                        type: string
+                    deploy_policy_name:
+                      type: array
+                      items:
+                        type: string
+                  description: DeployPolicyFuzzyConditions describes fuzzy conditions of deploy policy.
+              description: OpenDeployPolicyListReq describes HTTP request body when list deploy policy.
+        required: true
+        description: OpenDeployPolicyListReq describes HTTP request body when list deploy policy.
+      x-bk-apigateway-resource:
+        isPublic: true
+        allowApplyPermission: true
+        matchSubpath: false
+        enableWebsocket: false
+        backend:
+          name: default
+          method: post
+          path: /api/v3/open/deploy_policy/list
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs: []
+        authConfig:
+          userVerifiedRequired: true
+          appVerifiedRequired: true
+          resourcePermissionRequired: true
+          oauth2PublicClientEnabled: false
+          oauth2PersonalClientEnabled: false
+        descriptionEn: >-
+          Backend user-state read-only API. Requires system_access (System Access) and deploy_policy_view (View Deploy Policy).
+          Read-only query of saved deploy policies in the current tenant, with pagination and filtering; filter by deploy_policy_id for a specific policy.
+          Returns policy declarations, not deployment results, and does not trigger execution. Valid pagination is required unless only_count=true; page.limit must be in (0, 1000].
+          Custom configuration in specs may contain sensitive data; query only as needed and limit recording and forwarding.
+          Requested policy IDs are intersected with the authorized policy scope; totals, count-only queries and items use the same scope. No authorized matches return empty results.
+  /api/v3/open/deploy_policy/preview:
+    post:
+      operationId: OpenDeployPolicy_OpenDeployPolicyPreview
+      description: >-
+        Backend 用户态只读接口；须有 system_access（系统访问）和 deploy_policy_view（查看部署策略）权限。
+        只读同步预览当前租户内一个已启用部署策略，按原始 Spec 返回目标身份与状态；不分页，不执行变更或创建执行记录。
+        satisfied 表示冲突后保留且该 Spec 无变更任务，unsatisfied 表示有变更任务，unmanaged 表示被策略冲突处理排除。
+        结果基于查询时数据源，不主动探测主机；不保证进程健康、执行成功或最终收敛。ensure_absent=true 时目标来自策略自有产物清理，不按当前 Scope 重新选取。
+        计算耗时受目标范围、关联策略和依赖接口影响；错误不返回部分结果。返回的原始 Spec 可能含敏感自定义配置，限制记录与转发。
+        仅对请求策略检查查看权限；无权限时拒绝，不执行预览计算。
+      tags:
+        - OpenDeployPolicy
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            spec:
+                              type: object
+                              properties:
+                                type:
+                                  type: string
+                                param:
+                                  type: object
+                                  title: "param is a google.protobuf.Struct that contains the parameters for the\\ndeploy spec. The structure of param depends on the type field:\\n- For 'specify_agent': see SpecifyAgentParam\\n- For 'specify_proxy': see SpecifyProxyParam\\n- For 'specify_plugin': see SpecifyPluginParam\\n- For 'specify_plugin_pkg': see SpecifyPluginPkgParam\\n- For 'project_plugin_pkg_to_hosts': see ProjectPluginPkgToHostsParam\\n- For 'project_plugin_config_template_to_hosts': see\\nProjectPluginConfigTemplateToHostsParam\\n- For 'specify_plugin_sub_config': see SpecifyPluginSubConfigParam\\n- For 'specify_plugin_sub_config_template': see\\nSpecifyPluginSubConfigTemplateParam"
+                              description: DeploySpec describes the spec of deploy policy.
+                            results:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  status:
+                                    type: string
+                                    description: satisfied, unsatisfied or unmanaged, following existing execution\ndecisions.
+                                  target:
+                                    type: object
+                                    properties:
+                                      host:
+                                        type: object
+                                        properties:
+                                          bk_host_id:
+                                            type: integer
+                                            format: int64
+                                        description: Both host and service instance targets carry their CMDB host identity.
+                                      service_instance:
+                                        type: object
+                                        properties:
+                                          id:
+                                            type: integer
+                                            format: int64
+                                          bk_module_id:
+                                            type: integer
+                                            format: int64
+                                        description: Only service instance targets carry a CMDB service instance identity.
+                                    description: DeployPolicyPreviewTarget identifies a target from the calculated scope.
+                                description: DeployPolicyTargetPreview describes a calculated target's state for a spec.
+                          description: DeployPolicySpecPreview preserves the original spec and its scope states.
+                        description: Items follow the requested policy's original spec order. No pagination.
+                  error:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      details:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            code:
+                              type: string
+                            message:
+                              type: string
+                      message:
+                        type: string
+                  message:
+                    type: string
+                  permission:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      actions:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                            name:
+                              type: string
+                            related_resource_types:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  type:
+                                    type: string
+                                  instances:
+                                    type: array
+                                    items:
+                                      type: object
+                                      properties:
+                                        id:
+                                          type: string
+                                        name:
+                                          type: string
+                                        type:
+                                          type: string
+                                        type_name:
+                                          type: string
+                                  system_id:
+                                    type: string
+                                  type_name:
+                                    type: string
+                                  system_name:
+                                    type: string
+                      apply_url:
+                        type: string
+                      system_name:
+                        type: string
+                  request_id:
+                    type: string
+                description: OpenDeployPolicyPreviewResp returns all states from one read-only calculation.
+          description: A successful response.
+        default:
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  details:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        '@type':
+                          type: string
+                      additionalProperties: {}
+                  message:
+                    type: string
+          description: An unexpected error response.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                deploy_policy_id:
+                  type: integer
+                  format: int64
+              description: OpenDeployPolicyPreviewReq synchronously previews one enabled policy without\nwrites.
+        required: true
+        description: OpenDeployPolicyPreviewReq synchronously previews one enabled policy without\nwrites.
+      x-bk-apigateway-resource:
+        isPublic: true
+        allowApplyPermission: true
+        matchSubpath: false
+        enableWebsocket: false
+        backend:
+          name: default
+          method: post
+          path: /api/v3/open/deploy_policy/preview
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs: []
+        authConfig:
+          userVerifiedRequired: true
+          appVerifiedRequired: true
+          resourcePermissionRequired: true
+          oauth2PublicClientEnabled: false
+          oauth2PersonalClientEnabled: false
+        descriptionEn: >-
+          Backend user-state read-only API. Requires system_access (System Access) and deploy_policy_view (View Deploy Policy).
+          Read-only synchronous preview of one enabled deploy policy in the current tenant, returning target identities and states per original Spec; no pagination, changes, or execution records.
+          Satisfied means retained after conflict resolution with no change task for that Spec; unsatisfied means change tasks exist; unmanaged means excluded by policy conflict resolution.
+          Uses data available at query time without probing hosts; does not guarantee process health, execution success, or final convergence. With ensure_absent=true, targets come from cleanup of policy-owned artifacts, not selection by the current Scope.
+          Calculation cost depends on target scope, related policies, and dependent APIs; errors return no partial results. Original Specs may contain sensitive custom configuration; limit recording and forwarding.
+          View permission is checked on the requested policy before reading or calculating its preview. Unauthorized requests are rejected.
+  /api/v3/open/deploy_policy/workflow/list:
+    post:
+      operationId: OpenDeployPolicy_OpenDeployPolicyWorkflowList
+      description: >-
+        Backend 用户态只读接口；须有 system_access（系统访问）和 deploy_policy_history_view（查看部署策略历史）权限。
+        只读分页查询当前租户内的部署策略执行记录，支持策略 ID、父 workflow_id、状态、操作人和操作时间范围过滤。
+        父流程状态仅表示派发状态，success 不代表子流程完成或部署成功；children 仅含已记录关联的子流程，不聚合其状态。
+        按 children 的 type（node/plugin）与 workflow_id 使用节点或插件执行诊断工具继续查询，仍需相应访问权限。
+        除 only_count=true 外须提供有效分页，page.limit 范围为 (0, 500]；时间过滤使用 Unix 秒，返回的执行时间为 Unix 毫秒。
+        策略 ID 过滤条件与授权策略范围取交集；total、only_count 与 items 均限授权范围，无授权匹配时返回空结果。
+      tags:
+        - OpenDeployPolicy
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            status:
+                              type: string
+                            children:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  type:
+                                    type: string
+                                    description: node or plugin. The pair (type, workflow_id) identifies a child workflow.
+                                  workflow_id:
+                                    type: string
+                                description: DeployPolicyChildWorkflow describes one associated node or plugin workflow.
+                            operator:
+                              type: string
+                            trigger_id:
+                              type: string
+                            finish_time:
+                              type: integer
+                              format: int64
+                              description: Unix timestamp in milliseconds, or zero when unfinished.
+                            workflow_id:
+                              type: string
+                            operate_time:
+                              type: integer
+                              format: int64
+                              description: Unix timestamp in milliseconds.
+                            deploy_policy_id:
+                              type: integer
+                              format: int64
+                          description: DeployPolicyWorkflowInfo describes one tenant-scoped policy execution.
+                      total:
+                        type: integer
+                        format: int64
+                  error:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      details:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            code:
+                              type: string
+                            message:
+                              type: string
+                      message:
+                        type: string
+                  message:
+                    type: string
+                  permission:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      actions:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                            name:
+                              type: string
+                            related_resource_types:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  type:
+                                    type: string
+                                  instances:
+                                    type: array
+                                    items:
+                                      type: object
+                                      properties:
+                                        id:
+                                          type: string
+                                        name:
+                                          type: string
+                                        type:
+                                          type: string
+                                        type_name:
+                                          type: string
+                                  system_id:
+                                    type: string
+                                  type_name:
+                                    type: string
+                                  system_name:
+                                    type: string
+                      apply_url:
+                        type: string
+                      system_name:
+                        type: string
+                  request_id:
+                    type: string
+                description: OpenDeployPolicyWorkflowListResp describes the policy execution list.
+          description: A successful response.
+        default:
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  details:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        '@type':
+                          type: string
+                      additionalProperties: {}
+                  message:
+                    type: string
+          description: An unexpected error response.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                page:
+                  type: object
+                  properties:
+                    limit:
+                      type: integer
+                      format: int32
+                    offset:
+                      type: integer
+                      format: int32
+                  description: Page describes the generaic conditions when paging query.
+                only_count:
+                  type: boolean
+                operate_time_range:
+                  type: object
+                  properties:
+                    end_timestamp_sec:
+                      type: integer
+                      format: int64
+                    start_timestamp_sec:
+                      type: integer
+                      format: int64
+                  description: TimeRange describes the time range.
+                exact_include_conditions:
+                  type: object
+                  properties:
+                    status:
+                      type: array
+                      items:
+                        type: string
+                    operator:
+                      type: array
+                      items:
+                        type: string
+                    workflow_id:
+                      type: array
+                      items:
+                        type: string
+                    deploy_policy_id:
+                      type: array
+                      items:
+                        type: integer
+                        format: int64
+                  description: DeployPolicyWorkflowExactConditions describes exact workflow filters.
+              description: OpenDeployPolicyWorkflowListReq lists policy executions in the current tenant.
+        required: true
+        description: OpenDeployPolicyWorkflowListReq lists policy executions in the current tenant.
+      x-bk-apigateway-resource:
+        isPublic: true
+        allowApplyPermission: true
+        matchSubpath: false
+        enableWebsocket: false
+        backend:
+          name: default
+          method: post
+          path: /api/v3/open/deploy_policy/workflow/list
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs: []
+        authConfig:
+          userVerifiedRequired: true
+          appVerifiedRequired: true
+          resourcePermissionRequired: true
+          oauth2PublicClientEnabled: false
+          oauth2PersonalClientEnabled: false
+        descriptionEn: >-
+          Backend user-state read-only API. Requires system_access (System Access) and deploy_policy_history_view (View Deploy Policy History).
+          Read-only paginated query of deploy policy executions in the current tenant, filtered by policy ID, parent workflow_id, status, operator, and operation time range.
+          Parent status describes dispatch only; success does not mean child workflows have finished or deployment succeeded. Children contain recorded associations only, without aggregated status.
+          Continue with node or plugin execution diagnosis tools using each child's type (node/plugin) and workflow_id; their access permissions still apply.
+          Valid pagination is required unless only_count=true; page.limit must be in (0, 500]. Time filters use Unix seconds; returned execution times use Unix milliseconds.
+          Requested policy IDs are intersected with the authorized policy scope; totals, count-only queries and items use the same scope. No authorized matches return empty results.

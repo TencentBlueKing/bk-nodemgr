@@ -49,6 +49,25 @@ mcp_servers:
     oauth2_public_client_enabled: true
     oauth2_personal_client_enabled: true
     raw_response_enabled: false
+  - name: "deploy-policy"
+    title: "节点管理-部署策略"
+    category_names:
+      - "Official"
+    description: >-
+      |场景:部署策略声明与范围核对、当前状态预览、执行记录追踪
+      |判断:保存的策略≠部署结果；预览满足≠主机健康保证；父流程成功≠子流程部署成功
+      |诊断衔接:子流程按 type 与 workflow_id 转入执行诊断；父记录可见≠子流程有权访问
+      |边界:Backend 用户态、只读；需系统访问及对应策略的查看或历史查看权限；不创建、修改或执行策略
+    resource_names:
+      - "OpenDeployPolicy_OpenDeployPolicyList"
+      - "OpenDeployPolicy_OpenDeployPolicyPreview"
+      - "OpenDeployPolicy_OpenDeployPolicyWorkflowList"
+    protocol_type: "streamable_http"
+    is_public: true
+    status: 0
+    oauth2_public_client_enabled: true
+    oauth2_personal_client_enabled: true
+    raw_response_enabled: false
   - name: "system-diagnosis"
     title: "节点管理-系统诊断"
     category_names:

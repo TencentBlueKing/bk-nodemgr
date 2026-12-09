@@ -119,11 +119,20 @@ func (x *DeployPolicyListReq) ConvertPageToTypes() (types.Page, error) {
 
 // ConvertConditionsToTypes convert conditions to types.
 func (x *DeployPolicyListReq) ConvertConditionsToTypes() (*types.DeployPolicyCondition, error) {
-	exactIncludeCond := convertDeployPolicyExactConditionsToTypes(x.GetExactIncludeConditions())
-	fuzzyIncludeCond := convertDeployPolicyFuzzyConditionsToTypes(x.GetFuzzyIncludeConditions())
-	exactExcludeCond := convertDeployPolicyExactConditionsToTypes(x.GetExactExcludeConditions())
-	fuzzyExcludeCond := convertDeployPolicyFuzzyConditionsToTypes(x.GetFuzzyExcludeConditions())
-	executedTimeRangeCond, err := convertTimeRangeToTypes(x.GetExecutedTimeRange())
+	return convertDeployPolicyConditionsToTypes(x.GetExactIncludeConditions(), x.GetExactExcludeConditions(),
+		x.GetFuzzyIncludeConditions(), x.GetFuzzyExcludeConditions(), x.GetExecutedTimeRange())
+}
+
+func convertDeployPolicyConditionsToTypes(
+	exactInclude, exactExclude *DeployPolicyExactConditions,
+	fuzzyInclude, fuzzyExclude *DeployPolicyFuzzyConditions,
+	executedTimeRange *TimeRange,
+) (*types.DeployPolicyCondition, error) {
+	exactIncludeCond := convertDeployPolicyExactConditionsToTypes(exactInclude)
+	fuzzyIncludeCond := convertDeployPolicyFuzzyConditionsToTypes(fuzzyInclude)
+	exactExcludeCond := convertDeployPolicyExactConditionsToTypes(exactExclude)
+	fuzzyExcludeCond := convertDeployPolicyFuzzyConditionsToTypes(fuzzyExclude)
+	executedTimeRangeCond, err := convertTimeRangeToTypes(executedTimeRange)
 	if err != nil {
 		return nil, fmt.Errorf("failed to convert executed time range: %w", err)
 	}

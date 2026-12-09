@@ -6,6 +6,9 @@
   },
   "tags": [
     {
+      "name": "OpenDeployPolicy"
+    },
+    {
       "name": "DeployPolicySvc"
     }
   ],
@@ -250,6 +253,108 @@
         ],
         "tags": [
           "DeployPolicySvc"
+        ]
+      }
+    },
+    "/api/v3/open/deploy_policy/list": {
+      "post": {
+        "summary": "查询当前用户有查看权限的部署策略声明。",
+        "description": "按当前用户的策略查看权限过滤列表和计数，保留租户、分页和请求过滤条件。保存声明不等于实际部署；列表不执行策略。返回的原始\nSpec 可能含敏感配置，分享结果前应脱敏。",
+        "operationId": "OpenDeployPolicy_OpenDeployPolicyList",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v3OpenDeployPolicyListResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v3OpenDeployPolicyListReq"
+            }
+          }
+        ],
+        "tags": [
+          "OpenDeployPolicy"
+        ]
+      }
+    },
+    "/api/v3/open/deploy_policy/preview": {
+      "post": {
+        "summary": "只读预览当前用户有查看权限的一个已启用部署策略。",
+        "description": "只读计算已启用策略，不执行任务或写入工作流。satisfied 仅表示目标被保留且该\nSpec 无变更任务，不代表进程或机器健康；unsatisfied 表示待变更，unmanaged\n表示因策略冲突被排除。ensure_absent\n从策略拥有的产物计算清理范围，而非重新选择当前\nScope。相关策略参与冲突计算，但只返回所请求策略；计算可能覆盖大范围且耗时，无分页。返回原始\nSpec，可能含敏感配置，分享结果前应脱敏。",
+        "operationId": "OpenDeployPolicy_OpenDeployPolicyPreview",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v3OpenDeployPolicyPreviewResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v3OpenDeployPolicyPreviewReq"
+            }
+          }
+        ],
+        "tags": [
+          "OpenDeployPolicy"
+        ]
+      }
+    },
+    "/api/v3/open/deploy_policy/workflow/list": {
+      "post": {
+        "summary": "查询当前用户有执行历史查看权限的策略工作流。",
+        "description": "按记录中的 deploy_policy_id 过滤当前租户的执行历史。父 workflow 成功仅表示\ndispatch 完成，不等待或聚合 children，不代表部署完成或机器健康。children 的\ntype 和 workflow_id 共同标识子工作流；进一步查询子任务应调用对应 execution\nMCP 或工作流接口，并另行满足其权限，父记录不授予子任务权限。",
+        "operationId": "OpenDeployPolicy_OpenDeployPolicyWorkflowList",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v3OpenDeployPolicyWorkflowListResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v3OpenDeployPolicyWorkflowListReq"
+            }
+          }
+        ],
+        "tags": [
+          "OpenDeployPolicy"
         ]
       }
     }
@@ -1060,6 +1165,136 @@
           }
         }
       }
+    },
+    "v3OpenDeployPolicyListReq": {
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/definitions/v3Page"
+        },
+        "only_count": {
+          "type": "boolean"
+        },
+        "exact_include_conditions": {
+          "$ref": "#/definitions/v3DeployPolicyExactConditions"
+        },
+        "fuzzy_include_conditions": {
+          "$ref": "#/definitions/v3DeployPolicyFuzzyConditions"
+        },
+        "exact_exclude_conditions": {
+          "$ref": "#/definitions/v3DeployPolicyExactConditions"
+        },
+        "fuzzy_exclude_conditions": {
+          "$ref": "#/definitions/v3DeployPolicyFuzzyConditions"
+        },
+        "executed_time_range": {
+          "$ref": "#/definitions/v3TimeRange"
+        }
+      },
+      "title": "当前用户可查看的部署策略查询条件；各类条件取交集。"
+    },
+    "v3OpenDeployPolicyListResp": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "error": {
+          "$ref": "#/definitions/v3Error"
+        },
+        "permission": {
+          "$ref": "#/definitions/v3Permission"
+        },
+        "data": {
+          "$ref": "#/definitions/v3DeployPolicyListRespData"
+        }
+      },
+      "title": "当前用户有查看权限的已保存策略声明，不代表实际部署结果。"
+    },
+    "v3OpenDeployPolicyPreviewReq": {
+      "type": "object",
+      "properties": {
+        "deploy_policy_id": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "title": "要预览的已启用策略；必须具有该策略的查看权限。"
+    },
+    "v3OpenDeployPolicyPreviewResp": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "error": {
+          "$ref": "#/definitions/v3Error"
+        },
+        "permission": {
+          "$ref": "#/definitions/v3Permission"
+        },
+        "data": {
+          "$ref": "#/definitions/v3DeployPolicyPreviewRespData"
+        }
+      },
+      "title": "策略各 Spec 的只读计算结果，保留原始 Spec，可能包含敏感配置。"
+    },
+    "v3OpenDeployPolicyWorkflowListReq": {
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/definitions/v3Page"
+        },
+        "only_count": {
+          "type": "boolean"
+        },
+        "exact_include_conditions": {
+          "$ref": "#/definitions/v3DeployPolicyWorkflowExactConditions"
+        },
+        "operate_time_range": {
+          "$ref": "#/definitions/v3TimeRange"
+        }
+      },
+      "title": "当前用户可查看执行历史的策略工作流查询条件。"
+    },
+    "v3OpenDeployPolicyWorkflowListResp": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "error": {
+          "$ref": "#/definitions/v3Error"
+        },
+        "permission": {
+          "$ref": "#/definitions/v3Permission"
+        },
+        "data": {
+          "$ref": "#/definitions/v3DeployPolicyWorkflowListRespData"
+        }
+      },
+      "title": "当前租户中有权限查看的策略执行记录，不聚合子工作流状态。"
     },
     "v3Page": {
       "type": "object",
