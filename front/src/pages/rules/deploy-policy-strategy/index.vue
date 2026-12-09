@@ -101,7 +101,7 @@ import { Button, Loading, SearchSelect, Tag } from 'bkui-vue';
 import { debounce } from 'lodash';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 
 import { Table, TableColumn } from '@blueking/table';
 
@@ -112,6 +112,7 @@ import UserNameDisplay from '@/components/user-name-display.vue';
 import { useMainStore } from '@/stores/main';
 
 const { t } = useI18n();
+const route = useRoute();
 const router = useRouter();
 const mainStore = useMainStore();
 
@@ -216,7 +217,35 @@ const handleViewHistory = (row: DeployPolicy) => {
 
 onMounted(getDeployPolicyDistinct);
 
+// Restore only the deployment policy ID filter; other filters remain page-local.
+watch(() => route.query.f_deploy_policy_id, (query) => {
+  let values: { id: string; name: string }[] = [];
+  if (typeof query === 'string') {
+    try {
+      const parsed = JSON.parse(query);
+      if (Array.isArray(parsed) && parsed.every(value => typeof value?.id === 'string'
+        && /^\d+$/.test(value.id) && Number.isSafeInteger(Number(value.id)))) {
+        values = parsed.map(value => ({ id: value.id, name: value.id }));
+      }
+    } catch { /* Ignore invalid JSON in the URL. */ }
+  }
+  const current = searchSelectValue.value.find(item => item.id === 'deploy_policy_id');
+  if (JSON.stringify(current?.values || []) === JSON.stringify(values)) return;
+
+  const filters = searchSelectValue.value.filter(item => item.id !== 'deploy_policy_id');
+  if (values.length) {
+    filters.push({ id: 'deploy_policy_id', name: t('deployPolicy.table.deployPolicyId'), values });
+  }
+  searchSelectValue.value = filters;
+}, { immediate: true });
+
 watch([searchSelectValue], async () => {
+  const values = searchSelectValue.value.find(item => item.id === 'deploy_policy_id')?.values;
+  const query = values?.length
+    ? JSON.stringify(values.map(value => ({ id: value.id, name: value.id }))) : undefined;
+  if (route.query.f_deploy_policy_id !== query) {
+    router.replace({ query: { ...route.query, f_deploy_policy_id: query } });
+  }
   pagination.current = 1;
   await debounceDeployPolicyList();
 }, { immediate: true, deep: true });
