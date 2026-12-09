@@ -20,7 +20,6 @@
 package plugin
 
 import (
-	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/auth"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
 	protoBackend "github.com/TencentBlueKing/bk-nodemgr/pkg/proto/backend/api/v3"
 	resterrf "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/errf"
@@ -146,12 +145,20 @@ func (h *handler) GetRequirementFile(rCtx restserver.IContext) (interface{}, err
 
 		return nil, resterrf.ErrWrap(resterrf.BackendOperateFailed, err)
 	}
-	if err := h.authorizeRequirementPlugin(rCtx, auth.ActionPluginView, record.PluginName); err != nil {
+	names, scopeIsAny, err := h.authorizedPluginViewNames(rCtx, []string{record.PluginName})
+	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).
 			With("requirement-file-id", req.GetRequirementFileId()).
 			Error("failed to get plugin requirement, permission denied")
 
 		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, err)
+	}
+	if !scopeIsAny && len(names) == 0 {
+		logger.G.Biz(rCtx).WithErr(errPluginRequirementDeniedByScope).
+			With("requirement-file-id", req.GetRequirementFileId()).
+			Error("failed to get plugin requirement, permission denied")
+
+		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, errPluginRequirementDeniedByScope)
 	}
 
 	resp := new(protoBackend.PluginRequirementGetResp)
@@ -175,7 +182,7 @@ func (h *handler) ListRequirementFiles(rCtx restserver.IContext) (interface{}, e
 	}
 
 	condition := req.ConvertConditionsToTypes()
-	pluginNames, scopeIsAny, err := h.authorizedPluginNames(rCtx, auth.ActionPluginView, condition.ExactInclude.PluginName)
+	pluginNames, scopeIsAny, err := h.authorizedPluginViewNames(rCtx, condition.ExactInclude.PluginName)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to list plugin requirements, permission denied")
 		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, err)
@@ -215,12 +222,20 @@ func (h *handler) DownloadRequirementFile(rCtx restserver.IContext) (*restserver
 
 		return nil, resterrf.ErrWrap(resterrf.BackendOperateFailed, err)
 	}
-	if err := h.authorizeRequirementPlugin(rCtx, auth.ActionPluginView, record.PluginName); err != nil {
+	names, scopeIsAny, err := h.authorizedPluginViewNames(rCtx, []string{record.PluginName})
+	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).
 			With("requirement-file-id", req.GetRequirementFileId()).
 			Error("failed to download plugin requirement, permission denied")
 
 		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, err)
+	}
+	if !scopeIsAny && len(names) == 0 {
+		logger.G.Biz(rCtx).WithErr(errPluginRequirementDeniedByScope).
+			With("requirement-file-id", req.GetRequirementFileId()).
+			Error("failed to download plugin requirement, permission denied")
+
+		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, errPluginRequirementDeniedByScope)
 	}
 
 	stream, err := h.requirementFiles.DownloadPluginRequirement(rCtx, req.GetRequirementFileId())

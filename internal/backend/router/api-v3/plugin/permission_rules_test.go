@@ -71,7 +71,10 @@ func (s *stubAuthorizer) ListAuthorizedInstances(
 
 type stubPluginStorage struct {
 	pluginStg.IDaoPlugin
-	plugins map[string]*types.Plugin
+	pluginStg.IDomainPlugin
+	plugins             map[string]*types.Plugin
+	listVisibleCalled   bool
+	listVisibleBizInput []int64
 }
 
 func (s *stubPluginStorage) ExistPluginByPluginName(_ contextx.IContext, pluginName string) (bool, error) {
@@ -107,6 +110,27 @@ func (s *stubPluginStorage) ListPlugins(
 	}
 
 	return result, int64(len(result)), nil
+}
+
+func (s *stubPluginStorage) ListVisiblePluginByBizIDs(_ contextx.IContext, bizIDs []int64) ([]*types.Plugin, error) {
+	s.listVisibleCalled = true
+	s.listVisibleBizInput = append([]int64(nil), bizIDs...)
+
+	result := make([]*types.Plugin, 0, len(s.plugins))
+	for _, plugin := range s.plugins {
+		if len(plugin.VisibleBizIDs) == 0 {
+			result = append(result, plugin)
+			continue
+		}
+		for _, bizID := range bizIDs {
+			if slices.Contains(plugin.VisibleBizIDs, bizID) {
+				result = append(result, plugin)
+				break
+			}
+		}
+	}
+
+	return result, nil
 }
 
 func newBizAuthorizer(allowedBizIDs []int64, isAny bool) *stubAuthorizer {
@@ -319,5 +343,65 @@ func TestAuthorizePluginAssetManage(t *testing.T) {
 
 			t.Fatal("expected permission denial, got nil")
 		})
+	}
+}
+
+func TestAuthorizedPluginViewNames_DeniesEmptyBizScope(t *testing.T) {
+	storage := &stubPluginStorage{
+		plugins: map[string]*types.Plugin{
+			"bkmonitorbeat": {Name: "bkmonitorbeat", PkgName: "bkmonitorbeat"},
+		},
+	}
+	h := &handler{
+		domainPlugin: storage,
+		authorizer:   newBizAuthorizer(nil, false),
+	}
+
+	_, _, err := h.authorizedPluginViewNames(stubRestContext{}, []string{"bkmonitorbeat"})
+	var permErr auth.PermissionDeniedError
+	if !errors.As(err, &permErr) {
+		t.Fatalf("expected PermissionDeniedError, got %v", err)
+	}
+	if storage.listVisibleCalled {
+		t.Fatal("expected ListVisiblePluginByBizIDs not to be called for empty biz scope")
+	}
+}
+
+func TestAuthorizedPluginViewNames_IncludesGlobalPluginsForAuthorizedBiz(t *testing.T) {
+	storage := &stubPluginStorage{
+		plugins: map[string]*types.Plugin{
+			"bkmonitorbeat": {Name: "bkmonitorbeat", PkgName: "bkmonitorbeat"},
+			"biz_only":      {Name: "biz_only", PkgName: "biz_only", VisibleBizIDs: []int64{10}},
+			"other_biz":     {Name: "other_biz", PkgName: "other_biz", VisibleBizIDs: []int64{20}},
+		},
+	}
+	h := &handler{
+		domainPlugin: storage,
+		authorizer:   newBizAuthorizer([]int64{10}, false),
+	}
+
+	names, scopeIsAny, err := h.authorizedPluginViewNames(
+		stubRestContext{}, []string{"bkmonitorbeat", "biz_only", "other_biz"},
+	)
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if scopeIsAny {
+		t.Fatal("expected scopeIsAny to be false")
+	}
+	if !slices.Equal(names, []string{"bkmonitorbeat", "biz_only"}) {
+		t.Fatalf("authorizedPluginViewNames() = %v, want [bkmonitorbeat biz_only]", names)
+	}
+
+	allVisible, scopeIsAny, err := h.authorizedPluginViewNames(stubRestContext{}, nil)
+	if err != nil {
+		t.Fatalf("expected no error for unfiltered list, got %v", err)
+	}
+	if scopeIsAny {
+		t.Fatal("expected scopeIsAny to be false for unfiltered list")
+	}
+	slices.Sort(allVisible)
+	if !slices.Equal(allVisible, []string{"biz_only", "bkmonitorbeat"}) {
+		t.Fatalf("authorizedPluginViewNames(nil) = %v, want [biz_only bkmonitorbeat]", allVisible)
 	}
 }

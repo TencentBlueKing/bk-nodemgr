@@ -16,6 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
+// nolint: revive
 package plugin
 
 import (
@@ -69,7 +70,9 @@ func WithVisibleBizIDs(bizIDs ...int64) OptFn {
 
 	if len(bizIDs) > 0 {
 		values = append(values, bson.D{
-			{Key: FieldKeyVisibleBizIDs, Value: bizIDs},
+			{Key: FieldKeyVisibleBizIDs, Value: bson.D{
+				{Key: "$in", Value: bizIDs},
+			}},
 		})
 	}
 

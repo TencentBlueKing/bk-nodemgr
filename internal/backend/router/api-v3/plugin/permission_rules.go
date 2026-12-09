@@ -164,34 +164,18 @@ func (h *handler) authorizePluginAssetManage(rCtx restserver.IContext, pluginNam
 	return errPluginOperateDeniedByEmptyScope
 }
 
-func (h *handler) authorizeRequirementPlugin(rCtx restserver.IContext, action auth.Action, name string) error {
-	names, scopeIsAny, err := h.authorizedPluginNames(rCtx, action, []string{name})
-	if err != nil {
-		return err
-	}
-	if !scopeIsAny && len(names) == 0 {
-		return errPluginRequirementDeniedByScope
-	}
-
-	return nil
-}
-
-func (h *handler) authorizedPluginNames(rCtx restserver.IContext, action auth.Action, names []string) ([]string, bool, error) {
-	scope, err := h.authorizer.ListAuthorizedInstances(rCtx, action, types.AuthResourceTypeBiz)
-	if err != nil {
-		return nil, false, err
-	}
-
-	bizIDs, scopeIsAny, _, err := auth.ResolveAuthorizedResourceIDsInt64(scope, nil, types.AuthResourceTypeBiz)
+func (h *handler) authorizedPluginViewNames(rCtx restserver.IContext, names []string) ([]string, bool, error) {
+	bizIDs, scopeIsAny, err := h.narrowAuthorizedBizIDsForPluginView(rCtx, nil)
 	if err != nil {
 		return nil, false, err
 	}
 	if scopeIsAny {
 		return names, true, nil
 	}
+	if len(bizIDs) == 0 {
+		return nil, false, nil
+	}
 
-	// An empty biz scope must still resolve global plugins (visible_biz_ids empty,
-	// null, or missing); short-circuiting here would make them unreachable.
 	plugins, err := h.domainPlugin.ListVisiblePluginByBizIDs(rCtx, bizIDs)
 	if err != nil {
 		return nil, false, err
