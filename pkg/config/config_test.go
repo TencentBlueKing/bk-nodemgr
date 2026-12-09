@@ -800,3 +800,59 @@ func TestParseTLSConfigFromBase64(t *testing.T) {
 		assert.ErrorContains(t, err, "failed to decode tls ca")
 	})
 }
+
+func TestBackendService_Jinja2xServerDefaultsAndOverride(t *testing.T) {
+	svc := NewBackendService()
+	assert.Equal(t, "127.0.0.1", svc.Jinja2xServer.BindIP)
+	assert.Empty(t, svc.Jinja2xServer.BindIPV6)
+	assert.Equal(t, 28105, svc.Jinja2xServer.Port)
+	assert.Equal(t, "backend-server-jinja2x", svc.Jinja2xServer.TraceServiceName)
+	require.NoError(t, svc.Jinja2xServer.Validate())
+
+	configPath := filepath.Join(t.TempDir(), "backend.yaml")
+	require.NoError(t, os.WriteFile(configPath, []byte("jinja2xServer:\n  port: 29105\n"), 0o600))
+
+	loaded := NewBackendService()
+	require.NoError(t, loaded.LoadFromFile(configPath))
+	assert.Equal(t, 29105, loaded.Jinja2xServer.Port)
+	assert.Equal(t, "127.0.0.1", loaded.Jinja2xServer.BindIP)
+	require.NoError(t, loaded.Jinja2xServer.Validate())
+
+	t.Run("ipv6 loopback only", func(t *testing.T) {
+		conf := NewBackendService().Jinja2xServer
+		conf.BindIP = ""
+		conf.BindIPV6 = "::1"
+		require.NoError(t, conf.Validate())
+	})
+
+	t.Run("reject empty bind addresses", func(t *testing.T) {
+		conf := NewBackendService().Jinja2xServer
+		conf.BindIP = ""
+		conf.BindIPV6 = ""
+		assert.ErrorContains(t, conf.Validate(), "bindIP and bindIPV6 are both empty")
+	})
+
+	t.Run("reject non-loopback ipv4", func(t *testing.T) {
+		conf := NewBackendService().Jinja2xServer
+		conf.BindIP = "0.0.0.0"
+		assert.ErrorContains(t, conf.Validate(), "must be an IPv4 loopback address")
+	})
+
+	t.Run("reject non-loopback ipv6", func(t *testing.T) {
+		conf := NewBackendService().Jinja2xServer
+		conf.BindIPV6 = "::"
+		assert.ErrorContains(t, conf.Validate(), "must be an IPv6 loopback address")
+	})
+
+	t.Run("reject invalid port", func(t *testing.T) {
+		conf := NewBackendService().Jinja2xServer
+		conf.Port = 70000
+		assert.ErrorContains(t, conf.Validate(), "must be between 1 and 65535")
+	})
+
+	t.Run("reject invalid shutdown timeout", func(t *testing.T) {
+		conf := NewBackendService().Jinja2xServer
+		conf.GracefulShutdownTimeoutSec = 0
+		assert.ErrorContains(t, conf.Validate(), "gracefulShutdownTimeoutSec")
+	})
+}

@@ -1776,6 +1776,13 @@ backend:
       traceServiceName: "backend-server-proxy"
       traceSampleRate: 0
 
+    # Loopback-only callback server for the embedded jinja2 renderer; never exposed via Service/Ingress.
+    jinja2xServer:
+      bindIP: "127.0.0.1"
+      port: 28105
+      traceServiceName: "backend-server-jinja2x"
+      traceSampleRate: 0
+
     # Embedded WMI HTTP service listens only on loopback.
     wmi:
       portRange:

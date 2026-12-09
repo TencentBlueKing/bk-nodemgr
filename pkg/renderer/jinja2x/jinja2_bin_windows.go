@@ -25,6 +25,6 @@ import (
 	"errors"
 )
 
-func startServer(_ context.Context, _, _ int) (*serverProcess, error) {
+func startServer(_ context.Context, _, _ int, _ BackendConfig) (*serverProcess, error) {
 	return nil, errors.New("jinja2 executable is not supported on windows")
 }

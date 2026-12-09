@@ -21,6 +21,8 @@ package jinja2x
 import (
 	"context"
 	"fmt"
+	"net/url"
+	"strings"
 	"sync"
 )
 
@@ -31,9 +33,16 @@ const (
 	DefaultEndPort = 28159
 )
 
+// BackendConfig configures the backend function endpoint and shared token.
+type BackendConfig struct {
+	BaseURL string
+	Token   string
+}
+
 type server struct {
 	mu                 sync.Mutex
 	startPort, endPort int
+	backend            BackendConfig
 	process            *serverProcess
 	closed             bool
 }
@@ -63,6 +72,27 @@ func SetPortRange(start, end int) error {
 	return nil
 }
 
+// SetBackendConfig configures the backend function endpoint and token before the renderer starts.
+func SetBackendConfig(conf BackendConfig) error {
+	if conf.Token == "" {
+		return fmt.Errorf("jinja2 backend token is required")
+	}
+	parsed, err := url.Parse(conf.BaseURL)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return fmt.Errorf("invalid jinja2 backend base url: %q", conf.BaseURL)
+	}
+	conf.BaseURL = strings.TrimRight(conf.BaseURL, "/")
+
+	defaultServer.mu.Lock()
+	defer defaultServer.mu.Unlock()
+	if defaultServer.process != nil {
+		return fmt.Errorf("jinja2 server already started")
+	}
+	defaultServer.backend = conf
+
+	return nil
+}
+
 func (srv *server) getClient(ctx context.Context) (*client, error) {
 	srv.mu.Lock()
 	defer srv.mu.Unlock()
@@ -81,7 +111,7 @@ func (srv *server) getClient(ctx context.Context) (*client, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	process, err := startServer(ctx, srv.startPort, srv.endPort)
+	process, err := startServer(ctx, srv.startPort, srv.endPort, srv.backend)
 	if err != nil {
 		return nil, err
 	}

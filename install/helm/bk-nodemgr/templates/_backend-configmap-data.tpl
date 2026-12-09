@@ -44,6 +44,8 @@ Params: dict "root" . "workflow" <workflow config values>
 
     wmi: {{ .root.Values.backend.config.wmi | toYaml | nindent 6 }}
 
+    jinja2xServer: {{ include "bk-nodemgr.httpServerConfig" (dict "config" .root.Values.backend.config.jinja2xServer "terminationGracePeriodSeconds" (.root.Values.backend.terminationGracePeriodSeconds | default .root.Values.terminationGracePeriodSeconds)) | nindent 6 }}
+
     jinja2x: {{ .root.Values.backend.config.jinja2x | toYaml | nindent 6 }}
 
     workflow: {{ include "bk-nodemgr.workflowConfig" (dict "config" .workflow "terminationGracePeriodSeconds" (.root.Values.backend.terminationGracePeriodSeconds | default .root.Values.terminationGracePeriodSeconds)) | nindent 6 }}

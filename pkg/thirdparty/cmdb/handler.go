@@ -926,6 +926,7 @@ func (h *Handler) WatchHostRelationResourceEvent(nCtx contextx.IContext, cursor 
 }
 
 // IHost this interface is used to edit host info.
+// nolint: interfacebloat
 type IHost interface {
 	// ListBizHosts list biz hosts.
 	ListBizHosts(nCtx contextx.IContext, bizID int64, page types.Page) ([]*types.Host, error)
@@ -958,6 +959,9 @@ type IHost interface {
 
 	// FindHostBySetTemplate find host by set template.
 	FindHostBySetTemplate(nCtx contextx.IContext, bizID int64, page types.Page, setTemplateIDs []int64, setIDs []int64) ([]*types.Host, error)
+
+	// FindHostByTopo find host by topo.
+	FindHostByTopo(nCtx contextx.IContext, bizID int64, topoNodes ...*types.ScopeTopoNode) ([]*types.Host, error)
 }
 
 func newHostQueryPage(page types.Page) Page {
@@ -1678,21 +1682,24 @@ func (h *Handler) FindHostByTopo(nCtx contextx.IContext, bizID int64, topoNodes 
 	}
 
 	if len(hostTopoNodes) > 0 {
-		hostIDs := conv.SliceToSlice[*types.ScopeTopoNode, int64](hostTopoNodes, func(node *types.ScopeTopoNode) int64 {
+		hostIDs := conv.SliceUnique(conv.SliceToSlice[*types.ScopeTopoNode, int64](hostTopoNodes, func(node *types.ScopeTopoNode) int64 {
 			return node.TopoInstID
-		})
-		cond := &types.HostStaticExactCondition{
-			StaticExactInclude: &types.HostStaticExactFields{
-				HostID: hostIDs,
-			},
-		}
+		}))
+		for start := 0; start < len(hostIDs); start += CCHostIDBatchSize {
+			end := min(start+CCHostIDBatchSize, len(hostIDs))
+			cond := &types.HostStaticExactCondition{
+				StaticExactInclude: &types.HostStaticExactFields{
+					HostID: hostIDs[start:end],
+				},
+			}
 
-		hosts, err := h.FindHostWithCondition(nCtx, types.UnlimitedPage(), cond)
-		if err != nil {
-			return nil, fmt.Errorf("failed to find host by topo node host: %w", err)
-		}
+			hosts, err := h.FindHostWithCondition(nCtx, types.UnlimitedPage(), cond)
+			if err != nil {
+				return nil, fmt.Errorf("failed to find host by topo node host: %w", err)
+			}
 
-		finalhost = append(finalhost, hosts...)
+			finalhost = append(finalhost, hosts...)
+		}
 	}
 
 	if len(otherTopoNodes) > 0 {

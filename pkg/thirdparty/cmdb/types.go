@@ -1114,7 +1114,7 @@ type FindHostBizRelationsResp = []*HostTopoRelation
 type FindHostByServiceTemplateReq struct {
 	BKBizID              int64     `json:"bk_biz_id"`
 	BKServiceTemplateIDs []int64   `json:"bk_service_template_ids"`
-	BKModuleIDs          []int64   `json:"bk_module_ids"`
+	BKModuleIDs          []int64   `json:"bk_module_ids,omitempty"`
 	Fields               []ccField `json:"fields"`
 	Page                 Page      `json:"page"`
 }

@@ -87,6 +87,12 @@ proxyServer:
   traceServiceName: "backend-server-proxy"
   traceSampleRate: 0
 
+jinja2xServer:
+  bindIP: 127.0.0.1
+  port: __BK_NODEMGR_BACKEND_JINJA2X_SERVER_PORT__
+  traceServiceName: "backend-server-jinja2x"
+  traceSampleRate: 0
+
 jinja2x:
   portRange:
     start: __BK_NODEMGR_BACKEND_RENDER_JINJA2X_PORT_RANGE_START__
