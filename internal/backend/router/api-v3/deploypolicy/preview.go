@@ -25,6 +25,7 @@ import (
 	protoBackend "github.com/TencentBlueKing/bk-nodemgr/pkg/proto/backend/api/v3"
 	resterrf "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/errf"
 	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
 
 // Preview synchronously previews deploy policy states without executing changes.
@@ -39,8 +40,23 @@ func (h *handler) Preview(rCtx restserver.IContext) (interface{}, error) {
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	deployPolicyID := req.GetDeployPolicyId()
+	items, err := h.previewDeployPolicy(rCtx, req.GetDeployPolicyId())
+	if err != nil {
+		return nil, err
+	}
 
+	resp := new(protoBackend.DeployPolicyPreviewResp)
+	if err := resp.ConvertPreviewFromTypes(items); err != nil {
+		logger.G.Biz(rCtx).WithErr(err).Error("failed to convert deploy policy preview")
+		return nil, resterrf.ErrWrap(resterrf.BackendOperateFailed, err)
+	}
+
+	return resp.GetData(), nil
+}
+
+func (h *handler) previewDeployPolicy(
+	rCtx restserver.IContext, deployPolicyID int64,
+) ([]*types.DeployPolicySpecPreview, error) {
 	// 1. get deploy policy by id
 	deployPolicy, err := h.daoDeployPolicy.GetDeployPolicyByID(rCtx, deployPolicyID)
 	if err != nil {
@@ -60,11 +76,5 @@ func (h *handler) Preview(rCtx restserver.IContext) (interface{}, error) {
 		return nil, resterrf.ErrWrap(resterrf.BackendOperateFailed, err)
 	}
 
-	resp := new(protoBackend.DeployPolicyPreviewResp)
-	if err := resp.ConvertPreviewFromTypes(items); err != nil {
-		logger.G.Biz(rCtx).WithErr(err).Error("failed to convert deploy policy preview")
-		return nil, resterrf.ErrWrap(resterrf.BackendOperateFailed, err)
-	}
-
-	return resp.GetData(), nil
+	return items, nil
 }

@@ -20,6 +20,7 @@
 package deploypolicy
 
 import (
+	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/auth"
 	managerIface "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/iface"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/options"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/deploypolicy"
@@ -39,6 +40,7 @@ type handler struct {
 	daoDeployPolicyWorkflow deploypolicy.IDaoDeployPolicyWorkflow
 	goAsyncPool             goasync.IHandler
 	deployPolicyMgr         managerIface.IDeployPolicyManager
+	authorizer              auth.IAuthorizer
 }
 
 func newHandler(rg *gin.RouterGroup, capability *options.Capability) *handler {
@@ -55,7 +57,16 @@ func newHandler(rg *gin.RouterGroup, capability *options.Capability) *handler {
 		daoDeployPolicyWorkflow: capability.StorageDeployPolicy,
 		goAsyncPool:             goAsyncPool,
 		deployPolicyMgr:         capability.Manager,
+		authorizer:              capability.Authorizer,
 	}
+}
+
+// LoadOpen loads the read-only user-state deploy policy handlers.
+func LoadOpen(rg *gin.RouterGroup, capability *options.Capability) {
+	h := newHandler(rg, capability)
+	h.rg.POST("/list", restserver.Handler(h.OpenDeployPolicyList))
+	h.rg.POST("/preview", restserver.Handler(h.OpenDeployPolicyPreview))
+	h.rg.POST("/workflow/list", restserver.Handler(h.OpenDeployPolicyWorkflowList))
 }
 
 // Load loads deploy policy handler.

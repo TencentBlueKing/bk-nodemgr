@@ -57,13 +57,19 @@ func (x *DeployPolicyWorkflowListReq) ConvertPageToTypes() (types.Page, error) {
 
 // ConvertConditionsToTypes converts exact filters and the operation time range.
 func (x *DeployPolicyWorkflowListReq) ConvertConditionsToTypes() (*types.DeployPolicyWorkflowCondition, error) {
-	timeRange, err := convertTimeRangeToTypes(x.GetOperateTimeRange())
+	return convertDeployPolicyWorkflowConditionsToTypes(x.GetExactIncludeConditions(), x.GetOperateTimeRange())
+}
+
+func convertDeployPolicyWorkflowConditionsToTypes(
+	exact *DeployPolicyWorkflowExactConditions, operateTimeRange *TimeRange,
+) (*types.DeployPolicyWorkflowCondition, error) {
+	timeRange, err := convertTimeRangeToTypes(operateTimeRange)
 	if err != nil {
 		return nil, fmt.Errorf("failed to convert operate time range: %w", err)
 	}
 
 	condition := &types.DeployPolicyWorkflowCondition{OperateTimeRange: timeRange}
-	if exact := x.GetExactIncludeConditions(); exact != nil {
+	if exact != nil {
 		condition.ExactInclude = &types.DeployPolicyWorkflowExactConditions{
 			WorkflowID:     exact.GetWorkflowId(),
 			DeployPolicyID: exact.GetDeployPolicyId(),
@@ -103,6 +109,10 @@ func (x *DeployPolicyWorkflowListReq) ConvertConditionsFromTypes(condition *type
 
 // ConvertDeployPolicyWorkflowsFromTypes converts stored parent records without querying children.
 func (x *DeployPolicyWorkflowListResp) ConvertDeployPolicyWorkflowsFromTypes(total int64, workflows []*types.DeployPolicyWorkflow) {
+	x.Data = convertDeployPolicyWorkflowsFromTypes(total, workflows)
+}
+
+func convertDeployPolicyWorkflowsFromTypes(total int64, workflows []*types.DeployPolicyWorkflow) *DeployPolicyWorkflowListResp_Data {
 	items := make([]*DeployPolicyWorkflowInfo, 0, len(workflows))
 	for _, workflow := range workflows {
 		items = append(items, &DeployPolicyWorkflowInfo{
@@ -118,7 +128,7 @@ func (x *DeployPolicyWorkflowListResp) ConvertDeployPolicyWorkflowsFromTypes(tot
 			}),
 		})
 	}
-	x.Data = &DeployPolicyWorkflowListResp_Data{Total: total, Items: items}
+	return &DeployPolicyWorkflowListResp_Data{Total: total, Items: items}
 }
 
 // ConvertDeployPolicyWorkflowsToTypes converts backend records to domain models.

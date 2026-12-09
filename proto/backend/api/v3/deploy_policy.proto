@@ -377,6 +377,103 @@ message DeployPolicyDistinctResp {
   Data data = 5;
 }
 
+// 当前用户可查看的部署策略查询条件；各类条件取交集。
+message OpenDeployPolicyListReq {
+  Page page = 1;
+  bool only_count = 2;
+  DeployPolicyExactConditions exact_include_conditions = 3;
+  DeployPolicyFuzzyConditions fuzzy_include_conditions = 4;
+  DeployPolicyExactConditions exact_exclude_conditions = 5;
+  DeployPolicyFuzzyConditions fuzzy_exclude_conditions = 6;
+  TimeRange executed_time_range = 7;
+}
+
+// 当前用户有查看权限的已保存策略声明，不代表实际部署结果。
+message OpenDeployPolicyListResp {
+  int32 code = 1;
+  string message = 2;
+  string request_id = 3;
+  Error error = 4;
+  Permission permission = 6;
+  DeployPolicyListResp.Data data = 5;
+}
+
+// 要预览的已启用策略；必须具有该策略的查看权限。
+message OpenDeployPolicyPreviewReq { optional int64 deploy_policy_id = 1; }
+
+// 策略各 Spec 的只读计算结果，保留原始 Spec，可能包含敏感配置。
+message OpenDeployPolicyPreviewResp {
+  int32 code = 1;
+  string message = 2;
+  string request_id = 3;
+  Error error = 4;
+  Permission permission = 6;
+  DeployPolicyPreviewResp.Data data = 5;
+}
+
+// 当前用户可查看执行历史的策略工作流查询条件。
+message OpenDeployPolicyWorkflowListReq {
+  Page page = 1;
+  bool only_count = 2;
+  DeployPolicyWorkflowExactConditions exact_include_conditions = 3;
+  TimeRange operate_time_range = 4;
+}
+
+// 当前租户中有权限查看的策略执行记录，不聚合子工作流状态。
+message OpenDeployPolicyWorkflowListResp {
+  int32 code = 1;
+  string message = 2;
+  string request_id = 3;
+  Error error = 4;
+  Permission permission = 6;
+  DeployPolicyWorkflowListResp.Data data = 5;
+}
+
+// 以用户身份只读查询部署策略及执行历史。
+service OpenDeployPolicy {
+  // 查询当前用户有查看权限的部署策略声明。
+  //
+  // 按当前用户的策略查看权限过滤列表和计数，保留租户、分页和请求过滤条件。保存声明不等于实际部署；列表不执行策略。返回的原始
+  // Spec 可能含敏感配置，分享结果前应脱敏。
+  rpc OpenDeployPolicyList(OpenDeployPolicyListReq)
+      returns (OpenDeployPolicyListResp) {
+    option (google.api.http) = {
+      post : "/api/v3/open/deploy_policy/list"
+      body : "*"
+    };
+  }
+
+  // 只读预览当前用户有查看权限的一个已启用部署策略。
+  //
+  // 只读计算已启用策略，不执行任务或写入工作流。satisfied 仅表示目标被保留且该
+  // Spec 无变更任务，不代表进程或机器健康；unsatisfied 表示待变更，unmanaged
+  // 表示因策略冲突被排除。ensure_absent
+  // 从策略拥有的产物计算清理范围，而非重新选择当前
+  // Scope。相关策略参与冲突计算，但只返回所请求策略；计算可能覆盖大范围且耗时，无分页。返回原始
+  // Spec，可能含敏感配置，分享结果前应脱敏。
+  rpc OpenDeployPolicyPreview(OpenDeployPolicyPreviewReq)
+      returns (OpenDeployPolicyPreviewResp) {
+    option (google.api.http) = {
+      post : "/api/v3/open/deploy_policy/preview"
+      body : "*"
+    };
+  }
+
+  // 查询当前用户有执行历史查看权限的策略工作流。
+  //
+  // 按记录中的 deploy_policy_id 过滤当前租户的执行历史。父 workflow 成功仅表示
+  // dispatch 完成，不等待或聚合 children，不代表部署完成或机器健康。children 的
+  // type 和 workflow_id 共同标识子工作流；进一步查询子任务应调用对应 execution
+  // MCP 或工作流接口，并另行满足其权限，父记录不授予子任务权限。
+  rpc OpenDeployPolicyWorkflowList(OpenDeployPolicyWorkflowListReq)
+      returns (OpenDeployPolicyWorkflowListResp) {
+    option (google.api.http) = {
+      post : "/api/v3/open/deploy_policy/workflow/list"
+      body : "*"
+    };
+  }
+}
+
 // DeployPolicySvc describes the service of deploy policy.
 service DeployPolicySvc {
   // 查询当前租户部署策略的部署服务单元 ID、启用状态和操作人候选值。
