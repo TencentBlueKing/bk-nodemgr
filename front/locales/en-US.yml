@@ -1021,7 +1021,8 @@ taskDetail:
     failed: Failed IPs
     success: Success IPs
 deployPolicy:
-  searchPlaceholder: Search by Name, Operator
+  searchPlaceholder: Search by Name, Operator, Deploy Policy ID, DSU ID, Status
+  invalidId: Enter a valid non-negative integer ID
   loading: Loading...
   table:
     deployPolicyId: Deploy Policy ID
