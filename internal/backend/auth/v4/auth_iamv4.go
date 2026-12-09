@@ -27,6 +27,7 @@ import (
 
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/auth"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/auth/v4/provider"
+	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/deploypolicy"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/topo"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/batchexecutor"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
@@ -62,6 +63,17 @@ func NewProviderHandler(topoStorage topo.IStorage, releaseStorage file.IPkgRelea
 	handler.RegisterProvider(provider.ResourceTypePackageType, provider.NewPackageTypeProvider())
 	handler.RegisterProvider(provider.ResourceTypePlatformResource, provider.NewPlatformResourceProvider())
 	handler.RegisterProvider(provider.ResourceTypePackage, provider.NewPackageProvider(releaseStorage))
+
+	return handler
+}
+
+// NewProviderHandlerWithDeployPolicy also registers tenant-scoped deploy policy resources.
+func NewProviderHandlerWithDeployPolicy(
+	topoStorage topo.IStorage, releaseStorage file.IPkgReleaseHandler, policyStorage deploypolicy.IDaoDeployPolicy,
+) provider.IHandler {
+
+	handler := NewProviderHandler(topoStorage, releaseStorage)
+	handler.RegisterProvider(provider.ResourceTypeDeployPolicy, provider.NewDeployPolicyProvider(policyStorage))
 
 	return handler
 }
