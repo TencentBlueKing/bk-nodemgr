@@ -99,7 +99,7 @@
 <script lang="ts" setup>
 import { Button, Loading, SearchSelect, Tag } from 'bkui-vue';
 import { debounce } from 'lodash';
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
@@ -107,6 +107,7 @@ import { Table, TableColumn } from '@blueking/table';
 
 import type { DeployPolicy } from '@/@types/deploy_policy';
 import { DeployPolicyAPIService } from '@/api/modules/deploy_policy';
+import { translateOperatorItems } from '@/common/user-display';
 import UserNameDisplay from '@/components/user-name-display.vue';
 import { useMainStore } from '@/stores/main';
 
@@ -120,11 +121,13 @@ const tableData = ref<DeployPolicy[]>([]);
 const loading = ref(false);
 
 const searchSelectValue = ref<{ id: string; name: string; values: any[] }[]>([]);
+const dsuChildren = ref<{ id: string; name: string }[]>([]);
+const operatorChildren = ref<{ id: string; name: string }[]>([]);
 const searchSelectData = computed(() => [
   { id: 'deploy_policy_name', name: t('deployPolicy.table.name'), children: [] },
-  { id: 'operator', name: t('deployPolicy.table.operator'), children: [] },
+  { id: 'operator', name: t('deployPolicy.table.operator'), children: operatorChildren.value, multiple: true },
   { id: 'deploy_policy_id', name: t('deployPolicy.table.deployPolicyId'), children: [] },
-  { id: 'dsu_id', name: t('deployPolicy.table.dsuId'), children: [] },
+  { id: 'dsu_id', name: t('deployPolicy.table.dsuId'), children: dsuChildren.value, multiple: true },
   {
     id: 'enabled',
     name: t('deployPolicy.table.status'),
@@ -134,6 +137,18 @@ const searchSelectData = computed(() => [
     ],
   },
 ]);
+
+const getDeployPolicyDistinct = async () => {
+  const res = await DeployPolicyAPIService.DistinctDeployPolicy({
+    distinct_field: { dsu_id: true, operator: true },
+  }).catch(() => null);
+  if (!res) return;
+
+  dsuChildren.value = (res.dsu_id || []).map(value => ({ id: String(value), name: String(value) }));
+  const children = (res.operator || []).filter(Boolean).map(value => ({ id: value, name: value }));
+  await translateOperatorItems(children);
+  operatorChildren.value = children;
+};
 
 const numericKeys = new Set(['deploy_policy_id', 'dsu_id']);
 const validateSearchValues = async (item: { id: string } | null, values: { id: string }[]) => {
@@ -198,6 +213,8 @@ const handleViewHistory = (row: DeployPolicy) => {
     },
   });
 };
+
+onMounted(getDeployPolicyDistinct);
 
 watch([searchSelectValue], async () => {
   pagination.current = 1;

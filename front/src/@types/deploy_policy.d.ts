@@ -111,7 +111,7 @@ export interface ScopeTopo {
   granularity: string;
   bk_biz_id: number;
   filter: TargetFilter;
-  paths: ScopeTopoNode[];
+  paths: ScopeTopoScopeTopoNode[];
 }
 
 export interface ScopeTopoScopeTopoNode {
@@ -257,5 +257,49 @@ export interface DeployPolicyWorkflowListResp {
 export interface DeployPolicyWorkflowListRespData {
   total: number;
   items: DeployPolicyWorkflowInfo[];
+}
+
+// 按部署策略列表条件查询当前租户的字段候选值。
+export interface DeployPolicyDistinctReq {
+  distinct_field: DeployPolicyDistinctReqDistinctField;
+  // 精确匹配任一给定值的包含条件。
+  exact_include_conditions: DeployPolicyExactConditions;
+  // 与列表查询一致的模糊包含条件。
+  fuzzy_include_conditions: DeployPolicyFuzzyConditions;
+  // 精确匹配的排除条件。
+  exact_exclude_conditions: DeployPolicyExactConditions;
+  // 与列表查询一致的模糊排除条件。
+  fuzzy_exclude_conditions: DeployPolicyFuzzyConditions;
+  // 策略执行时间范围，单位为秒。
+  executed_time_range: TimeRange;
+}
+
+// 选择需要去重的策略级字段；未传 distinct_field 时查询全部字段。
+export interface DeployPolicyDistinctReqDistinctField {
+  // 查询部署服务单元 ID。
+  dsu_id: boolean;
+  // 查询启用状态，保留 false 值。
+  enabled: boolean;
+  // 查询操作人用户名。
+  operator: boolean;
+}
+
+// 部署策略字段候选值；未选择或无匹配值的字段返回空数组。
+export interface DeployPolicyDistinctResp {
+  code: number;
+  message: string;
+  request_id: string;
+  error: Error;
+  permission: Permission;
+  data: DeployPolicyDistinctRespData;
+}
+
+export interface DeployPolicyDistinctRespData {
+  // 按升序排列的部署服务单元 ID。
+  dsu_id: number[];
+  // 启用状态，false 排在 true 之前。
+  enabled: boolean[];
+  // 按字典序排列的操作人用户名。
+  operator: string[];
 }
 
