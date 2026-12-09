@@ -1,16 +1,18 @@
-# Deploy policy workflow usage
+# 部署策略工作流接入指南
 
-## Execute, observe dispatch, then inspect children
+本文面向通过 API 执行部署策略的第三方平台开发者，说明如何跟踪单次执行、解读父流程状态，以及在需要确认部署完成时查询子流程。
 
-Use a deploy policy workflow to track **one policy in one execution**, rather than querying all historical workflows associated with a policy ID.
+## 执行策略、观察分发、检查子流程
 
-1. Execute policy A and save `data.workflow_id`.
-2. Query `POST /api/v3/deploy_policy/workflow/list` with that ID in `exact_include_conditions.workflow_id`.
-3. While `status=running`, wait and query again within your own deadline.
-4. On `success`, `failed`, or `partial_failed`, the parent dispatch has finished. This says nothing about child completion. Inspect linked children through existing node/plugin APIs if your next step requires deployment completion.
-5. On an API error, no matching record, or an unrecognized status, do not infer completion. Investigate or retry the query according to your failure policy.
+部署策略工作流用于跟踪**某个策略的一次执行**，而不是查询该策略的全部历史任务。**父流程成功只表示分发完成，不表示机器侧部署已经完成。**
 
-Node Manager does not wait inside the HTTP request, trigger policy B, or retract subsequent actions already initiated by the caller.
+1. 执行策略 A，保存响应中的 `data.workflow_id`。
+2. 调用 `POST /api/v3/deploy_policy/workflow/list`，在 `exact_include_conditions.workflow_id` 中传入该 ID。
+3. 当 `status=running` 时，在调用方设定的期限内等待并继续查询。轮询单次执行时不要添加状态过滤，以免状态变化后查不到记录。
+4. 当状态为 `success`、`failed` 或 `partial_failed` 时，父流程分发已结束。需要确认部署完成时，继续通过现有 node/plugin workflow API 查询关联子流程。
+5. 接口报错、没有匹配记录或返回未知状态时，不得据此认定执行完成；应按调用方的失败策略排查或重试查询。
+
+Node Manager 不会在 HTTP 请求中阻塞等待部署完成，也不会根据 A 的结果自动串行执行 B，或撤销调用方已经发起的后续操作。
 
 ```mermaid
 flowchart TD
@@ -32,32 +34,32 @@ flowchart TD
     class E,U,F error
 ```
 
-## IDs and execution scope
+## 标识与执行范围
 
-| ID                              | Meaning                                                                                               |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `deploy_policy_id`              | The persistent policy definition; reuse it for later executions                                       |
-| execute `data.workflow_id`      | This execution of the requested policy; use it to filter the parent list                               |
-| list item `trigger_id`          | Trigger association, not an alias for the parent workflow ID                                           |
-| list item `children[].workflow_id` | An associated node/plugin business workflow; use the corresponding existing workflow APIs for details |
+| 标识                              | 含义                                                            |
+| --------------------------------- | --------------------------------------------------------------- |
+| `deploy_policy_id`                | 持久化的策略定义 ID；后续执行仍可使用同一 ID                    |
+| execute 返回的 `data.workflow_id` | 请求中指定策略本次执行的父流程 ID；用于精确查询执行记录         |
+| 列表项的 `trigger_id`             | 关联的触发器 ID，不是父流程 ID 的别名                           |
+| 列表项的 `children[].workflow_id` | 关联的 node/plugin 子流程 ID；通过对应的现有工作流 API 查询详情 |
 
-Each execute call creates a new execution identity, including concurrent calls for the same policy. The dispatch action does not retry automatically. Retrying an uncertain execute request is not an idempotent query and may create another execution.
+每次成功发起 execute 都会创建新的执行标识，包括对同一策略的并发调用。分发动作不会自动重试。对结果不确定的 execute 请求再次调用，可能创建另一轮执行，不能把它当作幂等查询。
 
-Discovery still includes related policies. Each participating policy has its own execution record, and records can share children. Execute returns only the requested policy's workflow ID. Use the list API's `deploy_policy_id`, `status`, `operator`, and `operate_time_range` filters to discover history, including scheduled executions.
+执行时仍会发现并处理关联策略。每个参与策略都有自己的父流程记录，但同一轮发现的关联策略跟踪同一个分发操作，因此父状态不是某个策略的独立部署结果。execute 只返回请求中指定策略的父流程 ID；关联策略及定时执行的历史记录可通过列表接口的 `deploy_policy_id`、`status`、`operator` 和 `operate_time_range` 条件查询。
 
-This is **caller sequencing**, not isolation between related policies. Discovery may execute policy B as part of A's related set before your explicit execute(B). Parent success is not a barrier for child execution; a shared child may contain work for several policies.
+当前 node/plugin 子流程按策略拆分，不跨策略合并；一个策略仍可能对应多个子流程。**子流程按策略拆分不等于策略执行隔离**：执行 A 时，关联发现可能已经把 B 纳入同一轮分发，早于调用方显式执行 B。若要求“A 部署完成后才执行 B”，不能只依赖 A 的父状态，还必须考虑关联策略的执行范围和子流程结果。
 
-## Minimal curl templates
+## 最小 curl 模板
 
-Requirements: `curl`, `jq`, an existing enabled policy, and your deployment's existing API authentication context. No universal gateway URL, auth header, or tenant header is defined here.
+前提：已安装 `curl` 和 `jq`，已有启用的部署策略，并具备当前环境要求的 API 认证上下文。下面的模板只展示业务请求，需按实际部署补充认证与租户上下文；本页不定义通用网关地址、认证 header 或租户 header。
 
-Execute once and extract the new workflow ID only after checking the API result:
+先执行一次策略，检查接口结果后提取新的父流程 ID。以下脚本使用 Bash：
 
 ```bash
 set -euo pipefail
 
-BK_NODEMGR_API_BASE="${BK_NODEMGR_API_BASE:?Set the API base URL}"
-DEPLOY_POLICY_ID="${DEPLOY_POLICY_ID:?Set an existing enabled policy ID}"
+BK_NODEMGR_API_BASE="${BK_NODEMGR_API_BASE:?请设置 API 基础地址}"
+DEPLOY_POLICY_ID="${DEPLOY_POLICY_ID:?请设置已有且启用的策略 ID}"
 
 EXECUTE_RESPONSE="$(curl --fail-with-body --silent --show-error \
   -X POST "${BK_NODEMGR_API_BASE}/api/v3/deploy_policy/execute" \
@@ -67,17 +69,19 @@ EXECUTE_RESPONSE="$(curl --fail-with-body --silent --show-error \
 WORKFLOW_ID="$(printf '%s' "${EXECUTE_RESPONSE}" | jq -er '
   if .code == 0 then
     .data.workflow_id | select(type == "string" and length > 0)
-  else error("execute API failed") end
+  else error("执行策略接口失败") end
 ')"
 ```
 
-Poll that same parent ID. The interval and limit below are caller-selected examples, not server timing guarantees. An API error, an empty result, or an unrecognized status stops this example; it never advances to another policy automatically.
+随后轮询同一个父流程 ID。下面的查询间隔、请求超时和次数上限只是调用方示例，不是服务端时效保证；`MAX_POLLS` 限制查询次数，不是总耗时，实际耗时还包含每次请求和等待。需要严格截止时间时，调用方应另行控制总期限。
+
+接口报错、没有匹配记录或返回未知状态时，示例立即退出，不会自动执行下一条策略。
 
 ```bash
 set -euo pipefail
 
-BK_NODEMGR_API_BASE="${BK_NODEMGR_API_BASE:?Set the API base URL}"
-WORKFLOW_ID="${WORKFLOW_ID:?Use the workflow ID returned by execute}"
+BK_NODEMGR_API_BASE="${BK_NODEMGR_API_BASE:?请设置 API 基础地址}"
+WORKFLOW_ID="${WORKFLOW_ID:?请使用 execute 返回的父流程 ID}"
 POLL_INTERVAL_SECONDS=5
 MAX_POLLS=60
 
@@ -89,15 +93,15 @@ for ((attempt = 1; attempt <= MAX_POLLS; attempt++)); do
     --data "$(jq -n --arg id "${WORKFLOW_ID}" '{page: {offset: 0, limit: 1}, exact_include_conditions: {workflow_id: [$id]}}')")"
 
   STATUS="$(printf '%s' "${RESULT}" | jq -er '
-    if .code != 0 then error("workflow list API failed")
-    elif (.data.items | length) != 1 then error("parent workflow not found")
+    if .code != 0 then error("查询工作流接口失败")
+    elif (.data.items | length) != 1 then error("未找到父流程记录")
     else .data.items[0].status | select(type == "string" and length > 0) end
   ')"
 
   case "${STATUS}" in
     success)
       printf '%s\n' "${RESULT}"
-      exit 0  # Dispatch succeeded; inspect children before assuming deployment completion.
+      exit 0  # 仅表示分发成功；确认部署完成前仍需检查子流程。
       ;;
     failed|partial_failed)
       printf '%s\n' "${RESULT}" >&2
@@ -107,49 +111,49 @@ for ((attempt = 1; attempt <= MAX_POLLS; attempt++)); do
       if ((attempt < MAX_POLLS)); then sleep "${POLL_INTERVAL_SECONDS}"; fi
       ;;
     *)
-      printf 'Unexpected status: %s\n' "${STATUS}" >&2
+      printf '未知状态：%s\n' "${STATUS}" >&2
       exit 2
       ;;
   esac
 done
 
-printf 'Polling limit reached for workflow %s\n' "${WORKFLOW_ID}" >&2
-exit 3  # A caller timeout does not cancel the execution.
+printf '工作流 %s 已达到查询次数上限\n' "${WORKFLOW_ID}" >&2
+exit 3  # 调用方停止查询不会取消执行。
 ```
 
-## Interpret parent status
+## 解读父流程状态
 
-The response contains `data.total` and `data.items`. Each item contains the parent identity, trigger association, policy ID, operator, operation/finish timestamps, `status`, and child links. Request time ranges use **seconds**; response timestamps use **milliseconds**, with `finish_time=0` while unfinished. Full fields and examples are in the [API reference](../../../apigw/apidocs/en/DeployPolicySvc_WorkflowList.md).
+列表响应包含 `data.total` 和 `data.items`。每条记录包含父流程 ID、触发器 ID、策略 ID、操作人、操作和结束时间、`status` 及子流程关联。请求时间范围使用**秒**，响应时间戳使用**毫秒**；未完成时 `finish_time=0`。完整字段及示例见[工作流列表 API](../../../apigw/apidocs/zh/DeployPolicySvc_WorkflowList.md)。
 
-| Parent dispatch operation | status | Caller interpretation |
-| --- | --- | --- |
-| Unfinished | `running` | Wait within your deadline |
-| Successful, including no changes needed | `success` | Dispatch completed; children may still run |
-| Failed or timed out | `failed` | Handle dispatch failure; launched children may still run |
-| Terminated | `partial_failed` | Handle interrupted dispatch; not a child failure ratio |
+| 父流程分发操作           | `status`         | 调用方应如何理解                           |
+| ------------------------ | ---------------- | ------------------------------------------ |
+| 未完成                   | `running`        | 在调用方期限内继续等待                     |
+| 成功，包括无需变更的情况 | `success`        | 分发完成，子流程仍可能运行                 |
+| 失败或超时               | `failed`         | 按分发失败处理，已经发起的子流程仍可能运行 |
+| 被终止                   | `partial_failed` | 分发被中断，不表示失败子流程的比例         |
 
-The parent tracks one dispatch operation. Its status never aggregates child results and does not wait for children. A child retry does not reopen the parent.
+父流程只跟踪一次分发操作，不等待或汇总子流程结果。重试子流程不会重新打开父流程。
 
-`children` contains only successfully launched workflows whose links were recorded, identified by `(type, workflow_id)`. It has no child status, missing-record flag, or completion count. Missing child records do not alter parent status. A failed dispatch may still have launched children.
+`children` 只包含启动成功且关联已记录的子流程，以 `(type, workflow_id)` 标识，其中 `type` 为 `node` 或 `plugin`。它不包含子流程状态、缺失记录标记或完成数量。子流程关联写入失败不会使父分发失败，因此不能把 `children` 为空直接理解为无需变更；父分发失败时也可能已经启动了子流程。
 
-Status is synchronized in the background rather than refreshed by each list query. The current monitor refreshes its candidate set every 5 seconds and synchronizes status every 1 second, following the node/plugin monitoring pattern. These intervals are not a completion or visibility SLA. Legacy records without status use the same synchronization; a missing operation keeps an unfinished record running during a one-minute grace period, then marks it failed. Already terminal records preserve their result when the operation is missing.
+状态由后台异步同步，列表查询本身不会刷新分发状态或重新计算子流程结果，不应据此假定固定的完成或可见时间。缺少状态的旧记录也经过同一同步流程；未完成记录对应的分发操作缺失时，会在自操作开始时间算起的一分钟宽限期后标记为 `failed`。已有终态记录在对应操作缺失时保留原结果。
 
-To require child completion, query each linked workflow through the existing [node](../../../apigw/apidocs/en/NodeWorkflow_NodeWorkflowList.md) or [plugin](../../../apigw/apidocs/en/PluginWorkflow_PluginWorkflowList.md) API and apply your own business rule. Authentication and child IAM checks remain unchanged. Parent visibility does not grant child access; inaccessible or missing children are not evidence of success.
+需要确认子流程完成时，通过现有 [node workflow API](../../../apigw/apidocs/zh/NodeWorkflow_NodeWorkflowList.md) 或 [plugin workflow API](../../../apigw/apidocs/zh/PluginWorkflow_PluginWorkflowList.md) 查询关联工作流，再按业务规则判断。子流程接口的认证和 IAM 权限不变；父流程可见不代表拥有子流程访问权限，无法访问或缺失的子流程都不能视为成功。
 
-## Errors, retries, and limits
+## 错误、重试与限制
 
-- No matching parent in the current tenant returns an empty list. Invalid requests and data read failures return API errors. Neither outcome proves completion.
-- Parent lists retain authentication and tenant isolation without a new IAM action. They do not return a permission-filtered child status summary.
-- `only_count=true` returns a parent count and empty `items`; do not use it to poll status.
-- There is no automatic dispatch action retry or public deploy-policy workflow retry, terminate, distinct, or statistics API.
-- No blocking wait API, automatic sequencing, rollback, or comprehensive duplicate-launch prevention is added.
-- Parent success is not child completion or a continuous health guarantee. Retain the machine-side checks described by the chosen spec mode.
+- 当前租户内没有匹配父记录时返回空列表。无效请求和数据读取失败返回接口错误。这些结果都不能证明执行完成。
+- 父流程列表沿用现有身份认证、`system_access` 权限检查和租户隔离，不增加独立的部署策略工作流 IAM action，也不返回按子流程权限过滤的状态汇总。
+- `only_count=true` 只返回父流程数量，`items` 为空，不能用于轮询状态。查询记录时应传入有效分页参数，`page.limit` 范围为 `(0, 500]`。
+- 分发动作不自动重试，也不提供部署策略工作流的公开 retry、terminate、distinct 或 statistics API。
+- 不提供阻塞等待、自动串行执行、回滚或全面的重复发起防护。再次 execute 是新的执行，不是对原执行的幂等重试。
+- 父流程成功既不表示子流程完成，也不保证机器持续健康。仍需保留所选 spec mode 要求的机器侧检查。
 
-## Contract references
+## 接口与契约参考
 
-- [Integration overview](README.md)
-- [Execute API](../../../apigw/apidocs/en/DeployPolicySvc_Execute.md)
-- [Workflow list API](../../../apigw/apidocs/en/DeployPolicySvc_WorkflowList.md)
-- [Backend proto](../../../proto/backend/api/v3/deploy_policy.proto)
-- [Application proto](../../../proto/application/api/v3/deploy_policy.proto)
+- [接入总览](README.md)
+- [执行部署策略 API](../../../apigw/apidocs/zh/DeployPolicySvc_Execute.md)
+- [工作流列表 API](../../../apigw/apidocs/zh/DeployPolicySvc_WorkflowList.md)
+- [Backend Proto](../../../proto/backend/api/v3/deploy_policy.proto)
+- [Application Proto](../../../proto/application/api/v3/deploy_policy.proto)
 - [Backend Swagger](../../api/swagger/backend/api/v3/deploy_policy.swagger.json)
