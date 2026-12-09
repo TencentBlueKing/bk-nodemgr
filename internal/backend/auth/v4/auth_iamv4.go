@@ -55,7 +55,10 @@ type iamv4Authorizer struct {
 }
 
 // NewProviderHandler registers the IAM V4 resource providers.
-func NewProviderHandler(topoStorage topo.IStorage, releaseStorage file.IPkgReleaseHandler) provider.IHandler {
+func NewProviderHandler(
+	topoStorage topo.IStorage, releaseStorage file.IPkgReleaseHandler, policyStorage deploypolicy.IDaoDeployPolicy,
+) provider.IHandler {
+
 	handler := provider.NewHandler()
 	handler.RegisterProvider(provider.ResourceTypeBiz, provider.NewBizProvider(topoStorage))
 	handler.RegisterProvider(provider.ResourceTypeNetworkArea, provider.NewNetworkAreaProvider(topoStorage))
@@ -63,16 +66,6 @@ func NewProviderHandler(topoStorage topo.IStorage, releaseStorage file.IPkgRelea
 	handler.RegisterProvider(provider.ResourceTypePackageType, provider.NewPackageTypeProvider())
 	handler.RegisterProvider(provider.ResourceTypePlatformResource, provider.NewPlatformResourceProvider())
 	handler.RegisterProvider(provider.ResourceTypePackage, provider.NewPackageProvider(releaseStorage))
-
-	return handler
-}
-
-// NewProviderHandlerWithDeployPolicy also registers tenant-scoped deploy policy resources.
-func NewProviderHandlerWithDeployPolicy(
-	topoStorage topo.IStorage, releaseStorage file.IPkgReleaseHandler, policyStorage deploypolicy.IDaoDeployPolicy,
-) provider.IHandler {
-
-	handler := NewProviderHandler(topoStorage, releaseStorage)
 	handler.RegisterProvider(provider.ResourceTypeDeployPolicy, provider.NewDeployPolicyProvider(policyStorage))
 
 	return handler

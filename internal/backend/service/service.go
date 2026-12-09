@@ -450,9 +450,9 @@ func (svc *Service) initialCapability() error {
 	})
 
 	// initial IAM callback handler.
-	svc.Cap.AuthProviderV3Handler = v3.NewProviderHandlerWithDeployPolicy(
+	svc.Cap.AuthProviderV3Handler = v3.NewProviderHandler(
 		svc.Cap.StorageTopo, svc.Cap.FileHandler, svc.Cap.StorageDeployPolicy)
-	svc.Cap.AuthProviderV4Handler = v4.NewProviderHandlerWithDeployPolicy(
+	svc.Cap.AuthProviderV4Handler = v4.NewProviderHandler(
 		svc.Cap.StorageTopo, svc.Cap.FileHandler, svc.Cap.StorageDeployPolicy)
 
 	// initial authorizer.
