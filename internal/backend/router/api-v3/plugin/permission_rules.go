@@ -17,10 +17,13 @@
  */
 
 // Package plugin defines the router to handle the plugin request.
+// nolint: revive
 package plugin
 
 import (
 	"errors"
+	"fmt"
+	"slices"
 
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/auth"
 	authRouter "github.com/TencentBlueKing/bk-nodemgr/internal/backend/router/api-v3/auth"
@@ -30,6 +33,7 @@ import (
 )
 
 var (
+	errEmptyPluginOperateTargets       = errors.New("plugin operate targets are empty")
 	errPluginOperateDeniedByEmptyScope = errors.New("no authorized plugin operates")
 	errPluginRequirementDeniedByScope  = errors.New("plugin is outside the authorized scope")
 )
@@ -89,6 +93,49 @@ func narrowPluginConditionByBiz(condition *types.PluginCondition, narrowedBizIDs
 	condition.ExactInclude.VisibleBizIDs = conv.SliceUnique(narrowedBizIDs)
 
 	return condition
+}
+
+func (h *handler) authorizePluginOperate(rCtx restserver.IContext, params ...*types.PluginDeploymentParam) error {
+	if len(params) == 0 {
+		return errPluginOperateDeniedByEmptyScope
+	}
+
+	bizIDs := make([]int64, 0, len(params))
+	pluginNames := make([]string, 0, len(params))
+	for _, param := range params {
+		if param == nil || param.BizID <= 0 || param.PluginName == "" {
+			return errPluginOperateDeniedByEmptyScope
+		}
+		bizIDs = append(bizIDs, param.BizID)
+		pluginNames = append(pluginNames, param.PluginName)
+	}
+
+	if err := h.authorizer.Check(rCtx, auth.ActionPluginOperate, authRouter.BuildBizResources(conv.SliceUnique(bizIDs)...)); err != nil {
+		return err
+	}
+
+	plugins, _, err := h.daoPlugin.ListPlugins(rCtx, types.UnlimitedPage(), &types.PluginCondition{
+		ExactInclude: &types.PluginExactFields{Name: conv.SliceUnique(pluginNames)},
+	})
+	if err != nil {
+		return fmt.Errorf("failed to list plugins for visibility check: %w", err)
+	}
+
+	pluginMap := make(map[string]*types.Plugin, len(plugins))
+	for _, plugin := range plugins {
+		if plugin != nil {
+			pluginMap[plugin.Name] = plugin
+		}
+	}
+
+	for _, param := range params {
+		plugin, ok := pluginMap[param.PluginName]
+		if !ok || (len(plugin.VisibleBizIDs) > 0 && !slices.Contains(plugin.VisibleBizIDs, param.BizID)) {
+			return errPluginOperateDeniedByEmptyScope
+		}
+	}
+
+	return nil
 }
 
 func (h *handler) authorizeRequirementPlugin(rCtx restserver.IContext, action auth.Action, name string) error {

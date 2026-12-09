@@ -17,6 +17,7 @@
  */
 
 // Package plugin defines the router to handle the plugin request.
+// nolint: revive
 package plugin
 
 import (
@@ -24,7 +25,6 @@ import (
 	protoBackend "github.com/TencentBlueKing/bk-nodemgr/pkg/proto/backend/api/v3"
 	resterrf "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/errf"
 	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
 
@@ -36,25 +36,26 @@ func (h *handler) Restart(rCtx restserver.IContext) (interface{}, error) {
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	pluginName := conv.SliceToSlice(req.GetPlugin(), func(item *protoBackend.PluginRestartReq_RestartInfo) string {
-		return item.GetPluginName()
-	})
-	if authErr := h.authorizedPluginOperate(rCtx, pluginName...); authErr != nil {
-		logger.G.Biz(rCtx).WithErr(authErr).
-			With("plugin-name", pluginName).
-			Error("failed to restart plugin, permission denied.")
-
-		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
+	reqHostIDs := req.GetHostIDs()
+	if len(reqHostIDs) == 0 {
+		logger.G.Biz(rCtx).Error("failed to restart plugin, target hosts are empty")
+		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, errEmptyPluginOperateTargets)
 	}
 
-	hostTopoMapping, err := h.daoHost.GetHostTopoRelationMapping(rCtx, req.GetHostIDs()...)
+	hostTopoMapping, err := h.daoHost.GetHostTopoRelationMapping(rCtx, reqHostIDs...)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to restart plugin, failed to get host topo mapping.")
 		return nil, resterrf.ErrWrap(resterrf.DBExecCmdFailed, err)
 	}
 
+	pluginDeploymentParam := req.ConvertParamToTypesWithHostTopoMapping(hostTopoMapping)
+	if authErr := h.authorizePluginOperate(rCtx, pluginDeploymentParam...); authErr != nil {
+		logger.G.Biz(rCtx).WithErr(authErr).Error("failed to restart plugin, permission denied.")
+		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
+	}
+
 	pluginDeployments, hostIDs, bizIDs, err := types.NewPluginDeploymentsByParams(
-		rCtx.TenantID(), types.PluginDeploymentTransferOptionsOnlyTransferInstaller(), req.ConvertParamToTypesWithHostTopoMapping(hostTopoMapping)...)
+		rCtx.TenantID(), types.PluginDeploymentTransferOptionsOnlyTransferInstaller(), pluginDeploymentParam...)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to restart plugin, failed to generate plugin deployments.")
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)

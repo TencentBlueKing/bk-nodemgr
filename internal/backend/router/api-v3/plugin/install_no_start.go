@@ -16,6 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
+// nolint: revive
 package plugin
 
 import (
@@ -23,7 +24,6 @@ import (
 	protoBackend "github.com/TencentBlueKing/bk-nodemgr/pkg/proto/backend/api/v3"
 	resterrf "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/errf"
 	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
 
@@ -36,21 +36,13 @@ func (h *handler) InstallNoStart(rCtx restserver.IContext) (interface{}, error) 
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	pluginName := conv.SliceToSlice(
-		req.GetPlugin(),
-		func(item *protoBackend.PluginInstallNoStartReq_InstallInfo) string {
-			return item.GetPluginName()
-		},
-	)
-	if authErr := h.authorizedPluginOperate(rCtx, pluginName...); authErr != nil {
-		logger.G.Biz(rCtx).WithErr(authErr).
-			With("plugin-name", pluginName).
-			Error("failed to install plugin without start, permission denied.")
-
-		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
+	reqHostIDs := req.GetHostIDs()
+	if len(reqHostIDs) == 0 {
+		logger.G.Biz(rCtx).Error("failed to install plugin without start, target hosts are empty")
+		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, errEmptyPluginOperateTargets)
 	}
 
-	hostTopoMapping, err := h.daoHost.GetHostTopoRelationMapping(rCtx, req.GetHostIDs()...)
+	hostTopoMapping, err := h.daoHost.GetHostTopoRelationMapping(rCtx, reqHostIDs...)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).
 			Error("failed to install plugin without start, failed to get host topo mapping.")
@@ -58,6 +50,10 @@ func (h *handler) InstallNoStart(rCtx restserver.IContext) (interface{}, error) 
 	}
 
 	pluginDeploymentParam := req.ConvertParamToTypesWithHostTopoMapping(hostTopoMapping)
+	if authErr := h.authorizePluginOperate(rCtx, pluginDeploymentParam...); authErr != nil {
+		logger.G.Biz(rCtx).WithErr(authErr).Error("failed to install plugin without start, permission denied.")
+		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
+	}
 	// The compatibility mode is not involved: neither the compatibility mode policy is applied,
 	// nor the v2 plugin is ensured.
 	if err = h.preparePluginDeploymentParams(rCtx, pluginDeploymentParam...); err != nil {

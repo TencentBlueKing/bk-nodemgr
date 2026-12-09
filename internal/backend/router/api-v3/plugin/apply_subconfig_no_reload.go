@@ -24,7 +24,6 @@ import (
 	protoBackend "github.com/TencentBlueKing/bk-nodemgr/pkg/proto/backend/api/v3"
 	resterrf "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/errf"
 	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
 
@@ -36,24 +35,23 @@ func (h *handler) ApplySubConfigNoReload(rCtx restserver.IContext) (interface{},
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	pluginName := conv.SliceToSlice(req.GetPlugin(), func(item *protoBackend.PluginApplySubConfigNoReloadReq_ApplySubConfigInfo) string {
-		return item.GetPluginName()
-	})
-	if authErr := h.authorizedPluginOperate(rCtx, pluginName...); authErr != nil {
-		logger.G.Biz(rCtx).WithErr(authErr).
-			With("plugin-name", pluginName).
-			Error("failed to apply plugin subconfig no reload, permission denied.")
-
-		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
+	reqHostIDs := req.GetHostIDs()
+	if len(reqHostIDs) == 0 {
+		logger.G.Biz(rCtx).Error("failed to apply plugin subconfig no reload, target hosts are empty")
+		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, errEmptyPluginOperateTargets)
 	}
 
-	hostTopoMapping, err := h.daoHost.GetHostTopoRelationMapping(rCtx, req.GetHostIDs()...)
+	hostTopoMapping, err := h.daoHost.GetHostTopoRelationMapping(rCtx, reqHostIDs...)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to apply plugin subconfig no reload, failed to get host topo mapping.")
 		return nil, resterrf.ErrWrap(resterrf.DBExecCmdFailed, err)
 	}
 
 	pluginDeploymentParam := req.ConvertParamToTypesWithHostTopoMapping(hostTopoMapping)
+	if authErr := h.authorizePluginOperate(rCtx, pluginDeploymentParam...); authErr != nil {
+		logger.G.Biz(rCtx).WithErr(authErr).Error("failed to apply plugin subconfig no reload, permission denied.")
+		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
+	}
 	pluginDeployments, hostIDs, bizIDs, err := types.NewPluginDeploymentsByParams(
 		rCtx.TenantID(), types.PluginDeploymentTransferOptionsOnlyTransferInstaller(), pluginDeploymentParam...)
 	if err != nil {
