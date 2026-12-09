@@ -30,14 +30,14 @@ from jinja2.sandbox import SandboxedEnvironment as Environment
 jinja2渲染相关的公共函数
 """
 
-CALLBACK_TIMEOUT_SECONDS = 30
-CALLBACK_ERROR_DETAIL_LIMIT = 1024
+BACKEND_FUNCTION_TIMEOUT_SECONDS = 30
+BACKEND_ERROR_DETAIL_LIMIT = 1024
 # Bypass environment HTTP proxies when calling the loopback backend server.
 _NO_PROXY_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
-class RenderCallbackError(Exception):
-    """Raised when a template function callback fails during rendering."""
+class BackendFunctionError(Exception):
+    """Raised when a backend template function call fails during rendering."""
 
 
 @lru_cache(maxsize=256)
@@ -59,10 +59,10 @@ def find_element(element, dict_data):
     return rv
 
 
-def _call_callback_function(
+def _call_backend_function(
     function_name,
     payload,
-    callback_base_url,
+    backend_base_url,
     token,
     tenant_id,
     request_id="",
@@ -70,23 +70,23 @@ def _call_callback_function(
     tracestate="",
     baggage="",
 ):
-    if not callback_base_url or not token:
-        raise RenderCallbackError(
-            f"{function_name} callback endpoint is not configured"
+    if not backend_base_url or not token:
+        raise BackendFunctionError(
+            f"{function_name} backend endpoint is not configured"
         )
     if not tenant_id:
-        raise RenderCallbackError(
+        raise BackendFunctionError(
             f"{function_name} requires a trusted tenant id"
         )
 
     try:
         encoded_payload = json.dumps(payload).encode("utf-8")
     except (TypeError, ValueError) as exc:
-        raise RenderCallbackError(
+        raise BackendFunctionError(
             f"{function_name} invalid request payload: {exc}"
         ) from exc
 
-    url = f"{callback_base_url}/jinja2x/functions/{function_name}"
+    url = f"{backend_base_url}/jinja2x/functions/{function_name}"
     headers = {
         "Content-Type": "application/json",
         "Authorization": token,
@@ -105,40 +105,40 @@ def _call_callback_function(
         url, data=encoded_payload, headers=headers, method="POST"
     )
     try:
-        with _NO_PROXY_OPENER.open(req, timeout=CALLBACK_TIMEOUT_SECONDS) as resp:
+        with _NO_PROXY_OPENER.open(req, timeout=BACKEND_FUNCTION_TIMEOUT_SECONDS) as resp:
             raw_body = resp.read().decode("utf-8")
     except urllib.error.HTTPError as exc:
         err_detail = ""
         try:
-            err_detail = exc.read(CALLBACK_ERROR_DETAIL_LIMIT).decode(
+            err_detail = exc.read(BACKEND_ERROR_DETAIL_LIMIT).decode(
                 "utf-8", errors="replace"
             )
         except Exception:
             pass
-        raise RenderCallbackError(
+        raise BackendFunctionError(
             f"{function_name} backend returned HTTP {exc.code}: {err_detail}"
         ) from exc
     except (urllib.error.URLError, OSError, ValueError) as exc:
-        raise RenderCallbackError(
+        raise BackendFunctionError(
             f"{function_name} request failed: {exc}"
         ) from exc
 
     try:
         body = json.loads(raw_body)
     except ValueError as exc:
-        raise RenderCallbackError(
+        raise BackendFunctionError(
             f"{function_name} invalid JSON response: {exc}"
         ) from exc
 
     if not isinstance(body, dict) or body.get("code") != 0:
-        detail = str(body)[:CALLBACK_ERROR_DETAIL_LIMIT]
-        raise RenderCallbackError(f"{function_name} backend error: {detail}")
+        detail = str(body)[:BACKEND_ERROR_DETAIL_LIMIT]
+        raise BackendFunctionError(f"{function_name} backend error: {detail}")
 
     return body.get("data")
 
 
 def make_get_hosts_by_node(
-    callback_base_url,
+    backend_base_url,
     token,
     tenant_id,
     request_id="",
@@ -157,7 +157,7 @@ def make_get_hosts_by_node(
         if not isinstance(config_hosts, list) or not all(
             isinstance(item, dict) for item in config_hosts
         ):
-            raise RenderCallbackError(
+            raise BackendFunctionError(
                 "get_hosts_by_node expects a list of node dicts"
             )
 
@@ -174,17 +174,17 @@ def make_get_hosts_by_node(
                 config_hosts, sort_keys=True, separators=(",", ":")
             )
         except (TypeError, ValueError) as exc:
-            raise RenderCallbackError(
+            raise BackendFunctionError(
                 f"get_hosts_by_node invalid nodes argument: {exc}"
             ) from exc
 
         if cache_key in cache:
             return copy.deepcopy(cache[cache_key])
 
-        hosts = _call_callback_function(
+        hosts = _call_backend_function(
             "get_hosts_by_node",
             {"nodes": config_hosts},
-            callback_base_url=callback_base_url,
+            backend_base_url=backend_base_url,
             token=token,
             tenant_id=tenant_id,
             request_id=request_id,
@@ -195,7 +195,7 @@ def make_get_hosts_by_node(
         if hosts is None:
             hosts = []
         if not isinstance(hosts, list):
-            raise RenderCallbackError(
+            raise BackendFunctionError(
                 "get_hosts_by_node response data must be a list"
             )
 
@@ -220,12 +220,12 @@ def nested_render_data(data, context, extra_globals=None):
             render_ctx = dict(context)
             render_ctx.update(extra_globals)
         try:
-            # 尝试渲染用户参数，回调失败透出，其余异常保持原样返回
+            # 尝试渲染用户参数，后端函数调用失败透出，其余异常保持原样返回
             return compile_template(data).render(render_ctx)
-        except RenderCallbackError:
+        except BackendFunctionError:
             raise
         except Exception:
-            # Preserve the original template on non-callback rendering errors.
+            # Preserve the original template on non-backend-function rendering errors.
             return data
     elif isinstance(data, dict):
         if "$for" in data and "$item" in data and "$body" in data:
@@ -375,7 +375,7 @@ class RenderHandler(BaseHTTPRequestHandler):
                 raise TypeError("context must be a dict")
             extra_globals = {
                 "get_hosts_by_node": make_get_hosts_by_node(
-                    callback_base_url=getattr(self.server, "callback_base_url", ""),
+                    backend_base_url=getattr(self.server, "backend_base_url", ""),
                     token=self.server.token.decode("utf-8"),
                     tenant_id=self.headers.get("X-Bk-Tenant-Id", ""),
                     request_id=self.headers.get("X-Request-Id", ""),
@@ -385,7 +385,7 @@ class RenderHandler(BaseHTTPRequestHandler):
                 )
             }
             result = nested_render_data(template, context, extra_globals=extra_globals)
-        except RenderCallbackError as exc:
+        except BackendFunctionError as exc:
             self.respond(502, {"error": str(exc)})
             return
         except (ValueError, TypeError, KeyError, AttributeError):
@@ -398,7 +398,7 @@ def serve(start_port, end_port):
     token = os.environ.pop("JINJA2_SERVER_TOKEN").encode("utf-8")
     if not token:
         raise ValueError("missing server token")
-    callback_base_url = os.environ.pop("JINJA2_CALLBACK_BASE_URL", "").rstrip("/")
+    backend_base_url = os.environ.pop("JINJA2_BACKEND_BASE_URL", "").rstrip("/")
     for port in range(start_port, end_port + 1):
         try:
             server = ThreadingHTTPServer(("127.0.0.1", port), RenderHandler)
@@ -406,7 +406,7 @@ def serve(start_port, end_port):
             continue
         with server:
             server.token = token
-            server.callback_base_url = callback_base_url
+            server.backend_base_url = backend_base_url
 
             # The Go parent owns stdin; EOF also detects an unexpected parent exit.
             def wait_for_parent():
