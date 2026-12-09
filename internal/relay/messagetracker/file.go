@@ -27,6 +27,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/identifier"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/cache"
 )
@@ -150,6 +151,10 @@ func (fm *FileTracker) MarkAcked(ctx context.Context, mid string) error {
 
 // TryMarkProcessed tries to mark a message ID as processed.
 func (fm *FileTracker) TryMarkProcessed(ctx context.Context, mid string) (bool, error) {
+	if !identifier.IsValidMessageID(mid) {
+		return false, fmt.Errorf("invalid message id %q", mid)
+	}
+
 	// Reserve the ID before writing anything: the check and the claim happen atomically,
 	// so a duplicate delivered meanwhile returns early instead of writing a second marker,
 	// and no lock is held while the disk write runs.
