@@ -18585,6 +18585,259 @@ paths:
           oauth2PublicClientEnabled: false
           oauth2PersonalClientEnabled: false
         descriptionEn: Create a deploy policy.
+  /api/v3/deploy_policy/distinct:
+    post:
+      operationId: DeployPolicySvc_Distinct
+      description: 查询当前租户部署策略的部署服务单元 ID、启用状态和操作人候选值。
+      tags:
+        - DeployPolicySvc
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  message:
+                    type: string
+                  request_id:
+                    type: string
+                  error:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      message:
+                        type: string
+                      details:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            code:
+                              type: string
+                            message:
+                              type: string
+                  permission:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      system_name:
+                        type: string
+                      apply_url:
+                        type: string
+                      actions:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                            name:
+                              type: string
+                            related_resource_types:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  system_id:
+                                    type: string
+                                  system_name:
+                                    type: string
+                                  type:
+                                    type: string
+                                  type_name:
+                                    type: string
+                                  instances:
+                                    type: array
+                                    items:
+                                      type: object
+                                      properties:
+                                        type:
+                                          type: string
+                                        type_name:
+                                          type: string
+                                        id:
+                                          type: string
+                                        name:
+                                          type: string
+                  data:
+                    type: object
+                    properties:
+                      dsu_id:
+                        type: array
+                        items:
+                          type: integer
+                          format: int64
+                        title: 按升序排列的部署服务单元 ID。
+                      enabled:
+                        type: array
+                        items:
+                          type: boolean
+                        title: 启用状态，false 排在 true 之前。
+                      operator:
+                        type: array
+                        items:
+                          type: string
+                        title: 按字典序排列的操作人用户名。
+                title: 部署策略字段候选值；未选择或无匹配值的字段返回空数组。
+          description: A successful response.
+        default:
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  message:
+                    type: string
+                  details:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        '@type':
+                          type: string
+                      additionalProperties: {}
+          description: An unexpected error response.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                distinct_field:
+                  type: object
+                  properties:
+                    dsu_id:
+                      type: boolean
+                      title: 查询部署服务单元 ID。
+                    enabled:
+                      type: boolean
+                      title: 查询启用状态，保留 false 值。
+                    operator:
+                      type: boolean
+                      title: 查询操作人用户名。
+                  title: 选择需要去重的策略级字段；未传 distinct_field 时查询全部字段。
+                exact_include_conditions:
+                  type: object
+                  properties:
+                    deploy_policy_id:
+                      type: array
+                      items:
+                        type: integer
+                        format: int64
+                    dsu_id:
+                      type: array
+                      items:
+                        type: integer
+                        format: int64
+                    deploy_policy_name:
+                      type: array
+                      items:
+                        type: string
+                    operator:
+                      type: array
+                      items:
+                        type: string
+                    enabled:
+                      type: array
+                      items:
+                        type: boolean
+                  description: DeployPolicyExactConditions describes exact conditions of deploy policy.
+                  title: 精确匹配任一给定值的包含条件。
+                fuzzy_include_conditions:
+                  type: object
+                  properties:
+                    deploy_policy_name:
+                      type: array
+                      items:
+                        type: string
+                    operator:
+                      type: array
+                      items:
+                        type: string
+                  description: DeployPolicyFuzzyConditions describes fuzzy conditions of deploy policy.
+                  title: 与列表查询一致的模糊包含条件。
+                exact_exclude_conditions:
+                  type: object
+                  properties:
+                    deploy_policy_id:
+                      type: array
+                      items:
+                        type: integer
+                        format: int64
+                    dsu_id:
+                      type: array
+                      items:
+                        type: integer
+                        format: int64
+                    deploy_policy_name:
+                      type: array
+                      items:
+                        type: string
+                    operator:
+                      type: array
+                      items:
+                        type: string
+                    enabled:
+                      type: array
+                      items:
+                        type: boolean
+                  description: DeployPolicyExactConditions describes exact conditions of deploy policy.
+                  title: 精确匹配的排除条件。
+                fuzzy_exclude_conditions:
+                  type: object
+                  properties:
+                    deploy_policy_name:
+                      type: array
+                      items:
+                        type: string
+                    operator:
+                      type: array
+                      items:
+                        type: string
+                  description: DeployPolicyFuzzyConditions describes fuzzy conditions of deploy policy.
+                  title: 与列表查询一致的模糊排除条件。
+                executed_time_range:
+                  type: object
+                  properties:
+                    start_timestamp_sec:
+                      type: integer
+                      format: int64
+                    end_timestamp_sec:
+                      type: integer
+                      format: int64
+                  description: TimeRange describes the time range.
+                  title: 策略执行时间范围，单位为秒。
+              title: 按部署策略列表条件查询当前租户的字段候选值。
+        required: true
+        description: ''
+      x-bk-apigateway-resource:
+        isPublic: false
+        allowApplyPermission: false
+        matchSubpath: false
+        enableWebsocket: false
+        backend:
+          name: default
+          method: post
+          path: /api/v3/deploy_policy/distinct
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs: []
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: true
+          resourcePermissionRequired: true
+          oauth2PublicClientEnabled: false
+          oauth2PersonalClientEnabled: false
+        descriptionEn: Query DSU ID, enabled state, and operator candidates for deployment policies in the current tenant.
   /api/v3/deploy_policy/execute:
     post:
       operationId: DeployPolicySvc_Execute
