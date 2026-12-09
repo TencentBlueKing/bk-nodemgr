@@ -103,6 +103,17 @@
         </TableColumn>
         <TableColumn
           v-if="!isOps"
+          field="deploy_policy_ids"
+          :visible="settings.checked.includes('deploy_policy_ids')"
+          :title="t('platform.nodeMan.taskHistory.label.deployPolicyId')"
+          min-width="150"
+        >
+          <template #default="{ row }">
+            {{ row.deploy_policy_ids?.join(', ') || '--' }}
+          </template>
+        </TableColumn>
+        <TableColumn
+          v-if="!isOps"
           field="type"
           :title="t('platform.nodeMan.taskHistory.label.taskType')"
           :filter="filterOptionSource.type"
@@ -671,10 +682,11 @@ const searchSelectData = computed(() => {
     name: t('platform.nodeMan.taskHistory.label.operator'),
     children: translatedOperatorChildren.value,
   },
-  ...(isNode.value ? [] : [{
-    id: 'deploy_policy_id',
-    name: t('platform.nodeMan.taskHistory.label.deployPolicyId'),
-  }]),
+    {
+      id: 'deploy_policy_id',
+      name: t('platform.nodeMan.taskHistory.label.deployPolicyId'),
+      multiple: true,
+    },
   {
     id: 'status',
     name: t('platform.nodeMan.taskHistory.label.status'),
