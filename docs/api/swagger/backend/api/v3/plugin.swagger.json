@@ -52,6 +52,39 @@
         ]
       }
     },
+    "/api/v3/open/plugin/install_uniform": {
+      "post": {
+        "summary": "使用统一参数在多台主机上安装同一插件。",
+        "operationId": "OpenPlugin_OpenPluginInstallUniform",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v3OpenPluginInstallUniformResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v3OpenPluginInstallUniformReq"
+            }
+          }
+        ],
+        "tags": [
+          "OpenPlugin"
+        ]
+      }
+    },
     "/api/v3/plugin/apply_requirements": {
       "post": {
         "summary": "下发指定插件进程的适用依赖文件，全部成功后重启进程并记录实际依赖。",
@@ -246,6 +279,39 @@
             "required": true,
             "schema": {
               "$ref": "#/definitions/v3PluginInstallNoStartReq"
+            }
+          }
+        ],
+        "tags": [
+          "Plugin"
+        ]
+      }
+    },
+    "/api/v3/plugin/install_uniform": {
+      "post": {
+        "summary": "使用统一参数在多台主机上安装同一插件。",
+        "operationId": "Plugin_InstallPluginUniform",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v3PluginInstallUniformResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v3PluginInstallUniformReq"
             }
           }
         ],
@@ -1058,6 +1124,70 @@
         }
       }
     },
+    "v3OpenPluginInstallUniformReq": {
+      "type": "object",
+      "properties": {
+        "bk_host_id": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": "目标主机 ID 列表，至少包含一个正整数主机 ID。"
+        },
+        "plugin_name": {
+          "type": "string",
+          "title": "所有目标主机共同安装的插件名称。"
+        },
+        "version": {
+          "type": "string",
+          "title": "共同使用的插件版本；为空时按各主机的平台选择当前默认发布版本。"
+        },
+        "custom_config_context": {
+          "type": "object",
+          "title": "所有目标主机共用的配置渲染上下文；仍结合各主机系统上下文分别渲染。\n禁止使用系统保留顶层键。"
+        },
+        "custom_spec": {
+          "$ref": "#/definitions/v3PluginInstallReqDeploymentSpec",
+          "title": "共同使用的进程资源与监控策略；传入时整体覆盖默认配置，未提供的字段按零值处理。"
+        }
+      },
+      "title": "使用统一参数在多台主机上安装同一插件的用户态请求。"
+    },
+    "v3OpenPluginInstallUniformResp": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "error": {
+          "$ref": "#/definitions/v3Error"
+        },
+        "permission": {
+          "$ref": "#/definitions/v3Permission"
+        },
+        "data": {
+          "$ref": "#/definitions/v3OpenPluginInstallUniformRespData"
+        }
+      },
+      "title": "用户态统一参数安装任务的响应；工作流 ID 不代表安装完成。"
+    },
+    "v3OpenPluginInstallUniformRespData": {
+      "type": "object",
+      "properties": {
+        "workflow_id": {
+          "type": "string",
+          "title": "用于查询插件安装任务状态的工作流 ID。"
+        }
+      }
+    },
     "v3Page": {
       "type": "object",
       "properties": {
@@ -1497,6 +1627,70 @@
       "properties": {
         "workflow_id": {
           "type": "string"
+        }
+      }
+    },
+    "v3PluginInstallUniformReq": {
+      "type": "object",
+      "properties": {
+        "bk_host_id": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": "目标主机 ID 列表，至少包含一个正整数主机 ID。"
+        },
+        "plugin_name": {
+          "type": "string",
+          "title": "所有目标主机共同安装的插件名称。"
+        },
+        "version": {
+          "type": "string",
+          "title": "共同使用的插件版本；为空时按各主机的平台选择当前默认发布版本。"
+        },
+        "custom_config_context": {
+          "type": "object",
+          "title": "所有目标主机共用的配置渲染上下文；仍结合各主机系统上下文分别渲染。\n禁止使用系统保留顶层键。"
+        },
+        "custom_spec": {
+          "$ref": "#/definitions/v3PluginInstallReqDeploymentSpec",
+          "title": "共同使用的进程资源与监控策略；传入时整体覆盖默认配置，未提供的字段按零值处理。"
+        }
+      },
+      "title": "使用统一参数在多台主机上安装同一插件的请求。"
+    },
+    "v3PluginInstallUniformResp": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "error": {
+          "$ref": "#/definitions/v3Error"
+        },
+        "permission": {
+          "$ref": "#/definitions/v3Permission"
+        },
+        "data": {
+          "$ref": "#/definitions/v3PluginInstallUniformRespData"
+        }
+      },
+      "title": "统一参数安装任务的响应；工作流 ID 表示任务已提交，不代表安装完成。"
+    },
+    "v3PluginInstallUniformRespData": {
+      "type": "object",
+      "properties": {
+        "workflow_id": {
+          "type": "string",
+          "title": "用于查询插件安装任务状态的工作流 ID。"
         }
       }
     },

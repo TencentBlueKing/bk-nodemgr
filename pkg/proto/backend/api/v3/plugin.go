@@ -435,36 +435,79 @@ func (x *PluginInstallReq) ConvertParamFromTypes(installParam *types.PluginInsta
 	return nil
 }
 
+// Validate checks the uniform plugin installation request.
+func (x *PluginInstallUniformReq) Validate() error {
+	if len(x.GetBkHostId()) == 0 {
+		return errors.New("bk_host_id can not be empty")
+	}
+	for _, hostID := range x.GetBkHostId() {
+		if hostID <= 0 {
+			return errors.New("bk_host_id must contain only positive integers")
+		}
+	}
+	if x.GetPluginName() == "" {
+		return errors.New("plugin_name can not be empty")
+	}
+
+	return nil
+}
+
+// AutoConvert auto converts the uniform plugin installation request.
+func (x *PluginInstallUniformReq) AutoConvert() {}
+
+// ConvertParamToTypesWithHostTopoMapping expands the shared installation parameters for each host.
+func (x *PluginInstallUniformReq) ConvertParamToTypesWithHostTopoMapping(
+	hostTopoMapping map[int64]types.HostTopoRelation) []*types.PluginDeploymentParam {
+
+	return conv.SliceToSlice(x.GetBkHostId(), func(hostID int64) *types.PluginDeploymentParam {
+		item := &PluginInstallReq_InstallInfo{
+			BkHostId:            hostID,
+			PluginName:          x.GetPluginName(),
+			Version:             x.GetVersion(),
+			CustomConfigContext: x.GetCustomConfigContext(),
+			CustomSpec:          x.GetCustomSpec(),
+		}
+		return item.ConvertParamToTypesWithHostTopoMapping(hostTopoMapping)
+	})
+}
+
 // ConvertParamToTypesWithHostTopoMapping converts param to types with host topology mapping.
 func (x *PluginInstallReq) ConvertParamToTypesWithHostTopoMapping(hostTopoMapping map[int64]types.HostTopoRelation) []*types.PluginDeploymentParam {
 	return conv.SliceToSlice(x.GetPlugin(), func(proc *PluginInstallReq_InstallInfo) *types.PluginDeploymentParam {
-		var customSpec *types.PluginSpec
-		if proc.GetCustomSpec() != nil {
-			customSpec = &types.PluginSpec{
-				Resource: types.ProcessResource{
-					CPULimitPercent: proc.GetCustomSpec().GetResource().GetCpuLimitPercent(),
-					MemLimitPercent: proc.GetCustomSpec().GetResource().GetMemLimitPercent(),
-				},
-				MonitorPolicy: types.ProcessMonitorPolicy{
-					RestartType:    types.ProcessRestartType(proc.GetCustomSpec().GetMonitorPolicy().GetRestartType()),
-					StartCheckSecs: proc.GetCustomSpec().GetMonitorPolicy().GetStartCheckSeconds(),
-					StopCheckSecs:  proc.GetCustomSpec().GetMonitorPolicy().GetStopCheckSeconds(),
-					OpTimeoutSecs:  proc.GetCustomSpec().GetMonitorPolicy().GetOperateTimeoutSeconds(),
-				},
-			}
-		}
-
-		return &types.PluginDeploymentParam{
-			HostID:              proc.GetBkHostId(),
-			BizID:               hostTopoMapping[proc.GetBkHostId()].BizID,
-			PluginName:          proc.GetPluginName(),
-			Version:             proc.GetVersion(),
-			CustomConfigContext: proc.GetCustomConfigContext().AsMap(),
-			CustomSpec:          customSpec,
-			// A v3 install renders the sub configs from scratch, so the installer must not restore the sub configs of a previous installation.
-			RenewSubConfig: true,
-		}
+		return proc.ConvertParamToTypesWithHostTopoMapping(hostTopoMapping)
 	})
+}
+
+// ConvertParamToTypesWithHostTopoMapping converts one installation item to domain parameters.
+func (proc *PluginInstallReq_InstallInfo) ConvertParamToTypesWithHostTopoMapping(
+	hostTopoMapping map[int64]types.HostTopoRelation) *types.PluginDeploymentParam {
+
+	var customSpec *types.PluginSpec
+	if proc.GetCustomSpec() != nil {
+		customSpec = &types.PluginSpec{
+			Resource: types.ProcessResource{
+				CPULimitPercent: proc.GetCustomSpec().GetResource().GetCpuLimitPercent(),
+				MemLimitPercent: proc.GetCustomSpec().GetResource().GetMemLimitPercent(),
+			},
+			MonitorPolicy: types.ProcessMonitorPolicy{
+				RestartType:    types.ProcessRestartType(proc.GetCustomSpec().GetMonitorPolicy().GetRestartType()),
+				StartCheckSecs: proc.GetCustomSpec().GetMonitorPolicy().GetStartCheckSeconds(),
+				StopCheckSecs:  proc.GetCustomSpec().GetMonitorPolicy().GetStopCheckSeconds(),
+				OpTimeoutSecs:  proc.GetCustomSpec().GetMonitorPolicy().GetOperateTimeoutSeconds(),
+			},
+		}
+	}
+
+	return &types.PluginDeploymentParam{
+		HostID:              proc.GetBkHostId(),
+		BizID:               hostTopoMapping[proc.GetBkHostId()].BizID,
+		PluginName:          proc.GetPluginName(),
+		Version:             proc.GetVersion(),
+		CustomConfigContext: proc.GetCustomConfigContext().AsMap(),
+		CustomSpec:          customSpec,
+		// A v3 install renders the sub configs from scratch, so the installer must not restore the sub configs of a previous installation.
+		RenewSubConfig: true,
+	}
 }
 
 // GetHostIDs returns host ids.

@@ -46497,3 +46497,365 @@ paths:
           oauth2PublicClientEnabled: false
           oauth2PersonalClientEnabled: false
         descriptionEn: Replace dependency file applicability while preserving its UUID and content.
+  /api/v3/plugin/install_uniform:
+    post:
+      operationId: Plugin_InstallPluginUniform
+      description: 使用统一参数在多台主机上安装同一插件。
+      tags:
+        - Plugin
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  message:
+                    type: string
+                  request_id:
+                    type: string
+                  error:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      message:
+                        type: string
+                      details:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            code:
+                              type: string
+                            message:
+                              type: string
+                  permission:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      system_name:
+                        type: string
+                      apply_url:
+                        type: string
+                      actions:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                            name:
+                              type: string
+                            related_resource_types:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  system_id:
+                                    type: string
+                                  system_name:
+                                    type: string
+                                  type:
+                                    type: string
+                                  type_name:
+                                    type: string
+                                  instances:
+                                    type: array
+                                    items:
+                                      type: object
+                                      properties:
+                                        type:
+                                          type: string
+                                        type_name:
+                                          type: string
+                                        id:
+                                          type: string
+                                        name:
+                                          type: string
+                  data:
+                    type: object
+                    properties:
+                      workflow_id:
+                        type: string
+                        title: 用于查询插件安装任务状态的工作流 ID。
+                title: 统一参数安装任务的响应；工作流 ID 表示任务已提交，不代表安装完成。
+          description: A successful response.
+        default:
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  message:
+                    type: string
+                  details:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        '@type':
+                          type: string
+                      additionalProperties: {}
+          description: An unexpected error response.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                bk_host_id:
+                  type: array
+                  items:
+                    type: integer
+                    format: int64
+                  title: 目标主机 ID 列表，至少包含一个正整数主机 ID。
+                plugin_name:
+                  type: string
+                  title: 所有目标主机共同安装的插件名称。
+                version:
+                  type: string
+                  title: 共同使用的插件版本；为空时按各主机的平台选择当前默认发布版本。
+                custom_config_context:
+                  type: object
+                  title: |-
+                    所有目标主机共用的配置渲染上下文；仍结合各主机系统上下文分别渲染。
+                    禁止使用系统保留顶层键。
+                custom_spec:
+                  type: object
+                  properties:
+                    resource:
+                      type: object
+                      properties:
+                        cpu_limit_percent:
+                          type: number
+                          format: double
+                        mem_limit_percent:
+                          type: number
+                          format: double
+                      description: ProcessResource describes the process resource.
+                    monitor_policy:
+                      type: object
+                      properties:
+                        restart_type:
+                          type: string
+                        start_check_seconds:
+                          type: integer
+                          format: int64
+                        stop_check_seconds:
+                          type: integer
+                          format: int64
+                        operate_timeout_seconds:
+                          type: integer
+                          format: int64
+                      description: ProcessMonitorPolicy describes the process monitor policy.
+              title: 使用统一参数在多台主机上安装同一插件的请求。
+        required: true
+        description: ''
+      x-bk-apigateway-resource:
+        isPublic: false
+        allowApplyPermission: false
+        matchSubpath: false
+        enableWebsocket: false
+        backend:
+          name: default
+          method: post
+          path: /api/v3/plugin/install_uniform
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs: []
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: true
+          resourcePermissionRequired: true
+          oauth2PublicClientEnabled: false
+          oauth2PersonalClientEnabled: false
+        descriptionEn: Install the same plugin on multiple hosts using shared installation parameters.
+  /api/v3/open/plugin/install_uniform:
+    post:
+      operationId: OpenPlugin_OpenPluginInstallUniform
+      description: 使用统一参数在多台主机上安装同一插件。
+      tags:
+        - OpenPlugin
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  message:
+                    type: string
+                  request_id:
+                    type: string
+                  error:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      message:
+                        type: string
+                      details:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            code:
+                              type: string
+                            message:
+                              type: string
+                  permission:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      system_name:
+                        type: string
+                      apply_url:
+                        type: string
+                      actions:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                            name:
+                              type: string
+                            related_resource_types:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  system_id:
+                                    type: string
+                                  system_name:
+                                    type: string
+                                  type:
+                                    type: string
+                                  type_name:
+                                    type: string
+                                  instances:
+                                    type: array
+                                    items:
+                                      type: object
+                                      properties:
+                                        type:
+                                          type: string
+                                        type_name:
+                                          type: string
+                                        id:
+                                          type: string
+                                        name:
+                                          type: string
+                  data:
+                    type: object
+                    properties:
+                      workflow_id:
+                        type: string
+                        title: 用于查询插件安装任务状态的工作流 ID。
+                title: 用户态统一参数安装任务的响应；工作流 ID 不代表安装完成。
+          description: A successful response.
+        default:
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  message:
+                    type: string
+                  details:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        '@type':
+                          type: string
+                      additionalProperties: {}
+          description: An unexpected error response.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                bk_host_id:
+                  type: array
+                  items:
+                    type: integer
+                    format: int64
+                  title: 目标主机 ID 列表，至少包含一个正整数主机 ID。
+                plugin_name:
+                  type: string
+                  title: 所有目标主机共同安装的插件名称。
+                version:
+                  type: string
+                  title: 共同使用的插件版本；为空时按各主机的平台选择当前默认发布版本。
+                custom_config_context:
+                  type: object
+                  title: |-
+                    所有目标主机共用的配置渲染上下文；仍结合各主机系统上下文分别渲染。
+                    禁止使用系统保留顶层键。
+                custom_spec:
+                  type: object
+                  properties:
+                    resource:
+                      type: object
+                      properties:
+                        cpu_limit_percent:
+                          type: number
+                          format: double
+                        mem_limit_percent:
+                          type: number
+                          format: double
+                      description: ProcessResource describes the process resource.
+                    monitor_policy:
+                      type: object
+                      properties:
+                        restart_type:
+                          type: string
+                        start_check_seconds:
+                          type: integer
+                          format: int64
+                        stop_check_seconds:
+                          type: integer
+                          format: int64
+                        operate_timeout_seconds:
+                          type: integer
+                          format: int64
+                      description: ProcessMonitorPolicy describes the process monitor policy.
+              title: 使用统一参数在多台主机上安装同一插件的用户态请求。
+        required: true
+        description: ''
+      x-bk-apigateway-resource:
+        isPublic: true
+        allowApplyPermission: true
+        matchSubpath: false
+        enableWebsocket: false
+        backend:
+          name: default
+          method: post
+          path: /api/v3/open/plugin/install_uniform
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs: []
+        authConfig:
+          userVerifiedRequired: true
+          appVerifiedRequired: true
+          resourcePermissionRequired: true
+          oauth2PublicClientEnabled: false
+          oauth2PersonalClientEnabled: false
+        descriptionEn: Install the same plugin on multiple hosts using shared installation parameters.
