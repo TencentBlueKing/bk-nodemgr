@@ -64,19 +64,6 @@ func (h *handler) narrowAuthorizedBizIDsForPluginView(rCtx restserver.IContext, 
 	return narrowedIDs, false, nil
 }
 
-func (h *handler) authorizedPluginOperate(rCtx restserver.IContext, pluginName ...string) error {
-	names, scopeIsAny, err := h.authorizedPluginNames(rCtx, auth.ActionPluginOperate, pluginName)
-	if err != nil {
-		return err
-	}
-
-	if !scopeIsAny && len(names) < len(pluginName) {
-		return errPluginOperateDeniedByEmptyScope
-	}
-
-	return nil
-}
-
 func narrowPluginConditionByBiz(condition *types.PluginCondition, narrowedBizIDs []int64, scopeIsAny bool) *types.PluginCondition {
 	if scopeIsAny {
 		return condition
@@ -136,6 +123,45 @@ func (h *handler) authorizePluginOperate(rCtx restserver.IContext, params ...*ty
 	}
 
 	return nil
+}
+
+func (h *handler) authorizePluginAssetManage(rCtx restserver.IContext, pluginName string) error {
+	if pluginName == "" {
+		return errPluginOperateDeniedByEmptyScope
+	}
+
+	exist, err := h.daoPlugin.ExistPluginByPluginName(rCtx, pluginName)
+	if err != nil {
+		return fmt.Errorf("failed to check plugin existence for asset authorization, plugin-name(%s): %w", pluginName, err)
+	}
+	if !exist {
+		return errPluginOperateDeniedByEmptyScope
+	}
+
+	plugin, err := h.daoPlugin.GetPlugin(rCtx, pluginName)
+	if err != nil {
+		return fmt.Errorf("failed to get plugin for asset authorization, plugin-name(%s): %w", pluginName, err)
+	}
+
+	if len(plugin.VisibleBizIDs) > 0 {
+		return h.authorizer.Check(
+			rCtx, auth.ActionPluginOperate, authRouter.BuildBizResources(conv.SliceUnique(plugin.VisibleBizIDs)...),
+		)
+	}
+
+	// Global plugins apply to every business, so editing them requires all-biz plugin_operate.
+	scope, err := h.authorizer.ListAuthorizedInstances(rCtx, auth.ActionPluginOperate, types.AuthResourceTypeBiz)
+	if err != nil {
+		return err
+	}
+	if scope.IsAny {
+		return nil
+	}
+	if checkErr := h.authorizer.Check(rCtx, auth.ActionPluginOperate, nil); checkErr != nil {
+		return checkErr
+	}
+
+	return errPluginOperateDeniedByEmptyScope
 }
 
 func (h *handler) authorizeRequirementPlugin(rCtx restserver.IContext, action auth.Action, name string) error {

@@ -20,6 +20,7 @@
 package plugin
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"testing"
@@ -71,6 +72,21 @@ func (s *stubAuthorizer) ListAuthorizedInstances(
 type stubPluginStorage struct {
 	pluginStg.IDaoPlugin
 	plugins map[string]*types.Plugin
+}
+
+func (s *stubPluginStorage) ExistPluginByPluginName(_ contextx.IContext, pluginName string) (bool, error) {
+	_, ok := s.plugins[pluginName]
+
+	return ok, nil
+}
+
+func (s *stubPluginStorage) GetPlugin(_ contextx.IContext, pluginName string) (*types.Plugin, error) {
+	plugin, ok := s.plugins[pluginName]
+	if !ok {
+		return nil, errors.New("plugin not found")
+	}
+
+	return plugin, nil
 }
 
 func (s *stubPluginStorage) ListPlugins(
@@ -206,6 +222,89 @@ func TestAuthorizePluginOperate(t *testing.T) {
 			}
 
 			err := h.authorizePluginOperate(stubRestContext{}, tt.params...)
+			if tt.expectAllow {
+				if err != nil {
+					t.Fatalf("expected allow, got error: %v", err)
+				}
+
+				return
+			}
+
+			if err != nil {
+				return
+			}
+
+			t.Fatal("expected permission denial, got nil")
+		})
+	}
+}
+
+func TestAuthorizePluginAssetManage(t *testing.T) {
+	storage := &stubPluginStorage{
+		plugins: map[string]*types.Plugin{
+			"global_alias": {Name: "global_alias", PkgName: "official_pkg"},
+			"scoped_plug":  {Name: "scoped_plug", PkgName: "scoped_pkg", VisibleBizIDs: []int64{10, 20}},
+		},
+	}
+
+	tests := []struct {
+		name        string
+		allowedBiz  []int64
+		isAny       bool
+		pluginName  string
+		expectAllow bool
+	}{
+		{
+			name:        "global plugin denies zero permission user",
+			pluginName:  "global_alias",
+			expectAllow: false,
+		},
+		{
+			name:        "global plugin denies single biz plugin_operate user",
+			allowedBiz:  []int64{10},
+			pluginName:  "global_alias",
+			expectAllow: false,
+		},
+		{
+			name:        "global plugin allows all-biz plugin_operate user",
+			isAny:       true,
+			pluginName:  "global_alias",
+			expectAllow: true,
+		},
+		{
+			name:        "scoped plugin denies partial biz plugin_operate user",
+			allowedBiz:  []int64{10},
+			pluginName:  "scoped_plug",
+			expectAllow: false,
+		},
+		{
+			name:        "scoped plugin allows user with plugin_operate on all visible biz ids",
+			allowedBiz:  []int64{10, 20},
+			pluginName:  "scoped_plug",
+			expectAllow: true,
+		},
+		{
+			name:        "scoped plugin allows all-biz plugin_operate user",
+			isAny:       true,
+			pluginName:  "scoped_plug",
+			expectAllow: true,
+		},
+		{
+			name:        "missing plugin denied",
+			isAny:       true,
+			pluginName:  "non_existent",
+			expectAllow: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := &handler{
+				daoPlugin:  storage,
+				authorizer: newBizAuthorizer(tt.allowedBiz, tt.isAny),
+			}
+
+			err := h.authorizePluginAssetManage(stubRestContext{}, tt.pluginName)
 			if tt.expectAllow {
 				if err != nil {
 					t.Fatalf("expected allow, got error: %v", err)

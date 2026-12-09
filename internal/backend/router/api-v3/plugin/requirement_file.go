@@ -35,7 +35,7 @@ func (h *handler) CreateRequirementFile(rCtx restserver.IContext) (interface{}, 
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	if err := h.authorizeRequirementPlugin(rCtx, auth.ActionPluginOperate, req.GetPluginName()); err != nil {
+	if err := h.authorizePluginAssetManage(rCtx, req.GetPluginName()); err != nil {
 		logger.G.Biz(rCtx).WithErr(err).
 			With("plugin-name", req.GetPluginName()).
 			Error("failed to create plugin requirement, permission denied")
@@ -72,7 +72,7 @@ func (h *handler) UpdateRequirementFile(rCtx restserver.IContext) (interface{}, 
 
 		return nil, resterrf.ErrWrap(resterrf.BackendOperateFailed, err)
 	}
-	if err := h.authorizeRequirementPlugin(rCtx, auth.ActionPluginOperate, record.PluginName); err != nil {
+	if err := h.authorizePluginAssetManage(rCtx, record.PluginName); err != nil {
 		logger.G.Biz(rCtx).WithErr(err).
 			With("requirement-file-id", req.GetRequirementFileId()).
 			Error("failed to update plugin requirement, permission denied")
@@ -109,7 +109,7 @@ func (h *handler) UpdateRequirementFileScope(rCtx restserver.IContext) (interfac
 
 		return nil, resterrf.ErrWrap(resterrf.BackendOperateFailed, err)
 	}
-	if err := h.authorizeRequirementPlugin(rCtx, auth.ActionPluginOperate, record.PluginName); err != nil {
+	if err := h.authorizePluginAssetManage(rCtx, record.PluginName); err != nil {
 		logger.G.Biz(rCtx).WithErr(err).
 			With("requirement-file-id", req.GetRequirementFileId()).
 			Error("failed to update plugin requirement scope, permission denied")
