@@ -33,8 +33,8 @@ const (
 	DefaultEndPort = 28159
 )
 
-// CallbackConfig configures the backend callback endpoint and shared token.
-type CallbackConfig struct {
+// BackendConfig configures the backend function endpoint and shared token.
+type BackendConfig struct {
 	BaseURL string
 	Token   string
 }
@@ -42,7 +42,7 @@ type CallbackConfig struct {
 type server struct {
 	mu                 sync.Mutex
 	startPort, endPort int
-	callback           CallbackConfig
+	backend            BackendConfig
 	process            *serverProcess
 	closed             bool
 }
@@ -72,14 +72,14 @@ func SetPortRange(start, end int) error {
 	return nil
 }
 
-// SetCallbackConfig configures the backend callback endpoint and token before the renderer starts.
-func SetCallbackConfig(conf CallbackConfig) error {
+// SetBackendConfig configures the backend function endpoint and token before the renderer starts.
+func SetBackendConfig(conf BackendConfig) error {
 	if conf.Token == "" {
-		return fmt.Errorf("jinja2 callback token is required")
+		return fmt.Errorf("jinja2 backend token is required")
 	}
 	parsed, err := url.Parse(conf.BaseURL)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return fmt.Errorf("invalid jinja2 callback base url: %q", conf.BaseURL)
+		return fmt.Errorf("invalid jinja2 backend base url: %q", conf.BaseURL)
 	}
 	conf.BaseURL = strings.TrimRight(conf.BaseURL, "/")
 
@@ -88,7 +88,7 @@ func SetCallbackConfig(conf CallbackConfig) error {
 	if defaultServer.process != nil {
 		return fmt.Errorf("jinja2 server already started")
 	}
-	defaultServer.callback = conf
+	defaultServer.backend = conf
 
 	return nil
 }
@@ -111,7 +111,7 @@ func (srv *server) getClient(ctx context.Context) (*client, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	process, err := startServer(ctx, srv.startPort, srv.endPort, srv.callback)
+	process, err := startServer(ctx, srv.startPort, srv.endPort, srv.backend)
 	if err != nil {
 		return nil, err
 	}

@@ -33,34 +33,34 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestSetCallbackConfig(t *testing.T) {
-	savedCallback := defaultServer.callback
+func TestSetBackendConfig(t *testing.T) {
+	savedBackend := defaultServer.backend
 	savedProcess := defaultServer.process
 	t.Cleanup(func() {
 		defaultServer.mu.Lock()
-		defaultServer.callback = savedCallback
+		defaultServer.backend = savedBackend
 		defaultServer.process = savedProcess
 		defaultServer.mu.Unlock()
 	})
 
-	require.ErrorContains(t, SetCallbackConfig(CallbackConfig{BaseURL: "http://127.0.0.1:28105"}), "token is required")
-	require.ErrorContains(t, SetCallbackConfig(CallbackConfig{BaseURL: "ftp://127.0.0.1:28105", Token: "t"}), "invalid jinja2 callback base url")
-	require.ErrorContains(t, SetCallbackConfig(CallbackConfig{BaseURL: "127.0.0.1:28105", Token: "t"}), "invalid jinja2 callback base url")
+	require.ErrorContains(t, SetBackendConfig(BackendConfig{BaseURL: "http://127.0.0.1:28105"}), "token is required")
+	require.ErrorContains(t, SetBackendConfig(BackendConfig{BaseURL: "ftp://127.0.0.1:28105", Token: "t"}), "invalid jinja2 backend base url")
+	require.ErrorContains(t, SetBackendConfig(BackendConfig{BaseURL: "127.0.0.1:28105", Token: "t"}), "invalid jinja2 backend base url")
 
 	defaultServer.mu.Lock()
 	defaultServer.process = nil
 	defaultServer.mu.Unlock()
-	require.NoError(t, SetCallbackConfig(CallbackConfig{BaseURL: "http://127.0.0.1:28105/", Token: "secret-token"}))
-	assert.Equal(t, "http://127.0.0.1:28105", defaultServer.callback.BaseURL)
-	assert.Equal(t, "secret-token", defaultServer.callback.Token)
+	require.NoError(t, SetBackendConfig(BackendConfig{BaseURL: "http://127.0.0.1:28105/", Token: "secret-token"}))
+	assert.Equal(t, "http://127.0.0.1:28105", defaultServer.backend.BaseURL)
+	assert.Equal(t, "secret-token", defaultServer.backend.Token)
 
 	defaultServer.mu.Lock()
 	defaultServer.process = &serverProcess{}
 	defaultServer.mu.Unlock()
-	require.ErrorContains(t, SetCallbackConfig(CallbackConfig{BaseURL: "http://127.0.0.1:28105", Token: "other"}), "already started")
+	require.ErrorContains(t, SetBackendConfig(BackendConfig{BaseURL: "http://127.0.0.1:28105", Token: "other"}), "already started")
 }
 
-func TestClientRender_HeadersAndCallbackErrorMessage(t *testing.T) {
+func TestClientRender_HeadersAndBackendErrorMessage(t *testing.T) {
 	var (
 		gotAuth      string
 		gotTenantID  string

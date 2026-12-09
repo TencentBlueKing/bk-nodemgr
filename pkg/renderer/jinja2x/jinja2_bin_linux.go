@@ -117,12 +117,12 @@ func extractJinja2ExecBinary() (string, func(), error) {
 
 // The embedded process has a lifecycle independent from the starting request.
 // nolint: contextcheck
-func startServer(ctx context.Context, start, end int, callback CallbackConfig) (*serverProcess, error) {
+func startServer(ctx context.Context, start, end int, backend BackendConfig) (*serverProcess, error) {
 	binPath, err := jinja2ExecBinaryPath()
 	if err != nil {
 		return nil, err
 	}
-	token := callback.Token
+	token := backend.Token
 	if token == "" {
 		token = rand.Text()
 	}
@@ -131,8 +131,8 @@ func startServer(ctx context.Context, start, end int, callback CallbackConfig) (
 	// nolint: gosec
 	cmd := exec.CommandContext(processCtx, binPath, "--serve", strconv.Itoa(start), strconv.Itoa(end))
 	cmd.Env = append(os.Environ(), "JINJA2_SERVER_TOKEN="+token)
-	if callback.BaseURL != "" {
-		cmd.Env = append(cmd.Env, "JINJA2_CALLBACK_BASE_URL="+callback.BaseURL)
+	if backend.BaseURL != "" {
+		cmd.Env = append(cmd.Env, "JINJA2_BACKEND_BASE_URL="+backend.BaseURL)
 	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }

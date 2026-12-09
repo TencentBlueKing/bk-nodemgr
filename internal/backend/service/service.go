@@ -1425,8 +1425,8 @@ func (svc *Service) registerJinja2xServer() error {
 		return fmt.Errorf("failed to register jinja2x server: %w", err)
 	}
 
-	if err := jinja2x.SetCallbackConfig(jinja2x.CallbackConfig{BaseURL: baseURL, Token: token}); err != nil {
-		return fmt.Errorf("failed to set jinja2x callback config: %w", err)
+	if err := jinja2x.SetBackendConfig(jinja2x.BackendConfig{BaseURL: baseURL, Token: token}); err != nil {
+		return fmt.Errorf("failed to set jinja2x backend config: %w", err)
 	}
 
 	svc.jinja2xServer = server
