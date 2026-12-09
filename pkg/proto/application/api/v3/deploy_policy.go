@@ -31,6 +31,43 @@ const (
 	maxDeployPolicyLimit = 1000
 )
 
+// Validate checks the deploy policy distinct request.
+func (x *DeployPolicyDistinctReq) Validate() error { return nil }
+
+// AutoConvert applies deploy policy distinct request defaults.
+func (x *DeployPolicyDistinctReq) AutoConvert() {}
+
+// ConvertDistinctFieldToTypes converts selected policy fields to domain types.
+func (x *DeployPolicyDistinctReq) ConvertDistinctFieldToTypes() types.DeployPolicyDistinctRequest {
+	if x.GetDistinctField() == nil {
+		return types.NewDeployPolicyDistinctRequestAllSet()
+	}
+	return types.DeployPolicyDistinctRequest{
+		DsuID: x.GetDistinctField().GetDsuId(), Enabled: x.GetDistinctField().GetEnabled(),
+		Operator: x.GetDistinctField().GetOperator(),
+	}
+}
+
+// ConvertConditionsToTypes converts distinct conditions using the policy list contract.
+func (x *DeployPolicyDistinctReq) ConvertConditionsToTypes() (*types.DeployPolicyCondition, error) {
+	req := &DeployPolicyListReq{
+		ExactIncludeConditions: x.GetExactIncludeConditions(), FuzzyIncludeConditions: x.GetFuzzyIncludeConditions(),
+		ExactExcludeConditions: x.GetExactExcludeConditions(), FuzzyExcludeConditions: x.GetFuzzyExcludeConditions(),
+		ExecutedTimeRange: x.GetExecutedTimeRange(),
+	}
+	return req.ConvertConditionsToTypes()
+}
+
+// ConvertResultFromTypes converts distinct policy values, preserving empty arrays and false states.
+func (x *DeployPolicyDistinctResp) ConvertResultFromTypes(result *types.DeployPolicyDistinctResult) {
+	x.Data = &DeployPolicyDistinctResp_Data{DsuId: make([]int64, 0), Enabled: make([]bool, 0), Operator: make([]string, 0)}
+	if result != nil {
+		x.Data.DsuId = append(x.Data.DsuId, result.DsuID...)
+		x.Data.Enabled = append(x.Data.Enabled, result.Enabled...)
+		x.Data.Operator = append(x.Data.Operator, result.Operator...)
+	}
+}
+
 // Validate check body.
 func (x *DeployPolicyListReq) Validate() error {
 	if err := validatePage(x.GetPage()); err != nil {

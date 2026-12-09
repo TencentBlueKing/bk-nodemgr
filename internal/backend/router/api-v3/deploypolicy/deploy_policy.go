@@ -64,6 +64,7 @@ func Load(rg *gin.RouterGroup, capability *options.Capability) {
 
 	h.rg.POST("/create", restserver.Handler(h.Create))
 	h.rg.POST("/list", restserver.Handler(h.List))
+	h.rg.POST("/distinct", restserver.Handler(h.Distinct))
 	h.rg.POST("/update", restserver.Handler(h.Update))
 	h.rg.POST("/execute", restserver.Handler(h.Execute))
 	h.rg.POST("/preview", restserver.Handler(h.Preview))

@@ -50,6 +50,39 @@
         ]
       }
     },
+    "/api/v3/deploy_policy/distinct": {
+      "post": {
+        "summary": "查询当前租户部署策略的部署服务单元 ID、启用状态和操作人候选值。",
+        "operationId": "DeployPolicySvc_Distinct",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v3DeployPolicyDistinctResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v3DeployPolicyDistinctReq"
+            }
+          }
+        ],
+        "tags": [
+          "DeployPolicySvc"
+        ]
+      }
+    },
     "/api/v3/deploy_policy/execute": {
       "post": {
         "summary": "执行部署策略。",
@@ -222,6 +255,24 @@
     }
   },
   "definitions": {
+    "DeployPolicyDistinctReqDistinctField": {
+      "type": "object",
+      "properties": {
+        "dsu_id": {
+          "type": "boolean",
+          "title": "查询部署服务单元 ID。"
+        },
+        "enabled": {
+          "type": "boolean",
+          "title": "查询启用状态，保留 false 值。"
+        },
+        "operator": {
+          "type": "boolean",
+          "title": "查询操作人用户名。"
+        }
+      },
+      "title": "选择需要去重的策略级字段；未传 distinct_field 时查询全部字段。"
+    },
     "DeployPolicyPreviewTargetServiceInstance": {
       "type": "object",
       "properties": {
@@ -414,6 +465,87 @@
         "deploy_policy_id": {
           "type": "integer",
           "format": "int64"
+        }
+      }
+    },
+    "v3DeployPolicyDistinctReq": {
+      "type": "object",
+      "properties": {
+        "distinct_field": {
+          "$ref": "#/definitions/DeployPolicyDistinctReqDistinctField"
+        },
+        "exact_include_conditions": {
+          "$ref": "#/definitions/v3DeployPolicyExactConditions",
+          "title": "精确匹配任一给定值的包含条件。"
+        },
+        "fuzzy_include_conditions": {
+          "$ref": "#/definitions/v3DeployPolicyFuzzyConditions",
+          "title": "与列表查询一致的模糊包含条件。"
+        },
+        "exact_exclude_conditions": {
+          "$ref": "#/definitions/v3DeployPolicyExactConditions",
+          "title": "精确匹配的排除条件。"
+        },
+        "fuzzy_exclude_conditions": {
+          "$ref": "#/definitions/v3DeployPolicyFuzzyConditions",
+          "title": "与列表查询一致的模糊排除条件。"
+        },
+        "executed_time_range": {
+          "$ref": "#/definitions/v3TimeRange",
+          "title": "策略执行时间范围，单位为秒。"
+        }
+      },
+      "title": "按部署策略列表条件查询当前租户的字段候选值。"
+    },
+    "v3DeployPolicyDistinctResp": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "error": {
+          "$ref": "#/definitions/v3Error"
+        },
+        "permission": {
+          "$ref": "#/definitions/v3Permission"
+        },
+        "data": {
+          "$ref": "#/definitions/v3DeployPolicyDistinctRespData"
+        }
+      },
+      "title": "部署策略字段候选值；未选择或无匹配值的字段返回空数组。"
+    },
+    "v3DeployPolicyDistinctRespData": {
+      "type": "object",
+      "properties": {
+        "dsu_id": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": "按升序排列的部署服务单元 ID。"
+        },
+        "enabled": {
+          "type": "array",
+          "items": {
+            "type": "boolean"
+          },
+          "title": "启用状态，false 排在 true 之前。"
+        },
+        "operator": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "title": "按字典序排列的操作人用户名。"
         }
       }
     },

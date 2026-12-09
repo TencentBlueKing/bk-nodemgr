@@ -37,6 +37,10 @@ type IHandlerDeployPolicy interface {
 	ListDeployPolicy(nCtx contextx.IContext, page types.Page, condition *types.DeployPolicyCondition) (
 		[]*types.DeployPolicy, int64, error)
 
+	// DistinctDeployPolicy queries selected policy field values using list conditions.
+	DistinctDeployPolicy(nCtx contextx.IContext, request types.DeployPolicyDistinctRequest,
+		condition *types.DeployPolicyCondition) (*types.DeployPolicyDistinctResult, error)
+
 	// CountDeployPolicy counts deploy policy by conditions.
 	// @param nCtx contextx.IContext, contains tenant-id and username.
 	// @param condition the filter conditions.
@@ -77,6 +81,21 @@ func (h *Handler) ListDeployPolicy(nCtx contextx.IContext, page types.Page, cond
 	}
 
 	return deployPolicies, total, nil
+}
+
+// DistinctDeployPolicy queries selected policy field values using list conditions.
+func (h *Handler) DistinctDeployPolicy(nCtx contextx.IContext, request types.DeployPolicyDistinctRequest,
+	condition *types.DeployPolicyCondition) (*types.DeployPolicyDistinctResult, error) {
+
+	req := new(protoBackend.DeployPolicyDistinctReq)
+	req.ConvertDistinctFieldFromTypes(request)
+	req.ConvertConditionsFromTypes(condition)
+	resp, err := h.cli.distinctDeployPolicy(nCtx, req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to distinct deploy policy: %w", err)
+	}
+
+	return resp.ConvertResultToTypes(), nil
 }
 
 // CountDeployPolicy counts deploy policy.

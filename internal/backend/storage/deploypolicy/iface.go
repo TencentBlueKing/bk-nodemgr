@@ -57,6 +57,10 @@ type IDaoDeployPolicy interface {
 	// ListDeployPolicies list deploy policies.
 	ListDeployPolicies(nCtx contextx.IContext, page types.Page, condition *types.DeployPolicyCondition) ([]*types.DeployPolicy, int64, error)
 
+	// DistinctDeployPolicy queries selected policy field values using list conditions.
+	DistinctDeployPolicy(nCtx contextx.IContext, request types.DeployPolicyDistinctRequest,
+		condition *types.DeployPolicyCondition) (*types.DeployPolicyDistinctResult, error)
+
 	// CountDeployPolicies count deploy policies.
 	CountDeployPolicies(nCtx contextx.IContext, condition *types.DeployPolicyCondition) (int64, error)
 

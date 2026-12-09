@@ -335,8 +335,58 @@ message DeployPolicyWorkflowListResp {
   Data data = 5;
 }
 
+// 按部署策略列表条件查询当前租户的字段候选值。
+message DeployPolicyDistinctReq {
+  // 选择需要去重的策略级字段；未传 distinct_field 时查询全部字段。
+  message DistinctField {
+    // 查询部署服务单元 ID。
+    bool dsu_id = 1;
+    // 查询启用状态，保留 false 值。
+    bool enabled = 2;
+    // 查询操作人用户名。
+    bool operator = 3;
+  }
+  DistinctField distinct_field = 1;
+  // 精确匹配任一给定值的包含条件。
+  DeployPolicyExactConditions exact_include_conditions = 2;
+  // 与列表查询一致的模糊包含条件。
+  DeployPolicyFuzzyConditions fuzzy_include_conditions = 3;
+  // 精确匹配的排除条件。
+  DeployPolicyExactConditions exact_exclude_conditions = 4;
+  // 与列表查询一致的模糊排除条件。
+  DeployPolicyFuzzyConditions fuzzy_exclude_conditions = 5;
+  // 策略执行时间范围，单位为秒。
+  TimeRange executed_time_range = 6;
+}
+
+// 部署策略字段候选值；未选择或无匹配值的字段返回空数组。
+message DeployPolicyDistinctResp {
+  int32 code = 1;
+  string message = 2;
+  string request_id = 3;
+  Error error = 4;
+  Permission permission = 6;
+  message Data {
+    // 按升序排列的部署服务单元 ID。
+    repeated int64 dsu_id = 1;
+    // 启用状态，false 排在 true 之前。
+    repeated bool enabled = 2;
+    // 按字典序排列的操作人用户名。
+    repeated string operator = 3;
+  }
+  Data data = 5;
+}
+
 // DeployPolicySvc describes the service of deploy policy.
 service DeployPolicySvc {
+  // 查询当前租户部署策略的部署服务单元 ID、启用状态和操作人候选值。
+  rpc Distinct(DeployPolicyDistinctReq) returns (DeployPolicyDistinctResp) {
+    option (google.api.http) = {
+      post : "/api/v3/deploy_policy/distinct"
+      body : "*"
+    };
+  }
+
   // 查询部署策略列表。
   rpc List(DeployPolicyListReq) returns (DeployPolicyListResp) {
     option (google.api.http) = {

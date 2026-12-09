@@ -3980,6 +3980,33 @@ func (c *cli) getProcessDistributionByPluginName(ctx contextx.IContext, req *pro
 	return resp, nil
 }
 
+// distinctDeployPolicy queries distinct policy fields by conditions.
+func (c *cli) distinctDeployPolicy(ctx contextx.IContext, req *protoBackend.DeployPolicyDistinctReq) (
+	*protoBackend.DeployPolicyDistinctResp, error) {
+
+	resp := new(protoBackend.DeployPolicyDistinctResp)
+	err := c.client.Post().
+		SubResourcef("/deploy_policy/distinct").
+		WithContext(ctx).
+		WithHeaders(c.getHeader(ctx)).
+		Body(req).
+		EnableLogBody().
+		EnableLogResponse().
+		Do().Into(resp)
+	if err != nil {
+		return nil, fmt.Errorf("failed to request deploy policy distinct: %w", err)
+	}
+	if code := resp.GetCode(); code != CodeOK {
+		return nil, buildBackendResponseError("distinct deploy policy", resp, resp.GetError())
+	}
+	if resp.GetData() == nil {
+		return nil, fmt.Errorf("distinct deploy policy failed, get empty data. code(%d), message(%s), request-id(%s)",
+			resp.GetCode(), resp.GetMessage(), resp.GetRequestId())
+	}
+
+	return resp, nil
+}
+
 // distinctPlugin queries distinct plugin fields by conditions.
 func (c *cli) distinctPlugin(ctx contextx.IContext, req *protoBackend.PluginDistinctReq) (
 	*protoBackend.PluginDistinctResp, error) {
