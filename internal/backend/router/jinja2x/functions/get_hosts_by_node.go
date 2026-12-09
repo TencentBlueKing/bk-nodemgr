@@ -28,7 +28,6 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
 	resterrf "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/errf"
 	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/cmdb"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
@@ -41,7 +40,13 @@ func (h *handler) GetHostsByNode(rCtx restserver.IContext) (interface{}, error) 
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	hosts, err := h.resolveHosts(rCtx, req)
+	query, err := req.parseQuery()
+	if err != nil {
+		logger.G.Biz(rCtx).WithErr(err).Error("failed to get hosts by node, failed to parse query")
+		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
+	}
+
+	hosts, err := h.resolveHosts(rCtx, query)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to get hosts by node")
 		return nil, resterrf.ErrWrap(resterrf.BackendOperateFailed, err)
@@ -54,25 +59,16 @@ func (h *handler) GetHostsByNode(rCtx restserver.IContext) (interface{}, error) 
 	return result, nil
 }
 
-func (h *handler) resolveHosts(nCtx contextx.IContext, req *getHostsByNodeReq) ([]*types.Host, error) {
-	if len(req.Nodes) == 0 {
-		return nil, nil
-	}
-
-	kind, err := req.kind()
-	if err != nil {
-		return nil, err
-	}
-
-	bizID := req.Nodes[0].BKBizID
-	switch kind {
+func (h *handler) resolveHosts(nCtx contextx.IContext, query hostQuery) ([]*types.Host, error) {
+	switch query.kind {
+	case nodeKindEmpty:
+		return []*types.Host{}, nil
 	case nodeKindHost:
-		hostIDs := conv.SliceUnique(conv.SliceToSlice(req.Nodes, func(n node) int64 { return n.BKHostID }))
-		hosts := make([]*types.Host, 0, len(hostIDs))
-		for start := 0; start < len(hostIDs); start += cmdb.CCHostIDBatchSize {
-			end := min(start+cmdb.CCHostIDBatchSize, len(hostIDs))
+		hosts := make([]*types.Host, 0, len(query.hostIDs))
+		for start := 0; start < len(query.hostIDs); start += cmdb.CCHostIDBatchSize {
+			end := min(start+cmdb.CCHostIDBatchSize, len(query.hostIDs))
 			batch, err := h.cmdbHandler.FindHostWithCondition(nCtx, types.UnlimitedPage(), &types.HostStaticExactCondition{
-				StaticExactInclude: &types.HostStaticExactFields{HostID: hostIDs[start:end]},
+				StaticExactInclude: &types.HostStaticExactFields{HostID: query.hostIDs[start:end]},
 			})
 			if err != nil {
 				return nil, fmt.Errorf("failed to find hosts by host id: %w", err)
@@ -82,39 +78,30 @@ func (h *handler) resolveHosts(nCtx contextx.IContext, req *getHostsByNodeReq) (
 
 		return hosts, nil
 	case nodeKindServiceTemplate:
-		instIDs := conv.SliceUnique(conv.SliceToSlice(req.Nodes, func(n node) int64 { return n.BKInstID }))
-		hosts, err := h.cmdbHandler.FindHostByServiceTemplate(nCtx, bizID, types.UnlimitedPage(), instIDs, nil)
+		hosts, err := h.cmdbHandler.FindHostByServiceTemplate(
+			nCtx, query.bizID, types.UnlimitedPage(), query.instIDs, nil,
+		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to find hosts by service template: %w", err)
 		}
 
 		return hosts, nil
 	case nodeKindSetTemplate:
-		instIDs := conv.SliceUnique(conv.SliceToSlice(req.Nodes, func(n node) int64 { return n.BKInstID }))
-		hosts, err := h.cmdbHandler.FindHostBySetTemplate(nCtx, bizID, types.UnlimitedPage(), instIDs, nil)
+		hosts, err := h.cmdbHandler.FindHostBySetTemplate(nCtx, query.bizID, types.UnlimitedPage(), query.instIDs, nil)
 		if err != nil {
 			return nil, fmt.Errorf("failed to find hosts by set template: %w", err)
 		}
 
 		return hosts, nil
 	case nodeKindTopo:
-		paths := conv.SliceUnique(conv.SliceToSlice(req.Nodes, func(n node) types.ScopeTopoNode {
-			instID := n.BKInstID
-			if n.BKObjID == nodeObjBiz && instID == 0 {
-				instID = bizID
-			}
-
-			return types.ScopeTopoNode{TopoObjID: n.BKObjID, TopoInstID: instID}
-		}))
-		topoNodes := conv.SliceToSlice(paths, func(p types.ScopeTopoNode) *types.ScopeTopoNode { return &p })
-		hosts, err := h.cmdbHandler.FindHostByTopo(nCtx, bizID, topoNodes...)
+		hosts, err := h.cmdbHandler.FindHostByTopo(nCtx, query.bizID, query.topoNodes...)
 		if err != nil {
 			return nil, fmt.Errorf("failed to find hosts by topo: %w", err)
 		}
 
 		return hosts, nil
 	default:
-		return nil, fmt.Errorf("unsupported node kind(%d)", kind)
+		return nil, fmt.Errorf("unsupported node kind(%d)", query.kind)
 	}
 }
 

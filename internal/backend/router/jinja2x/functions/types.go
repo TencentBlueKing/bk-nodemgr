@@ -21,6 +21,9 @@ package functions
 import (
 	"errors"
 	"fmt"
+
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
 
 const (
@@ -32,7 +35,8 @@ const (
 type nodeKind int
 
 const (
-	nodeKindHost nodeKind = iota + 1
+	nodeKindEmpty nodeKind = iota
+	nodeKindHost
 	nodeKindServiceTemplate
 	nodeKindSetTemplate
 	nodeKindTopo
@@ -50,48 +54,77 @@ type getHostsByNodeReq struct {
 	Nodes []node `json:"nodes"`
 }
 
+type hostQuery struct {
+	kind      nodeKind
+	bizID     int64
+	hostIDs   []int64
+	instIDs   []int64
+	topoNodes []*types.ScopeTopoNode
+}
+
 // AutoConvert implements restserver.RequestBody.
 func (r *getHostsByNodeReq) AutoConvert() {}
 
 // Validate implements restserver.RequestBody.
 func (r *getHostsByNodeReq) Validate() error {
+	_, err := r.parseQuery()
+	return err
+}
+
+func (r *getHostsByNodeReq) parseQuery() (hostQuery, error) {
 	if len(r.Nodes) == 0 {
-		return nil
+		return hostQuery{kind: nodeKindEmpty}, nil
 	}
 
-	kind, err := r.kind()
-	if err != nil {
-		return err
+	first := r.Nodes[0]
+	var kind nodeKind
+	switch {
+	case first.BKHostID != 0:
+		kind = nodeKindHost
+	case first.IP != "":
+		return hostQuery{}, errors.New("ip nodes are not resolved by backend")
+	case first.BKObjID == nodeObjServiceTemplate:
+		kind = nodeKindServiceTemplate
+	case first.BKObjID == nodeObjSetTemplate:
+		kind = nodeKindSetTemplate
+	default:
+		kind = nodeKindTopo
 	}
 
-	bizID := r.Nodes[0].BKBizID
+	bizID := first.BKBizID
 	if kind != nodeKindHost && bizID <= 0 {
-		return errors.New("bk_biz_id of the first node must be greater than 0")
+		return hostQuery{}, errors.New("bk_biz_id of the first node must be greater than 0")
 	}
 
-	wantObjID := r.Nodes[0].BKObjID
 	for idx, n := range r.Nodes {
-		if err := n.validate(kind, bizID, wantObjID); err != nil {
-			return fmt.Errorf("invalid node[%d]: %w", idx, err)
+		if err := n.validate(kind, bizID, first.BKObjID); err != nil {
+			return hostQuery{}, fmt.Errorf("invalid node[%d]: %w", idx, err)
 		}
 	}
 
-	return nil
-}
+	switch kind {
+	case nodeKindHost:
+		hostIDs := conv.SliceUnique(conv.SliceToSlice(r.Nodes, func(n node) int64 { return n.BKHostID }))
 
-func (r *getHostsByNodeReq) kind() (nodeKind, error) {
-	first := r.Nodes[0]
-	switch {
-	case first.BKHostID != 0:
-		return nodeKindHost, nil
-	case first.IP != "":
-		return 0, errors.New("ip nodes are not resolved by backend")
-	case first.BKObjID == nodeObjServiceTemplate:
-		return nodeKindServiceTemplate, nil
-	case first.BKObjID == nodeObjSetTemplate:
-		return nodeKindSetTemplate, nil
+		return hostQuery{kind: kind, hostIDs: hostIDs}, nil
+	case nodeKindServiceTemplate, nodeKindSetTemplate:
+		instIDs := conv.SliceUnique(conv.SliceToSlice(r.Nodes, func(n node) int64 { return n.BKInstID }))
+
+		return hostQuery{kind: kind, bizID: bizID, instIDs: instIDs}, nil
+	case nodeKindTopo:
+		paths := conv.SliceUnique(conv.SliceToSlice(r.Nodes, func(n node) types.ScopeTopoNode {
+			instID := n.BKInstID
+			if n.BKObjID == nodeObjBiz && instID == 0 {
+				instID = bizID
+			}
+
+			return types.ScopeTopoNode{TopoObjID: n.BKObjID, TopoInstID: instID}
+		}))
+		topoNodes := conv.SliceToSlice(paths, func(p types.ScopeTopoNode) *types.ScopeTopoNode { return &p })
+
+		return hostQuery{kind: kind, bizID: bizID, topoNodes: topoNodes}, nil
 	default:
-		return nodeKindTopo, nil
+		return hostQuery{}, fmt.Errorf("unsupported node kind(%d)", kind)
 	}
 }
 
