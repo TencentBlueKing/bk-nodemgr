@@ -109,7 +109,13 @@
           min-width="150"
         >
           <template #default="{ row }">
-            {{ row.deploy_policy_ids?.join(', ') || '--' }}
+            <template v-if="row.deploy_policy_ids?.length">
+              <template v-for="(id, index) in row.deploy_policy_ids" :key="id">
+                <span v-if="index > 0">, </span>
+                <Button text theme="primary" @click="handleViewDeployPolicy(id)">{{ id }}</Button>
+              </template>
+            </template>
+            <span v-else>--</span>
           </template>
         </TableColumn>
         <TableColumn
@@ -1098,6 +1104,15 @@ const getTaskList = async () => {
 const debounceGetTaskList = debounce(() => {
   getTaskList();
 }, 300);
+const handleViewDeployPolicy = (id: number) => {
+  router.push({
+    name: 'deployPolicyStrategy',
+    query: {
+      f_deploy_policy_id: JSON.stringify([{ id: String(id), name: String(id) }]),
+    },
+  });
+};
+
 // 跳转详情
 const detailHandle = (row: NodeWorkflowInfo, status?: string) => {
   nodeManageStore.updateCurrentRowData(row);
