@@ -62,6 +62,8 @@ const (
 
 	// ActionDeployPolicyView represents the action to view deploy policy.
 	ActionDeployPolicyView Action = "deploy_policy_view"
+	// ActionDeployPolicyCreate represents the action to create deploy policy.
+	ActionDeployPolicyCreate Action = "deploy_policy_create"
 	// ActionDeployPolicyManage represents the action to manage deploy policy.
 	ActionDeployPolicyManage Action = "deploy_policy_manage"
 	// ActionDeployPolicyHistoryView represents the action to view deploy policy history.
@@ -139,6 +141,8 @@ func ActionDisplayName(a Action) string {
 		return "查看配置策略历史"
 	case ActionDeployPolicyView:
 		return "查看部署策略"
+	case ActionDeployPolicyCreate:
+		return "创建部署策略"
 	case ActionDeployPolicyManage:
 		return "管理部署策略"
 	case ActionDeployPolicyHistoryView:

@@ -90,21 +90,24 @@
                   "id": "config_policy_history_view"
                 }
               ]
+            }
+          ]
+        },
+        {
+          "name": "部署策略",
+          "name_en": "Deploy Policy",
+          "actions": [
+            {
+              "id": "deploy_policy_view"
             },
             {
-              "name": "部署策略",
-              "name_en": "Deploy Policy",
-              "actions": [
-                {
-                  "id": "deploy_policy_view"
-                },
-                {
-                  "id": "deploy_policy_manage"
-                },
-                {
-                  "id": "deploy_policy_history_view"
-                }
-              ]
+              "id": "deploy_policy_create"
+            },
+            {
+              "id": "deploy_policy_manage"
+            },
+            {
+              "id": "deploy_policy_history_view"
             }
           ]
         },

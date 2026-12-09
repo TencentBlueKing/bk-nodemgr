@@ -126,6 +126,9 @@
               "id": "deploy_policy_view"
             },
             {
+              "id": "deploy_policy_create"
+            },
+            {
               "id": "deploy_policy_manage"
             },
             {

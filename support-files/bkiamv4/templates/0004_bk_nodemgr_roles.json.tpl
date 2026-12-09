@@ -60,6 +60,45 @@
     {
       "operation": "upsert_role",
       "data": {
+        "id": "deploy_policy_creator",
+        "name": "部署策略创建者",
+        "description": "支持创建部署策略。",
+        "actions": [
+          {"id": "system_access", "resource_type_id": ""},
+          {"id": "deploy_policy_create", "resource_type_id": ""}
+        ]
+      }
+    },
+    {
+      "operation": "upsert_role",
+      "data": {
+        "id": "deploy_policy_manager",
+        "name": "部署策略管理人员",
+        "description": "支持查看、管理部署策略及查看其历史；资源范围以授权为准。",
+        "actions": [
+          {"id": "system_access", "resource_type_id": ""},
+          {"id": "deploy_policy_view", "resource_type_id": "deploy_policy"},
+          {"id": "deploy_policy_manage", "resource_type_id": "deploy_policy"},
+          {"id": "deploy_policy_history_view", "resource_type_id": "deploy_policy"}
+        ]
+      }
+    },
+    {
+      "operation": "upsert_role",
+      "data": {
+        "id": "deploy_policy_viewer",
+        "name": "部署策略只读人员",
+        "description": "支持查看部署策略及其历史；资源范围以授权为准。",
+        "actions": [
+          {"id": "system_access", "resource_type_id": ""},
+          {"id": "deploy_policy_view", "resource_type_id": "deploy_policy"},
+          {"id": "deploy_policy_history_view", "resource_type_id": "deploy_policy"}
+        ]
+      }
+    },
+    {
+      "operation": "upsert_role",
+      "data": {
         "id": "agent_manager",
         "name": "Agent 管理人员",
         "description": "支持业务访问，查看和操作 Agent 及查看其历史，查看管控区域和管控单元，并使用管控单元部署 Agent；资源范围以授权为准。",

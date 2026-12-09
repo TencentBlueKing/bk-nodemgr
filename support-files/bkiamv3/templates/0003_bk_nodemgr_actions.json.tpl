@@ -369,19 +369,19 @@
         "id": "deploy_policy_view",
         "name": "查看部署策略",
         "name_en": "View Deploy Policy",
-        "description": "查看业务下的部署策略",
-        "description_en": "View deploy policy under business",
+        "description": "查看部署策略信息",
+        "description_en": "View deploy policy information",
         "type": "view",
-        "related_actions": ["system_access", "biz_access"],
+        "related_actions": ["system_access"],
         "related_resource_types": [
           {
-            "system_id": "{{ .cmdb.system_id }}",
-            "id": "{{ .cmdb.resource.biz.resource_type_id }}",
+            "system_id": "{{ .system.id }}",
+            "id": "deploy_policy",
             "selection_mode": "instance",
             "related_instance_selections": [
               {
-                "system_id": "{{ .cmdb.system_id }}",
-                "id": "{{ .cmdb.resource.biz.instance_selection_id }}"
+                "system_id": "{{ .system.id }}",
+                "id": "deploy_policy_instance_selection"
               }
             ]
           }
@@ -391,22 +391,35 @@
     {
       "operation": "upsert_action",
       "data": {
+        "id": "deploy_policy_create",
+        "name": "创建部署策略",
+        "name_en": "Create Deploy Policy",
+        "description": "创建新的部署策略",
+        "description_en": "Create new deploy policy",
+        "type": "create",
+        "related_actions": ["system_access"],
+        "related_resource_types": []
+      }
+    },
+    {
+      "operation": "upsert_action",
+      "data": {
         "id": "deploy_policy_manage",
         "name": "管理部署策略",
         "name_en": "Manage Deploy Policy",
-        "description": "创建, 编辑, 删除部署策略",
-        "description_en": "Create, edit, delete deploy policy",
+        "description": "编辑, 启停, 执行部署策略",
+        "description_en": "Edit, enable, disable and execute deploy policy",
         "type": "manage",
-        "related_actions": ["system_access", "biz_access"],
+        "related_actions": ["system_access"],
         "related_resource_types": [
           {
-            "system_id": "{{ .cmdb.system_id }}",
-            "id": "{{ .cmdb.resource.biz.resource_type_id }}",
+            "system_id": "{{ .system.id }}",
+            "id": "deploy_policy",
             "selection_mode": "instance",
             "related_instance_selections": [
               {
-                "system_id": "{{ .cmdb.system_id }}",
-                "id": "{{ .cmdb.resource.biz.instance_selection_id }}"
+                "system_id": "{{ .system.id }}",
+                "id": "deploy_policy_instance_selection"
               }
             ]
           }
@@ -419,19 +432,19 @@
         "id": "deploy_policy_history_view",
         "name": "查看部署策略历史",
         "name_en": "View Deploy Policy History",
-        "description": "查看部署策略操作历史",
-        "description_en": "View deploy policy operation history",
+        "description": "查看部署策略执行历史",
+        "description_en": "View deploy policy execution history",
         "type": "view",
-        "related_actions": ["system_access", "biz_access"],
+        "related_actions": ["system_access"],
         "related_resource_types": [
           {
-            "system_id": "{{ .cmdb.system_id }}",
-            "id": "{{ .cmdb.resource.biz.resource_type_id }}",
+            "system_id": "{{ .system.id }}",
+            "id": "deploy_policy",
             "selection_mode": "instance",
             "related_instance_selections": [
               {
-                "system_id": "{{ .cmdb.system_id }}",
-                "id": "{{ .cmdb.resource.biz.instance_selection_id }}"
+                "system_id": "{{ .system.id }}",
+                "id": "deploy_policy_instance_selection"
               }
             ]
           }
