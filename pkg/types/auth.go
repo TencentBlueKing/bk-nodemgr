@@ -46,6 +46,9 @@ const (
 	// AuthResourceTypePackage represents a package resource registered in bk-nodemgr.
 	AuthResourceTypePackage AuthResourceType = "package"
 
+	// AuthResourceTypeDeployPolicy represents a tenant-scoped deploy policy resource.
+	AuthResourceTypeDeployPolicy AuthResourceType = "deploy_policy"
+
 	// AuthResourceTypePlatformResource represents a fixed platform capability.
 	AuthResourceTypePlatformResource AuthResourceType = "platform_resource"
 )
@@ -90,6 +93,8 @@ func AuthResourceTypeDisplayName(art AuthResourceType) string {
 		return "资源包类型"
 	case AuthResourceTypePackage:
 		return "资源包"
+	case AuthResourceTypeDeployPolicy:
+		return "部署策略"
 	case AuthResourceTypePlatformResource:
 		return "平台资源"
 	default:

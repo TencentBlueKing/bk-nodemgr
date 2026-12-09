@@ -43,7 +43,8 @@ const (
 	iamv4OrderPackageType      = 3
 	iamv4OrderPackage          = 4
 	iamv4OrderPlatformResource = 5
-	iamv4OrderUnknown          = 6
+	iamv4OrderDeployPolicy     = 6
+	iamv4OrderUnknown          = 7
 )
 
 // iamv4ResourceTypeOrderKey returns the canonical ordering index for a (systemID, resourceType) pair.
@@ -62,6 +63,8 @@ func iamv4ResourceTypeOrderKey(systemID, typ string) int {
 		return iamv4OrderPackage
 	case types.SystemIDNodeMgr + iamv4TypeKeySep + string(types.AuthResourceTypePlatformResource):
 		return iamv4OrderPlatformResource
+	case types.SystemIDNodeMgr + iamv4TypeKeySep + string(types.AuthResourceTypeDeployPolicy):
+		return iamv4OrderDeployPolicy
 	default:
 		return iamv4OrderUnknown
 	}

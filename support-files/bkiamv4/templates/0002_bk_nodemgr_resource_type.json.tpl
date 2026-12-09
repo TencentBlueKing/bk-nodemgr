@@ -44,6 +44,14 @@
     {
       "operation": "upsert_resource_type",
       "data": {
+        "id": "deploy_policy",
+        "name": "部署策略",
+        "ancestors": []
+      }
+    },
+    {
+      "operation": "upsert_resource_type",
+      "data": {
         "id": "platform_resource",
         "name": "平台资源",
         "ancestors": [],

@@ -28,6 +28,7 @@ import (
 
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/auth"
 	providerV3 "github.com/TencentBlueKing/bk-nodemgr/internal/backend/auth/v3/provider"
+	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/deploypolicy"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/topo"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
@@ -40,7 +41,10 @@ import (
 const iamCacheTTL = 5 * time.Minute
 
 // NewProviderHandler registers the IAM V3 resource providers.
-func NewProviderHandler(topoStorage topo.IStorage, releaseStorage file.IPkgReleaseHandler) providerV3.IHandler {
+func NewProviderHandler(
+	topoStorage topo.IStorage, releaseStorage file.IPkgReleaseHandler, policyStorage deploypolicy.IDaoDeployPolicy,
+) providerV3.IHandler {
+
 	handler := providerV3.NewHandler()
 	handler.RegisterProvider(providerV3.ResourceTypeBiz, providerV3.NewBizProvider(topoStorage))
 	handler.RegisterProvider(providerV3.ResourceTypeNetworkArea, providerV3.NewNetworkAreaProvider(topoStorage))
@@ -48,6 +52,7 @@ func NewProviderHandler(topoStorage topo.IStorage, releaseStorage file.IPkgRelea
 	handler.RegisterProvider(providerV3.ResourceTypePackageType, providerV3.NewPackageTypeProvider())
 	handler.RegisterProvider(providerV3.ResourceTypePlatformResource, providerV3.NewPlatformResourceProvider())
 	handler.RegisterProvider(providerV3.ResourceTypePackage, providerV3.NewPackageProvider(releaseStorage))
+	handler.RegisterProvider(providerV3.ResourceTypeDeployPolicy, providerV3.NewDeployPolicyProvider(policyStorage))
 
 	return handler
 }
@@ -59,7 +64,7 @@ const (
 )
 
 // Canonical ordering constants for related_resource_types in IAM apply requests.
-// Order must match action registration in support-files/bkiamv3/templates/0003_bk_nodemgr_actions.json.tpl.
+// Preserve existing resource ordering and append new known resource types before unknown pairs.
 const (
 	iamOrderBiz              = 0
 	iamOrderNetworkArea      = 1
@@ -67,7 +72,8 @@ const (
 	iamOrderPackageType      = 3
 	iamOrderPackage          = 4
 	iamOrderPlatformResource = 5
-	iamOrderUnknown          = 6
+	iamOrderDeployPolicy     = 6
+	iamOrderUnknown          = 7
 )
 
 // iamResourceTypeOrderKey returns the canonical ordering index for a (systemID, resourceType) pair.
@@ -86,6 +92,8 @@ func iamResourceTypeOrderKey(systemID, typ string) int {
 		return iamOrderPackage
 	case types.SystemIDNodeMgr + iamTypeKeySep + string(types.AuthResourceTypePlatformResource):
 		return iamOrderPlatformResource
+	case types.SystemIDNodeMgr + iamTypeKeySep + string(types.AuthResourceTypeDeployPolicy):
+		return iamOrderDeployPolicy
 	default:
 		return iamOrderUnknown
 	}
