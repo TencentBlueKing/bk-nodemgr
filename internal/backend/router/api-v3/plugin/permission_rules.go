@@ -17,10 +17,13 @@
  */
 
 // Package plugin defines the router to handle the plugin request.
+// nolint: revive
 package plugin
 
 import (
 	"errors"
+	"fmt"
+	"slices"
 
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/auth"
 	authRouter "github.com/TencentBlueKing/bk-nodemgr/internal/backend/router/api-v3/auth"
@@ -30,6 +33,7 @@ import (
 )
 
 var (
+	errEmptyPluginOperateTargets       = errors.New("plugin operate targets are empty")
 	errPluginOperateDeniedByEmptyScope = errors.New("no authorized plugin operates")
 	errPluginRequirementDeniedByScope  = errors.New("plugin is outside the authorized scope")
 )
@@ -60,19 +64,6 @@ func (h *handler) narrowAuthorizedBizIDsForPluginView(rCtx restserver.IContext, 
 	return narrowedIDs, false, nil
 }
 
-func (h *handler) authorizedPluginOperate(rCtx restserver.IContext, pluginName ...string) error {
-	names, scopeIsAny, err := h.authorizedPluginNames(rCtx, auth.ActionPluginOperate, pluginName)
-	if err != nil {
-		return err
-	}
-
-	if !scopeIsAny && len(names) < len(pluginName) {
-		return errPluginOperateDeniedByEmptyScope
-	}
-
-	return nil
-}
-
 func narrowPluginConditionByBiz(condition *types.PluginCondition, narrowedBizIDs []int64, scopeIsAny bool) *types.PluginCondition {
 	if scopeIsAny {
 		return condition
@@ -91,34 +82,100 @@ func narrowPluginConditionByBiz(condition *types.PluginCondition, narrowedBizIDs
 	return condition
 }
 
-func (h *handler) authorizeRequirementPlugin(rCtx restserver.IContext, action auth.Action, name string) error {
-	names, scopeIsAny, err := h.authorizedPluginNames(rCtx, action, []string{name})
-	if err != nil {
+func (h *handler) authorizePluginOperate(rCtx restserver.IContext, params ...*types.PluginDeploymentParam) error {
+	if len(params) == 0 {
+		return errPluginOperateDeniedByEmptyScope
+	}
+
+	bizIDs := make([]int64, 0, len(params))
+	pluginNames := make([]string, 0, len(params))
+	for _, param := range params {
+		if param == nil || param.BizID <= 0 || param.PluginName == "" {
+			return errPluginOperateDeniedByEmptyScope
+		}
+		bizIDs = append(bizIDs, param.BizID)
+		pluginNames = append(pluginNames, param.PluginName)
+	}
+
+	if err := h.authorizer.Check(rCtx, auth.ActionPluginOperate, authRouter.BuildBizResources(conv.SliceUnique(bizIDs)...)); err != nil {
 		return err
 	}
-	if !scopeIsAny && len(names) == 0 {
-		return errPluginRequirementDeniedByScope
+
+	plugins, _, err := h.daoPlugin.ListPlugins(rCtx, types.UnlimitedPage(), &types.PluginCondition{
+		ExactInclude: &types.PluginExactFields{Name: conv.SliceUnique(pluginNames)},
+	})
+	if err != nil {
+		return fmt.Errorf("failed to list plugins for visibility check: %w", err)
+	}
+
+	pluginMap := make(map[string]*types.Plugin, len(plugins))
+	for _, plugin := range plugins {
+		if plugin != nil {
+			pluginMap[plugin.Name] = plugin
+		}
+	}
+
+	for _, param := range params {
+		plugin, ok := pluginMap[param.PluginName]
+		if !ok || (len(plugin.VisibleBizIDs) > 0 && !slices.Contains(plugin.VisibleBizIDs, param.BizID)) {
+			return errPluginOperateDeniedByEmptyScope
+		}
 	}
 
 	return nil
 }
 
-func (h *handler) authorizedPluginNames(rCtx restserver.IContext, action auth.Action, names []string) ([]string, bool, error) {
-	scope, err := h.authorizer.ListAuthorizedInstances(rCtx, action, types.AuthResourceTypeBiz)
-	if err != nil {
-		return nil, false, err
+func (h *handler) authorizePluginAssetManage(rCtx restserver.IContext, pluginName string) error {
+	if pluginName == "" {
+		return errPluginOperateDeniedByEmptyScope
 	}
 
-	bizIDs, scopeIsAny, _, err := auth.ResolveAuthorizedResourceIDsInt64(scope, nil, types.AuthResourceTypeBiz)
+	exist, err := h.daoPlugin.ExistPluginByPluginName(rCtx, pluginName)
+	if err != nil {
+		return fmt.Errorf("failed to check plugin existence for asset authorization, plugin-name(%s): %w", pluginName, err)
+	}
+	if !exist {
+		return errPluginOperateDeniedByEmptyScope
+	}
+
+	plugin, err := h.daoPlugin.GetPlugin(rCtx, pluginName)
+	if err != nil {
+		return fmt.Errorf("failed to get plugin for asset authorization, plugin-name(%s): %w", pluginName, err)
+	}
+
+	if len(plugin.VisibleBizIDs) > 0 {
+		return h.authorizer.Check(
+			rCtx, auth.ActionPluginOperate, authRouter.BuildBizResources(conv.SliceUnique(plugin.VisibleBizIDs)...),
+		)
+	}
+
+	// Global plugins apply to every business, so editing them requires all-biz plugin_operate.
+	scope, err := h.authorizer.ListAuthorizedInstances(rCtx, auth.ActionPluginOperate, types.AuthResourceTypeBiz)
+	if err != nil {
+		return err
+	}
+	if scope.IsAny {
+		return nil
+	}
+	if checkErr := h.authorizer.Check(rCtx, auth.ActionPluginOperate, nil); checkErr != nil {
+		return checkErr
+	}
+
+	return errPluginOperateDeniedByEmptyScope
+}
+
+func (h *handler) authorizedPluginViewNames(rCtx restserver.IContext, names []string) ([]string, bool, error) {
+	bizIDs, scopeIsAny, err := h.narrowAuthorizedBizIDsForPluginView(rCtx, nil)
 	if err != nil {
 		return nil, false, err
 	}
 	if scopeIsAny {
 		return names, true, nil
 	}
+	if len(bizIDs) == 0 {
+		return nil, false, nil
+	}
 
-	// An empty biz scope must still resolve global plugins (visible_biz_ids empty,
-	// null, or missing); short-circuiting here would make them unreachable.
 	plugins, err := h.domainPlugin.ListVisiblePluginByBizIDs(rCtx, bizIDs)
 	if err != nil {
 		return nil, false, err

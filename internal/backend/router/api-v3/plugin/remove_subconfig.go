@@ -45,15 +45,16 @@ func (h *handler) RemoveSubConfig(rCtx restserver.IContext) (interface{}, error)
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	pluginName := conv.SliceToSlice(req.GetPlugin(), func(item *protoBackend.PluginRemoveSubConfigReq_RemoveSubConfigInfo) string {
-		return item.GetPluginName()
-	})
-	if authErr := h.authorizedPluginOperate(rCtx, pluginName...); authErr != nil {
-		logger.G.Biz(rCtx).WithErr(authErr).
-			With("plugin-name", pluginName).
-			Error("failed to remove plugin subconfig, permission denied.")
+	reqHostIDs := req.GetHostIDs()
+	if len(reqHostIDs) == 0 {
+		logger.G.Biz(rCtx).Error("failed to remove plugin subconfig, target hosts are empty")
+		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, errEmptyPluginOperateTargets)
+	}
 
-		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
+	hostTopoMapping, err := h.daoHost.GetHostTopoRelationMapping(rCtx, reqHostIDs...)
+	if err != nil {
+		logger.G.Biz(rCtx).WithErr(err).Error("failed to remove plugin subconfig, failed to get host topo mapping.")
+		return nil, resterrf.ErrWrap(resterrf.DBExecCmdFailed, err)
 	}
 
 	targets := conv.SliceToSlice(req.GetPlugin(), func(item *protoBackend.PluginRemoveSubConfigReq_RemoveSubConfigInfo) removeSubConfigTarget {
@@ -64,11 +65,19 @@ func (h *handler) RemoveSubConfig(rCtx restserver.IContext) (interface{}, error)
 			ConfigFileName:     item.GetConfigFileName(),
 		}
 	})
+	if authErr := h.authorizePluginOperate(rCtx, conv.SliceToSlice(targets, func(target removeSubConfigTarget) *types.PluginDeploymentParam {
+		return &types.PluginDeploymentParam{
+			BizID:      hostTopoMapping[target.HostID].BizID,
+			PluginName: target.PluginName,
+		}
+	})...); authErr != nil {
+		logger.G.Biz(rCtx).WithErr(authErr).Error("failed to remove plugin subconfig, permission denied.")
+		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
+	}
 
-	pluginDeploymentParam, err := h.generateDeployParams(rCtx, req.GetHostIDs(), targets)
+	pluginDeploymentParam, err := h.generateDeployParams(rCtx, hostTopoMapping, targets)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).
-			With("plugin-name", pluginName).
 			Error("failed to remove plugin subconfig, generate deploy params failed.")
 
 		if errors.Is(err, errInvalidRemoveSubConfigTarget) {
@@ -115,13 +124,9 @@ type removeSubConfigTarget struct {
 	ConfigFileName     []string
 }
 
-func (h *handler) generateDeployParams(rCtx restserver.IContext, hostIDs []int64, targets []removeSubConfigTarget) (
-	[]*types.PluginDeploymentParam, error) {
-
-	hostTopoMapping, err := h.daoHost.GetHostTopoRelationMapping(rCtx, hostIDs...)
-	if err != nil {
-		return nil, err
-	}
+func (h *handler) generateDeployParams(
+	rCtx restserver.IContext, hostTopoMapping map[int64]types.HostTopoRelation, targets []removeSubConfigTarget,
+) ([]*types.PluginDeploymentParam, error) {
 
 	params := make([]*types.PluginDeploymentParam, 0, len(targets))
 	for _, target := range targets {

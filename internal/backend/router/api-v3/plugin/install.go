@@ -16,6 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
+// nolint: revive
 package plugin
 
 import (
@@ -41,24 +42,23 @@ func (h *handler) Install(rCtx restserver.IContext) (interface{}, error) {
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	pluginName := conv.SliceToSlice(req.GetPlugin(), func(item *protoBackend.PluginInstallReq_InstallInfo) string {
-		return item.GetPluginName()
-	})
-	if authErr := h.authorizedPluginOperate(rCtx, pluginName...); authErr != nil {
-		logger.G.Biz(rCtx).WithErr(authErr).
-			With("plugin-name", pluginName).
-			Error("failed to install plugin, permission denied.")
-
-		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
+	reqHostIDs := req.GetHostIDs()
+	if len(reqHostIDs) == 0 {
+		logger.G.Biz(rCtx).Error("failed to install plugin, target hosts are empty")
+		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, errEmptyPluginOperateTargets)
 	}
 
-	hostTopoMapping, err := h.daoHost.GetHostTopoRelationMapping(rCtx, req.GetHostIDs()...)
+	hostTopoMapping, err := h.daoHost.GetHostTopoRelationMapping(rCtx, reqHostIDs...)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to install plugin, failed to get host topo mapping.")
 		return nil, resterrf.ErrWrap(resterrf.DBExecCmdFailed, err)
 	}
-	policy := h.resolvePluginCompatibilityModePolicy(rCtx)
 	pluginDeploymentParam := req.ConvertParamToTypesWithHostTopoMapping(hostTopoMapping)
+	if authErr := h.authorizePluginOperate(rCtx, pluginDeploymentParam...); authErr != nil {
+		logger.G.Biz(rCtx).WithErr(authErr).Error("failed to install plugin, permission denied.")
+		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
+	}
+	policy := h.resolvePluginCompatibilityModePolicy(rCtx)
 	applyPluginCompatibilityModePolicy(policy, rCtx.TenantID(), pluginDeploymentParam...)
 
 	workflowID, err := h.installPlugin(rCtx, pluginDeploymentParam)

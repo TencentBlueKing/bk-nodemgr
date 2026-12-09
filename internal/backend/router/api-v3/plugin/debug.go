@@ -16,6 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
+// nolint: revive
 package plugin
 
 import (
@@ -45,26 +46,43 @@ func (h *handler) StartDebug(rCtx restserver.IContext) (any, error) {
 
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
+
+	pluginName := debugInfo.GetPluginName()
+	if scope.BizID > 0 {
+		if authErr := h.authorizePluginOperate(rCtx, &types.PluginDeploymentParam{
+			BizID:      scope.BizID,
+			PluginName: pluginName,
+		}); authErr != nil {
+			logger.G.Biz(rCtx).WithErr(authErr).With("plugin-name", pluginName).Error("failed to start plugin debug, permission denied.")
+
+			return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
+		}
+	}
+
 	targets, err := h.cmdbHandler.GetTargetByScopeInstance(rCtx, scope)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to start plugin debug, failed to resolve scope")
 
 		return nil, resterrf.ErrWrap(resterrf.BackendOperateFailed, err)
 	}
+	if len(targets) == 0 {
+		logger.G.Biz(rCtx).Error("failed to start plugin debug, resolved targets are empty")
 
-	pluginName := debugInfo.GetPluginName()
-	if authErr := h.authorizedPluginOperate(rCtx, pluginName); authErr != nil {
-		logger.G.Biz(rCtx).WithErr(authErr).With("plugin-name", pluginName).Error("failed to start plugin debug, permission denied.")
-
-		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
+		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, errEmptyPluginOperateTargets)
 	}
 
 	deployParams := make([]*types.PluginDeploymentParam, 0, len(targets))
 	for _, target := range targets {
+		if target == nil || target.Host.Static == nil {
+			logger.G.Biz(rCtx).Error("failed to start plugin debug, target host static info is empty")
+
+			return nil, resterrf.ErrWrap(resterrf.InvalidParameter, errEmptyPluginOperateTargets)
+		}
+
 		param := &types.PluginDeploymentParam{
 			BizID:               target.Host.Static.BizID,
 			HostID:              target.Host.HostID,
-			PluginName:          debugInfo.GetPluginName(),
+			PluginName:          pluginName,
 			Version:             debugInfo.GetVersion(),
 			ConfigTemplateName:  debugInfo.GetConfigTemplateName(),
 			CustomConfigContext: make(map[string]any),
@@ -75,6 +93,11 @@ func (h *handler) StartDebug(rCtx restserver.IContext) (any, error) {
 		}
 
 		deployParams = append(deployParams, param)
+	}
+	if authErr := h.authorizePluginOperate(rCtx, deployParams...); authErr != nil {
+		logger.G.Biz(rCtx).WithErr(authErr).With("plugin-name", pluginName).Error("failed to start plugin debug, permission denied.")
+
+		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
 	}
 	pluginDeployments, _, _, err := types.NewPluginDeploymentsByParams(rCtx.TenantID(), types.PluginDeploymentTransferOptionsAll(), deployParams...)
 	if err != nil {

@@ -16,6 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
+// nolint: revive
 package plugin
 
 import (
@@ -34,7 +35,7 @@ func (h *handler) SetMemo(rCtx restserver.IContext) (interface{}, error) {
 	}
 
 	pluginName := req.GetPluginName()
-	if authErr := h.authorizedPluginOperate(rCtx, pluginName); authErr != nil {
+	if authErr := h.authorizePluginAssetManage(rCtx, pluginName); authErr != nil {
 		logger.G.Biz(rCtx).WithErr(authErr).
 			With("plugin-name", pluginName).
 			Error("failed to set plugin memo, permission denied.")

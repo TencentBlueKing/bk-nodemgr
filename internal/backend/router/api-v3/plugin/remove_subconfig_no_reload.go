@@ -42,15 +42,16 @@ func (h *handler) RemoveSubConfigNoReload(rCtx restserver.IContext) (interface{}
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	pluginName := conv.SliceToSlice(req.GetPlugin(), func(item *protoBackend.PluginRemoveSubConfigNoReloadReq_RemoveSubConfigInfo) string {
-		return item.GetPluginName()
-	})
-	if authErr := h.authorizedPluginOperate(rCtx, pluginName...); authErr != nil {
-		logger.G.Biz(rCtx).WithErr(authErr).
-			With("plugin-name", pluginName).
-			Error("failed to remove plugin subconfig no reload, permission denied.")
+	reqHostIDs := req.GetHostIDs()
+	if len(reqHostIDs) == 0 {
+		logger.G.Biz(rCtx).Error("failed to remove plugin subconfig no reload, target hosts are empty")
+		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, errEmptyPluginOperateTargets)
+	}
 
-		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
+	hostTopoMapping, err := h.daoHost.GetHostTopoRelationMapping(rCtx, reqHostIDs...)
+	if err != nil {
+		logger.G.Biz(rCtx).WithErr(err).Error("failed to remove plugin subconfig no reload, failed to get host topo mapping.")
+		return nil, resterrf.ErrWrap(resterrf.DBExecCmdFailed, err)
 	}
 
 	targets := conv.SliceToSlice(req.GetPlugin(),
@@ -62,11 +63,19 @@ func (h *handler) RemoveSubConfigNoReload(rCtx restserver.IContext) (interface{}
 				ConfigFileName:     item.GetConfigFileName(),
 			}
 		})
+	if authErr := h.authorizePluginOperate(rCtx, conv.SliceToSlice(targets, func(target removeSubConfigTarget) *types.PluginDeploymentParam {
+		return &types.PluginDeploymentParam{
+			BizID:      hostTopoMapping[target.HostID].BizID,
+			PluginName: target.PluginName,
+		}
+	})...); authErr != nil {
+		logger.G.Biz(rCtx).WithErr(authErr).Error("failed to remove plugin subconfig no reload, permission denied.")
+		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
+	}
 
-	pluginDeploymentParam, err := h.generateDeployParams(rCtx, req.GetHostIDs(), targets)
+	pluginDeploymentParam, err := h.generateDeployParams(rCtx, hostTopoMapping, targets)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).
-			With("plugin-name", pluginName).
 			Error("failed to remove plugin subconfig no reload, generate deploy params failed.")
 
 		if errors.Is(err, errInvalidRemoveSubConfigTarget) {
