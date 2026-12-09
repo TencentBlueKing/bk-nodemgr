@@ -33,10 +33,9 @@ func (h *handler) InstallUniform(rCtx restserver.IContext) (interface{}, error) 
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	if err := h.authorizedPluginOperate(rCtx, req.GetPluginName()); err != nil {
-		logger.G.Biz(rCtx).WithErr(err).With("plugin-name", req.GetPluginName()).
-			Error("failed to install plugin uniformly, permission denied")
-		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, err)
+	if len(req.GetBkHostId()) == 0 {
+		logger.G.Biz(rCtx).Error("failed to install plugin uniformly, target hosts are empty")
+		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, errEmptyPluginOperateTargets)
 	}
 
 	hostTopoMapping, err := h.daoHost.GetHostTopoRelationMapping(rCtx, req.GetBkHostId()...)
@@ -46,6 +45,11 @@ func (h *handler) InstallUniform(rCtx restserver.IContext) (interface{}, error) 
 	}
 
 	params := req.ConvertParamToTypesWithHostTopoMapping(hostTopoMapping)
+	if authErr := h.authorizePluginOperate(rCtx, params...); authErr != nil {
+		logger.G.Biz(rCtx).WithErr(authErr).With("plugin-name", req.GetPluginName()).
+			Error("failed to install plugin uniformly, permission denied")
+		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
+	}
 	policy := h.resolvePluginCompatibilityModePolicy(rCtx)
 	applyPluginCompatibilityModePolicy(policy, rCtx.TenantID(), params...)
 
