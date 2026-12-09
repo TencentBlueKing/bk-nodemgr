@@ -1021,7 +1021,8 @@ taskDetail:
     failed: 失败IP
     success: 成功IP
 deployPolicy:
-  searchPlaceholder: 请选择 部署策略名称、操作人 搜索
+  searchPlaceholder: 请选择 部署策略名称、操作人、部署策略ID、DSU ID、状态 搜索
+  invalidId: 请输入有效的非负整数 ID
   loading: 数据加载中
   table:
     deployPolicyId: 部署策略ID

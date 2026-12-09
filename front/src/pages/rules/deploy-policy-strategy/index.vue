@@ -9,7 +9,7 @@
         v-model.trim="searchSelectValue"
         :unique-select="true"
         :placeholder="$t('deployPolicy.searchPlaceholder')"
-        @update:model-value="handleSearchSelectChange"
+        :validate-values="validateSearchValues"
       />
     </div>
     <Loading
@@ -123,12 +123,30 @@ const searchSelectValue = ref<{ id: string; name: string; values: any[] }[]>([])
 const searchSelectData = computed(() => [
   { id: 'deploy_policy_name', name: t('deployPolicy.table.name'), children: [] },
   { id: 'operator', name: t('deployPolicy.table.operator'), children: [] },
+  { id: 'deploy_policy_id', name: t('deployPolicy.table.deployPolicyId'), children: [] },
+  { id: 'dsu_id', name: t('deployPolicy.table.dsuId'), children: [] },
+  {
+    id: 'enabled',
+    name: t('deployPolicy.table.status'),
+    children: [
+      { id: 'true', name: t('deployPolicy.table.enabled') },
+      { id: 'false', name: t('deployPolicy.table.disabled') },
+    ],
+  },
 ]);
 
-const handleSearchSelectChange = async () => {};
+const numericKeys = new Set(['deploy_policy_id', 'dsu_id']);
+const validateSearchValues = async (item: { id: string } | null, values: { id: string }[]) => {
+  if (item && numericKeys.has(item.id)) {
+    const valid = values.every(value => /^\d+$/.test(value.id) && Number.isSafeInteger(Number(value.id)));
+    if (!valid) return t('deployPolicy.invalidId');
+  }
+  return true;
+};
 
 const pageLimitChange = async (limit: number) => {
   pagination.limit = limit;
+  pagination.current = 1;
   await getDeployPolicyList();
 };
 const pageValueChange = async (current: number) => {
@@ -145,6 +163,14 @@ const getParams = () => {
     fuzzy_include_conditions: {},
   };
   searchSelectValue.value.forEach((item: any) => {
+    if (numericKeys.has(item.id)) {
+      params.exact_include_conditions[item.id] = item.values?.map((value: any) => Number(value.id));
+      return;
+    }
+    if (item.id === 'enabled') {
+      params.exact_include_conditions.enabled = item.values?.map((value: any) => value.id === 'true');
+      return;
+    }
     const target: Record<string, any> = fuzzyKeys.has(item.id)
       ? params.fuzzy_include_conditions
       : params.exact_include_conditions;
@@ -174,6 +200,7 @@ const handleViewHistory = (row: DeployPolicy) => {
 };
 
 watch([searchSelectValue], async () => {
+  pagination.current = 1;
   await debounceDeployPolicyList();
 }, { immediate: true, deep: true });
 </script>
