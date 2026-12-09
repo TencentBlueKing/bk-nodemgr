@@ -43,6 +43,24 @@ func (h *handler) SelectHostID(rCtx restserver.IContext) (interface{}, error) {
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
+	condition := req.ConvertConditionsToTypes()
+	var bizIDs []int64
+	if exactCond := req.GetExactIncludeConditions(); exactCond != nil {
+		bizIDs = exactCond.GetBkBizId()
+	}
+	narrowedBizIDs, scopeIsAny, authErr := h.narrowAuthorizedBizIDsForHostList(rCtx, bizIDs, condition)
+	if authErr != nil {
+		logger.G.Biz(rCtx).WithErr(authErr).Error("failed to select hosts, permission denied")
+		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
+	}
+	if !scopeIsAny && len(narrowedBizIDs) == 0 {
+		resp := new(protoBackend.TopoHostSelectHostIDResp)
+		resp.ConvertHostIDFromTypes([]*types.Host{})
+
+		return resp.GetData(), nil
+	}
+	condition = narrowHostConditionByBiz(condition, narrowedBizIDs, scopeIsAny)
+
 	executor := pageexecutor.NewPageExecutor[*types.Host](hostFieldSelectionMaxPageSize, hostFieldSelectionTimeout)
 	fn := func(nCtx contextx.IContext, p types.Page) ([]*types.Host, error) {
 		hosts, _, err := h.storage.ListHostWithFields(
@@ -50,7 +68,7 @@ func (h *handler) SelectHostID(rCtx restserver.IContext) (interface{}, error) {
 			p,
 			&types.HostFieldSelection{
 				HostID: true},
-			req.ConvertConditionsToTypes())
+			condition)
 
 		return hosts, err
 	}
@@ -75,6 +93,24 @@ func (h *handler) SelectInnerIP(rCtx restserver.IContext) (interface{}, error) {
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
+	condition := req.ConvertConditionsToTypes()
+	var bizIDs []int64
+	if exactCond := req.GetExactIncludeConditions(); exactCond != nil {
+		bizIDs = exactCond.GetBkBizId()
+	}
+	narrowedBizIDs, scopeIsAny, authErr := h.narrowAuthorizedBizIDsForHostList(rCtx, bizIDs, condition)
+	if authErr != nil {
+		logger.G.Biz(rCtx).WithErr(authErr).Error("failed to select hosts, permission denied")
+		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
+	}
+	if !scopeIsAny && len(narrowedBizIDs) == 0 {
+		resp := new(protoBackend.TopoHostSelectInnerIPResp)
+		resp.ConvertInnerIPFromTypes([]*types.Host{})
+
+		return resp.GetData(), nil
+	}
+	condition = narrowHostConditionByBiz(condition, narrowedBizIDs, scopeIsAny)
+
 	executor := pageexecutor.NewPageExecutor[*types.Host](hostFieldSelectionMaxPageSize, hostFieldSelectionTimeout)
 	fn := func(nCtx contextx.IContext, p types.Page) ([]*types.Host, error) {
 		hosts, _, err := h.storage.ListHostWithFields(
@@ -82,7 +118,7 @@ func (h *handler) SelectInnerIP(rCtx restserver.IContext) (interface{}, error) {
 			p,
 			&types.HostFieldSelection{
 				InnerIPList: true},
-			req.ConvertConditionsToTypes())
+			condition)
 
 		return hosts, err
 	}
@@ -107,6 +143,24 @@ func (h *handler) SelectInnerIPV6(rCtx restserver.IContext) (interface{}, error)
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
+	condition := req.ConvertConditionsToTypes()
+	var bizIDs []int64
+	if exactCond := req.GetExactIncludeConditions(); exactCond != nil {
+		bizIDs = exactCond.GetBkBizId()
+	}
+	narrowedBizIDs, scopeIsAny, authErr := h.narrowAuthorizedBizIDsForHostList(rCtx, bizIDs, condition)
+	if authErr != nil {
+		logger.G.Biz(rCtx).WithErr(authErr).Error("failed to select hosts, permission denied")
+		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
+	}
+	if !scopeIsAny && len(narrowedBizIDs) == 0 {
+		resp := new(protoBackend.TopoHostSelectInnerIPV6Resp)
+		resp.ConvertInnerIPV6FromTypes([]*types.Host{})
+
+		return resp.GetData(), nil
+	}
+	condition = narrowHostConditionByBiz(condition, narrowedBizIDs, scopeIsAny)
+
 	executor := pageexecutor.NewPageExecutor[*types.Host](hostFieldSelectionMaxPageSize, hostFieldSelectionTimeout)
 	fn := func(nCtx contextx.IContext, p types.Page) ([]*types.Host, error) {
 		hosts, _, err := h.storage.ListHostWithFields(
@@ -114,7 +168,7 @@ func (h *handler) SelectInnerIPV6(rCtx restserver.IContext) (interface{}, error)
 			p,
 			&types.HostFieldSelection{
 				InnerIPV6List: true},
-			req.ConvertConditionsToTypes())
+			condition)
 
 		return hosts, err
 	}
@@ -139,6 +193,24 @@ func (h *handler) SelectNetWorkareaIDAndInnerIP(rCtx restserver.IContext) (inter
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
+	condition := req.ConvertConditionsToTypes()
+	var bizIDs []int64
+	if exactCond := req.GetExactIncludeConditions(); exactCond != nil {
+		bizIDs = exactCond.GetBkBizId()
+	}
+	narrowedBizIDs, scopeIsAny, authErr := h.narrowAuthorizedBizIDsForHostList(rCtx, bizIDs, condition)
+	if authErr != nil {
+		logger.G.Biz(rCtx).WithErr(authErr).Error("failed to select hosts, permission denied")
+		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
+	}
+	if !scopeIsAny && len(narrowedBizIDs) == 0 {
+		resp := new(protoBackend.TopoHostSelectNetWorkareaIDAndInnerIPResp)
+		resp.ConvertNetWorkareaIDAndInnerIPFromTypes([]*types.Host{})
+
+		return resp.GetData(), nil
+	}
+	condition = narrowHostConditionByBiz(condition, narrowedBizIDs, scopeIsAny)
+
 	executor := pageexecutor.NewPageExecutor[*types.Host](hostFieldSelectionMaxPageSize, hostFieldSelectionTimeout)
 	fn := func(nCtx contextx.IContext, p types.Page) ([]*types.Host, error) {
 		hosts, _, err := h.storage.ListHostWithFields(
@@ -147,7 +219,7 @@ func (h *handler) SelectNetWorkareaIDAndInnerIP(rCtx restserver.IContext) (inter
 			&types.HostFieldSelection{
 				NetworkAreaID: true,
 				InnerIPList:   true},
-			req.ConvertConditionsToTypes())
+			condition)
 
 		return hosts, err
 	}
@@ -172,6 +244,24 @@ func (h *handler) SelectNetWorkareaIDAndInnerIPV6(rCtx restserver.IContext) (int
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
+	condition := req.ConvertConditionsToTypes()
+	var bizIDs []int64
+	if exactCond := req.GetExactIncludeConditions(); exactCond != nil {
+		bizIDs = exactCond.GetBkBizId()
+	}
+	narrowedBizIDs, scopeIsAny, authErr := h.narrowAuthorizedBizIDsForHostList(rCtx, bizIDs, condition)
+	if authErr != nil {
+		logger.G.Biz(rCtx).WithErr(authErr).Error("failed to select hosts, permission denied")
+		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
+	}
+	if !scopeIsAny && len(narrowedBizIDs) == 0 {
+		resp := new(protoBackend.TopoHostSelectNetWorkareaIDAndInnerIPV6Resp)
+		resp.ConvertNetWorkareaIDAndInnerIPV6FromTypes([]*types.Host{})
+
+		return resp.GetData(), nil
+	}
+	condition = narrowHostConditionByBiz(condition, narrowedBizIDs, scopeIsAny)
+
 	executor := pageexecutor.NewPageExecutor[*types.Host](hostFieldSelectionMaxPageSize, hostFieldSelectionTimeout)
 	fn := func(nCtx contextx.IContext, p types.Page) ([]*types.Host, error) {
 		hosts, _, err := h.storage.ListHostWithFields(
@@ -180,7 +270,7 @@ func (h *handler) SelectNetWorkareaIDAndInnerIPV6(rCtx restserver.IContext) (int
 			&types.HostFieldSelection{
 				NetworkAreaID: true,
 				InnerIPV6List: true},
-			req.ConvertConditionsToTypes())
+			condition)
 
 		return hosts, err
 	}
