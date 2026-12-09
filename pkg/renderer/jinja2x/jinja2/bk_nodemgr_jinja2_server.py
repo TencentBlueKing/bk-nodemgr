@@ -17,6 +17,8 @@ import os
 import socket
 import sys
 import threading
+import urllib.error
+import urllib.request
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -27,6 +29,15 @@ from jinja2.sandbox import SandboxedEnvironment as Environment
 """
 jinja2渲染相关的公共函数
 """
+
+BACKEND_FUNCTION_TIMEOUT_SECONDS = 30
+BACKEND_ERROR_DETAIL_LIMIT = 1024
+# Bypass environment HTTP proxies when calling the loopback backend server.
+_NO_PROXY_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+class BackendFunctionError(Exception):
+    """Raised when a backend template function call fails during rendering."""
 
 
 @lru_cache(maxsize=256)
@@ -48,19 +59,173 @@ def find_element(element, dict_data):
     return rv
 
 
-def nested_render_data(data, context):
+def _call_backend_function(
+    function_name,
+    payload,
+    backend_base_url,
+    token,
+    tenant_id,
+    request_id="",
+    traceparent="",
+    tracestate="",
+    baggage="",
+):
+    if not backend_base_url or not token:
+        raise BackendFunctionError(
+            f"{function_name} backend endpoint is not configured"
+        )
+    if not tenant_id:
+        raise BackendFunctionError(
+            f"{function_name} requires a trusted tenant id"
+        )
+
+    try:
+        encoded_payload = json.dumps(payload).encode("utf-8")
+    except (TypeError, ValueError) as exc:
+        raise BackendFunctionError(
+            f"{function_name} invalid request payload: {exc}"
+        ) from exc
+
+    url = f"{backend_base_url}/jinja2x/functions/{function_name}"
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": token,
+        "X-Bk-Tenant-Id": tenant_id,
+    }
+    if request_id:
+        headers["X-Request-Id"] = request_id
+    if traceparent:
+        headers["traceparent"] = traceparent
+    if tracestate:
+        headers["tracestate"] = tracestate
+    if baggage:
+        headers["baggage"] = baggage
+
+    req = urllib.request.Request(
+        url, data=encoded_payload, headers=headers, method="POST"
+    )
+    try:
+        with _NO_PROXY_OPENER.open(req, timeout=BACKEND_FUNCTION_TIMEOUT_SECONDS) as resp:
+            raw_body = resp.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        err_detail = ""
+        try:
+            err_detail = exc.read(BACKEND_ERROR_DETAIL_LIMIT).decode(
+                "utf-8", errors="replace"
+            )
+        except Exception:
+            pass
+        raise BackendFunctionError(
+            f"{function_name} backend returned HTTP {exc.code}: {err_detail}"
+        ) from exc
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        raise BackendFunctionError(
+            f"{function_name} request failed: {exc}"
+        ) from exc
+
+    try:
+        body = json.loads(raw_body)
+    except ValueError as exc:
+        raise BackendFunctionError(
+            f"{function_name} invalid JSON response: {exc}"
+        ) from exc
+
+    if not isinstance(body, dict) or body.get("code") != 0:
+        detail = str(body)[:BACKEND_ERROR_DETAIL_LIMIT]
+        raise BackendFunctionError(f"{function_name} backend error: {detail}")
+
+    return body.get("data")
+
+
+def make_get_hosts_by_node(
+    backend_base_url,
+    token,
+    tenant_id,
+    request_id="",
+    traceparent="",
+    tracestate="",
+    baggage="",
+):
+    """
+    Build a per-request get_hosts_by_node template function bound to trusted request headers.
+    """
+    cache = {}
+
+    def get_hosts_by_node(config_hosts):
+        if not config_hosts:
+            return []
+        if not isinstance(config_hosts, list) or not all(
+            isinstance(item, dict) for item in config_hosts
+        ):
+            raise BackendFunctionError(
+                "get_hosts_by_node expects a list of node dicts"
+            )
+
+        first = config_hosts[0]
+        # Form D: static IP pass-through without calling backend.
+        if not first.get("bk_host_id") and first.get("ip"):
+            return sorted(
+                copy.deepcopy(config_hosts),
+                key=lambda _inst: str(_inst.get("ip") or ""),
+            )
+
+        try:
+            cache_key = json.dumps(
+                config_hosts, sort_keys=True, separators=(",", ":")
+            )
+        except (TypeError, ValueError) as exc:
+            raise BackendFunctionError(
+                f"get_hosts_by_node invalid nodes argument: {exc}"
+            ) from exc
+
+        if cache_key in cache:
+            return copy.deepcopy(cache[cache_key])
+
+        hosts = _call_backend_function(
+            "get_hosts_by_node",
+            {"nodes": config_hosts},
+            backend_base_url=backend_base_url,
+            token=token,
+            tenant_id=tenant_id,
+            request_id=request_id,
+            traceparent=traceparent,
+            tracestate=tracestate,
+            baggage=baggage,
+        )
+        if hosts is None:
+            hosts = []
+        if not isinstance(hosts, list):
+            raise BackendFunctionError(
+                "get_hosts_by_node response data must be a list"
+            )
+
+        cache[cache_key] = copy.deepcopy(hosts)
+        return hosts
+
+    return get_hosts_by_node
+
+
+def nested_render_data(data, context, extra_globals=None):
     """
     递归渲染字典中的模板字符串
     """
     if isinstance(data, six.string_types):
-        if "{{" not in data:
-            # 无 jinja 占位符，直接跳过
+        if "{{" not in data and "{%" not in data:
+            # 无 jinja 占位符或控制块，直接跳过
             return data
+        render_ctx = context
+        if extra_globals:
+            if not isinstance(context, dict):
+                raise TypeError("render context must be a dict")
+            render_ctx = dict(context)
+            render_ctx.update(extra_globals)
         try:
-            # 尝试渲染用户参数，一旦失败，立即返回原数据
-            return compile_template(data).render(context)
+            # 尝试渲染用户参数，后端函数调用失败透出，其余异常保持原样返回
+            return compile_template(data).render(render_ctx)
+        except BackendFunctionError:
+            raise
         except Exception:
-            # Preserve the original template on rendering errors.
+            # Preserve the original template on non-backend-function rendering errors.
             return data
     elif isinstance(data, dict):
         if "$for" in data and "$item" in data and "$body" in data:
@@ -74,16 +239,22 @@ def nested_render_data(data, context):
                 context[data["$item"]] = item
                 # 深拷贝一次，防止原始模板被修改
                 body_data = copy.deepcopy(data["$body"])
-                data_list.append(nested_render_data(body_data, context))
+                data_list.append(
+                    nested_render_data(body_data, context, extra_globals=extra_globals)
+                )
                 # 恢复上下文
                 context.pop(data["$item"])
             return data_list
 
         for key, value in data.items():
-            data[key] = nested_render_data(value, context)
+            data[key] = nested_render_data(
+                value, context, extra_globals=extra_globals
+            )
     elif isinstance(data, list):
         for index, value in enumerate(data):
-            data[index] = nested_render_data(value, context)
+            data[index] = nested_render_data(
+                value, context, extra_globals=extra_globals
+            )
     return data
 
 
@@ -199,7 +370,24 @@ class RenderHandler(BaseHTTPRequestHandler):
                 raise ValueError("invalid content length")
             request = json.loads(self.rfile.read(length))
             template = request["template"].replace("\r\n", "\n").replace("\r", "\n")
-            result = nested_render_data(template, request["context"])
+            context = request["context"]
+            if not isinstance(context, dict):
+                raise TypeError("context must be a dict")
+            extra_globals = {
+                "get_hosts_by_node": make_get_hosts_by_node(
+                    backend_base_url=getattr(self.server, "backend_base_url", ""),
+                    token=self.server.token.decode("utf-8"),
+                    tenant_id=self.headers.get("X-Bk-Tenant-Id", ""),
+                    request_id=self.headers.get("X-Request-Id", ""),
+                    traceparent=self.headers.get("traceparent", ""),
+                    tracestate=self.headers.get("tracestate", ""),
+                    baggage=self.headers.get("baggage", ""),
+                )
+            }
+            result = nested_render_data(template, context, extra_globals=extra_globals)
+        except BackendFunctionError as exc:
+            self.respond(502, {"error": str(exc)})
+            return
         except (ValueError, TypeError, KeyError, AttributeError):
             self.send_error(400)
             return
@@ -210,6 +398,7 @@ def serve(start_port, end_port):
     token = os.environ.pop("JINJA2_SERVER_TOKEN").encode("utf-8")
     if not token:
         raise ValueError("missing server token")
+    backend_base_url = os.environ.pop("JINJA2_BACKEND_BASE_URL", "").rstrip("/")
     for port in range(start_port, end_port + 1):
         try:
             server = ThreadingHTTPServer(("127.0.0.1", port), RenderHandler)
@@ -217,6 +406,7 @@ def serve(start_port, end_port):
             continue
         with server:
             server.token = token
+            server.backend_base_url = backend_base_url
 
             # The Go parent owns stdin; EOF also detects an unexpected parent exit.
             def wait_for_parent():
