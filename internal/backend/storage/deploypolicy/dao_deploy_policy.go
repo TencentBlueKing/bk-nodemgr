@@ -83,6 +83,40 @@ func (s *Storage) listDeployPolicies(nCtx contextx.IContext, page types.Page, co
 	return deployPolicies, total, nil
 }
 
+func (s *Storage) distinctDeployPolicy(nCtx contextx.IContext, request types.DeployPolicyDistinctRequest,
+	condition *types.DeployPolicyCondition) (*types.DeployPolicyDistinctResult, error) {
+
+	if nCtx == nil {
+		return nil, base.ErrInvalidContext()
+	}
+
+	opts := convDeployPolicyConditionsToOptions(condition)
+	result := &types.DeployPolicyDistinctResult{
+		DsuID: make([]int64, 0), Enabled: make([]bool, 0), Operator: make([]string, 0),
+	}
+	var err error
+	if request.DsuID {
+		result.DsuID, err = s.daoDeployPolicy.DistinctDsuID(nCtx, opts...)
+		if err != nil {
+			return nil, fmt.Errorf("failed to distinct deploy policy dsu IDs: %w", err)
+		}
+	}
+	if request.Enabled {
+		result.Enabled, err = s.daoDeployPolicy.DistinctEnabled(nCtx, opts...)
+		if err != nil {
+			return nil, fmt.Errorf("failed to distinct deploy policy enabled states: %w", err)
+		}
+	}
+	if request.Operator {
+		result.Operator, err = s.daoDeployPolicy.DistinctOperator(nCtx, opts...)
+		if err != nil {
+			return nil, fmt.Errorf("failed to distinct deploy policy operators: %w", err)
+		}
+	}
+
+	return result, nil
+}
+
 func (s *Storage) getDeployPolicyByID(nCtx contextx.IContext, deployPolicyID int64) (*types.DeployPolicy, error) {
 	if nCtx == nil {
 		return nil, base.ErrInvalidContext()

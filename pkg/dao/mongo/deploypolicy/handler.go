@@ -59,6 +59,21 @@ type IHandler interface {
 
 	// RefreshExecuteInfo refresh deploy policies execute info.
 	RefreshExecuteInfo(nCtx contextx.IContext, deployPolicy ...*types.DeployPolicy) error
+
+	// IDistinctor queries distinct policy field values.
+	IDistinctor
+}
+
+// IDistinctor defines distinct policy field queries.
+type IDistinctor interface {
+	// DistinctDsuID returns distinct deployment service unit IDs by conditions.
+	DistinctDsuID(nCtx contextx.IContext, opts ...OptFn) ([]int64, error)
+
+	// DistinctEnabled returns distinct enabled states by conditions.
+	DistinctEnabled(nCtx contextx.IContext, opts ...OptFn) ([]bool, error)
+
+	// DistinctOperator returns distinct policy operators by conditions.
+	DistinctOperator(nCtx contextx.IContext, opts ...OptFn) ([]string, error)
 }
 
 var _ IHandler = &Handler{}

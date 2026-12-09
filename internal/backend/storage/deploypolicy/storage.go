@@ -110,6 +110,7 @@ const (
 	metricCreateDeployPolicy                     = "create_deploy_policy"
 	metricListDeployPolicies                     = "list_deploy_policies"
 	metricCountDeployPolicies                    = "count_deploy_policies"
+	metricDistinctDeployPolicy                   = "distinct_deploy_policy"
 	metricGetDeployPolicyByID                    = "get_deploy_policy_by_id"
 	metricUpdateDeployPolicyFields               = "update_deploy_policy_fields"
 	metricDeleteDeployPolicy                     = "delete_deploy_policy"
@@ -135,6 +136,21 @@ func (s *Storage) CreateDeployPolicy(nCtx contextx.IContext, deployPolicy *types
 	})
 
 	return deployPolicyID, err
+}
+
+// DistinctDeployPolicy queries selected policy field values using list conditions.
+func (s *Storage) DistinctDeployPolicy(nCtx contextx.IContext, request types.DeployPolicyDistinctRequest,
+	condition *types.DeployPolicyCondition) (*types.DeployPolicyDistinctResult, error) {
+
+	var result *types.DeployPolicyDistinctResult
+	err := s.WrapFn(nCtx, metricDistinctDeployPolicy, func(nCtx contextx.IContext) error {
+		var err error
+		result, err = s.distinctDeployPolicy(nCtx, request, condition)
+
+		return err
+	})
+
+	return result, err
 }
 
 // CountDeployPolicies count deploy policies.

@@ -23,6 +23,25 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/operation"
 )
 
+// DeployPolicyDistinctRequest describes the deploy policy fields to query.
+type DeployPolicyDistinctRequest struct {
+	DsuID    bool
+	Enabled  bool
+	Operator bool
+}
+
+// NewDeployPolicyDistinctRequestAllSet selects all deploy policy distinct fields.
+func NewDeployPolicyDistinctRequestAllSet() DeployPolicyDistinctRequest {
+	return DeployPolicyDistinctRequest{DsuID: true, Enabled: true, Operator: true}
+}
+
+// DeployPolicyDistinctResult contains distinct deploy policy field values.
+type DeployPolicyDistinctResult struct {
+	DsuID    []int64
+	Enabled  []bool
+	Operator []string
+}
+
 // PluginDistinctRequest describes the plugin fields to query.
 type PluginDistinctRequest struct {
 	Group bool
