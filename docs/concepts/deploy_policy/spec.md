@@ -77,6 +77,34 @@ graph TD
 - 插件名称仍按 `{plugin_pkg_name}_{deploy_policy_id}_{remote_module_id}_{remote_host_id}` 生成。
 - 当 remote target 是主机粒度时，`remote_module_id` 使用 `0`。
 
+### specify_plugin_pkg_and_apply_sub_config
+
+组合声明源插件包实例及目标插件子配置。源参数 `plugin_pkg_name`、`version`、`custom_config_context` 与 `specify_plugin_pkg` 相同，保持平铺；必填的 `apply_plugin_sub_config` 描述接收子配置的已安装插件，不改变旧 spec 的语义。
+
+### project_plugin_pkg_to_hosts_and_apply_sub_config
+
+组合声明投射到承载主机的源插件包实例及目标插件子配置。源参数与 `project_plugin_pkg_to_hosts` 相同，包含平铺的 `plugin_pkg_name`、`version`、`custom_config_context`、`placement_host_ids`；必填的 `apply_plugin_sub_config` 描述接收子配置的已安装插件。
+
+#### apply_plugin_sub_config
+
+两个组合 spec 共用以下嵌套参数：
+
+| 字段                                  | 含义                                                                             |
+| ------------------------------------- | -------------------------------------------------------------------------------- |
+| `plugin_name`                         | 接收子配置的已安装插件名称，必填；不是源插件实例名称                             |
+| `config_files_detail`                 | 非空子配置模板列表；`template_name` 不得重复，且 `is_main_config` 必须为 `false` |
+| `custom_config_context`               | 目标子配置模板的自定义渲染上下文，与源插件包的上下文分别声明                     |
+| `plugin_info_field_mapping.bind_ip`   | 目标子配置渲染上下文中接收源插件 BindIP 的字段名；空字符串表示不映射             |
+| `plugin_info_field_mapping.bind_port` | 目标子配置渲染上下文中接收源插件 BindPort 的字段名；空字符串表示不映射           |
+
+每个源目标、每个模板生成一份子配置。目标插件位于源插件的实际执行主机上，必须已经存在；组合 spec 不负责安装或升级该目标插件。源声明和目标子配置属于同一个组合声明，调用方不提供独立的 `set` 参数，也不需要拼接源插件实例名。
+
+源插件不存在时先安装，版本不一致时先升级；源主配置参数变化时仅更新主配置。目标子配置缺失、参数或绑定地址变化时，更新目标配置，不重新安装源插件。源和配置声明未变化时，按目标插件当前版本的模板及实际渲染上下文重新渲染，并比较最终内容和路径；同名模板内容变化也会更新原配置。绑定地址在源部署完成后按准确的主机和插件实例读取；声明映射的地址不可用时，流程失败，不使用其他实例或空地址兜底。
+
+配置 `set` 为 `deploy_policy_{deploy_policy_id}_composite`。配置名称按 `{template_base}_{set}_{spec_type}_{spec_index}_{source_module_id}_{source_host_id}{ext}` 自动生成；`spec_index` 是策略内固定的 spec 位置，不支持随意重排。绑定端口和任务 ID 不参与配置身份，因此地址变化仍更新同一份配置。普通部署的配置写入 scope 目标所在主机，投射部署的配置写入每个承载主机。
+
+源目标、模板、承载主机或组合 spec 移除后，仅清理不再需要的归属配置。同一执行批次内，同一主机的组合配置变更串行处理。显式执行 `ensure_absent` 时，先清理配置并等待生效，再卸载源插件；任一清理失败则不继续卸载。删除策略本身是否触发卸载仍遵循现有规则。
+
 ### project_plugin_config_template_to_hosts
 
 投射配置模板到指定插件所在主机。scope 计算出的目标主机/服务实例作为 source target，用于派生配置文件身份；配置文件实际声明到已存在的 `plugin_name` 对应插件进程所在主机上。该 spec 只管理配置文件，不安装插件、不升级插件，也不选择插件包或插件版本。

@@ -70,6 +70,52 @@ export interface SpecifyPluginSubConfigTemplateParam {
   custom_config_context: Record<string, any>;
 }
 
+// 源插件连接信息注入目标配置模板时使用的变量名；空值表示不注入该字段。
+export interface PluginInfoFieldMapping {
+  // 源插件绑定 IP 对应的模板变量名。
+  bind_ip: string;
+  // 源插件绑定端口对应的模板变量名。
+  bind_port: string;
+}
+
+// 为目标已安装插件生成子配置；不安装或升级目标插件。
+export interface ApplyPluginSubConfigParam {
+  // 接收子配置的目标插件名称。
+  plugin_name: string;
+  // 子配置模板详情；每项必须指定 template_name，且 is_main_config 为 false。
+  config_files_detail: PluginConfigDetail[];
+  // 目标子配置模板使用的自定义上下文，与源插件上下文独立。
+  custom_config_context: Record<string, any>;
+  // 源插件连接信息的模板变量映射。
+  plugin_info_field_mapping: PluginInfoFieldMapping;
+}
+
+// 在 scope 目标部署源插件包，并向目标插件应用关联子配置。
+export interface SpecifyPluginPkgAndApplySubConfigParam {
+  // 源插件包名称。
+  plugin_pkg_name: string;
+  // 源插件包版本。
+  version: string;
+  // 源插件配置模板使用的自定义上下文。
+  custom_config_context: Record<string, any>;
+  // 目标插件的子配置声明。
+  apply_plugin_sub_config: ApplyPluginSubConfigParam;
+}
+
+// 将源插件包投射到承载主机，并向目标插件应用关联子配置。
+export interface ProjectPluginPkgToHostsAndApplySubConfigParam {
+  // 源插件包名称。
+  plugin_pkg_name: string;
+  // 源插件包版本。
+  version: string;
+  // 源插件配置模板使用的自定义上下文。
+  custom_config_context: Record<string, any>;
+  // 源插件进程实际运行的承载主机 ID 列表。
+  placement_host_ids: number[];
+  // 目标插件的子配置声明。
+  apply_plugin_sub_config: ApplyPluginSubConfigParam;
+}
+
 // DeploySpec describes the spec of deploy policy.
 export interface DeploySpec {
   type: string;

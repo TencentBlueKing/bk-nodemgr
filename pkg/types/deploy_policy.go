@@ -78,6 +78,12 @@ const (
 	// DeploySpecTypeProjectPluginConfigTemplateToHosts defines project plugin config template to hosts.
 	DeploySpecTypeProjectPluginConfigTemplateToHosts DeploySpecType = "project_plugin_config_template_to_hosts"
 
+	// DeploySpecTypeSpecifyPluginPkgAndApplySubConfig defines the composite plugin package deployment.
+	DeploySpecTypeSpecifyPluginPkgAndApplySubConfig DeploySpecType = "specify_plugin_pkg_and_apply_sub_config"
+
+	// DeploySpecTypeProjectPluginPkgToHostsAndApplySubConfig defines the projected composite deployment.
+	DeploySpecTypeProjectPluginPkgToHostsAndApplySubConfig DeploySpecType = "project_plugin_pkg_to_hosts_and_apply_sub_config"
+
 	// DeploySpecTypeSpecifyPluginSubConfig defines specify plugin sub config.
 	DeploySpecTypeSpecifyPluginSubConfig DeploySpecType = "specify_plugin_sub_config"
 
@@ -91,6 +97,8 @@ func (deploySpecType DeploySpecType) Validate() error {
 	case DeploySpecTypeSpecifyAgent, DeploySpecTypeSpecifyProxy, DeploySpecTypeSpecifyPlugin,
 		DeploySpecTypeSpecifyPluginPkg, DeploySpecTypeProjectPluginPkgToHosts,
 		DeploySpecTypeProjectPluginConfigTemplateToHosts,
+		DeploySpecTypeSpecifyPluginPkgAndApplySubConfig,
+		DeploySpecTypeProjectPluginPkgToHostsAndApplySubConfig,
 		DeploySpecTypeSpecifyPluginSubConfig,
 		DeploySpecTypeSpecifyPluginSubConfigTemplate:
 		return nil
@@ -140,15 +148,17 @@ func (deploySpecType DeploySpecType) IsConflict(other DeploySpecType) bool {
 
 // DeploySpec defines the deploy spec of the deploy policy.
 type DeploySpec struct {
-	specType                                DeploySpecType
-	paramSpecifyAgent                       *SpecifyAgentParam
-	paramSpecifyProxy                       *SpecifyProxyParam
-	paramSpecifyPlugin                      *SpecifyPluginParam
-	paramSpecifyPluginPkg                   *SpecifyPluginPkgParam
-	paramProjectPluginPkgToHosts            *ProjectPluginPkgToHostsParam
-	paramProjectPluginConfigTemplateToHosts *ProjectPluginConfigTemplateToHostsParam
-	paramSpecifyPluginSubConfig             *SpecifyPluginSubConfigParam
-	paramSpecifyPluginSubConfigTemplate     *SpecifyPluginSubConfigTemplateParam
+	specType                                      DeploySpecType
+	paramSpecifyAgent                             *SpecifyAgentParam
+	paramSpecifyProxy                             *SpecifyProxyParam
+	paramSpecifyPlugin                            *SpecifyPluginParam
+	paramSpecifyPluginPkg                         *SpecifyPluginPkgParam
+	paramProjectPluginPkgToHosts                  *ProjectPluginPkgToHostsParam
+	paramProjectPluginConfigTemplateToHosts       *ProjectPluginConfigTemplateToHostsParam
+	paramSpecifyPluginSubConfig                   *SpecifyPluginSubConfigParam
+	paramSpecifyPluginSubConfigTemplate           *SpecifyPluginSubConfigTemplateParam
+	paramSpecifyPluginPkgAndApplySubConfig        *SpecifyPluginPkgAndApplySubConfigParam
+	paramProjectPluginPkgToHostsAndApplySubConfig *ProjectPluginPkgToHostsAndApplySubConfigParam
 }
 
 // Type returns the deploy spec type.
@@ -257,6 +267,18 @@ func NewDeploySpecWithSpecifyProxy(param *SpecifyProxyParam) (*DeploySpec, error
 // UniqueID returns the unique id of the deploy spec.
 func (spec *DeploySpec) UniqueID() (string, error) {
 	switch spec.specType {
+	case DeploySpecTypeSpecifyPluginPkgAndApplySubConfig:
+		if spec.paramSpecifyPluginPkgAndApplySubConfig == nil {
+			return "", fmt.Errorf("param_specify_plugin_pkg_and_apply_sub_config is nil")
+		}
+
+		return uuid.NewString(), nil
+	case DeploySpecTypeProjectPluginPkgToHostsAndApplySubConfig:
+		if spec.paramProjectPluginPkgToHostsAndApplySubConfig == nil {
+			return "", fmt.Errorf("param_project_plugin_pkg_to_hosts_and_apply_sub_config is nil")
+		}
+
+		return uuid.NewString(), nil
 	case DeploySpecTypeSpecifyPlugin:
 		if spec.paramSpecifyPlugin == nil {
 			return "", fmt.Errorf("param_specify_plugin is nil")
@@ -557,6 +579,161 @@ func (param *ProjectPluginConfigTemplateToHostsParam) Validate() error {
 
 	if param.ConfigFilesDetail[0].TemplateName == "" {
 		return fmt.Errorf("config_files_detail[0].template_name is required")
+	}
+
+	return nil
+}
+
+// DeploySpecApplyPluginSubConfigParam defines the target plugin's template-based sub configurations.
+type DeploySpecApplyPluginSubConfigParam struct {
+	PluginName             string
+	ConfigFilesDetail      []*PluginConfigDetail
+	CustomConfigContext    map[string]any
+	PluginInfoFieldMapping PluginInfoFieldMapping
+}
+
+// Validate validates the apply plugin sub config param.
+func (param *DeploySpecApplyPluginSubConfigParam) Validate() error {
+	if param.PluginName == "" {
+		return fmt.Errorf("plugin_name is required")
+	}
+
+	if len(param.ConfigFilesDetail) == 0 {
+		return fmt.Errorf("config_files_detail is required")
+	}
+
+	templates := make(map[string]struct{}, len(param.ConfigFilesDetail))
+	for idx, detail := range param.ConfigFilesDetail {
+		if detail == nil {
+			return fmt.Errorf("config_files_detail[%d] is required", idx)
+		}
+		if detail.TemplateName == "" {
+			return fmt.Errorf("config_files_detail[%d].template_name is required", idx)
+		}
+		if detail.IsMainConfig {
+			return fmt.Errorf("config_files_detail[%d] must be a sub config", idx)
+		}
+		if _, exists := templates[detail.TemplateName]; exists {
+			return fmt.Errorf("duplicate composite config template: %s", detail.TemplateName)
+		}
+		templates[detail.TemplateName] = struct{}{}
+	}
+
+	return nil
+}
+
+// SpecifyPluginPkgAndApplySubConfigParam defines a plugin package deployment with target sub configurations.
+type SpecifyPluginPkgAndApplySubConfigParam struct {
+	PluginPkgName        string
+	Version              string
+	CustomConfigContext  map[string]any
+	ApplyPluginSubConfig *DeploySpecApplyPluginSubConfigParam
+}
+
+// NewDeploySpecWithSpecifyPluginPkgAndApplySubConfig creates a composite plugin package spec.
+func NewDeploySpecWithSpecifyPluginPkgAndApplySubConfig(
+	param *SpecifyPluginPkgAndApplySubConfigParam,
+) (*DeploySpec, error) {
+
+	if param == nil {
+		return nil, fmt.Errorf("param cannot be nil for DeploySpecTypeSpecifyPluginPkgAndApplySubConfig")
+	}
+
+	return &DeploySpec{
+		specType:                               DeploySpecTypeSpecifyPluginPkgAndApplySubConfig,
+		paramSpecifyPluginPkgAndApplySubConfig: param,
+	}, nil
+}
+
+// GetSpecifyPluginPkgAndApplySubConfigParam returns the validated composite plugin package param.
+func (spec *DeploySpec) GetSpecifyPluginPkgAndApplySubConfigParam() (*SpecifyPluginPkgAndApplySubConfigParam, error) {
+	param := spec.paramSpecifyPluginPkgAndApplySubConfig
+	if param == nil {
+		return nil, fmt.Errorf("param_specify_plugin_pkg_and_apply_sub_config is nil")
+	}
+	if err := param.Validate(); err != nil {
+		return nil, fmt.Errorf("failed to validate specify plugin pkg and apply sub config param: %w", err)
+	}
+
+	return param, nil
+}
+
+// Validate validates the composite plugin package param.
+func (param *SpecifyPluginPkgAndApplySubConfigParam) Validate() error {
+	source := SpecifyPluginPkgParam{
+		PluginPkgName:       param.PluginPkgName,
+		Version:             param.Version,
+		CustomConfigContext: param.CustomConfigContext,
+	}
+	if err := source.Validate(); err != nil {
+		return fmt.Errorf("invalid source plugin pkg: %w", err)
+	}
+	if param.ApplyPluginSubConfig == nil {
+		return fmt.Errorf("apply_plugin_sub_config is required")
+	}
+	if err := param.ApplyPluginSubConfig.Validate(); err != nil {
+		return fmt.Errorf("invalid apply_plugin_sub_config: %w", err)
+	}
+
+	return nil
+}
+
+// ProjectPluginPkgToHostsAndApplySubConfigParam defines projected plugin packages with target sub configurations.
+type ProjectPluginPkgToHostsAndApplySubConfigParam struct {
+	PluginPkgName        string
+	Version              string
+	CustomConfigContext  map[string]any
+	PlacementHostIDs     []int64
+	ApplyPluginSubConfig *DeploySpecApplyPluginSubConfigParam
+}
+
+// NewDeploySpecWithProjectPluginPkgToHostsAndApplySubConfig creates a projected composite spec.
+func NewDeploySpecWithProjectPluginPkgToHostsAndApplySubConfig(
+	param *ProjectPluginPkgToHostsAndApplySubConfigParam,
+) (*DeploySpec, error) {
+
+	if param == nil {
+		return nil, fmt.Errorf("param cannot be nil for DeploySpecTypeProjectPluginPkgToHostsAndApplySubConfig")
+	}
+
+	return &DeploySpec{
+		specType: DeploySpecTypeProjectPluginPkgToHostsAndApplySubConfig,
+		paramProjectPluginPkgToHostsAndApplySubConfig: param,
+	}, nil
+}
+
+// GetProjectPluginPkgToHostsAndApplySubConfigParam returns the validated projected composite param.
+func (spec *DeploySpec) GetProjectPluginPkgToHostsAndApplySubConfigParam() (
+	*ProjectPluginPkgToHostsAndApplySubConfigParam, error,
+) {
+
+	param := spec.paramProjectPluginPkgToHostsAndApplySubConfig
+	if param == nil {
+		return nil, fmt.Errorf("param_project_plugin_pkg_to_hosts_and_apply_sub_config is nil")
+	}
+	if err := param.Validate(); err != nil {
+		return nil, fmt.Errorf("failed to validate project plugin pkg to hosts and apply sub config param: %w", err)
+	}
+
+	return param, nil
+}
+
+// Validate validates the projected composite param.
+func (param *ProjectPluginPkgToHostsAndApplySubConfigParam) Validate() error {
+	source := ProjectPluginPkgToHostsParam{
+		PluginPkgName:       param.PluginPkgName,
+		Version:             param.Version,
+		CustomConfigContext: param.CustomConfigContext,
+		PlacementHostIDs:    param.PlacementHostIDs,
+	}
+	if err := source.Validate(); err != nil {
+		return fmt.Errorf("invalid source plugin pkg: %w", err)
+	}
+	if param.ApplyPluginSubConfig == nil {
+		return fmt.Errorf("apply_plugin_sub_config is required")
+	}
+	if err := param.ApplyPluginSubConfig.Validate(); err != nil {
+		return fmt.Errorf("invalid apply_plugin_sub_config: %w", err)
 	}
 
 	return nil

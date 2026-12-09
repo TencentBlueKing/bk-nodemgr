@@ -551,7 +551,8 @@
           "type": "string"
         },
         "param": {
-          "type": "object"
+          "type": "object",
+          "title": "参数结构由 type 决定；组合部署参数参见\nSpecifyPluginPkgAndApplySubConfigParam 和\nProjectPluginPkgToHostsAndApplySubConfigParam。"
         }
       },
       "description": "DeploySpec describes the spec of deploy policy."

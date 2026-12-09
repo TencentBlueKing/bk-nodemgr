@@ -23,8 +23,10 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/deploypolicy"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/plugin"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/topo"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/cmdb"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/file"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
 
 // Config defines the config of dstrategy.
@@ -40,4 +42,6 @@ type Config struct {
 	FileHandler             file.IPluginRequirementHandler
 	NodeManager             managerIface.INodeManager
 	PluginManager           managerIface.IPluginManager
+	// RenderPluginSubConfig prepares and renders target config contents without persisting or executing them.
+	RenderPluginSubConfig func(contextx.IContext, *types.PluginDeploymentInfo, *types.PluginDeploymentPluginConf) error
 }

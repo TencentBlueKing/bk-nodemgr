@@ -35,6 +35,9 @@ type AnalyzeParams struct {
 	DeployPolicyID int64
 	Spec           *types.DeploySpec
 	Targets        []*types.Target
+
+	specIndex        int
+	compositeConfigs []*types.ProcessConfig
 }
 
 // ChangeTask define the final change task.
@@ -45,6 +48,8 @@ type ChangeTask struct {
 	Target         *types.Target
 	ConfigSource   *types.Target
 
+	composition *compositionTask
+
 	// specIndex is the zero-based index in the original policy, even when Spec is rewritten.
 	specIndex int
 }
@@ -53,6 +58,9 @@ type ChangeTask struct {
 type ChangeAction string
 
 const (
+	// ChangeActionComposePluginSubConfig reconciles source deployment and owned target configs.
+	ChangeActionComposePluginSubConfig ChangeAction = "compose_plugin_subconfig"
+
 	// ChangeActionPluginInstall plugin install.
 	ChangeActionPluginInstall ChangeAction = "plugin_install"
 	// ChangeActionPluginUninstall plugin uninstall.

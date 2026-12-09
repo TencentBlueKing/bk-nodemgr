@@ -171,6 +171,8 @@ type PluginDeploymentApplyPluginSubConfigOptions struct {
 	Set string
 	// ConfigFilesDetail describes target config files and their plugin templates.
 	ConfigFilesDetail []*PluginConfigDetail
+	// RemoveConfigFileName is the list of target config files to be removed.
+	RemoveConfigFileName []string
 	// CustomConfigContext contains target template values, independently of the source PluginConf.
 	CustomConfigContext map[string]any
 	// PluginInfoFieldMapping names target custom config variables for controlled source plugin fields.

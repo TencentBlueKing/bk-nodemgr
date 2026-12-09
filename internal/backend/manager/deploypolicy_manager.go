@@ -50,6 +50,7 @@ func (mgr *Manager) newDeployPolicyHandler() *dpmgr.Handler {
 		FileHandler:             mgr.conf.FileHandler,
 		NodeManager:             mgr,
 		PluginManager:           mgr,
+		RenderPluginSubConfig:   mgr.renderDeployPolicySubConfig,
 	})
 }
 

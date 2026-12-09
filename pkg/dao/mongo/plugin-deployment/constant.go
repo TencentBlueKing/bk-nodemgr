@@ -28,6 +28,9 @@ const (
 	// FieldKeyApplyPluginSubConfigOptions the target sub-config composition options field key.
 	FieldKeyApplyPluginSubConfigOptions = "data.info.apply_plugin_sub_config_options"
 
+	// FieldKeyApplyPluginSubConfigRemoveConfigFileName the target config files to remove field key.
+	FieldKeyApplyPluginSubConfigRemoveConfigFileName = FieldKeyApplyPluginSubConfigOptions + ".remove_config_file_name"
+
 	// FieldKeyPluginInfoFieldMapping the source plugin field to target template variable mapping field key.
 	FieldKeyPluginInfoFieldMapping = FieldKeyApplyPluginSubConfigOptions + ".plugin_info_field_mapping"
 
