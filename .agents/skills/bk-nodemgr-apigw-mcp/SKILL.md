@@ -55,7 +55,7 @@ The relevant scheduling tools still need the parent/child result caveat. Configu
 
 - `bk-nodemgr-apigw-sync`: catalog assembly, stage overrides, sync image/scripts, Helm/build integration.
 - `bk-nodemgr-proto`: API contract comments and Swagger projection sources.
-- `api-doc`: bilingual endpoint references; not a substitute for tool metadata.
+- `bk-nodemgr-api-doc`: bilingual endpoint references; not a substitute for tool metadata.
 - `bk-nodemgr-api-debug`: authorized runtime API investigation.
 - `bk-nodemgr-audience-boundary`: separate caller-needed facts from author-only verification notes.
 

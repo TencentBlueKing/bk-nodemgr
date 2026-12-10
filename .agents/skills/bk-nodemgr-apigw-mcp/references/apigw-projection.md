@@ -26,7 +26,7 @@ Dashboard resource export also matters: [`openapi_export.py`](https://github.com
 - `apigw/mcp_servers.yaml`: product MCP grouping, overview and selected resources.
 - `apigw/resources.yaml`: exported OpenAPI operation metadata, schema and gateway policy. Preserve auth, visibility and permission metadata during wording changes.
 - `proto/**`: API contract comments and Swagger source; use `bk-nodemgr-proto` when a wording correction belongs upstream. There is no implied local automatic Swagger-to-APIGW conversion.
-- `apigw/apidocs/{zh,en}/`: human-facing endpoint references; use `api-doc`. These do not replace runtime tool descriptions.
+- `apigw/apidocs/{zh,en}/`: human-facing endpoint references; use `bk-nodemgr-api-doc`. These do not replace runtime tool descriptions.
 - `apigw/definition.yaml`: stages and deployment overrides.
 - `install/images/bk-nodemgr-apigw-sync/support-files/bin/prepare-mcp-definition.py`: stage override precedence and catalog assembly, not OpenAPI-to-tool conversion.
 - `install/images/bk-nodemgr-apigw-sync/support-files/bin/sync-apigateway.sh`: separate resource/doc/MCP synchronization steps; use `bk-nodemgr-apigw-sync` for changes here.

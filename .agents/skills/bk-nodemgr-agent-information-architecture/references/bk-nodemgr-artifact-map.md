@@ -84,7 +84,7 @@ Always choose a concrete docs subarea. Do not recommend only `docs/` when subdir
 - field-level request and response reference
 - operation-specific behavior needed by API consumers
 
-Use `.agents/skills/api-doc/SKILL.md` for actual writing.
+Use `.agents/skills/bk-nodemgr-api-doc/SKILL.md` for actual writing.
 
 Do not put broad API design rationale or developer workflow here; use `docs/api/` or `docs/developer/` instead.
 

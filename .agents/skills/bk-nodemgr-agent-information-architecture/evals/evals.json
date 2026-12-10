@@ -14,7 +14,7 @@
     {
       "id": 3,
       "prompt": "我在写一个 Proto API 的接口说明，包含 URL、权限、版本、请求参数、响应字段，中英文都要有。应该放 docs/api 还是 apigw/apidocs？",
-      "expected_output": "Distinguishes API Gateway reference docs from API design docs, recommends apigw/apidocs/{zh,en}, and hands off actual writing to .agents/skills/api-doc/SKILL.md."
+      "expected_output": "Distinguishes API Gateway reference docs from API design docs, recommends apigw/apidocs/{zh,en}, and hands off actual writing to .agents/skills/bk-nodemgr-api-doc/SKILL.md."
     },
     {
       "id": 4,
