@@ -95,6 +95,8 @@ type PackageImportPluginPkgOptions struct {
 	MD5            string
 	// IsShared defaults to false and can only be enabled by the system tenant.
 	IsShared bool
+	// SyncImmediately defaults to false and only takes effect when IsShared is true.
+	SyncImmediately bool
 }
 
 // PackageExportPluginPkgOptions represents the options of exporting a plugin package.

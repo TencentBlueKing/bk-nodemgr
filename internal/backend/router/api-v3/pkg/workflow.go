@@ -38,11 +38,13 @@ func (h *handler) PackagePluginV3Import(rCtx restserver.IContext) (interface{}, 
 		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, err)
 	}
 
+	isShared := req.GetIsShared() && rCtx.TenantID() == tenant.SystemTenantID
 	deployment := h.generatePackageImportDeployment(
 		req.GetFilename(),
 		req.GetDownloadUrl(),
 		req.GetMd5(),
-		req.GetIsShared() && rCtx.TenantID() == tenant.SystemTenantID,
+		isShared,
+		req.GetSyncImmediately() && isShared,
 	)
 	workflowID, err := h.pkgMgrIface.LaunchPackageImportPluginV3Pkg(rCtx, types.PackageImportParam{
 		Type:               types.PackageWorkflowTypeImport,
@@ -81,11 +83,13 @@ func (h *handler) PackagePluginV2Import(rCtx restserver.IContext) (interface{}, 
 		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, err)
 	}
 
+	isShared := req.GetIsShared() && rCtx.TenantID() == tenant.SystemTenantID
 	deployment := h.generatePackageImportDeployment(
 		req.GetFilename(),
 		req.GetDownloadUrl(),
 		req.GetMd5(),
-		req.GetIsShared() && rCtx.TenantID() == tenant.SystemTenantID,
+		isShared,
+		req.GetSyncImmediately() && isShared,
 	)
 	workflowID, err := h.pkgMgrIface.LaunchPackageImportPluginV2Pkg(rCtx, types.PackageImportParam{
 		Type:               types.PackageWorkflowTypeImport,
@@ -124,11 +128,13 @@ func (h *handler) PackageExternalPluginV2Import(rCtx restserver.IContext) (inter
 		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, err)
 	}
 
+	isShared := req.GetIsShared() && rCtx.TenantID() == tenant.SystemTenantID
 	deployment := h.generatePackageImportDeployment(
 		req.GetFilename(),
 		req.GetDownloadUrl(),
 		req.GetMd5(),
-		req.GetIsShared() && rCtx.TenantID() == tenant.SystemTenantID,
+		isShared,
+		req.GetSyncImmediately() && isShared,
 	)
 	workflowID, err := h.pkgMgrIface.LaunchPackageImportExternalPluginV2Pkg(rCtx, types.PackageImportParam{
 		Type:               types.PackageWorkflowTypeImport,
@@ -152,14 +158,19 @@ func (h *handler) PackageExternalPluginV2Import(rCtx restserver.IContext) (inter
 	return resp.GetData(), nil
 }
 
-func (h *handler) generatePackageImportDeployment(filename, downloadURL, md5 string, isShared bool) *types.PackageDeployment {
+func (h *handler) generatePackageImportDeployment(
+	filename, downloadURL, md5 string,
+	isShared, syncImmediately bool,
+) *types.PackageDeployment {
+
 	deployment := types.NewPackageDeployment(&types.PackageDeploymentInfo{
 		ImportPluginPkgOptions: types.PackageImportPluginPkgOptions{
-			FileSourceType: types.FileSourceTypeDownload,
-			FileSource:     downloadURL,
-			FileName:       filename,
-			MD5:            md5,
-			IsShared:       isShared,
+			FileSourceType:  types.FileSourceTypeDownload,
+			FileSource:      downloadURL,
+			FileName:        filename,
+			MD5:             md5,
+			IsShared:        isShared,
+			SyncImmediately: syncImmediately,
 		},
 	})
 

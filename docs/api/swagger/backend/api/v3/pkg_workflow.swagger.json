@@ -18,7 +18,7 @@
   "paths": {
     "/api/v3/package/workflow/export/plugin": {
       "post": {
-        "summary": "根据已发布的插件包名称与版本，发起异步插件资源包导出工作流（将目标插件包打包为可下载文件），并返回工作流ID。可通过\nPackageExportResult 接口查询导出结果及临时下载地址。",
+        "summary": "按已发布的插件包名称和版本异步导出资源包。\n使用返回的工作流 ID 调用 PackageExportResult 查询结果及临时下载地址。",
         "operationId": "PackageWorkflow_PackageExportPlugin",
         "responses": {
           "200": {
@@ -37,7 +37,6 @@
         "parameters": [
           {
             "name": "body",
-            "description": "PackageExportPluginReq describes the request body when exporting a\nplugin package.",
             "in": "body",
             "required": true,
             "schema": {
@@ -52,7 +51,7 @@
     },
     "/api/v3/package/workflow/export_result": {
       "post": {
-        "summary": "根据工作流ID查询插件资源包导出工作流的执行结果。工作流执行成功后会返回临时下载地址及过期时间。",
+        "summary": "按工作流 ID\n查询插件资源包的导出状态。导出成功后返回临时下载地址及过期时间。",
         "operationId": "PackageWorkflow_PackageExportResult",
         "responses": {
           "200": {
@@ -71,7 +70,6 @@
         "parameters": [
           {
             "name": "body",
-            "description": "PackageExportResultReq describes the package export result request.",
             "in": "body",
             "required": true,
             "schema": {
@@ -86,7 +84,7 @@
     },
     "/api/v3/package/workflow/import/v2/external_plugin": {
       "post": {
-        "summary": "通过下载地址导入外部插件V2资源包（外部插件V2包）。接口会异步执行导入工作流（下载并上传外部插件V2包、发布资源包、更新资源包可见性），并返回工作流ID，可通过\nPackageImportResult 接口查询导入结果。",
+        "summary": "通过下载地址异步导入并发布外部插件 V2 资源包，更新资源包可见性。\n使用返回的工作流 ID 调用 PackageImportResult 查询导入结果。",
         "operationId": "PackageWorkflow_PackageExternalPluginV2Import",
         "responses": {
           "200": {
@@ -105,7 +103,6 @@
         "parameters": [
           {
             "name": "body",
-            "description": "PackageImportExternalPluginV2PkgReq describes the HTTP request body when\nimport external plugin v2 package in package service.",
             "in": "body",
             "required": true,
             "schema": {
@@ -120,7 +117,7 @@
     },
     "/api/v3/package/workflow/import/v2/plugin": {
       "post": {
-        "summary": "通过下载地址导入插件V2资源包（官方插件V2包）。接口会异步执行导入工作流（下载并上传插件V2包、发布资源包、更新资源包可见性），并返回工作流ID，可通过\nPackageImportResult 接口查询导入结果。",
+        "summary": "通过下载地址异步导入并发布官方插件 V2 资源包，更新资源包可见性。\n使用返回的工作流 ID 调用 PackageImportResult 查询导入结果。",
         "operationId": "PackageWorkflow_PackagePluginV2Import",
         "responses": {
           "200": {
@@ -139,7 +136,6 @@
         "parameters": [
           {
             "name": "body",
-            "description": "PackageImportPluginV2PkgReq describes the HTTP request body when import\nplugin v2 package in package service.",
             "in": "body",
             "required": true,
             "schema": {
@@ -154,7 +150,7 @@
     },
     "/api/v3/package/workflow/import/v3/plugin": {
       "post": {
-        "summary": "通过下载地址导入插件V3资源包。接口会异步执行导入工作流（下载并上传插件包、发布资源包、更新资源包可见性），并返回工作流ID，可通过\nPackageImportResult 接口查询导入结果。",
+        "summary": "通过下载地址异步导入并发布插件 V3 资源包，更新资源包可见性。\n使用返回的工作流 ID 调用 PackageImportResult 查询导入结果。",
         "operationId": "PackageWorkflow_PackageImport",
         "responses": {
           "200": {
@@ -173,7 +169,6 @@
         "parameters": [
           {
             "name": "body",
-            "description": "PackageImportPluginV3PkgReq describes the HTTP request body when import\nplugin package in package service.",
             "in": "body",
             "required": true,
             "schema": {
@@ -188,7 +183,7 @@
     },
     "/api/v3/package/workflow/import_result": {
       "post": {
-        "summary": "按导入接口返回的 workflow_id\n查询插件资源包导入进度、状态及各操作的执行日志，支持 V3 和 V2 插件导入。",
+        "summary": "按工作流 ID 查询插件资源包的导入状态及各操作最近一次执行的日志。",
         "operationId": "PackageWorkflow_PackageImportResult",
         "responses": {
           "200": {
@@ -207,7 +202,6 @@
         "parameters": [
           {
             "name": "body",
-            "description": "PackageImportResultReq describes the package import result request.",
             "in": "body",
             "required": true,
             "schema": {
@@ -252,7 +246,7 @@
           "$ref": "#/definitions/v3WorkflowActionMessage"
         }
       },
-      "description": "OperationResult describes the execution result of one operation in the\npackage import workflow."
+      "title": "单个导入操作最近一次执行的信息和日志。"
     },
     "WorkflowActionMessageMessage": {
       "type": "object",
@@ -348,7 +342,7 @@
           "type": "string"
         }
       },
-      "description": "PackageExportPluginReq describes the request body when exporting a\nplugin package."
+      "title": "待导出的已发布插件包的名称和版本。"
     },
     "v3PackageExportPluginResp": {
       "type": "object",
@@ -373,7 +367,7 @@
           "$ref": "#/definitions/v3PackageExportPluginRespData"
         }
       },
-      "description": "PackageExportPluginResp describes the response when exporting a plugin\npackage."
+      "title": "插件资源包的导出工作流 ID，可用于查询导出结果。"
     },
     "v3PackageExportPluginRespData": {
       "type": "object",
@@ -390,7 +384,7 @@
           "type": "string"
         }
       },
-      "description": "PackageExportResultReq describes the package export result request."
+      "title": "导出接口返回的工作流 ID。"
     },
     "v3PackageExportResultResp": {
       "type": "object",
@@ -415,7 +409,7 @@
           "$ref": "#/definitions/v3PackageExportResultRespData"
         }
       },
-      "description": "PackageExportResultResp describes the package export result response."
+      "title": "导出工作流的状态和结束标记。导出成功后返回临时下载地址及过期时间。"
     },
     "v3PackageExportResultRespData": {
       "type": "object",
@@ -449,10 +443,14 @@
         },
         "is_shared": {
           "type": "boolean",
-          "description": "Only system tenant requests can enable sharing; ignored for other tenants."
+          "title": "是否将资源包设为共享制品。仅 system\n租户可开启共享，其他租户传入的值会被忽略。"
+        },
+        "sync_immediately": {
+          "type": "boolean",
+          "title": "是否在导入发布后立即将共享制品同步到其他已启用租户。\n默认为 false，等待定时同步。仅当 system 租户设置 is_shared=true 时生效。"
         }
       },
-      "description": "PackageImportExternalPluginV2PkgReq describes the HTTP request body when\nimport external plugin v2 package in package service."
+      "title": "待导入的外部插件 V2 资源包的下载信息和共享设置。"
     },
     "v3PackageImportExternalPluginV2PkgResp": {
       "type": "object",
@@ -477,7 +475,7 @@
           "$ref": "#/definitions/v3PackageImportExternalPluginV2PkgRespData"
         }
       },
-      "description": "PackageImportExternalPluginV2PkgResp describes the HTTP response body when\nimport external plugin v2 package in package service."
+      "title": "外部插件 V2 资源包的导入工作流 ID，可用于查询导入结果。"
     },
     "v3PackageImportExternalPluginV2PkgRespData": {
       "type": "object",
@@ -501,10 +499,14 @@
         },
         "is_shared": {
           "type": "boolean",
-          "description": "Only system tenant requests can enable sharing; ignored for other tenants."
+          "title": "是否将资源包设为共享制品。仅 system\n租户可开启共享，其他租户传入的值会被忽略。"
+        },
+        "sync_immediately": {
+          "type": "boolean",
+          "title": "是否在导入发布后立即将共享制品同步到其他已启用租户。\n默认为 false，等待定时同步。仅当 system 租户设置 is_shared=true 时生效。"
         }
       },
-      "description": "PackageImportPluginV2PkgReq describes the HTTP request body when import\nplugin v2 package in package service."
+      "title": "待导入的官方插件 V2 资源包的下载信息和共享设置。"
     },
     "v3PackageImportPluginV2PkgResp": {
       "type": "object",
@@ -529,7 +531,7 @@
           "$ref": "#/definitions/v3PackageImportPluginV2PkgRespData"
         }
       },
-      "description": "PackageImportPluginV2PkgResp describes the HTTP response body when import\nplugin v2 package in package service."
+      "title": "官方插件 V2 资源包的导入工作流 ID，可用于查询导入结果。"
     },
     "v3PackageImportPluginV2PkgRespData": {
       "type": "object",
@@ -553,10 +555,14 @@
         },
         "is_shared": {
           "type": "boolean",
-          "description": "Only system tenant requests can enable sharing; ignored for other tenants."
+          "title": "是否将资源包设为共享制品。仅 system\n租户可开启共享，其他租户传入的值会被忽略。"
+        },
+        "sync_immediately": {
+          "type": "boolean",
+          "title": "是否在导入发布后立即将共享制品同步到其他已启用租户。\n默认为 false，等待定时同步。仅当 system 租户设置 is_shared=true 时生效。"
         }
       },
-      "description": "PackageImportPluginV3PkgReq describes the HTTP request body when import\nplugin package in package service."
+      "title": "待导入的插件 V3 资源包的下载信息和共享设置。"
     },
     "v3PackageImportPluginV3PkgResp": {
       "type": "object",
@@ -581,7 +587,7 @@
           "$ref": "#/definitions/v3PackageImportPluginV3PkgRespData"
         }
       },
-      "description": "PackageImportPluginV3PkgResp describes the HTTP response body when import\nplugin package in package service."
+      "title": "插件 V3 资源包的导入工作流 ID，可用于查询导入结果。"
     },
     "v3PackageImportPluginV3PkgRespData": {
       "type": "object",
@@ -598,7 +604,7 @@
           "type": "string"
         }
       },
-      "description": "PackageImportResultReq describes the package import result request."
+      "title": "导入接口返回的工作流 ID。"
     },
     "v3PackageImportResultResp": {
       "type": "object",
@@ -623,7 +629,7 @@
           "$ref": "#/definitions/v3PackageImportResultRespData"
         }
       },
-      "description": "PackageImportResultResp describes the package import result response."
+      "title": "导入工作流的状态、是否结束及各操作最近一次执行的日志。"
     },
     "v3PackageImportResultRespData": {
       "type": "object",

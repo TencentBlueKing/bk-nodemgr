@@ -7,18 +7,20 @@ import "workflow.proto";
 
 import "google/api/annotations.proto";
 
-// PackageImportPluginV3PkgReq describes the HTTP request body when import
-// plugin package in package service.
+// 待导入的插件 V3 资源包的下载信息和共享设置。
 message PackageImportPluginV3PkgReq {
   string filename = 1;
   string download_url = 2;
   string md5 = 3;
-  // Only system tenant requests can enable sharing; ignored for other tenants.
+  // 是否将资源包设为共享制品。仅 system
+  // 租户可开启共享，其他租户传入的值会被忽略。
   bool is_shared = 4;
+  // 是否在导入发布后立即将共享制品同步到其他已启用租户。
+  // 默认为 false，等待定时同步。仅当 system 租户设置 is_shared=true 时生效。
+  bool sync_immediately = 5;
 }
 
-// PackageImportPluginV3PkgResp describes the HTTP response body when import
-// plugin package in package service.
+// 插件 V3 资源包的导入工作流 ID，可用于查询导入结果。
 message PackageImportPluginV3PkgResp {
   int32 code = 1;
   string message = 2;
@@ -31,18 +33,20 @@ message PackageImportPluginV3PkgResp {
   Data data = 5;
 }
 
-// PackageImportPluginV2PkgReq describes the HTTP request body when import
-// plugin v2 package in package service.
+// 待导入的官方插件 V2 资源包的下载信息和共享设置。
 message PackageImportPluginV2PkgReq {
   string filename = 1;
   string download_url = 2;
   string md5 = 3;
-  // Only system tenant requests can enable sharing; ignored for other tenants.
+  // 是否将资源包设为共享制品。仅 system
+  // 租户可开启共享，其他租户传入的值会被忽略。
   bool is_shared = 4;
+  // 是否在导入发布后立即将共享制品同步到其他已启用租户。
+  // 默认为 false，等待定时同步。仅当 system 租户设置 is_shared=true 时生效。
+  bool sync_immediately = 5;
 }
 
-// PackageImportPluginV2PkgResp describes the HTTP response body when import
-// plugin v2 package in package service.
+// 官方插件 V2 资源包的导入工作流 ID，可用于查询导入结果。
 message PackageImportPluginV2PkgResp {
   int32 code = 1;
   string message = 2;
@@ -55,18 +59,20 @@ message PackageImportPluginV2PkgResp {
   Data data = 5;
 }
 
-// PackageImportExternalPluginV2PkgReq describes the HTTP request body when
-// import external plugin v2 package in package service.
+// 待导入的外部插件 V2 资源包的下载信息和共享设置。
 message PackageImportExternalPluginV2PkgReq {
   string filename = 1;
   string download_url = 2;
   string md5 = 3;
-  // Only system tenant requests can enable sharing; ignored for other tenants.
+  // 是否将资源包设为共享制品。仅 system
+  // 租户可开启共享，其他租户传入的值会被忽略。
   bool is_shared = 4;
+  // 是否在导入发布后立即将共享制品同步到其他已启用租户。
+  // 默认为 false，等待定时同步。仅当 system 租户设置 is_shared=true 时生效。
+  bool sync_immediately = 5;
 }
 
-// PackageImportExternalPluginV2PkgResp describes the HTTP response body when
-// import external plugin v2 package in package service.
+// 外部插件 V2 资源包的导入工作流 ID，可用于查询导入结果。
 message PackageImportExternalPluginV2PkgResp {
   int32 code = 1;
   string message = 2;
@@ -79,10 +85,10 @@ message PackageImportExternalPluginV2PkgResp {
   Data data = 5;
 }
 
-// PackageImportResultReq describes the package import result request.
+// 导入接口返回的工作流 ID。
 message PackageImportResultReq { string workflow_id = 1; }
 
-// PackageImportResultResp describes the package import result response.
+// 导入工作流的状态、是否结束及各操作最近一次执行的日志。
 message PackageImportResultResp {
   int32 code = 1;
   string message = 2;
@@ -96,8 +102,7 @@ message PackageImportResultResp {
     repeated OperationResult operations = 5;
   }
 
-  // OperationResult describes the execution result of one operation in the
-  // package import workflow.
+  // 单个导入操作最近一次执行的信息和日志。
   message OperationResult {
     string operation_id = 1;
     string last_instance_id = 2;
@@ -108,15 +113,13 @@ message PackageImportResultResp {
   Data data = 5;
 }
 
-// PackageExportPluginReq describes the request body when exporting a
-// plugin package.
+// 待导出的已发布插件包的名称和版本。
 message PackageExportPluginReq {
   string plugin_pkg_name = 1;
   string plugin_pkg_version = 2;
 }
 
-// PackageExportPluginResp describes the response when exporting a plugin
-// package.
+// 插件资源包的导出工作流 ID，可用于查询导出结果。
 message PackageExportPluginResp {
   int32 code = 1;
   string message = 2;
@@ -129,10 +132,10 @@ message PackageExportPluginResp {
   Data data = 5;
 }
 
-// PackageExportResultReq describes the package export result request.
+// 导出接口返回的工作流 ID。
 message PackageExportResultReq { string workflow_id = 1; }
 
-// PackageExportResultResp describes the package export result response.
+// 导出工作流的状态和结束标记。导出成功后返回临时下载地址及过期时间。
 message PackageExportResultResp {
   int32 code = 1;
   string message = 2;
@@ -150,10 +153,10 @@ message PackageExportResultResp {
   Data data = 5;
 }
 
-// PackageWorkflow defines the package workflow service.
+// 插件资源包的导入、导出和工作流结果查询。
 service PackageWorkflow {
-  // 通过下载地址导入插件V3资源包。接口会异步执行导入工作流（下载并上传插件包、发布资源包、更新资源包可见性），并返回工作流ID，可通过
-  // PackageImportResult 接口查询导入结果。
+  // 通过下载地址异步导入并发布插件 V3 资源包，更新资源包可见性。
+  // 使用返回的工作流 ID 调用 PackageImportResult 查询导入结果。
   rpc PackageImport(PackageImportPluginV3PkgReq)
       returns (PackageImportPluginV3PkgResp) {
     option (google.api.http) = {
@@ -162,8 +165,8 @@ service PackageWorkflow {
     };
   }
 
-  // 通过下载地址导入插件V2资源包（官方插件V2包）。接口会异步执行导入工作流（下载并上传插件V2包、发布资源包、更新资源包可见性），并返回工作流ID，可通过
-  // PackageImportResult 接口查询导入结果。
+  // 通过下载地址异步导入并发布官方插件 V2 资源包，更新资源包可见性。
+  // 使用返回的工作流 ID 调用 PackageImportResult 查询导入结果。
   rpc PackagePluginV2Import(PackageImportPluginV2PkgReq)
       returns (PackageImportPluginV2PkgResp) {
     option (google.api.http) = {
@@ -172,8 +175,8 @@ service PackageWorkflow {
     };
   }
 
-  // 通过下载地址导入外部插件V2资源包（外部插件V2包）。接口会异步执行导入工作流（下载并上传外部插件V2包、发布资源包、更新资源包可见性），并返回工作流ID，可通过
-  // PackageImportResult 接口查询导入结果。
+  // 通过下载地址异步导入并发布外部插件 V2 资源包，更新资源包可见性。
+  // 使用返回的工作流 ID 调用 PackageImportResult 查询导入结果。
   rpc PackageExternalPluginV2Import(PackageImportExternalPluginV2PkgReq)
       returns (PackageImportExternalPluginV2PkgResp) {
     option (google.api.http) = {
@@ -182,8 +185,7 @@ service PackageWorkflow {
     };
   }
 
-  // 按导入接口返回的 workflow_id
-  // 查询插件资源包导入进度、状态及各操作的执行日志，支持 V3 和 V2 插件导入。
+  // 按工作流 ID 查询插件资源包的导入状态及各操作最近一次执行的日志。
   rpc PackageImportResult(PackageImportResultReq)
       returns (PackageImportResultResp) {
     option (google.api.http) = {
@@ -192,8 +194,8 @@ service PackageWorkflow {
     };
   }
 
-  // 根据已发布的插件包名称与版本，发起异步插件资源包导出工作流（将目标插件包打包为可下载文件），并返回工作流ID。可通过
-  // PackageExportResult 接口查询导出结果及临时下载地址。
+  // 按已发布的插件包名称和版本异步导出资源包。
+  // 使用返回的工作流 ID 调用 PackageExportResult 查询结果及临时下载地址。
   rpc PackageExportPlugin(PackageExportPluginReq)
       returns (PackageExportPluginResp) {
     option (google.api.http) = {
@@ -202,7 +204,8 @@ service PackageWorkflow {
     };
   }
 
-  // 根据工作流ID查询插件资源包导出工作流的执行结果。工作流执行成功后会返回临时下载地址及过期时间。
+  // 按工作流 ID
+  // 查询插件资源包的导出状态。导出成功后返回临时下载地址及过期时间。
   rpc PackageExportResult(PackageExportResultReq)
       returns (PackageExportResultResp) {
     option (google.api.http) = {
