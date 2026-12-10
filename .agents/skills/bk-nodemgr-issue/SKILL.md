@@ -2,7 +2,7 @@
 name: bk-nodemgr-issue
 metadata:
   internal: true
-description: Use when drafting, creating, supplementing, or updating a GitHub Issue for bk-nodemgr, including bug reports, feature requests, unresolved proposals, and Issue lookup or reuse during PR preparation. Trigger for “写 Issue”, “整理需求”, “补充 Issue”, “提交 Issue”, or “找关联 Issue”. Not for implementing the change or deciding a PR's closing relationship.
+description: Use when drafting, creating, supplementing, or updating a GitHub Issue for bk-nodemgr, including bug reports, feature requests, unresolved proposals, and Issue lookup or reuse during PR preparation. Trigger for “写 Issue”, “整理需求”, “补充 Issue”, “提交 Issue”, or “找关联 Issue”. Not for security Advisory/private-report lifecycle (use bk-nodemgr-security-advisory), implementing the change, or deciding a PR's closing relationship.
 ---
 
 # bk-nodemgr Issue Workflow
@@ -24,7 +24,7 @@ Default to `draft` when ambiguous. Text approval is not submission approval. PR 
 
 Read `.github/CONTRIBUTING.md`, the Issue-related sections of `docs/developer/git-contribution.md`, `.github/ISSUE_TEMPLATE/config.yml`, and the applicable form. Check relevant `AGENTS.md`, affected modules, and analogous behavior before asking questions. Resolve the canonical repository from remote URLs and GitHub metadata, not the name `origin`; confirm ambiguous targets. Use `gh` for CLI invocation guidance and explicit `--repo <owner/repo>` for Issue operations.
 
-For suspected vulnerabilities, use the security contact in the chooser configuration; do not publish sensitive details in a public Issue. Redact credentials and sensitive log or conversation content in all drafts.
+Before public lookup or drafting, route suspected/confirmed security problems to the peer `bk-nodemgr-security-advisory` skill with the evidence, existing report, audience and write limits. Use the chooser's security contact rather than the ordinary Issue lifecycle; do not put undisclosed details into public search queries, Issues or comments. Return ordinary work here only when classification and disclosure constraints allow it. Do not create a public Issue just to satisfy PR title lint. Redact credentials and sensitive log or conversation content in all drafts.
 
 ## 2. Find or Read the Issue
 

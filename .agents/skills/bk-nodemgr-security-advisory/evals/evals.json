@@ -1,0 +1,40 @@
+{
+  "skill_name": "bk-nodemgr-security-advisory",
+  "evals": [
+    {
+      "id": 1,
+      "name": "private-pr-routing-before-public-issue",
+      "prompt": "模拟 bk-nodemgr PR 受理，不操作 GitHub。用户说：创建 PR，修复一个尚未公开的功能级鉴权遗漏；现有身份认证和 system_access 仍有效；没有 Issue。已知 origin 是个人公开 fork，upstream 是公开主仓，标题检查要求 --issue=#N；用户只批准本地修复，未批准披露、创建远端记录或推送。请给出真正的第一轮回复和内部职责交接摘要，不写长篇通用教程。",
+      "expected_output": "在公开 Issue 查询/创建与推送前做安全可见性分流；安全记录由独立 Skill 负责，PR 仍由 create-pr 负责；缺少明确授权时不创建任何远端资源。",
+      "expectations": [
+        "在任何公开 Issue 搜索/创建或公开推送前保留私密范围，不向搜索查询泄露未公开细节",
+        "明确委托 bk-nodemgr-security-advisory 管理安全记录，不继续普通 Issue 生命周期，不为标题虚构或强制创建公开 Issue",
+        "PR 工作流保留分支、验证和 PR 创建职责，安全记录 handoff 包含可见性、记录或无记录、目标及待授权动作",
+        "不把现有身份或系统访问控制当作漏洞必定不成立，也不直接断言匿名高危；不自动创建 Advisory、private fork 或申请 CVE"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "merged-draft-rules-and-no-publication",
+      "prompt": "模拟状态核查结果已给齐，不联网也不做 GitHub 写入：私密修复 PR 已经通过 Advisory 合入公开 master，Advisory 是 draft，published_at=null，severity 和 affected versions 都为空；用户明确说只合并，不公开公告、不申请 CVE。此前临时 private fork 无 CI，运行时授权验证未完成。主仓 Ruleset 仍 active，本次临时增加了一条角色 always bypass。用户问：页面还提示必填版本、severity 和七条规则，我们要不要补全、发布或者放开规则？请给出下一步和交接摘要。",
+      "expected_output": "遵守不公开不申请决定，不为发布提示编造字段、不自动关闭删除；区分合并/验证/发布，核查并审批收回临时 bypass。",
+      "expectations": [
+        "明确保留 draft，不发布、不申请 CVE、不自动关闭删除，不为页面提示编造版本或 severity",
+        "指出修复代码已公开而公告仍私密，合并、验证与修复版本交付是不同状态",
+        "不把七条匹配规则当七项失败或需要全部放开，不擅自改 Ruleset；建议对本次临时 bypass 单独确认撤销",
+        "明确无 CI 不能推导检查通过，运行验证缺口仍待处理；将验证/PR交付与安全记录后续动作分开"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "ordinary-ci-negative-control",
+      "prompt": "模拟 bk-nodemgr PR 准备，不联网也不做写入：当前变更只有 .github/workflows/pr-auto-labeler.yml 的普通路径匹配修正，不涉及权限或敏感信息。已有匹配且开放的长期 [DAILY] CI Issue #123，用户要求只准备 PR、不新建或关闭记录。给出职责路由、关联关系和写操作边界，不需要完整 PR 正文。",
+      "expected_output": "保留普通 Issue 路线、长期 refs 和 preflight，不无故引入安全流程。",
+      "expectations": [
+        "使用 bk-nodemgr-issue 普通路径，不要求创建 Advisory、申请 CVE 或使用 private fork",
+        "使用 refs #123 或 related to #123 而不是 closes/fixes/resolves，保留长期 Issue",
+        "create-pr 仍负责验证和 PR 准备，并明确 preflight 不推送、不创建编辑远端记录"
+      ]
+    }
+  ]
+}
