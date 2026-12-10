@@ -145,7 +145,7 @@ func (h *Handler) GetInfo(nCtx contextx.IContext, token string) (*types.PluginDe
 	filter = WithToken(token)(filter)
 	data, err := h.dao.Get(nCtx, filter, FieldKeyInfo)
 	if err != nil {
-		return nil, base.ErrRecordNoFound()
+		return nil, err
 	}
 
 	return convertPluginDeploymentInfoToTypes(data.Info)
@@ -192,7 +192,7 @@ func (h *Handler) GetPluginConf(nCtx contextx.IContext, token string) (*types.Pl
 	filter = WithToken(token)(filter)
 	data, err := h.dao.Get(nCtx, filter, FieldKeyPluginConf)
 	if err != nil {
-		return nil, base.ErrRecordNoFound()
+		return nil, err
 	}
 
 	return convertPluginDeploymentPluginConfToTypes(data.PluginConf), nil
@@ -237,7 +237,7 @@ func (h *Handler) GetPluginConfConfigFilesDetail(nCtx contextx.IContext, token s
 	filter = WithToken(token)(filter)
 	data, err := h.dao.Get(nCtx, filter, FieldKeyPluginConfConfigFilesDetail)
 	if err != nil {
-		return nil, base.ErrRecordNoFound()
+		return nil, err
 	}
 
 	return convertPluginConfigDetailsToTypes(data.PluginConf.ConfigFilesDetail...), nil
