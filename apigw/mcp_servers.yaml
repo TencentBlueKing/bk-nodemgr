@@ -63,7 +63,7 @@ mcp_servers:
       - "OpenDeployPolicy_OpenDeployPolicyPreview"
       - "OpenDeployPolicy_OpenDeployPolicyWorkflowList"
     protocol_type: "streamable_http"
-    is_public: true
+    is_public: false
     status: 0
     oauth2_public_client_enabled: true
     oauth2_personal_client_enabled: true
