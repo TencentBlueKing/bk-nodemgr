@@ -1998,6 +1998,9 @@ paths:
                                   type: string
                                 bk_addressing:
                                   type: string
+                                operate_user:
+                                  type: string
+                                  title: GSE 操作插件进程和文件时使用的节点账户，与 SSH 登录用户独立。
                                 advertise_ip_v6:
                                   type: string
                                 bk_networkarea_id:
@@ -17259,6 +17262,11 @@ paths:
                       relay_download_port:
                         type: integer
                         format: int64
+                      operate_user:
+                        type: string
+                        title: |-
+                          GSE 操作用户，与 SSH 登录用户独立；未传保持原值，传空恢复操作系统默认用户。
+                          Unix 使用已有账户，Windows 仅支持 system；不创建账户或授予权限。
                     description: NodeProxyUpdateHost describes the node proxy update host.
               description: NodeProxyUpdateReq describes the node proxy update request.
         required: true
@@ -29952,6 +29960,11 @@ paths:
                 is_shared:
                   type: boolean
                   description: Only system tenant requests can enable sharing; ignored for other tenants.
+                sync_immediately:
+                  type: boolean
+                  title: |-
+                    是否在导入发布后立即将共享制品同步到其他已启用租户。
+                    默认为 false，等待定时同步。仅当 system 租户设置 is_shared=true 时生效。
                 download_url:
                   type: string
               description: |-
@@ -30104,6 +30117,11 @@ paths:
                 is_shared:
                   type: boolean
                   description: Only system tenant requests can enable sharing; ignored for other tenants.
+                sync_immediately:
+                  type: boolean
+                  title: |-
+                    是否在导入发布后立即将共享制品同步到其他已启用租户。
+                    默认为 false，等待定时同步。仅当 system 租户设置 is_shared=true 时生效。
                 download_url:
                   type: string
               description: |-
@@ -30256,6 +30274,11 @@ paths:
                 is_shared:
                   type: boolean
                   description: Only system tenant requests can enable sharing; ignored for other tenants.
+                sync_immediately:
+                  type: boolean
+                  title: |-
+                    是否在导入发布后立即将共享制品同步到其他已启用租户。
+                    默认为 false，等待定时同步。仅当 system 租户设置 is_shared=true 时生效。
                 download_url:
                   type: string
               description: |-
@@ -36597,6 +36620,9 @@ paths:
                                   type: string
                                 bk_addressing:
                                   type: string
+                                operate_user:
+                                  type: string
+                                  title: GSE 操作插件进程和文件时使用的节点账户，与 SSH 登录用户独立。
                                 advertise_ip_v6:
                                   type: string
                                 bk_networkarea_id:
