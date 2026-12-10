@@ -2,9 +2,9 @@ spec_version: 2
 
 release:
   # 发布版本号
-  version: 3.0.1-alpha.134
+  version: 3.0.1-alpha.135
   title: "bk-nodemgr"
-  comment: "3.0.1-alpha.134"
+  comment: "3.0.1-alpha.135"
 
 apigateway:
   description: "蓝鲸节点管理"
