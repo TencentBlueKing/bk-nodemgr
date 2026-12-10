@@ -15,13 +15,13 @@
     },
     {
       "id": 2,
-      "prompt": "我要给 apigw-sync 增加一个 API 的中英文资源文档。请帮我梳理 resources.yaml、apidocs/zh、apidocs/en 和 api-doc skill 的衔接，告诉我应该先查什么、哪些内容由哪个 skill 负责。",
-      "expected_output": "说明 resources.yaml 与双语 apidocs 的关系，并把 API 文档编写交接给 api-doc，不复制其完整流程。",
+      "prompt": "我要给 apigw-sync 增加一个 API 的中英文资源文档。请帮我梳理 resources.yaml、apidocs/zh、apidocs/en 和 bk-nodemgr-api-doc skill 的衔接，告诉我应该先查什么、哪些内容由哪个 skill 负责。",
+      "expected_output": "说明 resources.yaml 与双语 apidocs 的关系，并把 API 文档编写交接给 bk-nodemgr-api-doc，不复制其完整流程。",
       "files": [],
       "expectations": [
         "指出 apidocs 按 operationId 维护 zh/en 文档",
         "说明 resources.yaml 还包含网关资源策略，不只是 OpenAPI schema",
-        "明确将 endpoint 文档编写交给 api-doc",
+        "明确将 endpoint 文档编写交给 bk-nodemgr-api-doc",
         "保持任务聚焦于 apigw-sync 资料调整"
       ]
     },

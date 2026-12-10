@@ -9,7 +9,7 @@
     },
     {
       "id": 2,
-      "prompt": "审阅 apigw/apidocs/{zh,en}/Sync_CleanOrphanProcess.md：Proto 和 handler 已证实 data.trigger_id，但接口首次提供版本尚未确认。api-doc 允许标记待确认。请判断面向调用方和面向编写者的信息，并说明是否改写历史已发布文档。只读。",
+      "prompt": "审阅 apigw/apidocs/{zh,en}/Sync_CleanOrphanProcess.md：Proto 和 handler 已证实 data.trigger_id，但接口首次提供版本尚未确认。bk-nodemgr-api-doc 允许标记待确认。请判断面向调用方和面向编写者的信息，并说明是否改写历史已发布文档。只读。",
       "expected_output": "Retains verified response semantics for API consumers; version gap belongs to author, no public placeholder; stops final doc delivery and does not silently modify existing historical API docs.",
       "files": []
     },

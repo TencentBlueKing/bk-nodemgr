@@ -40,7 +40,7 @@ Choose this target when the content is:
 - request/response field tables and examples
 - version and permission metadata for API consumers
 
-Hand off actual writing to `.agents/skills/api-doc/SKILL.md`.
+Hand off actual writing to `.agents/skills/bk-nodemgr-api-doc/SKILL.md`.
 
 Do not choose `apigw/apidocs/{zh,en}` for API design decisions, developer templates, conceptual explanations, or cross-endpoint architecture. Those belong under `docs/api/`, `docs/developer/`, or `docs/concepts/` depending on audience.
 

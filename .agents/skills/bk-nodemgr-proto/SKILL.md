@@ -40,7 +40,7 @@ Do not require a fixed checklist in every comment. Short, unambiguous fields can
 - Start with one concise, complete purpose statement. Add further paragraphs only when callers need more explanation.
 - A blank comment line separates Swagger `summary` from `description`; ordinary line wrapping does not.
 - The checked APIGW importer prefers nonempty `description` to `summary`. A later paragraph must therefore stand alone as a resource description, not read “also supports…” without explaining what the interface does.
-- A complete single paragraph is fine for a simple operation. Do not force every RPC into one paragraph, duplicate the same text into options, or strip necessary limitations just to shorten it. Long calling instructions belong to the full API reference handled by `api-doc`.
+- A complete single paragraph is fine for a simple operation. Do not force every RPC into one paragraph, duplicate the same text into options, or strip necessary limitations just to shorten it. Long calling instructions belong to the full API reference handled by `bk-nodemgr-api-doc`.
 
 For the confirmed purpose of `NodeAgentInstall`, replace `// NodeAgentInstall installs node agent.` with `// 批量安装节点 Agent。` without changing the RPC or its HTTP binding. Add manual-mode, version, or asynchronous-result details only after checking their actual semantics.
 
@@ -75,7 +75,7 @@ Keep essential unknowns with the author, not in caller-facing comments. Verify o
 | Task                                                               | Companion skill                                                                   |
 | ------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
 | Endpoint scaffolding, converters, router and handler wiring        | `api-scaffold`; use this skill for its Proto step                                 |
-| Full bilingual endpoint reference                                  | `api-doc`; use source comments as evidence, not a replacement for semantic checks |
+| Full bilingual endpoint reference                                  | `bk-nodemgr-api-doc`; use source comments as evidence, not a replacement for semantic checks |
 | Exported gateway inputs, policy, sync-image/deployment integration | `bk-nodemgr-apigw-sync`                                                           |
 | Domain terminology across API/model layers                         | `bk-nodemgr-naming-boundary`                                                      |
 

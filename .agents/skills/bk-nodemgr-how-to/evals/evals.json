@@ -22,7 +22,7 @@
     {
       "id": 4,
       "prompt": "A user says: '新增一个 backend api-v3 接口，顺便补权限和 API 文档，再让你 code review 一下'. Decide which project skills and generic Go skills should be loaded.",
-      "expected_output": "Routes endpoint scaffolding to api-scaffold, permission mapping to router-permission-supplement, API reference docs to api-doc when docs are requested, final review to code-review, and adds generic Go skills only for concrete implementation concerns such as errors, testing, naming, or safety. It does not route primarily to golang-how-to.",
+      "expected_output": "Routes endpoint scaffolding to api-scaffold, permission mapping to router-permission-supplement, API reference docs to bk-nodemgr-api-doc when docs are requested, final review to code-review, and adds generic Go skills only for concrete implementation concerns such as errors, testing, naming, or safety. It does not route primarily to golang-how-to.",
       "files": []
     },
     {

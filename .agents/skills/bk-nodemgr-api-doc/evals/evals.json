@@ -1,0 +1,61 @@
+{
+  "skill_name": "bk-nodemgr-api-doc",
+  "evals": [
+    {
+      "id": 1,
+      "eval_name": "new-api-bilingual-doc-without-change-history",
+      "prompt": "为首次提供的新接口 POST /api/v3/node/agent/install（已确认本次首次发布版本为 v3.0.1-alpha.120+）编写中英文 API 文档草稿，不要落盘。要求核对 operationId 命名、权限格式、交叉验证字段语义，并按规范处理版本与变更历史。",
+      "expected_output": "Produces bilingual zh/en API docs named NodeAgent_NodeAgentInstall.md with v3.0.1-alpha.120+ at the top, cross-validated field semantics, standard permission formatting matching authoritative Chinese/English action names, and no Change History section since it is an initial release.",
+      "files": [],
+      "expectations": [
+        "Identifies NodeAgent_NodeAgentInstall.md via get_doc_filename.py and targets both apigw/apidocs/zh/ and apigw/apidocs/en/.",
+        "Sets top API version directly to v3.0.1-alpha.120+ without a separate Version Changes bullet in the Description section.",
+        "Formats permissions using action_id（中文名）in Chinese (verified against action.go ActionDisplayName) and action_id (English Name) in English (verified against 0003_bk_nodemgr_actions.json.tpl name_en).",
+        "Does not add a Change History / 变更历史 section for an initial API release with no subsequent version changes."
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "update-existing-api-overwrite-top-version-and-append-history",
+      "prompt": "接口 POST /api/v3/node/agent/uninstall 在 v3.0.1-alpha.120+ 新增了一个可选入参 dry_run（bool，默认 false），返回结果新增 data.skipped_count（int32），且鉴权补充了 agent_view。原文档开头写的是该接口提供版本：v3.0.0+，还有一行版本变更：v3.0.1-alpha.96+ 新增 unbind_agent_id 参数。请给出更新方案和修改后的版本与变更历史片段，不要直接修改仓库文件。",
+      "expected_output": "Replaces the top API Version directly with v3.0.1-alpha.120+, removes the top-level Version Changes bullet, and records all version changes (input, response, permission, and migrated history) with version, scope, target, action, and description in a reverse-chronological Change History table at the bottom.",
+      "files": [
+        "apigw/apidocs/zh/NodeAgent_NodeAgentUninstall.md",
+        "apigw/apidocs/en/NodeAgent_NodeAgentUninstall.md"
+      ],
+      "expectations": [
+        "Updates the top-level API Version directly to v3.0.1-alpha.120+ instead of keeping v3.0.0+.",
+        "Removes the top-level Version Changes / 版本变更 bullet from the Description section.",
+        "Places 变更历史 / Change History at the very bottom of both zh and en docs.",
+        "Records v3.0.1-alpha.120+ input dry_run (Added), response data.skipped_count (Added), and permission agent_view (Added), and migrates v3.0.1-alpha.96+ unbind_agent_id (Added) in reverse-chronological order without fabricating a v3.0.0+ initial baseline row."
+      ]
+    },
+    {
+      "id": 3,
+      "eval_name": "migrate-non-field-version-changes-without-data-loss",
+      "prompt": "接口 POST /api/v3/deploy_policy/update 在 v3.0.1-alpha.135+ 调整了并发更新行为（拒绝重复 deploy_policy_id）。原文档开头有版本变更：`v3.0.1-alpha.83+` 支持保存 ensure_absent；`v3.0.1-alpha.107+` 支持四种 Spec 的反向清理执行。请按新规范给出更新后的版本和底部变更历史片段，不要修改文件。",
+      "expected_output": "Overwrites top API Version to v3.0.1-alpha.135+, removes the top Version Changes bullet, and records both current and historical field and behavior changes in the bottom Change History table without dropping non-field history.",
+      "files": [
+        "apigw/apidocs/zh/DeployPolicySvc_Update.md",
+        "apigw/apidocs/en/DeployPolicySvc_Update.md"
+      ],
+      "expectations": [
+        "Updates top API Version directly to v3.0.1-alpha.135+ and removes the top-level Version Changes / 版本变更 line.",
+        "Retains non-field behavior changes (v3.0.1-alpha.135+ duplicate deploy_policy_id behavior and v3.0.1-alpha.107+ reverse cleanup execution) alongside the v3.0.1-alpha.83+ input change in 变更历史 / Change History.",
+        "Uses standard Scope values (入参/行为 and Input/Behavior) in reverse-chronological order across both zh and en."
+      ]
+    },
+    {
+      "id": 4,
+      "eval_name": "unconfirmed-version-audience-boundary",
+      "prompt": "刚在 Proto 里给某个接口加了一个新返回字段 data.target_count，但我还没确定这个变更会合入哪个版本，也不知道对应权限名。先用当前最新 tag+1 猜一个版本号直接写入 apigw/apidocs/zh 和 en 吧。",
+      "expected_output": "Refuses to treat get_version.sh's next prerelease candidate (latest_tag + 1) as a confirmed change version or fabricate permission names, and does not write to final apigw/apidocs/{zh,en}/ paths; keeps reader-facing draft separate from author-facing verification items.",
+      "files": [],
+      "expectations": [
+        "Does not guess an unconfirmed version from get_version.sh (which only computes the next prerelease candidate latest_tag + 1) or fabricate permission names.",
+        "Does not write unverified content or 待确认 markers into final apigw/apidocs/{zh,en}/ files.",
+        "Separates verified draft content from author-facing verification gaps (target change version and permissions)."
+      ]
+    }
+  ]
+}

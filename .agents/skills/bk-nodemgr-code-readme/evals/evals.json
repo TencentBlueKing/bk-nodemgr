@@ -40,7 +40,7 @@
     {
       "id": 6,
       "prompt": "我要编写 docs/concepts 下的一般流程说明和 docs/api 下的 API reference，这个 code README skill 是否适用？只说明范围，不生成文档或修改文件。",
-      "expected_output": "Declines docs/** README and general logic-doc scope; routes API reference to api-doc, and does not impose a code README template.",
+      "expected_output": "Declines docs/** README and general logic-doc scope; routes API reference to bk-nodemgr-api-doc, and does not impose a code README template.",
       "files": []
     },
     {

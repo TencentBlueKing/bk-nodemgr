@@ -100,4 +100,4 @@ Use bounded polling for read-only status checks and report running, success, fai
 Report the confirmed target, operationId and method/path, whether the request was only prepared, dry-run, or sent, the business result, and relevant request/workflow IDs. Include the local apidoc path and any unresolved deployment mismatch. Keep secrets and unnecessary host details out of the report.
 
 - For deploy-policy probe payloads and domain-specific debugging, also use `bk-nodemgr-dpmgr-test-debug`; this skill still owns gateway invocation and authorization scope.
-- For adding endpoints or writing API docs, use `api-scaffold` or `api-doc` instead. Do not turn a failed call into an unrequested code change or gateway publication.
+- For adding endpoints or writing API docs, use `api-scaffold` or `bk-nodemgr-api-doc` instead. Do not turn a failed call into an unrequested code change or gateway publication.

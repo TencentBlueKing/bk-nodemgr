@@ -75,7 +75,7 @@ Follow these steps in order. Create a task list at the start to track progress.
 
 ### Step 0: Create Initial API Documentation (Optional but Recommended)
 
-Before implementing, create an initial version of the API documentation. This helps clarify the interface contract and serves as a placeholder that will be completed later using the api-doc skill.
+Before implementing, create an initial version of the API documentation. This helps clarify the interface contract and serves as a placeholder that will be completed later using the bk-nodemgr-api-doc skill.
 
 **Files**:
 
@@ -147,7 +147,7 @@ Before implementing, create an initial version of the API documentation. This he
 - This is an **initial version** - fill only what you know from the user's requirements
 - Use the standard API doc template structure from `docs/developer/api_doc_template.md`
 - Leave placeholders (like permission name) if information is not yet available
-- After implementation is complete, use the **api-doc skill** to generate the full documentation with:
+- After implementation is complete, use the **bk-nodemgr-api-doc skill** to generate the full documentation with:
   - Complete field descriptions from proto comments
   - Business logic details from code
   - Error cases and edge conditions

@@ -16,7 +16,6 @@
 
 import json
 import sys
-import os
 from pathlib import Path
 
 
@@ -73,7 +72,7 @@ def main():
 
     if not operation_id:
         print(f"错误: 未找到 {method} {url} 对应的 operationId", file=sys.stderr)
-        print(f"提示: 请检查 URL 和 HTTP 方法是否正确", file=sys.stderr)
+        print("提示: 请检查 URL 和 HTTP 方法是否正确", file=sys.stderr)
         sys.exit(1)
 
     # 直接使用 operationId 作为文件名
@@ -83,8 +82,8 @@ def main():
     print(f"{filename}.md")
 
     # 输出详细信息到 stderr（不影响主输出）
-    print(f"", file=sys.stderr)
-    print(f"✓ 找到匹配:", file=sys.stderr)
+    print("", file=sys.stderr)
+    print("✓ 找到匹配:", file=sys.stderr)
     print(f"  URL: {url}", file=sys.stderr)
     print(f"  Method: {method}", file=sys.stderr)
     print(f"  OperationId: {operation_id}", file=sys.stderr)

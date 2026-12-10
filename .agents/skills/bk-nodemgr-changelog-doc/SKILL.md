@@ -32,7 +32,7 @@ description: Use when writing or reviewing bk-nodemgr changelog, release notes, 
 
 不要用于：
 
-- 纯 API 参数/reference 文档，优先 `api-doc`
+- 纯 API 参数/reference 文档，优先 `bk-nodemgr-api-doc`
 - 纯 PR 描述、提单摘要、合并说明，优先 `bk-nodemgr-create-github-pr`
 - 纯代码目录 README 整理且不涉及版本变更，优先 `bk-nodemgr-code-readme`
 - 其他项目的发布说明；本 skill 的目录、术语、模板和消费契约仅适用于 bk-nodemgr

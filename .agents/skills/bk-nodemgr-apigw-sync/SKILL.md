@@ -46,7 +46,7 @@ Keep the work at the apigw-sync integration boundary and hand off narrower respo
 
 | Request                                                                       | Use                                                                    |
 | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Add or revise an endpoint's standardized bilingual API reference              | `api-doc`                                                              |
+| Add or revise an endpoint's standardized bilingual API reference              | `bk-nodemgr-api-doc`                                                    |
 | Prepare or verify release version fields and release-alignment scope          | `release-version-alignment`                                            |
 | Call or debug an already deployed Node Manager API Gateway                    | `bk-nodemgr-api-debug`                                                 |
 | Review generic service-startup config drift across Helm, helmfile, or Compose | `bk-nodemgr-config-sync` when that broader scope is actually requested |
@@ -67,5 +67,5 @@ The final response follows the task: describe the relevant paths, changes, evide
 
 - Running `sync-apigateway.sh`, a sync Job, Docker/Helm deployment, resource deletion, version creation, or gateway publication.
 - Treating local checkout files as proof that a gateway stage is deployed or published.
-- Replacing `api-doc`, `release-version-alignment`, or `bk-nodemgr-api-debug` with a second copy of their workflow.
+- Replacing `bk-nodemgr-api-doc`, `release-version-alignment`, or `bk-nodemgr-api-debug` with a second copy of their workflow.
 - Automatically making `definition.yaml`, `resources.yaml`, Helm values, and deployment templates identical when their difference may be intentional.
