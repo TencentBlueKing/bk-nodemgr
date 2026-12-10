@@ -158,3 +158,9 @@ func (h *handler) narrowPackageEventCondition(
 
 	return condition, false, nil
 }
+
+func (h *handler) checkPluginPackageUploadPermission(rCtx restserver.IContext) error {
+	resources := auth.BuildPackageTypeResources(types.ReleaseTypePlugin)
+
+	return h.authorizer.Check(rCtx, auth.ActionPackageTypeUpload, resources)
+}
