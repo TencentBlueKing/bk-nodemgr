@@ -35,6 +35,10 @@ func (h *handler) SyncCmdbHost(rCtx restserver.IContext) (any, error) {
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
+	if err := h.checkSyncManagePermission(rCtx); err != nil {
+		return nil, err
+	}
+
 	triggerID, err := h.manager.LaunchSyncBizAndHost(rCtx)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).With("trigger-id", triggerID).Error("failed to start sync cmdb host operation")
@@ -54,6 +58,10 @@ func (h *handler) SyncCmdbNetworkArea(rCtx restserver.IContext) (any, error) {
 	req := new(protoBackend.SyncCmdbNetworkAreaReq)
 	if err := rCtx.BindJSON(req); err != nil {
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
+	}
+
+	if err := h.checkSyncManagePermission(rCtx); err != nil {
+		return nil, err
 	}
 
 	triggerID, err := h.manager.LaunchSyncNetworkArea(rCtx)

@@ -21,24 +21,30 @@
 package sync
 
 import (
+	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/auth"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/options"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
+	resterrf "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/errf"
 	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 	"github.com/gin-gonic/gin"
 )
 
 // handler ...
 type handler struct {
-	rg      *gin.RouterGroup
-	manager manager.IManager
+	rg         *gin.RouterGroup
+	manager    manager.IManager
+	authorizer auth.IAuthorizer
 }
 
 // newHandler ...
 func newHandler(rg *gin.RouterGroup, capability *options.Capability) *handler {
 	return &handler{
 		// this is a sub router, so we can use some special middleware in it and not affect the father router.
-		rg:      rg.Group("/sync"),
-		manager: capability.Manager,
+		rg:         rg.Group("/sync"),
+		manager:    capability.Manager,
+		authorizer: capability.Authorizer,
 	}
 }
 
@@ -70,4 +76,14 @@ func Load(rg *gin.RouterGroup, capability *options.Capability) {
 	h.rg.POST("/release/shared", restserver.Handler(h.SyncSharedReleases))
 
 	h.rg.POST("/process/clean_orphan", restserver.Handler(h.CleanOrphanProcess))
+}
+
+func (h *handler) checkSyncManagePermission(rCtx restserver.IContext) error {
+	resources := auth.BuildPlatformResources(types.PlatformResourceSchedulerWorkflow)
+	if err := h.authorizer.Check(rCtx, auth.ActionPlatformManage, resources); err != nil {
+		logger.G.Biz(rCtx).WithErr(err).Error("failed to manage platform sync, permission denied")
+		return resterrf.ErrWrap(resterrf.PermissionDenied, err)
+	}
+
+	return nil
 }

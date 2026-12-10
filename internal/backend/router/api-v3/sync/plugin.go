@@ -34,6 +34,10 @@ func (h *handler) EnsureDefaultPlugin(rCtx restserver.IContext) (any, error) {
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
+	if err := h.checkSyncManagePermission(rCtx); err != nil {
+		return nil, err
+	}
+
 	triggerID, err := h.manager.LaunchEnsureDefaultPlugin(rCtx)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).With("trigger-id", triggerID).Error("start ensure default plugin task failed")
