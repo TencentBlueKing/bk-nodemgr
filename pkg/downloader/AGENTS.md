@@ -6,7 +6,7 @@
 |Overview:shared remote artifact downloader|validates URL policy→fetches HTTP/HTTPS stream→stores temporary file→verifies checksum→returns fileiface.File
 |Structure:pkg/downloader:{iface.go,downloader.go,common.go,temp_file.go,downloader_test.go,README.md}
 |Where to look:public interface:iface.go:Downloader.Download returns verified temporary-backed fileiface.File
-|Where to look:construction/config:downloader.go:New consumes config.Downloader allow/block/maxBytes/tracing settings
+|Where to look:construction/config:downloader.go:New consumes config.Downloader allow/block/maxBytes/useEnvProxy/tracing settings
 |Where to look:URL and filename policy:common.go:{validateDownloadURL,validateDownloadFilename}
 |Where to look:file lifecycle:temp_file.go:{temporaryFile.Content,temporaryFileReader.Close}|downloader.go:storeVerifiedContent
 |Where to look:behavior tests:downloader_test.go:URL policy, filename safety, checksum/size/temp cleanup expectations
@@ -14,7 +14,7 @@
 |Conventions:inject via Downloader interface; do not depend on concrete *client outside package
 |Conventions:DownloadOptions.Filename must be a basename only; never accept path, slash, backslash, absolute path, dot, dotdot, or NUL
 |Conventions:URL policy allows only http/https absolute URLs; rejects credentials, fragments, opaque URLs, bare IPv6, IPv6 zones, invalid ports, blocklisted hosts, and non-allowlisted hosts when allowHosts exists
-|Conventions:dial IP policy disables env proxies and validates resolved destination IPs in custom DialContext; link-local/cloud metadata, unspecified, multicast, and broadcast are always blocked while empty allowHosts remains open for public, private, and loopback hosts
+|Conventions:dial IP policy disables env proxies by default (`UseEnvProxy=false`) and validates resolved destination IPs in custom DialContext; link-local/cloud metadata, unspecified, multicast, and broadcast are always blocked while empty allowHosts remains open for public, private, and loopback hosts; when `UseEnvProxy=true`, `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY` are honored—literal forbidden target IPs are still rejected at URL validation, unproxied requests still validate target IPs, and proxied hostname requests validate the proxy dial IP while delegating target resolution and egress control to the proxy plus `AllowHosts`/`BlockHosts`
 |Conventions:allowHosts matching is exact after trim+lowercase+trailing-dot removal; no wildcard or implicit subdomain matching
 |Conventions:redirects are rejected; trust boundary stays on initially validated URL
 |Conventions:Checksum currently supports MD5 only; unsupported/zero algorithm must fail instead of skipping verification

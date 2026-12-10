@@ -10,7 +10,7 @@
 
 此包负责：
 
-- 基于 `config.Downloader` 构造下载器，包括 `AllowHosts`、`BlockHosts`、`MaxBytes` 和 tracing 配置。
+- 基于 `config.Downloader` 构造下载器，包括 `AllowHosts`、`BlockHosts`、`MaxBytes`、`UseEnvProxy` 和 tracing 配置。
 - 校验下载 URL：仅允许 absolute `http` / `https` URL，并按 host 执行策略。
 - 校验下载文件名：`DownloadOptions.Filename` 只能是 basename，不能包含路径、绝对路径、`.`、`..` 或 NUL。
 - 通过 `pkg/rest/client` 拉取远程 stream，并拒绝 HTTP redirect。
@@ -107,7 +107,7 @@ type Installer struct {
 3. fragment 会被移除，不参与请求。
 4. IPv6 地址必须使用 `[]` 包裹；带 zone 的 IPv6 不作为支持目标。
 5. host 策略先判断 `BlockHosts`，命中 blocklist 直接拒绝；未命中时再判断 `AllowHosts`。`AllowHosts` 为空表示 allowlist 全开，不限制 host，但仍会受 `BlockHosts` 与目标 IP 安全策略约束；`AllowHosts` 非空时，下载 host 必须命中 allowlist。
-6. 目标 IP 策略在自定义 `DialContext`（且禁用环境代理）中解析并校验最终连接 IP，始终拦截链路本地/云元数据（`169.254.0.0/16`、`fe80::/10`）、未指定地址（`0.0.0.0/8`、`::`）、组播与广播地址，并将连接绑定到已校验 IP 以避免 DNS 重绑定；不额外拦截合法的公网、私网（RFC1918、`fc00::/7`、`100.64.0.0/10`）与回环地址（如需限制特定内网或回环 host，通过 `AllowHosts` / `BlockHosts` 配置）。
+6. 目标 IP 与代理策略：`UseEnvProxy` 默认为 `false`，禁用环境代理并通过自定义 `DialContext` 解析并校验最终连接 IP，始终拦截链路本地/云元数据（`169.254.0.0/16`、`fe80::/10`）、未指定地址（`0.0.0.0/8`、`::`）、组播与广播地址，并将连接绑定到已校验 IP 以避免 DNS 重绑定；不额外拦截合法的公网、私网（RFC1918、`fc00::/7`、`100.64.0.0/10`）与回环地址（如需限制特定内网或回环 host，通过 `AllowHosts` / `BlockHosts` 配置）。当 `UseEnvProxy` 为 `true` 时，会按 `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY` 解析代理：目标 URL 若为字面量禁止 IP 仍会在 URL 校验阶段直接拒绝；未命中代理时仍执行直连目标 IP 校验；目标为域名且命中代理时，`DialContext` 绑定并校验代理主机 IP，目标地址的解析与出口访问控制依赖代理自身策略及 `AllowHosts` / `BlockHosts`。
 7. HTTP redirect 始终被拒绝，避免请求在校验后跳出初始 trust boundary。
 8. URL escaped path 是否被原样发送由 `pkg/rest/client` 的 URL 构造能力决定；该能力不在 downloader 包内局部修复。
 

@@ -99,7 +99,7 @@ func validateDownloadURL(rawURL string, allowHosts map[string]struct{}, blockHos
 
 	if ip, ok := parseIPAddr(hostname); ok {
 		if err := validateDialIP(ip); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("invalid download target: %w", err)
 		}
 	}
 
@@ -120,21 +120,21 @@ func parseIPAddr(host string) (netip.Addr, bool) {
 // Public, private, and loopback addresses are governed by AllowHosts/BlockHosts.
 func validateDialIP(addr netip.Addr) error {
 	if !addr.IsValid() {
-		return errors.New("resolved IP address is invalid")
+		return errors.New("invalid IP address")
 	}
 	if addr.Zone() != "" {
-		return errors.New("resolved IPv6 zone address is not allowed")
+		return fmt.Errorf("IPv6 zone address is not allowed, ip(%s)", addr)
 	}
 
 	ip := addr.Unmap()
 	if ip.IsUnspecified() || (ip.Is4() && ip.As4()[0] == 0) {
-		return fmt.Errorf("download target IP %s is unspecified and not allowed", ip)
+		return fmt.Errorf("unspecified IP is not allowed, ip(%s)", ip)
 	}
 	if ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() {
-		return fmt.Errorf("download target IP %s is link-local and not allowed", ip)
+		return fmt.Errorf("link-local IP is not allowed, ip(%s)", ip)
 	}
 	if ip.IsMulticast() || ip.IsInterfaceLocalMulticast() || (ip.Is4() && ip.As4() == [4]byte{255, 255, 255, 255}) {
-		return fmt.Errorf("download target IP %s is not a unicast address", ip)
+		return fmt.Errorf("non-unicast IP is not allowed, ip(%s)", ip)
 	}
 
 	return nil

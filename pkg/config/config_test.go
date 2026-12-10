@@ -856,3 +856,15 @@ func TestBackendService_Jinja2xServerDefaultsAndOverride(t *testing.T) {
 		assert.ErrorContains(t, conf.Validate(), "gracefulShutdownTimeoutSec")
 	})
 }
+
+func TestFileService_DownloaderUseEnvProxyDefaultsAndOverride(t *testing.T) {
+	svc := NewFileService()
+	assert.False(t, svc.Downloader.UseEnvProxy)
+
+	configPath := filepath.Join(t.TempDir(), "file.yaml")
+	require.NoError(t, os.WriteFile(configPath, []byte("downloader:\n  useEnvProxy: true\n"), 0o600))
+
+	loaded := NewFileService()
+	require.NoError(t, loaded.LoadFromFile(configPath))
+	assert.True(t, loaded.Downloader.UseEnvProxy)
+}
