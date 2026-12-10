@@ -49,3 +49,17 @@ func BuildPackageResources(releaseType ...string) []types.AuthResource {
 
 	return resources
 }
+
+// BuildPackageTypeResources constructs canonical package_type resources for permission checks.
+func BuildPackageTypeResources(releaseTypes ...types.ReleaseType) []types.AuthResource {
+	resources := make([]types.AuthResource, 0, len(releaseTypes))
+	for _, rt := range releaseTypes {
+		resources = append(resources, types.AuthResource{
+			SystemID: types.SystemIDNodeMgr,
+			Type:     types.AuthResourceTypePackageType,
+			ID:       string(rt),
+		})
+	}
+
+	return resources
+}

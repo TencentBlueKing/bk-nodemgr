@@ -32,6 +32,12 @@ func (h *handler) PackagePluginV3Import(rCtx restserver.IContext) (interface{}, 
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
+	if err := h.checkPluginPackageUploadPermission(rCtx); err != nil {
+		logger.G.Biz(rCtx).WithErr(err).Error("failed to import package, permission denied")
+
+		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, err)
+	}
+
 	deployment := h.generatePackageImportDeployment(
 		req.GetFilename(),
 		req.GetDownloadUrl(),
@@ -69,6 +75,12 @@ func (h *handler) PackagePluginV2Import(rCtx restserver.IContext) (interface{}, 
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
+	if err := h.checkPluginPackageUploadPermission(rCtx); err != nil {
+		logger.G.Biz(rCtx).WithErr(err).Error("failed to import package, permission denied")
+
+		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, err)
+	}
+
 	deployment := h.generatePackageImportDeployment(
 		req.GetFilename(),
 		req.GetDownloadUrl(),
@@ -104,6 +116,12 @@ func (h *handler) PackageExternalPluginV2Import(rCtx restserver.IContext) (inter
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to import package, failed to decode request body")
 
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
+	}
+
+	if err := h.checkPluginPackageUploadPermission(rCtx); err != nil {
+		logger.G.Biz(rCtx).WithErr(err).Error("failed to import package, permission denied")
+
+		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, err)
 	}
 
 	deployment := h.generatePackageImportDeployment(
