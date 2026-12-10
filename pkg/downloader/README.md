@@ -106,9 +106,10 @@ type Installer struct {
 2. URL 必须是 absolute URL，不能包含 credentials，不能使用 opaque URL。
 3. fragment 会被移除，不参与请求。
 4. IPv6 地址必须使用 `[]` 包裹；带 zone 的 IPv6 不作为支持目标。
-5. host 策略先判断 `BlockHosts`，命中 blocklist 直接拒绝；未命中时再判断 `AllowHosts`。`AllowHosts` 为空表示 allowlist 全开，不限制 host，但仍会受 `BlockHosts` 约束；`AllowHosts` 非空时，下载 host 必须命中 allowlist。
-6. HTTP redirect 始终被拒绝，避免请求在校验后跳出初始 trust boundary。
-7. URL escaped path 是否被原样发送由 `pkg/rest/client` 的 URL 构造能力决定；该能力不在 downloader 包内局部修复。
+5. host 策略先判断 `BlockHosts`，命中 blocklist 直接拒绝；未命中时再判断 `AllowHosts`。`AllowHosts` 为空表示 allowlist 全开，不限制 host，但仍会受 `BlockHosts` 与目标 IP 安全策略约束；`AllowHosts` 非空时，下载 host 必须命中 allowlist。
+6. 目标 IP 策略在自定义 `DialContext`（且禁用环境代理）中解析并校验最终连接 IP，始终拦截链路本地/云元数据（`169.254.0.0/16`、`fe80::/10`）、未指定地址（`0.0.0.0/8`、`::`）、组播与广播地址，并将连接绑定到已校验 IP 以避免 DNS 重绑定；不额外拦截合法的公网、私网（RFC1918、`fc00::/7`、`100.64.0.0/10`）与回环地址（如需限制特定内网或回环 host，通过 `AllowHosts` / `BlockHosts` 配置）。
+7. HTTP redirect 始终被拒绝，避免请求在校验后跳出初始 trust boundary。
+8. URL escaped path 是否被原样发送由 `pkg/rest/client` 的 URL 构造能力决定；该能力不在 downloader 包内局部修复。
 
 ## Checksum 与大小限制
 

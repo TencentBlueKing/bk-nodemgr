@@ -22,9 +22,12 @@
 package downloader
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"path/filepath"
 	"strconv"
@@ -81,10 +84,11 @@ type DownloadOptions struct {
 }
 
 type client struct {
-	allowHosts map[string]struct{}
-	blockHosts map[string]struct{}
-	maxBytes   int64
-	traceSvc   tracing.IService
+	allowHosts  map[string]struct{}
+	blockHosts  map[string]struct{}
+	maxBytes    int64
+	traceSvc    tracing.IService
+	lookupNetIP func(ctx context.Context, network, host string) ([]netip.Addr, error)
 }
 
 // New builds a downloader for remote package artifacts with the configured host policies.
@@ -174,6 +178,14 @@ func (cli *client) fetch(nCtx contextx.IContext, targetURL *url.URL) (*restserve
 		return fmt.Errorf("%w: redirects are not allowed", ErrDownloadFailed)
 	}
 
+	transport, ok := httpClient.Transport.(*http.Transport)
+	if !ok {
+		return nil, fmt.Errorf("unexpected http transport type %T", httpClient.Transport)
+	}
+	// Disable environment proxies and bind dialing to validated IPs to prevent SSRF and DNS rebinding.
+	transport.Proxy = nil
+	transport.DialContext = cli.dialContext(targetURL.Hostname())
+
 	origin := &url.URL{Scheme: targetURL.Scheme, Host: targetURL.Host}
 	capability := &restclient.Capability{
 		Name:                 clientNameDownloader,
@@ -203,6 +215,88 @@ func (cli *client) fetch(nCtx contextx.IContext, targetURL *url.URL) (*restserve
 		StatusCode: result.StatusCode,
 		Headers:    result.Header,
 	}, nil
+}
+
+func (cli *client) dialContext(targetHost string) func(ctx context.Context, network, addr string) (net.Conn, error) {
+	normalizedTarget := normalizeHost(targetHost)
+	dialer := &net.Dialer{
+		Timeout:   restclient.DialTimeout,
+		KeepAlive: restclient.DialKeepAlive,
+	}
+
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		host, port, err := net.SplitHostPort(addr)
+		if err != nil {
+			return nil, fmt.Errorf("invalid dial address %q: %w", addr, err)
+		}
+
+		normalizedHost := normalizeHost(host)
+		if normalizedHost != normalizedTarget {
+			return nil, fmt.Errorf("dial host %q does not match validated host %q", normalizedHost, normalizedTarget)
+		}
+
+		ips, err := cli.resolveValidatedIPs(ctx, network, normalizedHost)
+		if err != nil {
+			return nil, err
+		}
+
+		var lastErr error
+		for _, ip := range ips {
+			conn, dialErr := dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+			if dialErr != nil {
+				lastErr = dialErr
+				continue
+			}
+
+			return conn, nil
+		}
+
+		return nil, fmt.Errorf("failed to dial %s: %w", normalizedHost, lastErr)
+	}
+}
+
+func (cli *client) resolveValidatedIPs(ctx context.Context, dialNetwork, host string) ([]netip.Addr, error) {
+	if ip, ok := parseIPAddr(host); ok {
+		if err := validateDialIP(ip); err != nil {
+			return nil, err
+		}
+
+		return []netip.Addr{ip}, nil
+	}
+
+	lookupFn := cli.lookupNetIP
+	if lookupFn == nil {
+		lookupFn = net.DefaultResolver.LookupNetIP
+	}
+
+	ips, err := lookupFn(ctx, lookupIPNetwork(dialNetwork), host)
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve download host %s: %w", host, err)
+	}
+	if len(ips) == 0 {
+		return nil, fmt.Errorf("download host %s resolved to no IP addresses", host)
+	}
+
+	validated := make([]netip.Addr, 0, len(ips))
+	for _, ip := range ips {
+		if err := validateDialIP(ip); err != nil {
+			return nil, err
+		}
+		validated = append(validated, ip.Unmap())
+	}
+
+	return validated, nil
+}
+
+func lookupIPNetwork(dialNetwork string) string {
+	switch dialNetwork {
+	case "tcp4":
+		return "ip4"
+	case "tcp6":
+		return "ip6"
+	default:
+		return "ip"
+	}
 }
 
 func (cli *client) storeVerifiedContent(
