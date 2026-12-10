@@ -134,9 +134,8 @@ type HostDynamic struct {
 	LoginPort int64
 	LoginUser string
 	// OperateUser the user that the GSE channel uses to operate plugin processes and files
-	// on the host (root on unix, system on windows). It is written with a default value at
-	// host sync time and has no modification path for now; unlike LoginUser, which is only
-	// the SSH authentication identity at install time.
+	// on the host. It defaults to root on Unix and system on Windows, and can be configured
+	// through Proxy property updates. LoginUser is only the SSH authentication identity.
 	OperateUser      string
 	LoginMode        LoginMode
 	LoginCreditID    string

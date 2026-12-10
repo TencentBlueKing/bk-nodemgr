@@ -1569,6 +1569,10 @@
         },
         "bk_addressing": {
           "type": "string"
+        },
+        "operate_user": {
+          "type": "string",
+          "title": "GSE 操作插件进程和文件时使用的节点账户，与 SSH 登录用户独立。"
         }
       },
       "description": "HostInfo describes the host info informations. Usually contains static\nconfigs."

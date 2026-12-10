@@ -147,6 +147,9 @@ message NodeProxyUpdateHost {
   repeated string proxy_tags = 12;
   int64 relay_download_port = 13;
   int64 relay_callback_port = 14;
+  // GSE 操作用户，与 SSH 登录用户独立；未传保持原值，传空恢复操作系统默认用户。
+  // Unix 使用已有账户，Windows 仅支持 system；不创建账户或授予权限。
+  optional string operate_user = 15;
 }
 
 message NodeProxyUninstallHost { int64 bk_host_id = 1; }

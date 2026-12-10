@@ -206,11 +206,17 @@ func (act *actionUpgradeNode) doUpgradeUnix(std *nodeUtils.NodeActionStandarder,
 		En("upgrade node script: %s", upgradeScript).
 		Info()
 
+	operateUser, err := gse.ResolveOperateUser(std.DeployInfo().Host.Dynamic.NodeOsType, std.DeployInfo().Host.Dynamic.OperateUser)
+	if err != nil {
+		return fmt.Errorf("failed to resolve operate user: %w", err)
+	}
+
 	taskID, err := act.gseHandler.ExecuteScript(std.Context(),
 		types.ScriptTypeBash,
 		upgradeScript,
 		upgradeScriptTimeout,
 		&types.EndpointWithAuth{
+			User: operateUser.String(),
 			Endpoint: types.Endpoint{
 				AgentID: std.DeployInfo().Host.Dynamic.AgentID,
 			},
@@ -239,11 +245,17 @@ func (act *actionUpgradeNode) doUpgradeWindows(std *nodeUtils.NodeActionStandard
 		En("upgrade node script: %s", upgradeScript).
 		Info()
 
+	operateUser, err := gse.ResolveOperateUser(std.DeployInfo().Host.Dynamic.NodeOsType, std.DeployInfo().Host.Dynamic.OperateUser)
+	if err != nil {
+		return fmt.Errorf("failed to resolve operate user: %w", err)
+	}
+
 	taskID, err := act.gseHandler.ExecuteScript(std.Context(),
 		types.ScriptTypeBat,
 		upgradeScript,
 		upgradeScriptTimeout,
 		&types.EndpointWithAuth{
+			User: operateUser.String(),
 			Endpoint: types.Endpoint{
 				AgentID: std.DeployInfo().Host.Dynamic.AgentID,
 			},

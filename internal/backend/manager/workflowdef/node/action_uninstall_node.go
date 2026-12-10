@@ -282,11 +282,17 @@ func (act *actionUninstallNodeBase) doUninstallUnix(
 		En("uninstall node script: %s", uninstallScript).
 		Info()
 
+	operateUser, err := gse.ResolveOperateUser(std.DeployInfo().Host.Dynamic.NodeOsType, std.DeployInfo().Host.Dynamic.OperateUser)
+	if err != nil {
+		return fmt.Errorf("failed to resolve operate user: %w", err)
+	}
+
 	taskID, err := act.gseHandler.ExecuteScript(std.Context(),
 		types.ScriptTypeBash,
 		uninstallScript,
 		uninstallScriptTimeout,
 		&types.EndpointWithAuth{
+			User: operateUser.String(),
 			Endpoint: types.Endpoint{
 				AgentID: std.DeployInfo().Host.Dynamic.AgentID,
 			},
@@ -315,11 +321,17 @@ func (act *actionUninstallNodeBase) doUninstallWindows(
 		En("uninstall node script: %s", uninstallScript).
 		Info()
 
+	operateUser, err := gse.ResolveOperateUser(std.DeployInfo().Host.Dynamic.NodeOsType, std.DeployInfo().Host.Dynamic.OperateUser)
+	if err != nil {
+		return fmt.Errorf("failed to resolve operate user: %w", err)
+	}
+
 	taskID, err := act.gseHandler.ExecuteScript(std.Context(),
 		types.ScriptTypeBat,
 		uninstallScript,
 		uninstallScriptTimeout,
 		&types.EndpointWithAuth{
+			User: operateUser.String(),
 			Endpoint: types.Endpoint{
 				AgentID: std.DeployInfo().Host.Dynamic.AgentID,
 			},

@@ -112,6 +112,11 @@ func (act *actCleanDebugPlugin) Do(ctx *action.InstanceContext) error {
 	}
 
 	process := std.DeployInfo().Process
+	operateUser, err := gse.ResolveOperateUser(process.Platform.OS, process.Identity.User)
+	if err != nil {
+		return fmt.Errorf("failed to resolve operate user, os-type(%s): %w", process.Platform.OS, err)
+	}
+
 	scriptType := types.ScriptTypeBash
 	if process.Platform.OS == criteria.OSWindows {
 		scriptType = types.ScriptTypePowershell
@@ -119,7 +124,7 @@ func (act *actCleanDebugPlugin) Do(ctx *action.InstanceContext) error {
 	endpoint := types.Endpoint{AgentID: process.Info.AgentID}
 	taskID, err := act.gseHandler.ExecuteScript(
 		std.Context(), scriptType, command, cleanDebugPluginScriptTimeout,
-		&types.EndpointWithAuth{Endpoint: endpoint},
+		&types.EndpointWithAuth{Endpoint: endpoint, User: operateUser.String()},
 	)
 	if err != nil {
 		return fmt.Errorf("failed to submit debug plugin cleanup: %w", err)

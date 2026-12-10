@@ -1027,6 +1027,10 @@
         "relay_callback_port": {
           "type": "integer",
           "format": "int64"
+        },
+        "operate_user": {
+          "type": "string",
+          "title": "GSE 操作用户，与 SSH 登录用户独立；未传保持原值，传空恢复操作系统默认用户。\nUnix 使用已有账户，Windows 仅支持 system；不创建账户或授予权限。"
         }
       },
       "description": "NodeProxyUpdateHost describes the node proxy update host."

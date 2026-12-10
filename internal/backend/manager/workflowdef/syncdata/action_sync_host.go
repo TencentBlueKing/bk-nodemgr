@@ -199,6 +199,7 @@ func getHostSearchSelection() *types.HostFieldSelection {
 		NodeRole:      true,
 		NodeStatus:    true,
 		LoginUser:     true,
+		OperateUser:   true,
 		AgentID:       true,
 		AdvertiseIP:   true,
 		AdvertiseIPV6: true,
@@ -523,10 +524,7 @@ func (act *actionSyncHost) fillDefaultUsers(ctx *action.InstanceContext, hosts, 
 	return backfillHosts
 }
 
-// preserveDBUsers keeps the login user already stored in db.
-// The operate user is not preserved: it is fully determined by the host os type and
-// is always overwritten with the os default, so a stale value left over from a previous
-// os installation never survives the sync.
+// preserveDBUsers keeps the configured login and GSE identities stored in db.
 func preserveDBUsers(host, dbHost *types.Host) {
 	if dbHost == nil {
 		return
@@ -534,6 +532,7 @@ func preserveDBUsers(host, dbHost *types.Host) {
 	if dbHost.Dynamic.LoginUser != "" {
 		host.Dynamic.LoginUser = dbHost.Dynamic.LoginUser
 	}
+	host.Dynamic.OperateUser = dbHost.Dynamic.OperateUser
 }
 
 // fillDefaultLoginUser fills the host login user with the os default when empty,
@@ -555,26 +554,17 @@ func fillDefaultLoginUser(host *types.Host) bool {
 	return true
 }
 
-// resetOperateUser overwrites the host operate user with the os default, returning
-// whether the value changed. The operate user is fully determined by the os type, so the
-// stored value is never reused: overwriting on every sync keeps it consistent even after
-// the host is reinstalled with another os.
+// resetOperateUser fills a missing GSE identity with the OS default.
+// A configured identity is preserved; execution validates it against the current OS.
 func resetOperateUser(host *types.Host) bool {
+	if host.Dynamic.OperateUser != "" {
+		return false
+	}
 	defaultUser, err := gse.DefaultOperateUser(criteria.OSType(host.Static.OSType))
 	if err != nil {
 		logger.G.Sys().With("host-id", host.HostID).WithErr(err).Warn("failed to get default operate user for synced host")
 
 		return false
-	}
-
-	if host.Dynamic.OperateUser == defaultUser.String() {
-		return false
-	}
-
-	if host.Dynamic.OperateUser != "" {
-		logger.G.Sys().
-			With("host-id", host.HostID, "operate-user", host.Dynamic.OperateUser, "os-type", host.Static.OSType).
-			Warn("host operate user mismatches os type, reset to default operate user(%s)", defaultUser)
 	}
 
 	host.Dynamic.OperateUser = defaultUser.String()

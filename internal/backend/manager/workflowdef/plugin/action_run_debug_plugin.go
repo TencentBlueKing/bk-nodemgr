@@ -120,6 +120,11 @@ func (act *actRunDebugPlugin) Do(ctx *action.InstanceContext) (err error) {
 
 	nCtx := std.Context()
 	process := std.DeployInfo().Process
+	operateUser, err := gse.ResolveOperateUser(process.Platform.OS, process.Identity.User)
+	if err != nil {
+		return fmt.Errorf("failed to resolve operate user, os-type(%s): %w", process.Platform.OS, err)
+	}
+
 	debugTimeout := time.Duration(process.MonitorPolicy.OpTimeoutSecs) * time.Second
 
 	scriptType := types.ScriptTypeBash
@@ -129,6 +134,7 @@ func (act *actRunDebugPlugin) Do(ctx *action.InstanceContext) (err error) {
 	endpoint := types.Endpoint{AgentID: process.Info.AgentID}
 	taskID, err := act.gseHandler.ExecuteScript(nCtx, scriptType, process.Controller.StartCmd, debugTimeout, &types.EndpointWithAuth{
 		Endpoint: endpoint,
+		User:     operateUser.String(),
 	})
 	if err != nil {
 		return fmt.Errorf("failed to start debug task: %w", err)

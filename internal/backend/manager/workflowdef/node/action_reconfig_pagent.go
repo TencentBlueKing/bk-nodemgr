@@ -205,11 +205,17 @@ func (act *actionReconfigPagent) doReconfigUnix(std *nodeUtils.NodeActionStandar
 		En("reconfig node script: %s", reconfigScript).
 		Info()
 
+	operateUser, err := gse.ResolveOperateUser(std.DeployInfo().Host.Dynamic.NodeOsType, std.DeployInfo().Host.Dynamic.OperateUser)
+	if err != nil {
+		return fmt.Errorf("failed to resolve operate user: %w", err)
+	}
+
 	taskID, err := act.gseHandler.ExecuteScript(std.Context(),
 		types.ScriptTypeBash,
 		reconfigScript,
 		reconfigPagentScriptTimeout,
 		&types.EndpointWithAuth{
+			User: operateUser.String(),
 			Endpoint: types.Endpoint{
 				AgentID: std.DeployInfo().Host.Dynamic.AgentID,
 			},
@@ -236,11 +242,17 @@ func (act *actionReconfigPagent) doReconfigWindows(std *nodeUtils.NodeActionStan
 		En("reconfig node script: %s", reconfigScript).
 		Info()
 
+	operateUser, err := gse.ResolveOperateUser(std.DeployInfo().Host.Dynamic.NodeOsType, std.DeployInfo().Host.Dynamic.OperateUser)
+	if err != nil {
+		return fmt.Errorf("failed to resolve operate user: %w", err)
+	}
+
 	taskID, err := act.gseHandler.ExecuteScript(std.Context(),
 		types.ScriptTypeBat,
 		reconfigScript,
 		reconfigPagentScriptTimeout,
 		&types.EndpointWithAuth{
+			User: operateUser.String(),
 			Endpoint: types.Endpoint{
 				AgentID: std.DeployInfo().Host.Dynamic.AgentID,
 			},

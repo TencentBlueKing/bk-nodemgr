@@ -193,6 +193,7 @@ func (h *handler) generatesUninstallDeploys(
 				NodeOsType:               host.Dynamic.NodeOsType,
 				NodeCPUArch:              host.Dynamic.NodeCPUArch,
 				AgentID:                  host.Dynamic.AgentID,
+				OperateUser:              host.Dynamic.OperateUser,
 				NetworkUnitID:            host.Dynamic.NetworkUnitID,
 				ProxyInstallOriginUnitID: originUnitID,
 			},

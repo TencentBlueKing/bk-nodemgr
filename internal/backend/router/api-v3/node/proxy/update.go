@@ -30,6 +30,7 @@ import (
 	resterrf "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/errf"
 	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/gse"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
 
@@ -55,7 +56,16 @@ func (h *handler) Update(rCtx restserver.IContext) (interface{}, error) {
 		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
 	}
 
-	if err := h.storageHost.UpdateHostDynamicFields(rCtx, req.ConvertHostFieldsToTypes(), req.ConvertHostToTypes()...); err != nil {
+	updates := req.ConvertHostToTypes()
+	configured := make(map[int64]*string, len(req.GetHost()))
+	for _, host := range req.GetHost() {
+		configured[host.GetBkHostId()] = host.OperateUser
+	}
+	if err := validateOperateUsers(updates, hosts, configured); err != nil {
+		logger.G.Biz(rCtx).WithErr(err).Error("failed to update proxy, invalid operate user")
+		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
+	}
+	if err := h.updateProxyHosts(rCtx, req.ConvertHostFieldsToTypes(), updates, configured); err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to update proxy, failed to update host")
 		return nil, resterrf.ErrWrap(resterrf.DBExecCmdFailed, err)
 	}
@@ -73,6 +83,52 @@ func (h *handler) Update(rCtx restserver.IContext) (interface{}, error) {
 	return resp.GetData(), nil
 }
 
+func validateOperateUsers(updates, hosts []*types.Host, configured map[int64]*string) error {
+	hostByID := make(map[int64]*types.Host, len(hosts))
+	for _, host := range hosts {
+		hostByID[host.HostID] = host
+	}
+	for _, update := range updates {
+		host, ok := hostByID[update.HostID]
+		if !ok {
+			return fmt.Errorf("proxy host not found: %d", update.HostID)
+		}
+		if configured[update.HostID] == nil {
+			continue
+		}
+		user, err := gse.ResolveOperateUser(host.Dynamic.NodeOsType, update.Dynamic.OperateUser)
+		if err != nil {
+			return fmt.Errorf("invalid operate user for host(%d): %w", update.HostID, err)
+		}
+		update.Dynamic.OperateUser = user.String()
+	}
+
+	return nil
+}
+
+func (h *handler) updateProxyHosts(nCtx contextx.IContext, fields types.HostDynamicFields,
+	updates []*types.Host, configured map[int64]*string) error {
+
+	unchanged := make([]*types.Host, 0, len(updates))
+	changed := make([]*types.Host, 0, len(updates))
+	for _, host := range updates {
+		if configured[host.HostID] == nil {
+			unchanged = append(unchanged, host)
+			continue
+		}
+		changed = append(changed, host)
+	}
+	if err := h.storageHost.UpdateHostDynamicFields(nCtx, fields, unchanged...); err != nil {
+		return fmt.Errorf("failed to update proxy fields: %w", err)
+	}
+	fields.OperateUser = true
+	if err := h.storageHost.UpdateHostDynamicFields(nCtx, fields, changed...); err != nil {
+		return fmt.Errorf("failed to update proxy fields with operate user: %w", err)
+	}
+
+	return nil
+}
+
 func (h *handler) getUpdateNodeHosts(
 	nCtx contextx.IContext, reqHosts []*protoBackend.NodeProxyUpdateHost) ([]*types.Host, error) {
 
@@ -82,6 +138,9 @@ func (h *handler) getUpdateNodeHosts(
 
 	hostIDs := make(map[int64]struct{})
 	for _, host := range reqHosts {
+		if _, exists := hostIDs[host.GetBkHostId()]; exists {
+			return nil, fmt.Errorf("duplicate proxy host: %d", host.GetBkHostId())
+		}
 		hostIDs[host.GetBkHostId()] = struct{}{}
 	}
 

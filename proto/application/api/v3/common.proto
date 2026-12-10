@@ -191,6 +191,8 @@ message HostInfo {
   optional int64 relay_callback_port = 24;
   optional int64 relay_download_port = 25;
   optional string bk_addressing = 26;
+  // GSE 操作插件进程和文件时使用的节点账户，与 SSH 登录用户独立。
+  optional string operate_user = 27;
 }
 
 // Host describes the host informations.

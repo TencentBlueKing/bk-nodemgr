@@ -234,6 +234,10 @@ func (act *actionRemovePluginSubConfig) executeRemoveSubConfigScript(
 	nCtx := std.Context()
 	deployInfo := std.DeployInfo()
 	osType := deployInfo.Process.Platform.OS
+	operateUser, err := gse.ResolveOperateUser(osType, deployInfo.Process.Identity.User)
+	if err != nil {
+		return fmt.Errorf("failed to resolve operate user, os-type(%s): %w", osType, err)
+	}
 
 	var scriptType types.ScriptType
 	var scriptContent string
@@ -252,7 +256,7 @@ func (act *actionRemovePluginSubConfig) executeRemoveSubConfigScript(
 
 	endpoint := types.Endpoint{AgentID: deployInfo.Process.Info.AgentID}
 	taskID, err := act.gseHandler.ExecuteScript(nCtx, scriptType, scriptContent, removePluginSubConfigScriptTimeout,
-		&types.EndpointWithAuth{Endpoint: endpoint})
+		&types.EndpointWithAuth{Endpoint: endpoint, User: operateUser.String()})
 	if err != nil {
 		return fmt.Errorf("failed to execute remove sub config script: %w", err)
 	}

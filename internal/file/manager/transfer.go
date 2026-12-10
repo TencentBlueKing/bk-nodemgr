@@ -270,11 +270,9 @@ func (m *Manager) transferPkg(nCtx contextx.IContext, srcFilePath, dstDir string
 
 	// we can make sure the src host must be unix system, so use root to transfer file.
 	srcUser := string(criteria.AdminUserUnixRoot)
-	dstUser := string(criteria.AdminUserUnixRoot)
-	if dstHost.Dynamic.NodeOsType == criteria.OSWindows {
-		// notice: In Windows use system to transfer file will not switch users,
-		// which can avoid the problem caused by the need to re-enter the password in some environments
-		dstUser = gse.OperateUserWindowsSystem.String()
+	dstUser, err := gse.ResolveOperateUser(dstHost.Dynamic.NodeOsType, dstHost.Dynamic.OperateUser)
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve transfer target operate user: %w", err)
 	}
 
 	taskID, err := m.gseHandler.TransferFile(nCtx,
@@ -297,7 +295,7 @@ func (m *Manager) transferPkg(nCtx contextx.IContext, srcFilePath, dstDir string
 				Endpoints: []*types.EndpointWithAuth{
 					{
 						Endpoint: types.Endpoint{AgentID: dstHost.Dynamic.AgentID},
-						User:     dstUser,
+						User:     dstUser.String(),
 					},
 				},
 			},

@@ -118,6 +118,8 @@ type NodeProxyUpdateHost struct {
 	ProxyTags         []ProxyTag
 	RelayDownloadPort int64
 	RelayCallbackPort int64
+	// OperateUser is unchanged when nil; an empty value restores the OS default.
+	OperateUser *string
 }
 
 // NodeProxyUpdateParam describes the node proxy update parameter.

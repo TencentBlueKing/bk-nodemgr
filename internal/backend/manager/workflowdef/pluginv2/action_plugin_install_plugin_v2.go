@@ -177,11 +177,17 @@ func (act *actionInstallPluginV2) Do(ctx *action.InstanceContext) (err error) {
 		En("install script: \n%s\n", installScriptContext).
 		Info()
 
+	operateUser, err := gse.ResolveOperateUser(targetHost.Dynamic.NodeOsType, targetHost.Dynamic.OperateUser)
+	if err != nil {
+		return fmt.Errorf("failed to resolve operate user: %w", err)
+	}
+
 	taskID, err := act.gseHandler.ExecuteScript(nCtx,
 		installScriptType,
 		installScriptContext,
 		pluginInstallScriptTimeout,
 		&types.EndpointWithAuth{
+			User: operateUser.String(),
 			Endpoint: types.Endpoint{
 				AgentID: targetHost.Dynamic.AgentID,
 			},
