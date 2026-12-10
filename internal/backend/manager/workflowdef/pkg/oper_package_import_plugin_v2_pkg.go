@@ -64,6 +64,7 @@ func (oper *operPackagePluginV2Import) ActionDefNames() []string {
 		ActionNamePackagePublishPluginV2Pkg,
 		ActionNamePackageReleasePluginEnable,
 		ActionNamePackageReleasePluginHidden,
+		ActionNamePackageSyncSharedReleases,
 	}
 }
 
@@ -76,6 +77,7 @@ func (oper *operPackagePluginV2Import) DefaultParameters() operation.Param {
 			ActionNamePackagePublishPluginV2Pkg:              true,
 			ActionNamePackageReleasePluginEnable:             true,
 			ActionNamePackageReleasePluginHidden:             true,
+			ActionNamePackageSyncSharedReleases:              true,
 		},
 	}
 }

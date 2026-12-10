@@ -49,11 +49,12 @@ type exportPluginPkgOptions struct {
 }
 
 type importPluginPkgOptions struct {
-	FileSourceType string `json:"file_source_type" bson:"file_source_type"`
-	FileSource     string `json:"file_source" bson:"file_source"`
-	FileName       string `json:"file_name" bson:"file_name"`
-	MD5            string `json:"md5" bson:"md5"`
-	IsShared       bool   `json:"is_shared" bson:"is_shared"`
+	FileSourceType  string `json:"file_source_type" bson:"file_source_type"`
+	FileSource      string `json:"file_source" bson:"file_source"`
+	FileName        string `json:"file_name" bson:"file_name"`
+	MD5             string `json:"md5" bson:"md5"`
+	IsShared        bool   `json:"is_shared" bson:"is_shared"`
+	SyncImmediately bool   `json:"sync_immediately" bson:"sync_immediately"`
 }
 
 type uploadInfo struct {
