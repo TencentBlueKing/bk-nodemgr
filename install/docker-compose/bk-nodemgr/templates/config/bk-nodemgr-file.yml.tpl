@@ -100,6 +100,8 @@ downloader:
   allowHosts: []
   blockHosts: []
   maxBytes: 1073741824
+  # Allow reading HTTP_PROXY/HTTPS_PROXY/NO_PROXY environment variables when true; defaults to false.
+  useEnvProxy: false
   traceServiceName: "file-server-downloader"
   traceSampleRate: 0
 

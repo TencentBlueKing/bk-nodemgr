@@ -97,6 +97,8 @@ const (
 	defaultFileTempExpirationHours = 24
 	defaultFileTempGCIntervalHours = 1
 
+	defaultFileDownloaderUseEnvProxy = false
+
 	defaultFileTracingExporterType    = "stdout"
 	defaultFileGlobalTraceServiceName = "file"
 
@@ -214,6 +216,9 @@ func NewFileService() *FileService {
 		TempFile: FileServiceTempFile{
 			ExpirationHours: defaultFileTempExpirationHours,
 			GCIntervalHours: defaultFileTempGCIntervalHours,
+		},
+		Downloader: Downloader{
+			UseEnvProxy: defaultFileDownloaderUseEnvProxy,
 		},
 		Log: Log{
 			Dir:       defaultFileLogDir,

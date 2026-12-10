@@ -22,9 +22,12 @@
 package downloader
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"path/filepath"
 	"strconv"
@@ -46,6 +49,8 @@ const (
 	httpsDownloaderScheme = "https"
 
 	clientNameDownloader = "downloader"
+	dialHostRoleDownload = "download host"
+	dialHostRoleProxy    = "proxy host"
 
 	// DefaultMaxBytes is the default and maximum download size (1 GiB).
 	DefaultMaxBytes int64 = 1 << 30
@@ -81,10 +86,13 @@ type DownloadOptions struct {
 }
 
 type client struct {
-	allowHosts map[string]struct{}
-	blockHosts map[string]struct{}
-	maxBytes   int64
-	traceSvc   tracing.IService
+	allowHosts   map[string]struct{}
+	blockHosts   map[string]struct{}
+	maxBytes     int64
+	useEnvProxy  bool
+	traceSvc     tracing.IService
+	lookupNetIP  func(ctx context.Context, network, host string) ([]netip.Addr, error)
+	proxyFromEnv func(req *http.Request) (*url.URL, error)
 }
 
 // New builds a downloader for remote package artifacts with the configured host policies.
@@ -116,10 +124,11 @@ func New(conf config.Downloader) (IDownloader, error) {
 	}
 
 	return &client{
-		allowHosts: allowHosts,
-		blockHosts: blockHosts,
-		maxBytes:   maxBytes,
-		traceSvc:   traceSvc,
+		allowHosts:  allowHosts,
+		blockHosts:  blockHosts,
+		maxBytes:    maxBytes,
+		useEnvProxy: conf.UseEnvProxy,
+		traceSvc:    traceSvc,
 	}, nil
 }
 
@@ -174,6 +183,14 @@ func (cli *client) fetch(nCtx contextx.IContext, targetURL *url.URL) (*restserve
 		return fmt.Errorf("%w: redirects are not allowed", ErrDownloadFailed)
 	}
 
+	transport, ok := httpClient.Transport.(*http.Transport)
+	if !ok {
+		return nil, fmt.Errorf("unexpected http transport, type(%T)", httpClient.Transport)
+	}
+	if err := cli.configureTransport(transport, targetURL); err != nil {
+		return nil, fmt.Errorf("failed to configure http transport: %w", err)
+	}
+
 	origin := &url.URL{Scheme: targetURL.Scheme, Host: targetURL.Host}
 	capability := &restclient.Capability{
 		Name:                 clientNameDownloader,
@@ -203,6 +220,122 @@ func (cli *client) fetch(nCtx contextx.IContext, targetURL *url.URL) (*restserve
 		StatusCode: result.StatusCode,
 		Headers:    result.Header,
 	}, nil
+}
+
+func (cli *client) configureTransport(transport *http.Transport, targetURL *url.URL) error {
+	// Bind dialing to validated IPs to prevent SSRF and DNS rebinding.
+	transport.Proxy = nil
+	transport.DialContext = cli.dialContext(dialHostRoleDownload, targetURL.Hostname())
+	if !cli.useEnvProxy {
+		return nil
+	}
+
+	proxyFn := cli.proxyFromEnv
+	if proxyFn == nil {
+		proxyFn = http.ProxyFromEnvironment
+	}
+
+	proxyURL, err := proxyFn(&http.Request{URL: targetURL})
+	if err != nil {
+		return fmt.Errorf("failed to resolve proxy, host(%s): %w", targetURL.Hostname(), err)
+	}
+	if proxyURL == nil {
+		return nil
+	}
+
+	proxyHost := normalizeHost(proxyURL.Hostname())
+	if proxyHost == "" {
+		return fmt.Errorf("proxy URL host is empty, url(%s)", proxyURL.Redacted())
+	}
+
+	// When an env proxy is matched, dial the proxy host; target egress relies on the proxy plus AllowHosts/BlockHosts.
+	transport.Proxy = http.ProxyURL(proxyURL)
+	transport.DialContext = cli.dialContext(dialHostRoleProxy, proxyHost)
+
+	return nil
+}
+
+func (cli *client) dialContext(hostRole, targetHost string) func(ctx context.Context, network, addr string) (net.Conn, error) {
+	normalizedTarget := normalizeHost(targetHost)
+	dialer := &net.Dialer{
+		Timeout:   restclient.DialTimeout,
+		KeepAlive: restclient.DialKeepAlive,
+	}
+
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		host, port, err := net.SplitHostPort(addr)
+		if err != nil {
+			return nil, fmt.Errorf("invalid dial address, addr(%s): %w", addr, err)
+		}
+
+		normalizedHost := normalizeHost(host)
+		if normalizedHost != normalizedTarget {
+			return nil, fmt.Errorf("dial host mismatch, role(%s), host(%s), expected(%s)",
+				hostRole, normalizedHost, normalizedTarget)
+		}
+
+		ips, err := cli.resolveValidatedIPs(ctx, network, hostRole, normalizedHost)
+		if err != nil {
+			return nil, err
+		}
+
+		var lastErr error
+		for _, ip := range ips {
+			conn, dialErr := dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+			if dialErr != nil {
+				lastErr = dialErr
+				continue
+			}
+
+			return conn, nil
+		}
+
+		return nil, fmt.Errorf("failed to dial %s, host(%s): %w", hostRole, normalizedHost, lastErr)
+	}
+}
+
+func (cli *client) resolveValidatedIPs(ctx context.Context, dialNetwork, hostRole, host string) ([]netip.Addr, error) {
+	if ip, ok := parseIPAddr(host); ok {
+		if err := validateDialIP(ip); err != nil {
+			return nil, fmt.Errorf("invalid %s, host(%s): %w", hostRole, host, err)
+		}
+
+		return []netip.Addr{ip}, nil
+	}
+
+	lookupFn := cli.lookupNetIP
+	if lookupFn == nil {
+		lookupFn = net.DefaultResolver.LookupNetIP
+	}
+
+	ips, err := lookupFn(ctx, lookupIPNetwork(dialNetwork), host)
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve %s, host(%s): %w", hostRole, host, err)
+	}
+	if len(ips) == 0 {
+		return nil, fmt.Errorf("failed to resolve %s, host(%s): no IP addresses found", hostRole, host)
+	}
+
+	validated := make([]netip.Addr, 0, len(ips))
+	for _, ip := range ips {
+		if err := validateDialIP(ip); err != nil {
+			return nil, fmt.Errorf("invalid %s, host(%s): %w", hostRole, host, err)
+		}
+		validated = append(validated, ip.Unmap())
+	}
+
+	return validated, nil
+}
+
+func lookupIPNetwork(dialNetwork string) string {
+	switch dialNetwork {
+	case "tcp4":
+		return "ip4"
+	case "tcp6":
+		return "ip6"
+	default:
+		return "ip"
+	}
 }
 
 func (cli *client) storeVerifiedContent(

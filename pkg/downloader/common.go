@@ -21,6 +21,7 @@ package downloader
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"net/url"
 	"path/filepath"
 	"strings"
@@ -96,7 +97,47 @@ func validateDownloadURL(rawURL string, allowHosts map[string]struct{}, blockHos
 		return nil, err
 	}
 
+	if ip, ok := parseIPAddr(hostname); ok {
+		if err := validateDialIP(ip); err != nil {
+			return nil, fmt.Errorf("invalid download target: %w", err)
+		}
+	}
+
 	return parsedURL, nil
+}
+
+func parseIPAddr(host string) (netip.Addr, bool) {
+	addr, err := netip.ParseAddr(host)
+	if err != nil {
+		return netip.Addr{}, false
+	}
+
+	return addr.Unmap(), true
+}
+
+// validateDialIP rejects non-routable destination IPs to prevent SSRF to
+// link-local/cloud metadata, unspecified, multicast, and broadcast addresses.
+// Public, private, and loopback addresses are governed by AllowHosts/BlockHosts.
+func validateDialIP(addr netip.Addr) error {
+	if !addr.IsValid() {
+		return errors.New("invalid IP address")
+	}
+	if addr.Zone() != "" {
+		return fmt.Errorf("IPv6 zone address is not allowed, ip(%s)", addr)
+	}
+
+	ip := addr.Unmap()
+	if ip.IsUnspecified() || (ip.Is4() && ip.As4()[0] == 0) {
+		return fmt.Errorf("unspecified IP is not allowed, ip(%s)", ip)
+	}
+	if ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() {
+		return fmt.Errorf("link-local IP is not allowed, ip(%s)", ip)
+	}
+	if ip.IsMulticast() || ip.IsInterfaceLocalMulticast() || (ip.Is4() && ip.As4() == [4]byte{255, 255, 255, 255}) {
+		return fmt.Errorf("non-unicast IP is not allowed, ip(%s)", ip)
+	}
+
+	return nil
 }
 
 func allowDownloadHost(hostname string, allowHosts map[string]struct{}) error {

@@ -1309,9 +1309,11 @@ type IAMV4 struct {
 
 // Downloader defines the shared remote package downloader configuration.
 type Downloader struct {
-	AllowHosts   []string `yaml:"allowHosts" usage:"download host allow list, exact hostname match, no wildcard or subdomain"`
-	BlockHosts   []string `yaml:"blockHosts" usage:"download host block list"`
-	MaxBytes     int64    `yaml:"maxBytes" usage:"max bytes of download file, default is 1 GiB"`
+	AllowHosts []string `yaml:"allowHosts" usage:"download host allow list, exact hostname match, no wildcard or subdomain"`
+	BlockHosts []string `yaml:"blockHosts" usage:"download host block list"`
+	MaxBytes   int64    `yaml:"maxBytes" usage:"max bytes of download file, default is 1 GiB"`
+	// UseEnvProxy controls whether the downloader reads HTTP_PROXY, HTTPS_PROXY, and NO_PROXY from the environment.
+	UseEnvProxy  bool `yaml:"useEnvProxy" usage:"allow reading HTTP_PROXY/HTTPS_PROXY/NO_PROXY from env, default false"`
 	TraceService `yaml:",inline"`
 }
 
