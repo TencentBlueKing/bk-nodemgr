@@ -142,11 +142,11 @@ func resolveRequestTenantID(tenantID string, appIdentity app, userIdentity user)
 	}
 
 	switch appIdentity.TenantMode {
-	case "single":
+	case appTenantModeSingle:
 		if appIdentity.TenantID != tenantID {
 			return "", errors.New("request tenant does not match application tenant")
 		}
-	case "global":
+	case appTenantModeGlobal:
 		// A verified global application may select the target tenant.
 	default:
 		return "", errors.New("missing or unsupported application tenant mode")

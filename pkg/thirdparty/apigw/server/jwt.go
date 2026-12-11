@@ -25,6 +25,15 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
+// These modes describe an APIGW application's tenant scope, not Node Manager's
+// single/multiple deployment mode in pkg/tenant.
+const (
+	// appTenantModeSingle restricts the application to its own tenant.
+	appTenantModeSingle = "single"
+	// appTenantModeGlobal allows the application to select a target tenant.
+	appTenantModeGlobal = "global"
+)
+
 // app blueking apigw application info.
 type app struct {
 	AppCode           string `json:"app_code"`

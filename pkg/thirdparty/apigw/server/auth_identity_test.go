@@ -62,35 +62,35 @@ func TestGatewayAuthIdentityTenant(t *testing.T) {
 	}{
 		{name: "legacy_missing_tenant_claims", headerTenant: "tenant-a"},
 		{name: "legacy_verified_user_missing_tenant_claims", userVerified: true},
-		{name: "single_app_same_tenant", headerTenant: "tenant-a", appMode: "single", appTenant: "tenant-a", wantMultiple: true},
-		{name: "single_app_other_tenant", headerTenant: "tenant-b", appMode: "single", appTenant: "tenant-a"},
-		{name: "single_app_missing_tenant", headerTenant: "tenant-a", appMode: "single"},
+		{name: "single_app_same_tenant", headerTenant: "tenant-a", appMode: appTenantModeSingle, appTenant: "tenant-a", wantMultiple: true},
+		{name: "single_app_other_tenant", headerTenant: "tenant-b", appMode: appTenantModeSingle, appTenant: "tenant-a"},
+		{name: "single_app_missing_tenant", headerTenant: "tenant-a", appMode: appTenantModeSingle},
 		{name: "missing_app_mode", headerTenant: "tenant-a", appTenant: "tenant-a"},
 		{name: "unknown_app_mode", headerTenant: "tenant-a", appMode: "unknown", appTenant: "tenant-a"},
-		{name: "global_app_selects_target", headerTenant: "tenant-b", appMode: "global", appTenant: "system", wantMultiple: true},
-		{name: "missing_header", appMode: "global"},
-		{name: "invalid_header", headerTenant: "INVALID", appMode: "global"},
+		{name: "global_app_selects_target", headerTenant: "tenant-b", appMode: appTenantModeGlobal, appTenant: "system", wantMultiple: true},
+		{name: "missing_header", appMode: appTenantModeGlobal},
+		{name: "invalid_header", headerTenant: "INVALID", appMode: appTenantModeGlobal},
 		{
-			name: "verified_user_same_tenant", headerTenant: "tenant-a", appMode: "single", appTenant: "tenant-a",
+			name: "verified_user_same_tenant", headerTenant: "tenant-a", appMode: appTenantModeSingle, appTenant: "tenant-a",
 			userTenant: "tenant-a", userVerified: true, wantMultiple: true,
 		},
 		{
-			name: "verified_user_other_tenant", headerTenant: "tenant-a", appMode: "single", appTenant: "tenant-a",
+			name: "verified_user_other_tenant", headerTenant: "tenant-a", appMode: appTenantModeSingle, appTenant: "tenant-a",
 			userTenant: "tenant-b", userVerified: true,
 		},
 		{
-			name: "global_app_verified_user_same_tenant", headerTenant: "tenant-b", appMode: "global", appTenant: "system",
+			name: "global_app_verified_user_same_tenant", headerTenant: "tenant-b", appMode: appTenantModeGlobal, appTenant: "system",
 			userTenant: "tenant-b", userVerified: true, wantMultiple: true,
 		},
 		{
-			name: "global_app_cannot_override_verified_user", headerTenant: "tenant-b", appMode: "global", appTenant: "system",
+			name: "global_app_cannot_override_verified_user", headerTenant: "tenant-b", appMode: appTenantModeGlobal, appTenant: "system",
 			userTenant: "tenant-a", userVerified: true,
 		},
 		{
-			name: "verified_user_missing_tenant", headerTenant: "tenant-a", appMode: "global", userVerified: true,
+			name: "verified_user_missing_tenant", headerTenant: "tenant-a", appMode: appTenantModeGlobal, userVerified: true,
 		},
 		{
-			name: "unverified_user_tenant_is_not_authoritative", headerTenant: "tenant-a", appMode: "single", appTenant: "tenant-a",
+			name: "unverified_user_tenant_is_not_authoritative", headerTenant: "tenant-a", appMode: appTenantModeSingle, appTenant: "tenant-a",
 			userTenant: "tenant-b", wantMultiple: true,
 		},
 	}
@@ -176,7 +176,7 @@ func testGatewayRejectedTokens(t *testing.T, identity restserver.IAuthIdentity, 
 		t.Run(tc.name, func(t *testing.T) {
 			token, err := jwt.NewWithClaims(jwt.SigningMethodRS512, jwt.MapClaims{
 				"app": map[string]any{
-					"app_code": "test-app", "verified": tc.appVerified, "tenant_mode": "single", "tenant_id": "tenant-a",
+					"app_code": "test-app", "verified": tc.appVerified, "tenant_mode": appTenantModeSingle, "tenant_id": "tenant-a",
 				},
 				"user": map[string]any{"username": "test-user", "verified": true, "tenant_id": "tenant-a"},
 			}).SignedString(tc.key)
