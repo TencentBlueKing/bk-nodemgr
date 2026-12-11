@@ -22,6 +22,7 @@ package web
 import (
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -44,17 +45,19 @@ const (
 )
 
 type handler struct {
-	rg             *gin.RouterGroup
-	frontSetting   frontsetting.IFrontSetting
-	bkloginHandler bksaasbklogin.IHandler
+	rg                          *gin.RouterGroup
+	frontSetting                frontsetting.IFrontSetting
+	bkloginHandler              bksaasbklogin.IHandler
+	allowedLoginRedirectOrigins []string
 }
 
 func newHandler(rg *gin.RouterGroup, capability *options.Capability) *handler {
 	return &handler{
 		// this is a sub router, so we can use some special middleware in it and not affect the father router.
-		rg:             rg.Group(""),
-		frontSetting:   capability.FrontSetting,
-		bkloginHandler: capability.BKLoginHandler,
+		rg:                          rg.Group(""),
+		frontSetting:                capability.FrontSetting,
+		bkloginHandler:              capability.BKLoginHandler,
+		allowedLoginRedirectOrigins: capability.AllowedLoginRedirectOrigins,
 	}
 }
 
@@ -76,7 +79,12 @@ func (h *handler) Index(ctx *gin.Context) {
 	// the anonymous page rendering.
 	if cookieErr != nil || token == "" {
 		if loginURL := h.bkloginHandler.GetLoginURL(); loginURL != "" {
-			ctx.Redirect(http.StatusFound, h.buildBKLoginRedirectURL(ctx, loginURL))
+			redirectURL := h.buildBKLoginRedirectURL(ctx, loginURL)
+			if !h.isAllowedLoginRedirect(redirectURL) {
+				http.Error(ctx.Writer, "login callback origin is not allowed", http.StatusForbidden)
+				return
+			}
+			ctx.Redirect(http.StatusFound, redirectURL)
 			return
 		}
 	}
@@ -168,6 +176,59 @@ func (h *handler) buildBKLoginRedirectURL(ctx *gin.Context, loginURL string) str
 	loginURLObj.RawQuery = query.Encode()
 
 	return loginURLObj.String()
+}
+
+// isAllowedLoginRedirect checks the final callback URL without changing its path or query.
+func (h *handler) isAllowedLoginRedirect(redirectURL string) bool {
+	if len(h.allowedLoginRedirectOrigins) == 0 {
+		return true
+	}
+
+	loginURL, err := url.Parse(redirectURL)
+	if err != nil {
+		return false
+	}
+	callback, err := url.Parse(loginURL.Query().Get("c_url"))
+	if err != nil {
+		return false
+	}
+	if callback.Hostname() == "" || callback.User != nil || callback.Opaque != "" {
+		return false
+	}
+
+	for _, raw := range h.allowedLoginRedirectOrigins {
+		origin, err := url.Parse(raw)
+		if err != nil {
+			// Invalid entries are rejected at startup; never allow them here either.
+			continue
+		}
+		if callback.Scheme == origin.Scheme && strings.EqualFold(callback.Hostname(), origin.Hostname()) &&
+			loginRedirectPort(callback) == loginRedirectPort(origin) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// loginRedirectPort resolves the default HTTP(S) port for origin comparisons.
+func loginRedirectPort(value *url.URL) int {
+	if port := value.Port(); port != "" {
+		parsed, err := strconv.Atoi(port)
+		if err != nil {
+			return -1
+		}
+		if parsed < 1 || parsed > 65535 {
+			return -1
+		}
+
+		return parsed
+	}
+	if value.Scheme == "https" {
+		return 443
+	}
+
+	return 80
 }
 
 // forwardedProto returns the request scheme. It checks the direct TLS connection first

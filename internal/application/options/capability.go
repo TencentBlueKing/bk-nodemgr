@@ -68,6 +68,9 @@ type Capability struct {
 	// BKLoginHandler the bklogin handler.
 	BKLoginHandler bksaasbklogin.IHandler
 
+	// AllowedLoginRedirectOrigins restricts login callbacks; an empty list disables the check.
+	AllowedLoginRedirectOrigins []string
+
 	// ConfigPolicyOptionSet is the config policy option set.
 	ConfigPolicyOptionSet types.ConfigPolicyOptionSet
 

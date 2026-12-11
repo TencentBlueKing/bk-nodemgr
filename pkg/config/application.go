@@ -22,8 +22,10 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/tenant"
@@ -134,6 +136,42 @@ type ApplicationWiki struct {
 	Enabled bool `yaml:"enabled" usage:"enable embedded product Wiki"`
 }
 
+// ApplicationWeb configures the application Web entry.
+type ApplicationWeb struct {
+	// AllowedLoginRedirectOrigins lists HTTP(S) origins allowed in login callbacks.
+	// An empty list disables the check and preserves request-derived callbacks.
+	AllowedLoginRedirectOrigins []string `yaml:"allowedLoginRedirectOrigins" usage:"allowed login callback origins"`
+}
+
+// Validate validates the optional login callback origin allowlist.
+func (web *ApplicationWeb) Validate() error {
+	for i, origin := range web.AllowedLoginRedirectOrigins {
+		parsed, err := url.Parse(origin)
+		if err != nil {
+			return fmt.Errorf("allowedLoginRedirectOrigins[%d] is invalid: %w", i, err)
+		}
+
+		if (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" ||
+			parsed.User != nil || parsed.Opaque != "" || (parsed.Path != "" && parsed.Path != "/") ||
+			strings.ContainsAny(origin, "?#*") || strings.HasSuffix(parsed.Host, ":") {
+			return fmt.Errorf("allowedLoginRedirectOrigins[%d] must be an HTTP(S) origin without credentials, "+
+				"path, query, fragment or wildcards", i)
+		}
+
+		if port := parsed.Port(); port != "" {
+			value, err := strconv.Atoi(port)
+			if err != nil {
+				return fmt.Errorf("allowedLoginRedirectOrigins[%d] has an invalid port: %w", i, err)
+			}
+			if value < 1 || value > 65535 {
+				return fmt.Errorf("allowedLoginRedirectOrigins[%d] port must be between 1 and 65535", i)
+			}
+		}
+	}
+
+	return nil
+}
+
 // ApplicationService the config of application service.
 type ApplicationService struct {
 	RunMode            RunMode            `yaml:"runMode" usage:"run mode of service"`
@@ -142,6 +180,7 @@ type ApplicationService struct {
 	BKSaas             BKSaas             `yaml:"bkSaaS" usage:"bk SaaS config of application service"`
 	BKPaas             BKPaaS             `yaml:"bkPaaS" usage:"bk paas config of application service"`
 	Front              Front              `yaml:"front" usage:"front config of application service"`
+	Web                ApplicationWeb     `yaml:"web" usage:"web entry config of application service"`
 	Wiki               ApplicationWiki    `yaml:"wiki" usage:"embedded product Wiki settings"`
 	Backend            Backend            `yaml:"backend" usage:"backend gateway config"`
 	UserManager        UserManager        `yaml:"userManager" usage:"user manager config of application service"`
@@ -165,6 +204,9 @@ func NewApplicationService() *ApplicationService {
 	return &ApplicationService{
 		RunMode:    defaultApplicationRunMode,
 		TenantMode: defaultApplicationTenantMode,
+		Web: ApplicationWeb{
+			AllowedLoginRedirectOrigins: make([]string, 0),
+		},
 		BKSaas: BKSaas{
 			BKLogin: BKLogin{
 				APIGatewayClient: APIGatewayClient{
@@ -411,6 +453,10 @@ func (svc *ApplicationService) Validate() error {
 
 	if err := svc.Front.Validate(); err != nil {
 		return fmt.Errorf("failed to validate front config: %w", err)
+	}
+
+	if err := svc.Web.Validate(); err != nil {
+		return fmt.Errorf("failed to validate web config: %w", err)
 	}
 
 	if err := svc.Tracing.Validate(); err != nil {
