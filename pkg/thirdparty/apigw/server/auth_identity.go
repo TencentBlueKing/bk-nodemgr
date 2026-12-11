@@ -24,6 +24,7 @@ import (
 	"regexp"
 
 	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/tenant"
 	apigwheader "github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/apigw/header"
 )
 
@@ -50,15 +51,6 @@ func (identity *BKGWJWTAuthIdentityAppState) Verify(r restserver.IRequest) error
 		return errors.New("failed to verify user authentication, rest context is nil")
 	}
 
-	tenantID := r.GetRequestHeader(apigwheader.BKGWTenantIDKey)
-
-	mustCompile := regexp.MustCompile(TenantIDRegexp)
-	if !mustCompile.MatchString(tenantID) {
-		return errors.New("failed to set tenant id: invalid tenant id")
-	}
-
-	r.Data().SetTenantID(tenantID)
-
 	jwtStr := r.GetRequestHeader(apigwheader.BKGWJWTTokenKey)
 	if jwtStr == "" {
 		return errors.New("failed to verify user authentication, jwt token is empty")
@@ -70,9 +62,16 @@ func (identity *BKGWJWTAuthIdentityAppState) Verify(r restserver.IRequest) error
 		return fmt.Errorf("failed to verify user authentication: %w", err)
 	}
 
-	if claims.Validate() != nil {
+	if err := claims.Validate(); err != nil {
 		return fmt.Errorf("failed to verify user authentication: %w", err)
 	}
+
+	tenantID, err := resolveRequestTenantID(r.GetRequestHeader(apigwheader.BKGWTenantIDKey), claims.App, claims.User)
+	if err != nil {
+		return fmt.Errorf("failed to verify request tenant: %w", err)
+	}
+
+	r.Data().SetTenantID(tenantID)
 
 	// notice: apigw only can return the bk_username,
 	// if need the login name, need to use exchange login name from user manager by bk_username.
@@ -101,15 +100,6 @@ func (identity *BKGWJWTAuthIdentityUserState) Verify(rCtx restserver.IRequest) e
 		return errors.New("failed to verify user authentication, rest context is nil")
 	}
 
-	tenantID := rCtx.GetRequestHeader(apigwheader.BKGWTenantIDKey)
-
-	mustCompile := regexp.MustCompile(TenantIDRegexp)
-	if !mustCompile.MatchString(tenantID) {
-		return errors.New("failed to set tenant id: invalid tenant id")
-	}
-
-	rCtx.Data().SetTenantID(tenantID)
-
 	jwtStr := rCtx.GetRequestHeader(apigwheader.BKGWJWTTokenKey)
 	if jwtStr == "" {
 		return errors.New("failed to verify user authentication, jwt token is empty")
@@ -121,13 +111,52 @@ func (identity *BKGWJWTAuthIdentityUserState) Verify(rCtx restserver.IRequest) e
 		return fmt.Errorf("failed to verify user authentication: %w", err)
 	}
 
-	if claims.Validate() != nil {
+	if err := claims.Validate(); err != nil {
 		return fmt.Errorf("failed to verify user authentication: %w", err)
 	}
+
+	tenantID, err := resolveRequestTenantID(rCtx.GetRequestHeader(apigwheader.BKGWTenantIDKey), claims.App, claims.User)
+	if err != nil {
+		return fmt.Errorf("failed to verify request tenant: %w", err)
+	}
+
+	rCtx.Data().SetTenantID(tenantID)
 
 	// notice: apigw only can return the bk_username,
 	// if need the login name, need to use exchange login name from user manager by bk_username.
 	rCtx.Data().SetBKUsername(claims.User.UserName)
 
 	return nil
+}
+
+// resolveRequestTenantID runs only after JWT identity verification succeeds.
+func resolveRequestTenantID(tenantID string, appIdentity app, userIdentity user) (string, error) {
+	if tenant.GetMode() == tenant.ModeSingle {
+		// Single-tenant gateways may omit tenant claims and headers.
+		return tenant.SingleModeTenantID, nil
+	}
+
+	mustCompile := regexp.MustCompile(TenantIDRegexp)
+	if !mustCompile.MatchString(tenantID) {
+		return "", errors.New("invalid request tenant id")
+	}
+
+	switch appIdentity.TenantMode {
+	case "single":
+		if appIdentity.TenantID != tenantID {
+			return "", errors.New("request tenant does not match application tenant")
+		}
+	case "global":
+		// A verified global application may select the target tenant.
+	default:
+		return "", errors.New("missing or unsupported application tenant mode")
+	}
+
+	// Application-state requests may carry an unverified user supplied by the application.
+	// Only a verified user's tenant is authoritative.
+	if userIdentity.Verified && userIdentity.TenantID != tenantID {
+		return "", errors.New("request tenant does not match verified user tenant")
+	}
+
+	return tenantID, nil
 }

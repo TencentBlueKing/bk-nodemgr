@@ -28,6 +28,8 @@ import (
 // app blueking apigw application info.
 type app struct {
 	AppCode           string `json:"app_code"`
+	TenantMode        string `json:"tenant_mode"`
+	TenantID          string `json:"tenant_id"`
 	Verified          bool   `json:"verified"`
 	ValidErrorMessage string `json:"valid_error_message"`
 }
@@ -44,6 +46,7 @@ func (a *app) Validate() error {
 // user blueking apigw user info.
 type user struct {
 	UserName          string `json:"username"`
+	TenantID          string `json:"tenant_id"`
 	Verified          bool   `json:"verified"`
 	ValidErrorMessage string `json:"valid_error_message"`
 }
