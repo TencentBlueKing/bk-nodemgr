@@ -359,8 +359,7 @@ func (act *actionInstallPagentBySSH) buildInstallScript(
 		std.DeployInfo().InstallerRuntime.Firewall)
 
 	if !std.DeployInfo().InstallOptions.ReRegister && std.DeployInfo().Host.Dynamic.AgentID != "" {
-		installParams.AdditionArgs = append(installParams.AdditionArgs,
-			fmt.Sprintf("--agent_id %s", std.DeployInfo().Host.Dynamic.AgentID))
+		installParams.AgentID = string(std.DeployInfo().Host.Dynamic.AgentID)
 	}
 
 	installScript, err := installer.RenderUnixLaunchScript(workDir, installParams.ToUnixScriptDownloadBeforeCallback)

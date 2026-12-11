@@ -451,8 +451,7 @@ func (act *actionInstallNodeBySSH) executeSSHOnlyProxyInstallScript(
 		std.DeployInfo().InstallerRuntime.Firewall)
 
 	if !std.DeployInfo().InstallOptions.ReRegister && std.DeployInfo().Host.Dynamic.AgentID != "" {
-		installParams.AdditionArgs = append(installParams.AdditionArgs,
-			fmt.Sprintf("--agent_id %s", std.DeployInfo().Host.Dynamic.AgentID))
+		installParams.AgentID = string(std.DeployInfo().Host.Dynamic.AgentID)
 	}
 
 	installScript, err := act.buildInstallScript(installParams)
@@ -609,8 +608,7 @@ func (act *actionInstallNodeBySSH) executeInstallScript(std *nodeUtils.NodeActio
 		std.DeployInfo().InstallerRuntime.Firewall)
 
 	if !std.DeployInfo().InstallOptions.ReRegister && std.DeployInfo().Host.Dynamic.AgentID != "" {
-		installParams.AdditionArgs = append(installParams.AdditionArgs,
-			fmt.Sprintf("--agent_id %s", std.DeployInfo().Host.Dynamic.AgentID))
+		installParams.AgentID = string(std.DeployInfo().Host.Dynamic.AgentID)
 	}
 
 	installScript, err := act.buildInstallScript(installParams)
