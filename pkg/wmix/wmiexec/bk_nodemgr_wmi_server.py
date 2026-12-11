@@ -285,6 +285,8 @@ class RemoteShell(cmd.Cmd):
         )
 
     def do_lcd(self, s):
+        if self.request:
+            raise ValueError("lcd is not supported in server mode")
         if s == "":
             print(self.__localDirectory, file=self.stdout)
         else:
@@ -301,6 +303,8 @@ class RemoteShell(cmd.Cmd):
                 self.log.error(str(e))
 
     def do_lget(self, src_path):
+        if self.request:
+            raise ValueError("lget is not supported in server mode")
         filename = None
         try:
             import ntpath
