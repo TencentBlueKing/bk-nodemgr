@@ -38,11 +38,13 @@ func TestRenderLaunchScriptOutput(t *testing.T) {
 	}{
 		{
 			name: "unix", workDir: "/workspace", scriptName: "install.sh", render: RenderUnixLaunchScript,
-			want: `mkdir -p -- '/workspace' && cd -- '/workspace' && echo "installer --token $TOKEN" > install.sh && sh install.sh`,
+			want: `mkdir -p -- '/workspace' && cd -- '/workspace' && ` +
+				`printf '%s\n' 'installer --token $TOKEN' > './install.sh' && sh './install.sh'`,
 		},
 		{
 			name: "unix with space", workDir: "/work dir", scriptName: "install.sh", render: RenderUnixLaunchScript,
-			want: `mkdir -p -- '/work dir' && cd -- '/work dir' && echo "installer --token $TOKEN" > install.sh && sh install.sh`,
+			want: `mkdir -p -- '/work dir' && cd -- '/work dir' && ` +
+				`printf '%s\n' 'installer --token $TOKEN' > './install.sh' && sh './install.sh'`,
 		},
 		{
 			name: "windows batch", workDir: `C:\work dir`, scriptName: "install.bat", render: RenderWindowsLaunchScript,
@@ -76,9 +78,102 @@ func TestRenderUnixScriptOutput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `echo "installer --token $TOKEN" > install.sh && sh install.sh`
+	want := `printf '%s\n' 'installer --token $TOKEN' > './install.sh' && sh './install.sh'`
 	if command != want {
 		t.Errorf("command = %q, want %q", command, want)
+	}
+}
+
+func TestRenderUnixScriptPreservesLiteralArguments(t *testing.T) {
+	tests := []struct {
+		name       string
+		scriptName string
+		content    string
+		want       string
+	}{
+		{
+			name: "command and variable substitution", scriptName: "install.sh", content: "$(id) `id` $TOKEN",
+			want: "printf '%s\\n' '$(id) `id` $TOKEN' > './install.sh' && sh './install.sh'",
+		},
+		{
+			name: "quotes and backslashes", scriptName: "install.sh", content: `echo "it's \\literal\n"`,
+			want: `printf '%s\n' 'echo "it'\''s \\literal\n"' > './install.sh' && sh './install.sh'`,
+		},
+		{
+			name: "multiline content", scriptName: "install.sh", content: "echo first\necho second\n",
+			want: "printf '%s\\n' 'echo first\necho second\n' > './install.sh' && sh './install.sh'",
+		},
+		{
+			name: "format and echo options", scriptName: "install.sh", content: `-n %s %b \c`,
+			want: `printf '%s\n' '-n %s %b \c' > './install.sh' && sh './install.sh'`,
+		},
+		{
+			name: "empty content", scriptName: "install.sh",
+			want: `printf '%s\n' '' > './install.sh' && sh './install.sh'`,
+		},
+		{
+			name: "option-like script name", scriptName: "-n", content: "echo ok",
+			want: `printf '%s\n' 'echo ok' > './-n' && sh './-n'`,
+		},
+		{
+			name: "script name metacharacters", scriptName: "$(id) `id`; it's.sh", content: "echo ok",
+			want: "printf '%s\\n' 'echo ok' > './$(id) `id`; it'\\''s.sh' && sh './$(id) `id`; it'\\''s.sh'",
+		},
+		{
+			name: "script name quotes and backslash", scriptName: `install "file"\name.sh`, content: "echo ok",
+			want: `printf '%s\n' 'echo ok' > './install "file"\name.sh' && sh './install "file"\name.sh'`,
+		},
+		{
+			name: "script name newline", scriptName: "install\nfile.sh", content: "echo ok",
+			want: "printf '%s\\n' 'echo ok' > './install\nfile.sh' && sh './install\nfile.sh'",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			command, err := RenderUnixScript(func() (string, string, error) {
+				return tt.scriptName, tt.content, nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if command != tt.want {
+				t.Errorf("command = %q, want %q", command, tt.want)
+			}
+		})
+	}
+}
+
+func TestRenderUnixScriptRejectsInvalidArguments(t *testing.T) {
+	tests := []struct {
+		name       string
+		scriptName string
+		content    string
+		wantError  string
+	}{
+		{name: "empty name"},
+		{name: "workspace directory", scriptName: "."},
+		{name: "parent directory", scriptName: ".."},
+		{name: "absolute path", scriptName: "/install.sh"},
+		{name: "nested path", scriptName: "nested/install.sh"},
+		{name: "parent path", scriptName: "../install.sh"},
+		{name: "null byte name", scriptName: "install\x00.sh"},
+		{
+			name: "null byte content", scriptName: "install.sh", content: "echo\x00ok",
+			wantError: "installer script contains a null byte",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			command, err := RenderUnixScript(func() (string, string, error) {
+				return tt.scriptName, tt.content, nil
+			})
+			wantError := tt.wantError
+			if wantError == "" {
+				wantError = "installer script name must identify a file in the workspace"
+			}
+			require.ErrorContains(t, err, wantError)
+			require.Empty(t, command)
+		})
 	}
 }
 
@@ -93,7 +188,7 @@ func TestUnixWorkspaceCommandOutput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `mkdir -p -- '/workspace' && cd -- '/workspace' && echo "installer --token $TOKEN" > install.sh && sh install.sh`
+	want := `mkdir -p -- '/workspace' && cd -- '/workspace' && printf '%s\n' 'installer --token $TOKEN' > './install.sh' && sh './install.sh'`
 	if command != want {
 		t.Errorf("command = %q, want %q", command, want)
 	}

@@ -45,7 +45,16 @@ func RenderUnixScript(render func() (string, string, error)) (string, error) {
 		return "", err
 	}
 
-	return fmt.Sprintf(`echo "%s" > %s && sh %s`, content, name, name), nil
+	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\x00") {
+		return "", errors.New("installer script name must identify a file in the workspace")
+	}
+	if strings.ContainsRune(content, '\x00') {
+		return "", errors.New("installer script contains a null byte")
+	}
+
+	// Preserve literal script content and the trailing newline previously added by echo.
+	quotedPath := shellSingleQuote("./" + name)
+	return fmt.Sprintf("printf '%%s\\n' %s > %s && sh %s", shellSingleQuote(content), quotedPath, quotedPath), nil
 }
 
 // UnixWorkspaceCommand creates and enters a workspace before executing command.
