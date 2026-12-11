@@ -226,9 +226,9 @@ func TestInstallerTransportCommandOutput(t *testing.T) {
 		},
 		{
 			name: "unix executable", path: "/work/installer", render: UnixMakeExecutableCommand,
-			want: "chmod +x /work/installer",
+			want: "chmod +x -- '/work/installer'",
 		},
-		{name: "unix directory", path: "/work/config", render: UnixEnsureDirectoryCommand, want: "mkdir -p /work/config"},
+		{name: "unix directory", path: "/work/config", render: UnixEnsureDirectoryCommand, want: "mkdir -p -- '/work/config'"},
 		{name: "wmi directory", path: `C:\work dir`, render: WindowsEnsureDirectoryCommand, want: `mkdir C:\work dir`},
 		{name: "wmi batch", path: `C:\work dir\install.bat`, render: WindowsBatchCommand, want: `C:\work dir\install.bat`},
 	}

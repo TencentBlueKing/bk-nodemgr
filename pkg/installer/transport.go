@@ -20,12 +20,12 @@ package installer
 
 // UnixMakeExecutableCommand makes a transferred installer executable through a Unix shell.
 func UnixMakeExecutableCommand(path string) (string, error) {
-	return "chmod +x " + path, nil
+	return "chmod +x -- " + shellSingleQuote(path), nil
 }
 
 // UnixEnsureDirectoryCommand creates an installer directory through a Unix shell.
 func UnixEnsureDirectoryCommand(path string) (string, error) {
-	return "mkdir -p " + path, nil
+	return "mkdir -p -- " + shellSingleQuote(path), nil
 }
 
 // WindowsEnsureDirectoryCommand creates an installer directory through the WMI command channel.
