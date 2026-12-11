@@ -108,3 +108,59 @@ func TestValidateInstallCPULimit(t *testing.T) {
 		require.NoError(t, validateInstallCPULimit(limit))
 	}
 }
+
+func TestPluginUnixScriptsQuoteLiteralData(t *testing.T) {
+	const value = "space ' $(id) `id` ; & $TOKEN"
+	const quoted = `'space '\'' $(id) ` + "`id`" + ` ; & $TOKEN'`
+	common := PluginCommonParams{InstallerWorkDir: "/tmp/" + value, InstallerFileName: "installer",
+		BaseDeployDir: value, BaseWorkDir: "/tmp", DeployEnv: value, HTTPProxyOverride: true, HTTPProxyAddress: value}
+	install := &PluginInstallParams{PluginCommonParams: common, PluginGroup: value, PluginName: value,
+		PluginVersion: value, PluginPkgName: value, DownloadSvrAddr: value, CallbackSvrAddr: value, DeployToken: value, OperInstID: value}
+	upgrade := &PluginUpgradeParams{PluginCommonParams: common, PluginGroup: value, PluginName: value,
+		PluginVersion: value, PluginPkgName: value, DownloadSvrAddr: value, CallbackSvrAddr: value, DeployToken: value, OperInstID: value}
+	uninstall := &PluginUninstallParams{PluginCommonParams: common, PluginGroup: value, PluginName: value,
+		CallbackSvrAddr: value, DeployToken: value, OperInstID: value}
+	tests := []struct {
+		name   string
+		render func() (string, string, error)
+	}{
+		{name: "install", render: install.ToUnixScript},
+		{name: "upgrade", render: upgrade.ToUnixScript},
+		{name: "uninstall", render: uninstall.ToUnixScript},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, script, err := tt.render()
+			require.NoError(t, err)
+			require.Contains(t, script, `'/tmp/space '\'' $(id) `+"`id`"+` ; & $TOKEN/installer' plugin `)
+			for _, flag := range []string{"--base_deploy_dir ", "--plugin_group ", "--plugin_name ", "--deploy_env ", "--cbsvr_addr ", "--deploy_token ", "--oper_inst_id ", "--http_proxy="} {
+				require.Contains(t, script, flag+quoted)
+			}
+			require.Contains(t, script, `.sh.stdout' 2>&1 &`)
+		})
+	}
+}
+
+func TestPluginDebugProxyQuotesLiteralData(t *testing.T) {
+	params := PluginDebugParams{PluginCommonParams: PluginCommonParams{
+		InstallerWorkDir: "/tmp", InstallerFileName: "installer", BaseDeployDir: "/data",
+		BaseWorkDir: "/tmp", DeployEnv: "test", HTTPProxyOverride: true, HTTPProxyAddress: "proxy'$(id)"},
+		PluginGroup: "group", PluginName: "demo", DeployToken: "token", OperInstID: "operation", DebugAction: "start"}
+	_, script, err := params.ToUnixScript()
+	require.NoError(t, err)
+	require.Contains(t, script, `--http_proxy='proxy'\''$(id)'`)
+	_, script, err = params.ToWindowsScript()
+	require.NoError(t, err)
+	require.Contains(t, script, `--http_proxy="proxy'$(id)"`)
+}
+
+func TestPluginNativeWindowsScriptOutputUnchanged(t *testing.T) {
+	params := PluginInstallParams{PluginCommonParams: PluginCommonParams{
+		InstallerWorkDir: `C:\work`, InstallerFileName: "installer.exe", BaseDeployDir: `C:\gse`,
+		BaseWorkDir: `C:\work`, DeployEnv: "test", HTTPProxyOverride: true},
+		PluginGroup: "group", PluginName: "demo", PluginVersion: "1", PluginPkgName: "demo.tar.gz",
+		SkipCallback: true, SkipDownload: true, DeployToken: "token", OperInstID: "operation"}
+	_, script, err := params.ToWindowsScript()
+	require.NoError(t, err)
+	require.Equal(t, `C:\work\installer.exe plugin full-install --base_deploy_dir C:\gse --work_dir C:\work --plugin_group group --plugin_name demo --plugin_version 1 --plugin_pkg_name demo.tar.gz --deploy_env test --deploy_token token --oper_inst_id operation --skip_download --skip_callback --http_proxy=""`, script)
+}

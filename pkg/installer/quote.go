@@ -24,6 +24,24 @@ func shellSingleQuote(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
 }
 
+// quoteInstallerValue preserves legacy rendering when no platform quote is selected.
+func quoteInstallerValue(value string, quote func(string) string) string {
+	if quote != nil {
+		return quote(value)
+	}
+
+	return value
+}
+
+// quoteInstallerEqualsValue retains the legacy double-quoted flag value on Windows.
+func quoteInstallerEqualsValue(value string, quote func(string) string) string {
+	if quote != nil {
+		return quote(value)
+	}
+
+	return `"` + value + `"`
+}
+
 func powerShellSingleQuote(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", "''") + "'"
 }
