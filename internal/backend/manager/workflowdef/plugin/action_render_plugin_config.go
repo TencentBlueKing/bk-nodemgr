@@ -138,6 +138,7 @@ func (act *actionRenderPluginConfig) Do(ctx *action.InstanceContext) (err error)
 	configs := conv.SliceToSlice(pluginConf.ConfigFilesDetail, func(detail *types.PluginConfigDetail) *types.ProcessConfig {
 		return &types.ProcessConfig{
 			Name:                detail.Name,
+			FileName:            detail.FileName,
 			TemplateName:        detail.TemplateName,
 			ProcessName:         std.DeployInfo().Process.PluginName,
 			HostID:              std.DeployInfo().Process.HostID,

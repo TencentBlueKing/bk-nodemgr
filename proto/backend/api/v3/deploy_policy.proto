@@ -18,10 +18,13 @@ message DeployPolicyMeta {
 // documentation to help users understand the expected structure of
 // config_files_detail in param.
 message PluginConfigDetail {
+  // 配置身份，用于区分和选择配置，不随落地文件名变化。
   string name = 1;
   string content = 2;
   bool is_main_config = 3;
   string template_name = 4;
+  // 实际落地文件名；为空时使用 name，显式值原样使用，不追加后缀。
+  string file_name = 5;
 }
 
 // SpecifyAgentParam describes the specify agent param structure.

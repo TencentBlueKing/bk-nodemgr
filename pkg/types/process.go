@@ -344,6 +344,7 @@ type ProcessAgentGroup struct {
 // ProcessConfig process configuration.
 type ProcessConfig struct {
 	Name                string
+	FileName            string // Destination filename, resolved before persistence.
 	TemplateName        string
 	ProcessName         string
 	HostID              int64
@@ -357,7 +358,7 @@ type ProcessConfig struct {
 
 // ProcessConfigUniqueKey process config unique key.
 type ProcessConfigUniqueKey struct {
-	// Name is the config file name.
+	// Name is the config identity, independent of its destination filename.
 	Name string
 	// ProcessName is the plugin name that owns the config.
 	ProcessName string

@@ -67,6 +67,7 @@ func NewActionRemovePluginSubConfig(capability *Capability) action.Definition {
 // ActParamRemovePluginSubConfig defines the parameters for actionRemovePluginSubConfig.
 type ActParamRemovePluginSubConfig struct {
 	pluginUtils.PluginActionStandardParam `json:",inline"`
+	OnlyRemoveRenamed                     bool `json:"only_remove_renamed"`
 }
 
 type actionRemovePluginSubConfig struct {
@@ -148,14 +149,8 @@ func (act *actionRemovePluginSubConfig) Do(ctx *action.InstanceContext) (err err
 		return fmt.Errorf("get plugin deployment plugin config failed, err: %w", err)
 	}
 
-	configs, _, err := act.daoProcessConfig.ListProcessConfigs(nCtx, types.UnlimitedPage(), &types.ProcessConfigCondition{
-		ExactInclude: &types.ProcessConfigExactFields{
-			HostID:       []int64{deployInfo.Process.HostID},
-			ProcessName:  []string{deployInfo.Process.PluginName},
-			Name:         pluginConf.RemoveConfigFileName,
-			IsMainConfig: []bool{false},
-		},
-	})
+	// Keep the old process config records until cleanup succeeds, so retries retain the old file names.
+	configs, err := act.fetchRemoveSubConfigs(std, pluginConf, param.OnlyRemoveRenamed)
 	if err != nil {
 		std.InstanceData().Log().
 			Zh("获取待删除子配置目标失败, %v", err).
@@ -164,23 +159,8 @@ func (act *actionRemovePluginSubConfig) Do(ctx *action.InstanceContext) (err err
 
 		return err
 	}
-
 	if len(configs) == 0 {
-		std.InstanceData().Log().
-			Zh("获取待删除子配置目标失败, 没有找到待删除的子配置文件").
-			En("failed to get remove plugin sub config targets, no remove sub config file found").
-			Error()
-
-		return fmt.Errorf("no remove sub config file found")
-	}
-
-	if len(configs) != len(pluginConf.RemoveConfigFileName) {
-		std.InstanceData().Log().
-			Zh("获取待删除子配置目标失败, 找到的子配置文件与配置文件名不一致").
-			En("failed to get remove plugin sub config targets, remove sub config file name not match").
-			Error()
-
-		return fmt.Errorf("remove sub config file name not match")
+		return nil
 	}
 
 	for _, config := range configs {
@@ -226,6 +206,61 @@ func (act *actionRemovePluginSubConfig) Do(ctx *action.InstanceContext) (err err
 		Info()
 
 	return nil
+}
+
+func (act *actionRemovePluginSubConfig) fetchRemoveSubConfigs(
+	std *pluginUtils.PluginActionStandarder, pluginConf *types.PluginDeploymentPluginConf, onlyRemoveRenamed bool) (
+	[]*types.ProcessConfig, error) {
+
+	names := pluginConf.RemoveConfigFileName
+	fileNames := make(map[string]string)
+	if onlyRemoveRenamed {
+		names = make([]string, 0, len(pluginConf.ConfigFilesDetail))
+		for _, detail := range pluginConf.ConfigFilesDetail {
+			if detail == nil || detail.IsMainConfig {
+				continue
+			}
+			names = append(names, detail.Name)
+			fileNames[detail.Name] = detail.FileName
+		}
+		if len(names) == 0 {
+			return nil, nil
+		}
+	}
+
+	deployInfo := std.DeployInfo()
+	configs, _, err := act.daoProcessConfig.ListProcessConfigs(std.Context(), types.UnlimitedPage(), &types.ProcessConfigCondition{
+		ExactInclude: &types.ProcessConfigExactFields{
+			HostID:       []int64{deployInfo.Process.HostID},
+			ProcessName:  []string{deployInfo.Process.PluginName},
+			Name:         names,
+			IsMainConfig: []bool{false},
+		},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to get remove plugin sub config targets: %w", err)
+	}
+
+	if onlyRemoveRenamed {
+		renamed := make([]*types.ProcessConfig, 0, len(configs))
+		for _, config := range configs {
+			fileName, ok := fileNames[config.Name]
+			if ok && config.FileName != fileName {
+				renamed = append(renamed, config)
+			}
+		}
+
+		return renamed, nil
+	}
+
+	if len(configs) == 0 {
+		return nil, errors.New("no remove sub config file found")
+	}
+	if len(configs) != len(names) {
+		return nil, errors.New("remove sub config file name not match")
+	}
+
+	return configs, nil
 }
 
 func (act *actionRemovePluginSubConfig) executeRemoveSubConfigScript(
@@ -365,9 +400,10 @@ func (act *actionRemovePluginSubConfig) buildRemoveSubConfigFullPaths(
 	pathSet := make(map[string]struct{}, len(configs))
 	paths := make([]string, 0, len(configs))
 	for _, config := range configs {
-		fullPath, err := act.buildRemoveSubConfigFullPath(subConfigDir, osType, config.Name)
+		fileName := config.FileName
+		fullPath, err := act.buildRemoveSubConfigFullPath(subConfigDir, osType, fileName)
 		if err != nil {
-			return nil, fmt.Errorf("failed to build remove sub config path, file-name(%s): %w", config.Name, err)
+			return nil, fmt.Errorf("failed to build remove sub config path, file-name(%s): %w", fileName, err)
 		}
 
 		if _, ok := pathSet[fullPath]; ok {

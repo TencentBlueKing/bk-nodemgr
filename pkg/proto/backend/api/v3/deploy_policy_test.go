@@ -108,6 +108,7 @@ func TestConvSpecFromTypes_ToProto_AndBack(t *testing.T) {
 					ConfigFilesDetail: []*types.PluginConfigDetail{
 						{
 							Name:         "config.conf",
+							FileName:     "rendered.yaml",
 							TemplateName: "template.conf",
 							Content:      "content",
 							IsMainConfig: true,
@@ -126,6 +127,7 @@ func TestConvSpecFromTypes_ToProto_AndBack(t *testing.T) {
 					ConfigFilesDetail: []*types.PluginConfigDetail{
 						{
 							Name:         "config_deploy_1.conf",
+							FileName:     "rendered.conf",
 							TemplateName: "template.conf",
 							Content:      "content",
 							IsMainConfig: false,

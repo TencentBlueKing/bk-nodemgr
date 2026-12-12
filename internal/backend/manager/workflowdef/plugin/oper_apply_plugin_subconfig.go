@@ -60,6 +60,7 @@ func (oper *operApplyPluginSubConfig) ActionDefNames() []string {
 		ActionNameInjectPluginCustomDeployConfig,
 		ActionNameRenderPluginDeployment,
 		ActionNameEnsureAndUpdatePluginConfigDetails,
+		ActionNameRemovePluginSubConfig,
 		ActionNameRenderPluginConfig,
 		ActionNamePushPluginConfig,
 		ActionNameReloadProcess,
@@ -69,9 +70,12 @@ func (oper *operApplyPluginSubConfig) ActionDefNames() []string {
 
 // DefaultParameters returns the default parameters.
 func (oper *operApplyPluginSubConfig) DefaultParameters() operation.Param {
+	content := conv.StructToMapIgnoreError(oper.param)
+	content["only_remove_renamed"] = true
+
 	return operation.Param{
 		Timeout:     10 * time.Minute, // nolint: mnd
-		InitContent: conv.StructToMapIgnoreError(oper.param),
+		InitContent: content,
 		RetryStartPoint: map[string]bool{
 			ActionNameFetchPluginProcess:                 true,
 			ActionNameVerifyPluginAvailability:           true,
@@ -79,6 +83,7 @@ func (oper *operApplyPluginSubConfig) DefaultParameters() operation.Param {
 			ActionNameInjectPluginCustomDeployConfig:     true,
 			ActionNameRenderPluginDeployment:             true,
 			ActionNameEnsureAndUpdatePluginConfigDetails: true,
+			ActionNameRemovePluginSubConfig:              true,
 			ActionNameRenderPluginConfig:                 true,
 			ActionNamePushPluginConfig:                   true,
 			ActionNameReloadProcess:                      true,

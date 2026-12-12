@@ -65,7 +65,7 @@ func (h *handler) GetMainConfig(rCtx restserver.IContext) (interface{}, error) {
 		}
 
 		resp.MainConfigs = append(resp.MainConfigs, &pluginMainConfigFile{
-			FileName: config.Name,
+			FileName: config.FileName,
 			Content:  config.Content,
 		})
 	}

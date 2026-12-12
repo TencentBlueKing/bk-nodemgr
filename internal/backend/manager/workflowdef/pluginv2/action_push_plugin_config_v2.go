@@ -145,7 +145,7 @@ func (act *actionPushPluginConfigV2) Do(ctx *action.InstanceContext) (err error)
 		}
 
 		tasks = append(tasks, &types.PushFileDetail{
-			FileName:    pluginConfDetail.Name,
+			FileName:    pluginConfDetail.FileName,
 			FileContent: pluginConfDetail.Content,
 			StoreDir:    std.DeployInfo().BaseRuntime.SubConfigDir,
 			Owner:       host.Dynamic.OperateUser,
@@ -154,9 +154,9 @@ func (act *actionPushPluginConfigV2) Do(ctx *action.InstanceContext) (err error)
 
 		std.InstanceData().Log().
 			Zh("准备推送插件配置文件(%s)到主机(%d), 目录(%s)",
-				pluginConfDetail.Name, host.HostID, std.DeployInfo().BaseRuntime.SubConfigDir).
+				pluginConfDetail.FileName, host.HostID, std.DeployInfo().BaseRuntime.SubConfigDir).
 			En("prepare to push plugin config file(%s) to host(%d) in dir(%s)",
-				pluginConfDetail.Name, host.HostID, std.DeployInfo().BaseRuntime.SubConfigDir).
+				pluginConfDetail.FileName, host.HostID, std.DeployInfo().BaseRuntime.SubConfigDir).
 			Info()
 	}
 
