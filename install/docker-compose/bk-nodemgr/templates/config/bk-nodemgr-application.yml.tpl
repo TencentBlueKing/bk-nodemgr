@@ -4,6 +4,11 @@ runMode: debug
 # tenantMode single/multiple.
 tenantMode: single
 
+# Optional login callback origins (scheme, host and port); paths are not restricted.
+# Empty disables the check. Example: ["https://nodemgr.example.com"].
+web:
+  allowedLoginRedirectOrigins: []
+
 # Serve the embedded product Wiki at /wiki/ only when explicitly enabled.
 wiki:
   enabled: false

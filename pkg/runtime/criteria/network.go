@@ -20,6 +20,47 @@ package criteria
 
 import "fmt"
 
+// Scheme identifies a URL scheme.
+type Scheme string
+
+const (
+	// SchemeHTTP is the URL scheme for HTTP.
+	SchemeHTTP Scheme = "http"
+
+	// SchemeHTTPS is the URL scheme for HTTPS.
+	SchemeHTTPS Scheme = "https"
+
+	// SchemeDefaultPortHTTP is the default HTTP port.
+	SchemeDefaultPortHTTP = 80
+
+	// SchemeDefaultPortHTTPS is the default HTTPS port.
+	SchemeDefaultPortHTTPS = 443
+)
+
+// Validate checks whether the URL scheme is supported.
+func (scheme Scheme) Validate() error {
+	_, err := scheme.DefaultPort()
+
+	return err
+}
+
+// String returns the URL scheme as a string.
+func (scheme Scheme) String() string {
+	return string(scheme)
+}
+
+// DefaultPort returns the default port for the URL scheme.
+func (scheme Scheme) DefaultPort() (int, error) {
+	switch scheme {
+	case SchemeHTTP:
+		return SchemeDefaultPortHTTP, nil
+	case SchemeHTTPS:
+		return SchemeDefaultPortHTTPS, nil
+	default:
+		return 0, fmt.Errorf("unsupported URL scheme: %q", scheme)
+	}
+}
+
 // NetType define the network type.
 type NetType string
 

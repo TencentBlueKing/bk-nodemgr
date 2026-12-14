@@ -216,17 +216,17 @@ externalRedis:
 
 **外置Redis配置**
 
-| 参数                     | 类型   | 默认值     | 描述                                                                                       |
-| ------------------------ | ------ | ---------- | ------------------------------------------------------------------------------------------ |
-| externalRedis.type       | string | standalone | 外置 Redis 类型：`standalone`、`cluster` 或 `sentinel`                                     |
-| externalRedis.addrs      | list   | []         | `host:port` 列表；standalone 填单个服务地址，cluster 填节点地址，sentinel 填 Sentinel 地址 |
-| externalRedis.password   | string | 空         | 外置 Redis 服务密码                                                                        |
-| externalRedis.db         | int    | 0          | standalone/sentinel 数据库编号，cluster 模式忽略                                           |
-| externalRedis.masterName | string | 空         | sentinel 模式的 master 名称                                                                |
-| externalRedis.sentinelPassword | string | 空   | Sentinel 端点要求密码认证时填写，Redis 数据节点密码填在 `externalRedis.password` |
-| externalRedis.tls.ca     | string | 空         | 外置redis服务的客户端证书CA内容(base64编码)                                                |
-| externalRedis.tls.cert   | string | 空         | 外置redis服务的客户端证书Cert内容(base64编码)                                              |
-| externalRedis.tls.key    | string | 空         | 外置redis服务的客户端证书Key内容(base64编码)                                               |
+| 参数                           | 类型   | 默认值     | 描述                                                                                       |
+| ------------------------------ | ------ | ---------- | ------------------------------------------------------------------------------------------ |
+| externalRedis.type             | string | standalone | 外置 Redis 类型：`standalone`、`cluster` 或 `sentinel`                                     |
+| externalRedis.addrs            | list   | []         | `host:port` 列表；standalone 填单个服务地址，cluster 填节点地址，sentinel 填 Sentinel 地址 |
+| externalRedis.password         | string | 空         | 外置 Redis 服务密码                                                                        |
+| externalRedis.db               | int    | 0          | standalone/sentinel 数据库编号，cluster 模式忽略                                           |
+| externalRedis.masterName       | string | 空         | sentinel 模式的 master 名称                                                                |
+| externalRedis.sentinelPassword | string | 空         | Sentinel 端点要求密码认证时填写，Redis 数据节点密码填在 `externalRedis.password`           |
+| externalRedis.tls.ca           | string | 空         | 外置redis服务的客户端证书CA内容(base64编码)                                                |
+| externalRedis.tls.cert         | string | 空         | 外置redis服务的客户端证书Cert内容(base64编码)                                              |
+| externalRedis.tls.key          | string | 空         | 外置redis服务的客户端证书Key内容(base64编码)                                               |
 
 **外置MongoDB配置**
 
@@ -252,6 +252,27 @@ externalRedis:
 `application.config.bkSaaS.bkLogin.useLegacyAPI` 默认为 `false`。保持默认值且 `authType=bk_token` 时，所有租户模式均使用 `/open/bk-tokens/userinfo/`，需要配置可访问该接口的 `endpoints` 和网关应用凭证 `appCode`、`appSecret`，以及所选 `authMode` 所需的认证参数。`loginURL` 仍用于浏览器登录跳转，不能代替 API 网关地址。
 
 `useLegacyAPI: true` 仅支持 `application.config.tenantMode=single`，不支持多租户。`authType=bk_ticket` 的接口与认证行为不变。旧版单租户环境的影响范围、迁移示例和验证要求见 [v3.0.1-alpha.114 升级说明](UPGRADE.md#v301-alpha114)。
+
+### 登录回跳地址白名单
+
+`application.config.web.allowedLoginRedirectOrigins` 默认为 `[]`，不启用白名单，保持现有登录回跳行为。需要限制回跳地址时，填写允许的对外访问入口，仅包含协议、域名和可选端口：
+
+```yaml
+application:
+  config:
+    web:
+      allowedLoginRedirectOrigins:
+        - "https://nodemgr.example.com"
+        - "https://portal.example.com:8443"
+```
+
+白名单按协议、域名和有效端口匹配，不使用字符串前缀匹配；域名不区分大小写。HTTP 省略端口等同于 `80`，HTTPS 省略端口等同于 `443`。配置地址可带末尾 `/`，不能包含其他路径、账号密码、查询参数、片段或通配符，格式错误会导致启动失败。
+
+回跳地址中的路径和查询参数保持不变，同一入口下的共享域名子路径、嵌套子路径无需分别配置。白名单不区分同一协议、域名和端口下的不同应用路径，不能用来实现路径级隔离。
+
+配置非空时，未登录访问首页所生成的 `c_url` 必须匹配白名单，否则返回 HTTP 403，不跳转到登录平台。此检查仅作用于登录 Cookie 缺失或为空时的自动登录跳转，不是全站 Host 过滤。启用前需列全用户实际使用的入口，并确认代理链传入的 Host 和协议与白名单一致；白名单不改变现有代理头处理方式，也不会还原被代理剥离的路径。修改后需重启 application 服务。
+
+使用 Helmfile 时，在 environment 中配置相同的 `application.config.web.allowedLoginRedirectOrigins` 字段。使用 Docker Compose 时，在生成服务配置前修改 `templates/config/bk-nodemgr-application.yml.tpl` 中的 `web.allowedLoginRedirectOrigins`；二进制部署在服务 YAML 中配置相同的 `web.allowedLoginRedirectOrigins` 字段。
 
 ## 用户标识兼容与平台升级
 

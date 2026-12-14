@@ -190,6 +190,7 @@ func (svc *Service) initialCapability() error {
 		return fmt.Errorf("failed to create bklogin handler: %w", err)
 	}
 	svc.Cap.BKLoginHandler = svc.bkloginHandler
+	svc.Cap.AllowedLoginRedirectOrigins = svc.conf.Web.AllowedLoginRedirectOrigins
 
 	// initial backend handler.
 	svc.Cap.BackendHandler, err = svc.newBackendHandler()
