@@ -302,6 +302,7 @@ func (svc *Service) initialStaticsConfigs() error {
 			CommonConstants: svc.conf.GSEDeployConfs[idx].PluginCustom.CommonConstants,
 			V2RunDir:        svc.conf.GSEDeployConfs[idx].PluginCustom.V2RunDir,
 			V2DataDir:       svc.conf.GSEDeployConfs[idx].PluginCustom.V2DataDir,
+			V3DataDir:       svc.conf.GSEDeployConfs[idx].PluginCustom.V3DataDir,
 		}
 		if err := deployconstant.SetPluginDeployConf(pluginDeployConf); err != nil {
 			return fmt.Errorf("failed to set pluginStg deploy conf: %w", err)
