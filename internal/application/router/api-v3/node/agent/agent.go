@@ -43,6 +43,7 @@ func newHandler(rg *gin.RouterGroup, capability *options.Capability) *handler {
 func Load(rg *gin.RouterGroup, capability *options.Capability) {
 	h := newHandler(rg, capability)
 
+	h.rg.POST("/update", restserver.Handler(h.Update))
 	h.rg.POST("/install", restserver.Handler(h.Install))
 	h.rg.POST("/upgrade", restserver.Handler(h.Upgrade))
 	h.rg.POST("/upgrade_check", restserver.Handler(h.AgentUpgradeCheck))

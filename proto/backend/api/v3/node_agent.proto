@@ -6,6 +6,33 @@ import "common.proto";
 
 import "google/api/annotations.proto";
 
+// 批量更新 Agent
+// 节点的登录属性；每台主机均需提供三个登录字段，不修改凭证或触发远程操作。
+message NodeAgentUpdateReq { repeated NodeAgentUpdateHost host = 1; }
+
+// 可编辑的 Agent 节点登录属性；其他节点属性不在本接口的更新范围内。
+message NodeAgentUpdateHost {
+  // 已存在的 Agent 主机 ID。
+  int64 bk_host_id = 1;
+  // SSH 登录 IP，支持 IPv4 和 IPv6。
+  string login_ip = 2;
+  // SSH 登录端口，范围为 1 至 65535。
+  int64 login_port = 3;
+  // SSH 登录用户名，不影响 GSE 操作用户。
+  string login_user = 4;
+}
+
+// Agent 节点登录属性已保存，不代表已执行 SSH 连接验证。
+message NodeAgentUpdateResp {
+  int32 code = 1;
+  string message = 2;
+  string request_id = 3;
+  Error error = 4;
+  Permission permission = 6;
+  message Data {}
+  Data data = 5;
+}
+
 // 待安装节点 Agent 的主机、登录方式及目标版本。
 message NodeAgentInstallReq {
   message Host {
@@ -285,6 +312,14 @@ message NodeAgentAssignUnitMultiReq {
 
 // 节点 Agent 安装、升级、重启、配置及管控单元分配接口。
 service NodeAgent {
+  // 批量保存 Agent 节点的 SSH 登录 IP、端口和用户名，不触发重装或远程操作。
+  rpc NodeAgentUpdate(NodeAgentUpdateReq) returns (NodeAgentUpdateResp) {
+    option (google.api.http) = {
+      post : "/api/v3/node/agent/update"
+      body : "*"
+    };
+  }
+
   // 批量安装节点 Agent。
   rpc NodeAgentInstall(NodeAgentInstallReq) returns (NodeAgentInstallResp) {
     option (google.api.http) = {

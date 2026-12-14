@@ -254,6 +254,39 @@
         ]
       }
     },
+    "/api/v3/node/agent/update": {
+      "post": {
+        "summary": "批量保存 Agent 节点的 SSH 登录 IP、端口和用户名，不触发重装或远程操作。",
+        "operationId": "NodeAgent_NodeAgentUpdate",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v3NodeAgentUpdateResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v3NodeAgentUpdateReq"
+            }
+          }
+        ],
+        "tags": [
+          "NodeAgent"
+        ]
+      }
+    },
     "/api/v3/node/agent/upgrade": {
       "post": {
         "summary": "批量升级节点 Agent。",
@@ -943,6 +976,71 @@
           "type": "string"
         }
       }
+    },
+    "v3NodeAgentUpdateHost": {
+      "type": "object",
+      "properties": {
+        "bk_host_id": {
+          "type": "integer",
+          "format": "int64",
+          "title": "已存在的 Agent 主机 ID。"
+        },
+        "login_ip": {
+          "type": "string",
+          "title": "SSH 登录 IP，支持 IPv4 和 IPv6。"
+        },
+        "login_port": {
+          "type": "integer",
+          "format": "int64",
+          "title": "SSH 登录端口，范围为 1 至 65535。"
+        },
+        "login_user": {
+          "type": "string",
+          "title": "SSH 登录用户名，不影响 GSE 操作用户。"
+        }
+      },
+      "title": "可编辑的 Agent 节点登录属性；其他节点属性不在本接口的更新范围内。"
+    },
+    "v3NodeAgentUpdateReq": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "$ref": "#/definitions/v3NodeAgentUpdateHost"
+          }
+        }
+      },
+      "title": "批量更新 Agent\n节点的登录属性；每台主机均需提供三个登录字段，不修改凭证或触发远程操作。"
+    },
+    "v3NodeAgentUpdateResp": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "error": {
+          "$ref": "#/definitions/v3Error"
+        },
+        "permission": {
+          "$ref": "#/definitions/v3Permission"
+        },
+        "data": {
+          "$ref": "#/definitions/v3NodeAgentUpdateRespData"
+        }
+      },
+      "title": "Agent 节点登录属性已保存，不代表已执行 SSH 连接验证。"
+    },
+    "v3NodeAgentUpdateRespData": {
+      "type": "object"
     },
     "v3NodeAgentUpgradeCheckMatchedItem": {
       "type": "object",

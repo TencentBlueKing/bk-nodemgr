@@ -42,6 +42,20 @@ platform:
       assignUnitDisabledAssigned: 选中主机中包含已分配管控单元的节点，请取消选择或筛选未分配主机
       assignUnitDisabledRowAssigned: 该主机已分配管控单元
       assignUnitDisabledMultiArea: 选中主机中包含不同管控区域的主机，请选择同一区域的进行操作
+    agentProperties:
+      title: Agent 属性
+      view: 属性
+      outerIpv4: 外网IPv4
+      outerIpv6: 外网IPv6
+      credentialStatus: 凭据状态
+      credentialValid: 有效
+      credentialInvalid: 无效
+      lastSyncAt: 最近同步时间
+      metadataOnly: 保存仅更新登录信息，不会安装、重启或重新连接 Agent。
+      agentRequired: 仅已有 Agent 的主机支持编辑登录信息。
+      invalidLoginIp: 请输入合法的 IPv4 或 IPv6 登录地址
+      invalidLoginPort: 请输入 1 到 65535 之间的整数端口
+      saveFailed: 保存失败，请根据错误提示检查后重试。
     agentNodeStatus:
       init: 初始化
       running: 正常

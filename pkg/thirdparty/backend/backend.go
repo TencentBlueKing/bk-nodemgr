@@ -1947,6 +1947,32 @@ func (c *cli) reconfigNodeProxy(ctx contextx.IContext, req *protoBackend.NodePro
 	return resp, nil
 }
 
+func (c *cli) updateNodeAgent(ctx contextx.IContext, req *protoBackend.NodeAgentUpdateReq) (
+	*protoBackend.NodeAgentUpdateResp, error) {
+
+	resp := new(protoBackend.NodeAgentUpdateResp)
+	header := c.getHeader(ctx)
+
+	err := c.client.Post().
+		SubResourcef("/node/agent/update").
+		WithContext(ctx).
+		WithHeaders(header).
+		Body(req).
+		EnableLogBody().
+		EnableLogResponse().
+		Do().Into(resp)
+	if err != nil {
+		return nil, fmt.Errorf("failed to request agent update: %w", err)
+	}
+
+	if code := resp.GetCode(); code != CodeOK {
+		return nil, fmt.Errorf("update node agent failed, code(%d), message(%s), request-id(%s)",
+			code, resp.GetMessage(), resp.GetRequestId())
+	}
+
+	return resp, nil
+}
+
 func (c *cli) updateNodeProxy(ctx contextx.IContext, req *protoBackend.NodeProxyUpdateReq) (
 	*protoBackend.NodeProxyUpdateResp, error) {
 

@@ -250,6 +250,37 @@ export interface NodeAgentUpgradeCheckResult {
   category: string;
 }
 
+// 批量更新 Agent
+// 节点的登录属性；每台主机均需提供三个登录字段，不修改凭证或触发远程操作。
+export interface NodeAgentUpdateReq {
+  host: NodeAgentUpdateHost[];
+}
+
+// 可编辑的 Agent 节点登录属性；其他节点属性不在本接口的更新范围内。
+export interface NodeAgentUpdateHost {
+  // 已存在的 Agent 主机 ID。
+  bk_host_id: number;
+  // SSH 登录 IP，支持 IPv4 和 IPv6。
+  login_ip: string;
+  // SSH 登录端口，范围为 1 至 65535。
+  login_port: number;
+  // SSH 登录用户名，不影响 GSE 操作用户。
+  login_user: string;
+}
+
+// Agent 节点登录属性已保存，不代表已执行 SSH 连接验证。
+export interface NodeAgentUpdateResp {
+  code: number;
+  message: string;
+  request_id: string;
+  error: Error;
+  permission: Permission;
+  data: NodeAgentUpdateRespData;
+}
+
+export interface NodeAgentUpdateRespData {
+}
+
 // NodeAgentAssignUnitReq describes the request body for batch-assigning
 // a network unit to hosts.
 export interface NodeAgentAssignUnitReq {
@@ -272,7 +303,7 @@ export interface NodeAgentAssignUnitRespData {
 // NodeAgentAssignUnitMultiReq describes the request body for batch-assigning
 // multiple network units to agent hosts.
 export interface NodeAgentAssignUnitMultiReq {
-  items: Item[];
+  items: NodeAgentAssignUnitMultiReqItem[];
 }
 
 export interface NodeAgentAssignUnitMultiReqItem {

@@ -24,6 +24,19 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/criteria"
 )
 
+// NodeAgentUpdateHost contains the editable persistent login properties of an Agent host.
+type NodeAgentUpdateHost struct {
+	HostID    int64
+	LoginIP   string
+	LoginPort int64
+	LoginUser string
+}
+
+// NodeAgentUpdateParam describes a metadata-only Agent property update.
+type NodeAgentUpdateParam struct {
+	Hosts []*NodeAgentUpdateHost
+}
+
 // NodeAgentInstallHost describes the node agent install host.
 type NodeAgentInstallHost struct {
 	HostID                   int64
