@@ -58,7 +58,9 @@ func (executor *Executor) executeChangeActionPluginApplyRequirements(
 	if err != nil {
 		return fmt.Errorf("failed to execute change action plugin apply requirements: %w", err)
 	}
-	executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID)
+	if err := executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID); err != nil {
+		return err
+	}
 
 	logger.G.Sys().With("workflow-id", workflowID).
 		Info("successful to execute change action plugin apply requirements")

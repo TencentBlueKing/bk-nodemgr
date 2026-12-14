@@ -263,39 +263,28 @@ func (executor *Executor) Execute(nCtx contextx.IContext, execution ExecutionPar
 }
 
 func (executor *Executor) recordWorkflowChild(nCtx contextx.IContext, execution ExecutionParam,
-	tasks []*ChangeTask, domain types.WorkflowDomain, workflowID string) {
+	tasks []*ChangeTask, domain types.WorkflowDomain, workflowID string) error {
 
-	workflowIDs := execution.workflowIDs(tasks)
-	if len(workflowIDs) == 0 {
-		logger.G.Sys().Ctx(nCtx).With("workflow-id", workflowID).With("workflow-domain", domain).
-			Error("failed to record deploy policy workflow child, deploy policy workflow associations are missing")
-
-		return
+	parentIDs := execution.workflowIDs(tasks)
+	if len(parentIDs) == 0 {
+		return fmt.Errorf("missing deploy policy parent workflow for %s child %s", domain, workflowID)
 	}
 	if executor.daoDeployPolicyWorkflow == nil {
-		logger.G.Sys().Ctx(nCtx).With("workflow-id", workflowID).With("workflow-domain", domain).
-			Error("failed to record deploy policy workflow child, deploy policy workflow storage is missing")
-
-		return
+		return fmt.Errorf("missing deploy policy workflow storage for parents %v and %s child %s", parentIDs, domain, workflowID)
 	}
 	if workflowID == "" {
-		logger.G.Sys().Ctx(nCtx).With("workflow-domain", domain).
-			Error("failed to record deploy policy workflow child, launched workflow id is empty")
-
-		return
+		return fmt.Errorf("empty %s child workflow ID for deploy policy parents %v", domain, parentIDs)
 	}
 
 	child := types.DeployPolicyWorkflowChild{
 		WorkflowID:     workflowID,
 		WorkflowDomain: domain,
 	}
-	if err := executor.daoDeployPolicyWorkflow.RecordDeployPolicyWorkflowChild(nCtx, workflowIDs, child); err != nil {
-		logger.G.Sys().Ctx(nCtx).WithErr(err).With("workflow-id", workflowID).
-			With("workflow-domain", domain).With("workflow-count", len(workflowIDs)).
-			Error("failed to record deploy policy workflow child")
-
-		return
+	if err := executor.daoDeployPolicyWorkflow.RecordDeployPolicyWorkflowChild(nCtx, parentIDs, child); err != nil {
+		return fmt.Errorf("failed to record %s child workflow %s for deploy policy parents %v: %w", domain, workflowID, parentIDs, err)
 	}
+
+	return nil
 }
 
 func collectDeployPolicyIDs(tasks []*ChangeTask) []int64 {
@@ -380,7 +369,9 @@ func (executor *Executor) executeChangeActionAgentInstall(nCtx contextx.IContext
 	if err != nil {
 		return fmt.Errorf("failed to execute change action agent install: %w", err)
 	}
-	executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainNode, workflowID)
+	if err := executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainNode, workflowID); err != nil {
+		return err
+	}
 
 	logger.G.Sys().With("workflow-id", workflowID).
 		Info("successful to execute change action agent install")
@@ -444,7 +435,9 @@ func (executor *Executor) executeChangeActionAgentUninstall(nCtx contextx.IConte
 	if err != nil {
 		return fmt.Errorf("failed to execute change action agent uninstall: %w", err)
 	}
-	executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainNode, workflowID)
+	if err := executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainNode, workflowID); err != nil {
+		return err
+	}
 
 	logger.G.Sys().With("workflow-id", workflowID).
 		Info("successful to execute change action agent uninstall")
@@ -506,7 +499,9 @@ func (executor *Executor) executeChangeActionAgentUpgrade(nCtx contextx.IContext
 	if err != nil {
 		return fmt.Errorf("failed to execute change action agent upgrade: %w", err)
 	}
-	executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainNode, workflowID)
+	if err := executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainNode, workflowID); err != nil {
+		return err
+	}
 
 	logger.G.Sys().With("workflow-id", workflowID).
 		Info("successful to execute change action agent upgrade")
@@ -562,7 +557,9 @@ func (executor *Executor) executeChangeActionPluginInstall(nCtx contextx.IContex
 	if err != nil {
 		return fmt.Errorf("failed to execute change action plugin install: %w", err)
 	}
-	executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID)
+	if err := executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID); err != nil {
+		return err
+	}
 
 	logger.G.Sys().With("workflow-id", workflowID).
 		Info("successful to execute change action plugin install")
@@ -613,7 +610,9 @@ func (executor *Executor) executeChangeActionPluginUninstall(nCtx contextx.ICont
 	if err != nil {
 		return fmt.Errorf("failed to execute change action plugin uninstall: %w", err)
 	}
-	executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID)
+	if err := executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID); err != nil {
+		return err
+	}
 
 	logger.G.Sys().With("workflow-id", workflowID).Info("successful to execute change action plugin uninstall")
 
@@ -664,7 +663,9 @@ func (executor *Executor) executeChangeActionPluginUpgrade(nCtx contextx.IContex
 	if err != nil {
 		return fmt.Errorf("failed to execute change action plugin upgrade: %w", err)
 	}
-	executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID)
+	if err := executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID); err != nil {
+		return err
+	}
 
 	logger.G.Sys().With("workflow-id", workflowID).Info("successful to execute change action plugin upgrade")
 
@@ -719,7 +720,9 @@ func (executor *Executor) executeChangeActionPluginApplySubConfig(nCtx contextx.
 	if err != nil {
 		return fmt.Errorf("failed to execute change action plugin apply sub config: %w", err)
 	}
-	executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID)
+	if err := executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID); err != nil {
+		return err
+	}
 
 	logger.G.Sys().With("workflow-id", workflowID).
 		Info("successful to execute change action plugin apply sub config")
@@ -771,7 +774,9 @@ func (executor *Executor) executeChangeActionPluginApplySubConfigNoReload(nCtx c
 	if err != nil {
 		return fmt.Errorf("failed to execute change action plugin apply sub config: %w", err)
 	}
-	executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID)
+	if err := executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID); err != nil {
+		return err
+	}
 
 	logger.G.Sys().With("workflow-id", workflowID).
 		Info("successful to execute change action plugin apply sub config")
@@ -824,7 +829,9 @@ func (executor *Executor) executeChangeActionPluginDeleteSubConfig(nCtx contextx
 	if err != nil {
 		return fmt.Errorf("failed to execute change action plugin delete sub config: %w", err)
 	}
-	executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID)
+	if err := executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID); err != nil {
+		return err
+	}
 
 	logger.G.Sys().With("workflow-id", workflowID).
 		Info("successful to execute change action plugin delete sub config")
@@ -877,7 +884,9 @@ func (executor *Executor) executeChangeActionPluginDeleteSubConfigNoReload(nCtx 
 	if err != nil {
 		return fmt.Errorf("failed to execute change action plugin delete sub config: %w", err)
 	}
-	executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID)
+	if err := executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID); err != nil {
+		return err
+	}
 
 	logger.G.Sys().With("workflow-id", workflowID).
 		Info("successful to execute change action plugin delete sub config")
@@ -977,7 +986,9 @@ func (executor *Executor) executeChangeActionPluginPkgInstall(nCtx contextx.ICon
 	if err != nil {
 		return fmt.Errorf("failed to execute change action plugin pkg install: %w", err)
 	}
-	executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID)
+	if err := executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID); err != nil {
+		return err
+	}
 
 	logger.G.Sys().With("workflow-id", workflowID).
 		Info("successful to execute change action plugin pkg install")
@@ -1033,7 +1044,9 @@ func (executor *Executor) executeChangeActionPluginPkgUpgrade(nCtx contextx.ICon
 	if err != nil {
 		return fmt.Errorf("failed to execute change action plugin pkg upgrade: %w", err)
 	}
-	executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID)
+	if err := executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID); err != nil {
+		return err
+	}
 
 	logger.G.Sys().With("workflow-id", workflowID).Info("successful to execute change action plugin pkg upgrade")
 
@@ -1085,7 +1098,9 @@ func (executor *Executor) executeChangeActionPluginPkgUninstall(nCtx contextx.IC
 	if err != nil {
 		return fmt.Errorf("failed to execute change action plugin pkg uninstall: %w", err)
 	}
-	executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID)
+	if err := executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID); err != nil {
+		return err
+	}
 
 	logger.G.Sys().With("workflow-id", workflowID).Info("successful to execute change action plugin pkg uninstall")
 
