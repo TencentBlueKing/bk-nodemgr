@@ -20,6 +20,14 @@ package criteria
 
 import "fmt"
 
+const (
+	// DefaultHTTPPort is the default port for HTTP URLs without an explicit port.
+	DefaultHTTPPort = 80
+
+	// DefaultHTTPSPort is the default port for HTTPS URLs without an explicit port.
+	DefaultHTTPSPort = 443
+)
+
 // NetType define the network type.
 type NetType string
 

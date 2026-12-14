@@ -20,6 +20,7 @@
 package web
 
 import (
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -30,6 +31,7 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/internal/application/options"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/criteria"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/tenant"
 	bksaasbklogin "github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/bksaas/bklogin"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/version"
@@ -82,9 +84,11 @@ func (h *handler) Index(ctx *gin.Context) {
 			redirectURL := h.buildBKLoginRedirectURL(ctx, loginURL)
 			if !h.isAllowedLoginRedirect(redirectURL) {
 				http.Error(ctx.Writer, "login callback origin is not allowed", http.StatusForbidden)
+
 				return
 			}
 			ctx.Redirect(http.StatusFound, redirectURL)
+
 			return
 		}
 	}
@@ -204,6 +208,7 @@ func (h *handler) isAllowedLoginRedirect(redirectURL string) bool {
 		}
 		if callback.Scheme == origin.Scheme && strings.EqualFold(callback.Hostname(), origin.Hostname()) &&
 			loginRedirectPort(callback) == loginRedirectPort(origin) {
+
 			return true
 		}
 	}
@@ -218,17 +223,17 @@ func loginRedirectPort(value *url.URL) int {
 		if err != nil {
 			return -1
 		}
-		if parsed < 1 || parsed > 65535 {
+		if parsed < 1 || parsed > math.MaxUint16 {
 			return -1
 		}
 
 		return parsed
 	}
 	if value.Scheme == "https" {
-		return 443
+		return criteria.DefaultHTTPSPort
 	}
 
-	return 80
+	return criteria.DefaultHTTPPort
 }
 
 // forwardedProto returns the request scheme. It checks the direct TLS connection first

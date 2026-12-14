@@ -22,6 +22,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -154,6 +155,7 @@ func (web *ApplicationWeb) Validate() error {
 		if (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" ||
 			parsed.User != nil || parsed.Opaque != "" || (parsed.Path != "" && parsed.Path != "/") ||
 			strings.ContainsAny(origin, "?#*") || strings.HasSuffix(parsed.Host, ":") {
+
 			return fmt.Errorf("allowedLoginRedirectOrigins[%d] must be an HTTP(S) origin without credentials, "+
 				"path, query, fragment or wildcards", i)
 		}
@@ -163,7 +165,7 @@ func (web *ApplicationWeb) Validate() error {
 			if err != nil {
 				return fmt.Errorf("allowedLoginRedirectOrigins[%d] has an invalid port: %w", i, err)
 			}
-			if value < 1 || value > 65535 {
+			if value < 1 || value > math.MaxUint16 {
 				return fmt.Errorf("allowedLoginRedirectOrigins[%d] port must be between 1 and 65535", i)
 			}
 		}
@@ -204,15 +206,11 @@ func NewApplicationService() *ApplicationService {
 	return &ApplicationService{
 		RunMode:    defaultApplicationRunMode,
 		TenantMode: defaultApplicationTenantMode,
-		Web: ApplicationWeb{
-			AllowedLoginRedirectOrigins: make([]string, 0),
-		},
+		Web:        ApplicationWeb{AllowedLoginRedirectOrigins: make([]string, 0)},
 		BKSaas: BKSaas{
 			BKLogin: BKLogin{
 				APIGatewayClient: APIGatewayClient{
-					TraceService: TraceService{
-						TraceServiceName: defaultApplicationBKLoginTraceServiceName,
-					},
+					TraceService: TraceService{TraceServiceName: defaultApplicationBKLoginTraceServiceName},
 				},
 			},
 		},
@@ -451,12 +449,8 @@ func (svc *ApplicationService) Validate() error {
 		return fmt.Errorf("failed to validate log config: %w", err)
 	}
 
-	if err := svc.Front.Validate(); err != nil {
-		return fmt.Errorf("failed to validate front config: %w", err)
-	}
-
-	if err := svc.Web.Validate(); err != nil {
-		return fmt.Errorf("failed to validate web config: %w", err)
+	if err := svc.validateWebEntry(); err != nil {
+		return err
 	}
 
 	if err := svc.Tracing.Validate(); err != nil {
@@ -469,6 +463,18 @@ func (svc *ApplicationService) Validate() error {
 
 	if strings.TrimSpace(svc.ConfigPolicyOption.FilePath) == "" {
 		return errors.New("configPolicyOption.filePath is empty")
+	}
+
+	return nil
+}
+
+func (svc *ApplicationService) validateWebEntry() error {
+	if err := svc.Front.Validate(); err != nil {
+		return fmt.Errorf("failed to validate front config: %w", err)
+	}
+
+	if err := svc.Web.Validate(); err != nil {
+		return fmt.Errorf("failed to validate web config: %w", err)
 	}
 
 	return nil
