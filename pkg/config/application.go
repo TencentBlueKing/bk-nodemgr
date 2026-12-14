@@ -29,6 +29,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/criteria"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/tenant"
 	"gopkg.in/yaml.v2"
 )
@@ -152,9 +153,10 @@ func (web *ApplicationWeb) Validate() error {
 			return fmt.Errorf("allowedLoginRedirectOrigins[%d] is invalid: %w", i, err)
 		}
 
-		if (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" ||
-			parsed.User != nil || parsed.Opaque != "" || (parsed.Path != "" && parsed.Path != "/") ||
-			strings.ContainsAny(origin, "?#*") || strings.HasSuffix(parsed.Host, ":") {
+		if (parsed.Scheme != criteria.SchemeHTTP && parsed.Scheme != criteria.SchemeHTTPS) ||
+			parsed.Hostname() == "" || parsed.User != nil || parsed.Opaque != "" ||
+			(parsed.Path != "" && parsed.Path != "/") || strings.ContainsAny(origin, "?#*") ||
+			strings.HasSuffix(parsed.Host, ":") {
 
 			return fmt.Errorf("allowedLoginRedirectOrigins[%d] must be an HTTP(S) origin without credentials, "+
 				"path, query, fragment or wildcards", i)

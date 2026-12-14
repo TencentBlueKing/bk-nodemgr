@@ -21,6 +21,12 @@ package criteria
 import "fmt"
 
 const (
+	// SchemeHTTP is the URL scheme for HTTP.
+	SchemeHTTP = "http"
+
+	// SchemeHTTPS is the URL scheme for HTTPS.
+	SchemeHTTPS = "https"
+
 	// DefaultHTTPPort is the default port for HTTP URLs without an explicit port.
 	DefaultHTTPPort = 80
 
