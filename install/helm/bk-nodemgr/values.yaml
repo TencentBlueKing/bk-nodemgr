@@ -2064,6 +2064,9 @@ backend:
           # the compatibility install; non-empty paths are used as-is.
           v2RunDir: ""
           v2DataDir: ""
+          # All V3 plugins use this absolute path as-is. Set it to the existing V2 data directory
+          # to reuse data during migration, or leave it empty to keep <pluginHome>/data.
+          v3DataDir: ""
       - # defines the gse deploy related settings.
         generation: 2
         osType: "windows"
@@ -2102,6 +2105,9 @@ backend:
           # the compatibility install; non-empty paths are used as-is.
           v2RunDir: ""
           v2DataDir: ""
+          # All V3 plugins use this absolute path as-is. Set it to the existing V2 data directory
+          # to reuse data during migration, or leave it empty to keep <pluginHome>/data.
+          v3DataDir: ""
 
     # defines the access settings.
     access:

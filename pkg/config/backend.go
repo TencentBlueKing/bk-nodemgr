@@ -1136,6 +1136,7 @@ type GSEDeployPluginCustom struct {
 	CommonConstants map[string]map[string]any `yaml:"commonConstants" usage:"common constants for plugin"`
 	V2RunDir        string                    `yaml:"v2RunDir" usage:"run dir of plugin v2 compatibility install"`
 	V2DataDir       string                    `yaml:"v2DataDir" usage:"data dir of plugin v2 compatibility install"`
+	V3DataDir       string                    `yaml:"v3DataDir" usage:"shared data directory for v3 plugins"`
 }
 
 // Validate validates the config.
