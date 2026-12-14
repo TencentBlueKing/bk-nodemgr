@@ -16,6 +16,8 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
+// Package types contains shared business-domain contracts.
+// nolint:revive // Package types is the established domain-model package.
 package types
 
 // SystemConfig is the explicit business-facing view of loaded Backend configuration.
@@ -26,6 +28,7 @@ type SystemConfig struct {
 	IAM                      SystemConfigIAM
 	NodeEventDataID          SystemConfigNodeEventDataID
 	DefaultDirectNetworkUnit SystemConfigDefaultDirectNetworkUnit
+	CloudSecurityGroup       SystemConfigCloudSecurityGroup
 	GSEDeployConfigs         []SystemConfigGSEDeploy
 }
 
@@ -52,6 +55,11 @@ type SystemConfigNodeEventDataID struct {
 type SystemConfigDefaultDirectNetworkUnit struct {
 	Enabled bool
 	Name    string
+}
+
+// SystemConfigCloudSecurityGroup describes the cloud security group service switch.
+type SystemConfigCloudSecurityGroup struct {
+	Enabled bool
 }
 
 // SystemConfigGSEDeploy describes the configured installation defaults for one generation and OS.

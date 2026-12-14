@@ -62,6 +62,15 @@
         }
       }
     },
+    "SystemConfigCloudSecurityGroup": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      },
+      "title": "云安全组授权与定期巡检开关。"
+    },
     "SystemConfigDefaultDirectNetworkUnit": {
       "type": "object",
       "properties": {
@@ -339,6 +348,9 @@
         },
         "default_direct_network_unit": {
           "$ref": "#/definitions/SystemConfigDefaultDirectNetworkUnit"
+        },
+        "cloud_security_group": {
+          "$ref": "#/definitions/SystemConfigCloudSecurityGroup"
         },
         "gse_deploy_configs": {
           "type": "array",

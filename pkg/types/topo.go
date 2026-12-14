@@ -186,6 +186,23 @@ type CloudSecurityGroupPoolBinding struct {
 	Data    string
 }
 
+// CloudSecurityGroupBinding describes one access point row in the centralized binding manager.
+type CloudSecurityGroupBinding struct {
+	NetworkAreaID   int64
+	NetworkAreaName string
+	NetworkUnitID   int64
+	NetworkUnitName string
+	AccessPoint     *AccessPoint
+}
+
+// CloudSecurityGroupBindingCondition filters centralized binding rows by exact topology IDs.
+// Nil fields are not filtered; zero remains a valid network area ID.
+type CloudSecurityGroupBindingCondition struct {
+	NetworkAreaID *int64
+	NetworkUnitID *int64
+	AccessPointID *int64
+}
+
 // AccessPoint represents an access point for connecting network units.
 type AccessPoint struct {
 	// belongs to

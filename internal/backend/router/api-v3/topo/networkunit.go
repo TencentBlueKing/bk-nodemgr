@@ -79,10 +79,11 @@ func (h *handler) CreateNetworkUnit(rCtx restserver.IContext) (interface{}, erro
 		networkUnit.Links = req.ConvertLinksToTypes()
 	}
 
+	accessPoints := req.ConvertAccssPointsToTypes(rCtx.TenantID(), networkAreaID)
 	networkUnitID, accessPointResult, err := h.storage.CreateNetworkUnit(
 		rCtx,
 		networkUnit,
-		req.ConvertAccssPointsToTypes(rCtx.TenantID(), networkAreaID)...)
+		accessPoints...)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to create networkunit")
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
@@ -376,11 +377,12 @@ func (h *handler) UpdateNetworkUnit(rCtx restserver.IContext) (interface{}, erro
 		networkUnit.Links = req.ConvertLinksToTypes()
 	}
 
+	accessPoints := req.ConvertAccssPointsToTypes(rCtx.TenantID(), networkAreaID)
 	accessPointResult, err := h.storage.UpdateNetworkUnit(
 		rCtx,
 		req.ConvertFieldsToTypes(),
 		networkUnit,
-		req.ConvertAccssPointsToTypes(rCtx.TenantID(), networkAreaID)...)
+		accessPoints...)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to update networkunit")
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
@@ -623,6 +625,7 @@ func (h *handler) DeleteNetworkUnit(rCtx restserver.IContext) (interface{}, erro
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).With("networkarea-id", networkUnit.NetworkAreaID).Error(
 			"failed to delete networkunit, failed to get networkarea")
+
 		return nil, resterrf.ErrWrap(resterrf.DBExecCmdFailed, err)
 	}
 

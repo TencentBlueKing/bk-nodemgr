@@ -25,6 +25,15 @@ const (
 	// FieldKeyTenantID the tenant-id field key.
 	FieldKeyTenantID = "data.tenant_id"
 
+	// FieldKeyAccessPointName the accesspoint-name field key.
+	FieldKeyAccessPointName = "data.accesspoint_name"
+
+	// FieldKeyEndpoints the accesspoint endpoints field key.
+	FieldKeyEndpoints = "data.endpoints"
+
 	// FieldKeyNetworkAreaID the networkarea-id field key.
 	FieldKeyNetworkAreaID = "data.networkarea_id"
+
+	// FieldKeyCloudSecurityGroupPoolBinding the channel-aware cloud security group pool field key.
+	FieldKeyCloudSecurityGroupPoolBinding = "data.cloud_security_group_pool_binding"
 )
