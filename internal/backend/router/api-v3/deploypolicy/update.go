@@ -19,6 +19,7 @@
 package deploypolicy
 
 import (
+	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/auth"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
 	protoBackend "github.com/TencentBlueKing/bk-nodemgr/pkg/proto/backend/api/v3"
 	resterrf "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/errf"
@@ -38,6 +39,16 @@ func (h *handler) Update(rCtx restserver.IContext) (interface{}, error) {
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to update deploy policy, failed to convert deploy policies")
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
+	}
+
+	policyIDs := make([]int64, 0, len(deployPolicies))
+	for _, policy := range deployPolicies {
+		policyIDs = append(policyIDs, policy.DeployPolicyID)
+	}
+	resources := buildDeployPolicyResources(policyIDs...)
+	if authErr := h.authorizer.Check(rCtx, auth.ActionDeployPolicyManage, resources); authErr != nil {
+		logger.G.Biz(rCtx).WithErr(authErr).Error("failed to update deploy policy, permission denied")
+		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
 	}
 
 	err = h.daoDeployPolicy.UpdateDeployPolicyFields(rCtx, fields, deployPolicies...)
