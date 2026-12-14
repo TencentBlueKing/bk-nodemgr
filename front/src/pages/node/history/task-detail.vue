@@ -618,7 +618,8 @@ const formatTimeToMS = (duration = 0) => {
 
   return parts.join(' ');
 };
-const formatCostTime = (duration: number) => {
+const formatCostTime = (duration: number | null) => {
+  if (duration === null) return '--';
   const minutes = Math.floor(duration / 60000);
   const seconds = padIfNeeded(Math.floor((duration % 60000) / 1000));
   return `${minutes}m ${seconds}s`;
@@ -1682,7 +1683,9 @@ const getOperateList = async () => {
   const mapList = res.operations.map((item: any) => {
     const briefData = item.latest_oper_inst_brief_data;
     briefData && subTasksStatus.value?.push(briefData.life_cycle.state);
-    const endTime = briefData ? briefData.life_cycle.end_time : new Date().getTime();
+    const startTime = briefData?.life_cycle.start_time;
+    const endTime = briefData?.life_cycle.end_time;
+    const costTime = startTime > 0 ? (endTime > 0 ? endTime : Date.now()) - startTime : null;
     if (route.query.active !== 'plugin') {
       return {
         ...item.node_deployment_info,
@@ -1695,7 +1698,7 @@ const getOperateList = async () => {
         operation_id: item.operation_id,
         reTryCount: item.instance_ids?.length ? item.instance_ids?.length - 1 : 0,
         node_version: item.node_deployment_info.node_version,
-        total_time_second: endTime > 0 ? endTime - item.create_time : new Date().getTime() - item.create_time,
+        total_time_second: costTime,
       };
     }
     return {
@@ -1709,7 +1712,7 @@ const getOperateList = async () => {
       operation_id: item.operation_id,
       reTryCount: item.instance_ids?.length ? item.instance_ids?.length - 1 : 0,
       node_version: item.plugin_deployment_info.node_version,
-      total_time_second: endTime > 0 ? endTime - item.create_time : new Date().getTime() - item.create_time,
+      total_time_second: costTime,
     };
   });
   const isEqual = tableData.value.length === mapList.length
