@@ -44,6 +44,16 @@ Before judging architecture, gather local evidence:
 3. Identify the current data flow and ownership: `router -> service -> storage/DAO`, `pkg/types`, `pkg/proto`, and proto/front contract points.
 4. Report when evidence is missing instead of inventing a rule.
 
+### Contract Stability
+
+Before preserving or changing an existing signature, interface, or entrypoint:
+
+1. Identify the actual consumers, implementation dependencies, and release boundaries.
+2. Establish what compatibility is required and by whom. Existing code, exported identifiers, and historical signatures alone are not compatibility commitments.
+3. When all affected consumers can be updated together within the authorized scope, prefer evolving the existing entrypoint and its callers over introducing a parallel path.
+4. Before adding a wrapper, adapter, optional dependency, or alternative constructor, identify the concrete consumer or independent behavior that requires it. If none exists, keep one complete entrypoint.
+5. If compatibility requirements remain materially uncertain, explain the specific constraint and ask before choosing a breaking change or introducing a compatibility layer.
+
 ## Mode Selection
 
 | User intent or task signal                                                                   | Mode                   | Scope                                                       |
@@ -71,7 +81,7 @@ Common hard stops in bk-nodemgr:
 - Putting service-specific logic into `pkg`.
 - Passing proto structs through business logic instead of converting at `pkg/proto` boundaries.
 - Creating a public interface, adapter, or shared helper without a current consumer need or concrete isolation benefit; implementation count alone does not decide this.
-- Mutating stable handler, interface, or proto contracts without explicit approval of that migration and its compatibility scope. Prefer additive extension; approval of a feature alone is not migration approval, and applicable hard rules still govern.
+- Breaking a verified compatibility commitment without explicit migration approval. A coordinated internal signature change is not, by itself, a contract migration or architectural departure. Existing scoped rules and public protocol constraints still apply.
 - Adding speculative workers, Helm knobs, feature flags, or shared abstractions for future needs.
 
 ## Output Contracts
