@@ -30,6 +30,7 @@ python manage.py export_nodeman_process
   system/               # tenant_id 如果非多租户环境默认为default
     2/                  # bk_biz_id
       bkmonitorbeat.js  # plugin_name
+      bkmonitorbeat.unbound.js  # 无订阅官方进程
   import_selected.js    # 批量导入清单，注释掉不需要的行即可跳过
 ```
 
@@ -79,12 +80,13 @@ var files = [
 
 ### 导出筛选条件
 
-只导出同时满足以下条件的记录：
+进程按是否关联订阅分别筛选，订阅和作用域条件仅适用于订阅关联进程。
 
 | 数据源 | 数据库筛选条件 | 作用 |
 | ------ | -------------- | ---- |
 | `node_man_subscription` | `is_main = true`、`is_deleted = false`、`plugin_name` 非空 | 只处理主插件安装订阅 |
 | `node_man_processstatus` | `source_type = default`、`is_latest = true`、`source_id ∈ 主订阅ID`、`name = 订阅.plugin_name` | 每台主机每个插件只取最新一条进程记录，且必须归属于对应主订阅 |
+| `node_man_processstatus`（无订阅） | `source_type = default`、`is_latest = true`、`source_id IS NULL`、`proc_type = PLUGIN`、同名插件的 `node_man_gseplugindesc.category = official` | 同一租户、主机和插件优先导出订阅关联记录，无订阅记录取 ID 最大的一条 |
 | `node_man_host` | `bk_host_id ∈ node_man_processstatus.bk_host_id`，且 `bk_host_id > 0` | 补全业务、OS、CPU 架构；缺失主机的进程记录跳过 |
 | 订阅作用域 | `node_type = INSTANCE` 且 `object_type = HOST` 时，`bk_host_id ∈ node_man_subscription.nodes` | 静态主机范围只保留订阅范围内的主机；动态拓扑范围不按此过滤 |
 | `node_man_pluginconfigtemplate` | `is_main = true`、`os` 与主机匹配、`cpu_arch` 与主机匹配、`plugin_version = 进程版本` 或 `*` | 选择主配置模板；同名条件优先精确版本、正式版本、模板 ID 较大者 |
