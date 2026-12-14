@@ -19,10 +19,12 @@
 package deploypolicy
 
 import (
+	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/auth"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
 	protoBackend "github.com/TencentBlueKing/bk-nodemgr/pkg/proto/backend/api/v3"
 	resterrf "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/errf"
 	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
 
 // Distinct queries selected policy field values using list conditions.
@@ -38,10 +40,30 @@ func (h *handler) Distinct(rCtx restserver.IContext) (interface{}, error) {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to distinct deploy policy, failed to convert conditions")
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
-	result, err := h.daoDeployPolicy.DistinctDeployPolicy(rCtx, req.ConvertDistinctFieldToTypes(), conditions)
+	var requestedIDs []int64
+	if conditions.ExactInclude != nil {
+		requestedIDs = conditions.ExactInclude.DeployPolicyID
+	}
+	ids, scopeIsAny, err := h.narrowAuthorizedDeployPolicyIDs(rCtx, auth.ActionDeployPolicyView, requestedIDs)
 	if err != nil {
-		logger.G.Biz(rCtx).WithErr(err).Error("failed to distinct deploy policy")
-		return nil, resterrf.ErrWrap(resterrf.DBExecCmdFailed, err)
+		logger.G.Biz(rCtx).WithErr(err).Error("failed to distinct deploy policy, failed to resolve authorized policies")
+		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, err)
+	}
+	if !scopeIsAny && len(ids) > 0 {
+		if conditions.ExactInclude == nil {
+			conditions.ExactInclude = &types.DeployPolicyExactFields{}
+		}
+		conditions.ExactInclude.DeployPolicyID = ids
+	}
+
+	var result *types.DeployPolicyDistinctResult
+	// Empty ID filters are unrestricted in storage.
+	if scopeIsAny || len(ids) > 0 {
+		result, err = h.daoDeployPolicy.DistinctDeployPolicy(rCtx, req.ConvertDistinctFieldToTypes(), conditions)
+		if err != nil {
+			logger.G.Biz(rCtx).WithErr(err).Error("failed to distinct deploy policy")
+			return nil, resterrf.ErrWrap(resterrf.DBExecCmdFailed, err)
+		}
 	}
 
 	resp := new(protoBackend.DeployPolicyDistinctResp)

@@ -21,6 +21,7 @@ package deploypolicy
 import (
 	"fmt"
 
+	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/auth"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
 	protoBackend "github.com/TencentBlueKing/bk-nodemgr/pkg/proto/backend/api/v3"
 	resterrf "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/errf"
@@ -41,6 +42,12 @@ func (h *handler) Execute(rCtx restserver.IContext) (interface{}, error) {
 	}
 
 	deployPolicyID := req.GetDeployPolicyId()
+
+	resources := buildDeployPolicyResources(deployPolicyID)
+	if authErr := h.authorizer.Check(rCtx, auth.ActionDeployPolicyManage, resources); authErr != nil {
+		logger.G.Biz(rCtx).WithErr(authErr).Error("failed to execute deploy policy, permission denied")
+		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
+	}
 
 	// 1. get deploy policy by id
 	deployPolicy, err := h.daoDeployPolicy.GetDeployPolicyByID(rCtx, deployPolicyID)
