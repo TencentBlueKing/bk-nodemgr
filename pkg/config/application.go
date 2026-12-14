@@ -153,8 +153,10 @@ func (web *ApplicationWeb) Validate() error {
 			return fmt.Errorf("allowedLoginRedirectOrigins[%d] is invalid: %w", i, err)
 		}
 
-		if (parsed.Scheme != criteria.SchemeHTTP && parsed.Scheme != criteria.SchemeHTTPS) ||
-			parsed.Hostname() == "" || parsed.User != nil || parsed.Opaque != "" ||
+		if err := criteria.Scheme(parsed.Scheme).Validate(); err != nil {
+			return fmt.Errorf("allowedLoginRedirectOrigins[%d] is invalid: %w", i, err)
+		}
+		if parsed.Hostname() == "" || parsed.User != nil || parsed.Opaque != "" ||
 			(parsed.Path != "" && parsed.Path != "/") || strings.ContainsAny(origin, "?#*") ||
 			strings.HasSuffix(parsed.Host, ":") {
 

@@ -229,11 +229,13 @@ func loginRedirectPort(value *url.URL) int {
 
 		return parsed
 	}
-	if value.Scheme == criteria.SchemeHTTPS {
-		return criteria.DefaultHTTPSPort
+
+	port, err := criteria.Scheme(value.Scheme).DefaultPort()
+	if err != nil {
+		return -1
 	}
 
-	return criteria.DefaultHTTPPort
+	return port
 }
 
 // forwardedProto returns the request scheme. It checks the direct TLS connection first
@@ -242,14 +244,14 @@ func loginRedirectPort(value *url.URL) int {
 // are chained. It falls back to http when the header is absent or its first value is blank.
 func forwardedProto(ctx *gin.Context) string {
 	if ctx.Request.TLS != nil {
-		return criteria.SchemeHTTPS
+		return criteria.SchemeHTTPS.String()
 	}
 
 	proto := ctx.GetHeader(headerXForwardedProto)
 
 	first, _, _ := strings.Cut(proto, ",")
 	if first = strings.TrimSpace(first); first == "" {
-		return criteria.SchemeHTTP
+		return criteria.SchemeHTTP.String()
 	}
 
 	return first
