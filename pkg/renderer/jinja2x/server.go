@@ -24,6 +24,8 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/config"
 )
 
 const (
@@ -43,6 +45,8 @@ type server struct {
 	mu                 sync.Mutex
 	startPort, endPort int
 	backend            BackendConfig
+	limits             config.Jinja2xLimits
+	limitsFrozen       bool
 	process            *serverProcess
 	closed             bool
 }
@@ -55,7 +59,31 @@ type serverProcess struct {
 
 // All handlers in the same Go process share one embedded server.
 // nolint: gochecknoglobals
-var defaultServer = &server{startPort: DefaultStartPort, endPort: DefaultEndPort}
+var defaultServer = &server{startPort: DefaultStartPort, endPort: DefaultEndPort, limits: config.DefaultJinja2xLimits()}
+
+// SetRenderLimits fixes the limits for the lifetime of the embedded renderer.
+func SetRenderLimits(limits config.Jinja2xLimits) error {
+	if err := limits.Validate(); err != nil {
+		return err
+	}
+	defaultServer.mu.Lock()
+	defer defaultServer.mu.Unlock()
+	if defaultServer.limitsFrozen {
+		return fmt.Errorf("jinja2 render limits already initialized")
+	}
+	defaultServer.limits = limits
+	defaultServer.limitsFrozen = true
+
+	return nil
+}
+
+func (srv *server) renderLimits() config.Jinja2xLimits {
+	srv.mu.Lock()
+	defer srv.mu.Unlock()
+	srv.limitsFrozen = true
+
+	return srv.limits
+}
 
 // SetPortRange configures the embedded renderer before serving requests.
 func SetPortRange(start, end int) error {
@@ -111,7 +139,7 @@ func (srv *server) getClient(ctx context.Context) (*client, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	process, err := startServer(ctx, srv.startPort, srv.endPort, srv.backend)
+	process, err := srv.startServer(ctx)
 	if err != nil {
 		return nil, err
 	}

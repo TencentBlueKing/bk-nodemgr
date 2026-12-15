@@ -349,6 +349,58 @@ func (conf Jinja2xServer) Validate() error {
 type Jinja2x struct {
 	TraceService `yaml:",inline"`
 	PortRange    Jinja2xPortRange `yaml:"portRange" usage:"local renderer port range"`
+	Limits       Jinja2xLimits    `yaml:"limits" usage:"per-render resource limits"`
+}
+
+// Jinja2xLimits defines the deployment-wide limits for each render.
+type Jinja2xLimits struct {
+	MaxTemplateSizeMB    int32 `yaml:"maxTemplateSizeMB" json:"MaxTemplateSizeMB" usage:"maximum template size in MiB"`
+	MaxRequestSizeMB     int32 `yaml:"maxRequestSizeMB" json:"MaxRequestSizeMB" usage:"maximum JSON request size in MiB"`
+	MaxOutputSizeMB      int32 `yaml:"maxOutputSizeMB" json:"MaxOutputSizeMB" usage:"maximum rendered output size in MiB"`
+	MaxNestedDepth       int   `yaml:"maxNestedDepth" json:"MaxNestedDepth" usage:"maximum object and array depth"`
+	MaxLoopIterations    int   `yaml:"maxLoopIterations" json:"MaxLoopIterations" usage:"maximum cumulative loop iterations"`
+	RenderTimeoutSeconds int32 `yaml:"renderTimeoutSeconds" json:"RenderTimeoutSeconds" usage:"render timeout in seconds"`
+}
+
+// DefaultJinja2xLimits provides the same defaults for backend and standalone renderers.
+func DefaultJinja2xLimits() Jinja2xLimits {
+	const (
+		defaultTemplateSizeMB = 1
+		defaultRequestSizeMB  = 16
+		defaultOutputSizeMB   = 8
+		defaultNestedDepth    = 32
+		defaultLoopIterations = 10_000
+		defaultTimeoutSeconds = 60
+	)
+
+	return Jinja2xLimits{
+		MaxTemplateSizeMB:    defaultTemplateSizeMB,
+		MaxRequestSizeMB:     defaultRequestSizeMB,
+		MaxOutputSizeMB:      defaultOutputSizeMB,
+		MaxNestedDepth:       defaultNestedDepth,
+		MaxLoopIterations:    defaultLoopIterations,
+		RenderTimeoutSeconds: defaultTimeoutSeconds,
+	}
+}
+
+// Validate rejects non-positive limits instead of silently disabling a check.
+func (limits Jinja2xLimits) Validate() error {
+	switch {
+	case limits.MaxTemplateSizeMB <= 0:
+		return fmt.Errorf("jinja2x.limits.maxTemplateSizeMB must be greater than 0")
+	case limits.MaxRequestSizeMB <= 0:
+		return fmt.Errorf("jinja2x.limits.maxRequestSizeMB must be greater than 0")
+	case limits.MaxOutputSizeMB <= 0:
+		return fmt.Errorf("jinja2x.limits.maxOutputSizeMB must be greater than 0")
+	case limits.MaxNestedDepth <= 0:
+		return fmt.Errorf("jinja2x.limits.maxNestedDepth must be greater than 0")
+	case limits.MaxLoopIterations <= 0:
+		return fmt.Errorf("jinja2x.limits.maxLoopIterations must be greater than 0")
+	case limits.RenderTimeoutSeconds <= 0:
+		return fmt.Errorf("jinja2x.limits.renderTimeoutSeconds must be greater than 0")
+	}
+
+	return nil
 }
 
 // Jinja2xPortRange defines the inclusive range of loopback ports.
@@ -369,7 +421,7 @@ func (conf Jinja2x) Validate() error {
 		return fmt.Errorf("jinja2x.portRange.end must be between start and 65535")
 	}
 
-	return nil
+	return conf.Limits.Validate()
 }
 
 // BackendFileCache configures the local artifact file cache used by backend SSH install flows.
@@ -467,6 +519,7 @@ func NewBackendService() *BackendService {
 		Jinja2x: Jinja2x{
 			TraceService: TraceService{TraceServiceName: defaultBackendJinja2xTraceServiceName},
 			PortRange:    Jinja2xPortRange{Start: defaultBackendJinja2xStartPort, End: defaultBackendJinja2xEndPort},
+			Limits:       DefaultJinja2xLimits(),
 		},
 		Workflow: Workflow{
 			TraceService: TraceService{

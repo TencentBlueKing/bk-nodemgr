@@ -97,6 +97,13 @@ jinja2x:
   portRange:
     start: __BK_NODEMGR_BACKEND_RENDER_JINJA2X_PORT_RANGE_START__
     end: __BK_NODEMGR_BACKEND_RENDER_JINJA2X_PORT_RANGE_END__
+  limits:
+    maxTemplateSizeMB: 1
+    maxRequestSizeMB: 16
+    maxOutputSizeMB: 8
+    maxNestedDepth: 32
+    maxLoopIterations: 10000
+    renderTimeoutSeconds: 60
   traceServiceName: "backend-client-jinja2x"
   traceSampleRate: 0
 

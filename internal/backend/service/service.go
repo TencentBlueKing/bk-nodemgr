@@ -229,6 +229,10 @@ func (svc *Service) initialStaticsConfigs() error {
 		return fmt.Errorf("failed to configure jinja2 renderer: %w", err)
 	}
 
+	if err := jinja2x.SetRenderLimits(svc.conf.Jinja2x.Limits); err != nil {
+		return fmt.Errorf("failed to configure jinja2 render limits: %w", err)
+	}
+
 	// initial system edition.
 	system.SetEnv(svc.conf.System.Env)
 	if err := system.SetEdition(system.Edition(svc.conf.System.Edition)); err != nil {

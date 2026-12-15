@@ -70,6 +70,21 @@ application:
 
 `grafana.ingress.path` / `grafana.rootURL`、`backend.config.wiki.application.prefixURL` 和 IAM 回调等外部地址保持各自契约，不会因站点路径自动改写。Grafana 等独立组件不必与产品入口共用路径；指向本产品的外部链接和回调则需配置为可经入口访问的地址。统一登录 Cookie 与平台共享语言偏好不受此路径参数改变。
 
+## Jinja2 渲染限制
+
+通过 `backend.config.jinja2x.limits` 调整内嵌渲染器的限制。各项均为正整数，未设置的项使用下表默认值。修改后需重启 Backend，单次请求不能覆盖配置。
+
+| 参数 | 默认值 | 含义 |
+| --- | ---: | --- |
+| `maxTemplateSizeMB` | 1 | 单个模板的 UTF-8 大小（MiB） |
+| `maxRequestSizeMB` | 16 | 模板与上下文编码后的完整 JSON 请求大小（MiB） |
+| `maxOutputSizeMB` | 8 | 单次渲染的 UTF-8 输出大小（MiB）；嵌套配置按所有渲染字符串累计 |
+| `maxNestedDepth` | 32 | 上下文和嵌套配置的对象、数组深度，根对象算一层 |
+| `maxLoopIterations` | 10000 | 单个模板中 `for` 的累计迭代次数；一次嵌套配置展开中的 `$for` 另行累计 |
+| `renderTimeoutSeconds` | 60 | 单次渲染或一次嵌套配置展开的超时秒数；调用方更短的超时仍然生效 |
+
+超限时渲染失败，不返回截断结果。渲染器在编译前后、循环迭代、生成输出和调用后端函数时检查剩余时间，不强制终止共享进程。单次耗时操作可能晚于调用方的超时时间结束。
+
 ## 用户 Wiki 指引链接
 
 `backend.config.wiki` 配置 backend 用户可见任务日志中的产品 Wiki 链接，默认为 `github` 模式：
