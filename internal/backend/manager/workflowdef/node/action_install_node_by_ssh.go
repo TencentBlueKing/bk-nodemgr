@@ -269,11 +269,11 @@ func (act *actionInstallNodeBySSH) ensureProxyArtifacts(std *nodeUtils.NodeActio
 
 	dataDir := path.Join(std.DeployInfo().InstallerRuntime.LoginWorkDir, "data")
 	configDir := path.Join(dataDir, "config")
-	configDirCmd, err := installer.UnixEnsureDirectoryCommand(configDir)
+	ensureConfigDirCmd, err := installer.UnixEnsureDirectoryCommand(configDir)
 	if err != nil {
 		return fmt.Errorf("failed to build config directory command: %w", err)
 	}
-	if _, stderr, err := client.RunCommand(configDirCmd); err != nil {
+	if _, stderr, err := client.RunCommand(ensureConfigDirCmd); err != nil {
 		return fmt.Errorf("failed to mkdir config dir, stderr(%s): %w", stderr, err)
 	}
 
