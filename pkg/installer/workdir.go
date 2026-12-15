@@ -38,8 +38,8 @@ func EnsureUserWorkDirCmd(workDir string) string {
 
 	return fmt.Sprintf(
 		"mkdir -p -- %s && { [ ! -O %s ] || chmod %s -- %s; } && { [ ! -O %s ] || chmod %s -- %s; }",
-		shellSingleQuote(workDir), shellSingleQuote(baseDir), workDirParentsMode, shellSingleQuote(baseDir),
-		shellSingleQuote(envDir), workDirParentsMode, shellSingleQuote(envDir))
+		unixShellSingleQuote(workDir), unixShellSingleQuote(baseDir), workDirParentsMode, unixShellSingleQuote(baseDir),
+		unixShellSingleQuote(envDir), workDirParentsMode, unixShellSingleQuote(envDir))
 }
 
 // SudoEnsureUserWorkDirCmd builds the sudo-mode variant: it creates the workdir as root,
@@ -51,6 +51,6 @@ func SudoEnsureUserWorkDirCmd(workDir, loginUser string) string {
 
 	return fmt.Sprintf(
 		"sudo -n mkdir -p -- %s && sudo -n chown -- %s %s && sudo -n chmod %s -- %s %s",
-		shellSingleQuote(workDir), shellSingleQuote(loginUser), shellSingleQuote(workDir), workDirParentsMode,
-		shellSingleQuote(baseDir), shellSingleQuote(envDir))
+		unixShellSingleQuote(workDir), unixShellSingleQuote(loginUser), unixShellSingleQuote(workDir), workDirParentsMode,
+		unixShellSingleQuote(baseDir), unixShellSingleQuote(envDir))
 }
