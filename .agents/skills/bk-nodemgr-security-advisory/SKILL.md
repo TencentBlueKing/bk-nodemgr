@@ -20,6 +20,14 @@ Own the security-record lifecycle, standalone or as a peer of `bk-nodemgr-issue`
 
 Default to `lookup` or `draft`: reads and conversation drafts only. `create`, `update`, temporary-fork creation, CVE request, publication, closure, deletion, and collaborator/credit changes each need explicit operation-specific approval. “Create PR”, “continue”, approval of text, and repair merge do not authorize those other writes. Honor an explicit no-publication/no-CVE decision without repeatedly steering toward publication.
 
+## Default Information Boundary
+
+Do not proactively turn a repair into a vulnerability announcement, reproduction guide, Advisory publication or CVE request. Keep public descriptions factual and limited to the technical change and necessary compatibility, upgrade and validation information. Do not volunteer exploit conditions, bypass explanations, payloads, internal report links or speculative weaknesses in other modules/products; retain detailed assessment and verification material within its permitted audience. A repair being merged, released or partly public does not authorize adding those details elsewhere.
+
+This is an agent information-handling boundary, not a new organizational approval process. Do not add security-team review, approval evidence, a designated platform or a security questionnaire to ordinary development. Authentication/authorization maintenance alone does not require an Advisory or private fork. Reuse an already clear audience and operation decision instead of repeatedly asking it; ask only when actual sensitive material or the requested operation exceeds that decision. Existing project rules and explicit confidentiality constraints still apply.
+
+If unexpected disclosure is found, stop further propagation and tell the user without repeating the sensitive material in another public channel. Propose bounded follow-up; do not independently notify others, delete records, rewrite history or change repository rules. Do not claim that removing one copy eliminates propagation.
+
 ## 1. Establish Scope and Visibility Before Public Activity
 
 Read `.github/CONTRIBUTING.md`, `.github/ISSUE_TEMPLATE/config.yml`, `docs/developer/git-contribution.md`, and applicable scoped rules. Resolve the canonical repository from remote URLs and metadata, not the name `origin`. Use `gh` guidance for CLI operations and `bk-nodemgr-audience-boundary` for descriptions.
@@ -38,7 +46,7 @@ An existing private report can be sufficient. If there is no record, return that
 
 ## 3. Draft From Evidence
 
-Use the current GitHub Advisory form/API contract rather than the ordinary Issue form. Separate reader-facing content from questions and author-only verification notes. Include, when supported:
+For the requested private record, use the current GitHub Advisory form/API contract rather than the ordinary Issue form. Keep detailed private evidence separate from public change descriptions, questions and author-only verification notes; do not copy the private record into public PRs, comments, release notes or documents. Include within the record's permitted audience, when supported:
 
 - A concise title and description of the problem and intended security boundary.
 - Caller prerequisites and existing controls, demonstrated impact and limits.
@@ -74,7 +82,7 @@ For `bk-nodemgr-create-github-pr`, return:
 
 - Canonical repository; confirmed record type/reference/URL or no confirmed record; state and covered behavior.
 - Evidence status, unresolved impact/version facts, and maintainer decisions still needed.
-- Allowed audience; permission to disclose code versus permission to publish the Advisory; CVE decision separately.
+- Allowed audience; permission to disclose code versus permission to publish the Advisory; CVE decision separately; sensitive material to keep out of public change descriptions and artifacts.
 - Delivery target: ordinary route only if public disclosure is authorized, or verified private repository/association if created; otherwise pending.
 - Writes completed, exact outstanding approvals and temporary-fork constraints for PR verification/merge planning.
 

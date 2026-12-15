@@ -27,7 +27,7 @@ Choose the mode from the user's wording before any remote write:
 
 Before public Issue lookup, sensitive search queries, branch push or GitHub writes, distinguish ordinary work from a suspected/confirmed security issue and establish what may be public. This is a routing decision, not an automatic vulnerability verdict. Existing interface access controls limit exposure but do not alone settle feature-level authorization defects.
 
-- Ordinary non-sensitive work uses `bk-nodemgr-issue`.
+- Ordinary non-sensitive work uses `bk-nodemgr-issue`, including authentication/authorization maintenance with no concrete sensitive finding. Do not add security-team review, approval evidence, designated platforms or security questionnaires to the ordinary PR path.
 - Suspected/confirmed security work uses **`bk-nodemgr-security-advisory`**, a peer record-lifecycle skill. Pass evidence, existing report/GHSA, audience and operation limits; do not run a parallel public Issue flow. Do not create an Advisory automatically.
 - If visibility is unclear, keep sensitive work local/private and ask before any potentially disclosing action. Approval to create a PR is not approval to disclose security details or push to a personal public fork.
 
@@ -89,6 +89,14 @@ For a temporary private fork, explain before choosing that path that integration
 Always start from `.github/PULL_REQUEST_TEMPLATE.md` and apply the section guidance in `docs/developer/git-contribution.md`. Do not use an old `Summary/Changes/Motivation` body as structure. Labels do not replace `Affected Areas`.
 
 For a replacement PR, migrate facts from the old PR into this template. Preserve original head/commit context, Issue links, test notes, risk notes, and replacement reference. If tests were not rerun on current HEAD, say so instead of reusing a historical “passed” claim. Preserve an intentional `[WIP]` marker, but report that it may conflict with title lint; never silently remove it.
+
+### Check the Material That Will Become Public
+
+As part of the normal diff/draft review before public push or publication, inspect the whole outgoing commit range, not only the final diff or PR body. Include branch names, commit messages, comments, test names/fixtures, PR/review comments and attachments, and any release notes, documents, CI logs or artifacts being included or linked. Do not turn this into an unrelated repository-wide historical audit; inspect older material when it is part of the outgoing history or there is a concrete disclosure concern.
+
+Describe technical changes objectively. Do not proactively add unnecessary defect causes, exploit prerequisites, bypass paths, payloads, attack-validation results, internal report links or speculative cross-product findings. A neutral title/body alone does not clear the code, tests or history for publication; a merged repair does not authorize expanding disclosure. Apply the security-record handoff where sensitive material exists, and reuse clear audience decisions without repetitive questions.
+
+Preserve necessary regression coverage, accurate validation outcomes, compatibility risks and upgrade instructions. Do not delete needed tests, invent a harmless rationale or claim success to make the public material appear clean. Separate detailed sensitive evidence from the public description; when they cannot be separated safely, identify the specific material and pause only the affected public action. Changing wording does not prove that a code/fixture disclosure risk is resolved. History edits, record deletion and notifications remain separately authorized operations, not automatic sanitization.
 
 ## 5. Validate Title and Draft Output
 
