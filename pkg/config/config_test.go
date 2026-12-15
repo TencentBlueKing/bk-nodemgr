@@ -801,6 +801,21 @@ func TestParseTLSConfigFromBase64(t *testing.T) {
 	})
 }
 
+func TestBackendService_Jinja2xLimits(t *testing.T) {
+	svc := NewBackendService()
+	require.NoError(t, svc.Jinja2x.Validate())
+	configPath := filepath.Join(t.TempDir(), "backend.yaml")
+	data := []byte("jinja2x:\n  limits:\n    maxNestedDepth: 12\n    renderTimeoutSeconds: 3\n")
+	require.NoError(t, os.WriteFile(configPath, data, 0o600))
+	require.NoError(t, svc.LoadFromFile(configPath))
+	assert.Equal(t, Jinja2xLimits{
+		MaxTemplateSizeMB: 1, MaxRequestSizeMB: 16, MaxOutputSizeMB: 8,
+		MaxNestedDepth: 12, MaxLoopIterations: 10000, RenderTimeoutSeconds: 3,
+	}, svc.Jinja2x.Limits)
+	svc.Jinja2x.Limits.MaxLoopIterations = 0
+	assert.ErrorContains(t, svc.Jinja2x.Validate(), "jinja2x.limits.maxLoopIterations")
+}
+
 func TestBackendService_Jinja2xServerDefaultsAndOverride(t *testing.T) {
 	svc := NewBackendService()
 	assert.Equal(t, "127.0.0.1", svc.Jinja2xServer.BindIP)

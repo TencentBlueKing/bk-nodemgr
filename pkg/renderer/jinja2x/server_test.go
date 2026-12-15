@@ -23,13 +23,61 @@ package jinja2x
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/config"
 )
 
+func TestServerRenderLimits(t *testing.T) {
+	original := defaultServer
+	defaultServer = &server{startPort: DefaultStartPort, endPort: DefaultEndPort}
+	t.Cleanup(func() {
+		Close()
+		defaultServer = original
+	})
+	limits := config.DefaultJinja2xLimits()
+	limits.MaxRequestSizeMB = 2
+	limits.MaxOutputSizeMB = 1
+	limits.MaxNestedDepth = 2
+	limits.MaxLoopIterations = 3
+	require.NoError(t, SetRenderLimits(limits))
+	input := map[string]any{"items": []int{1, 2, 3}}
+	_, err := Render(strings.Repeat("x", bytesPerMiB+1), input)
+	require.ErrorContains(t, err, "template size")
+	require.Nil(t, defaultServer.process)
+
+	const loop = `{% for i in items %}{{ i }}{% endfor %}`
+	got, err := Render(loop, input)
+	require.NoError(t, err)
+	require.Equal(t, "123", got)
+	require.Error(t, SetRenderLimits(config.DefaultJinja2xLimits()))
+	_, err = Render(loop+loop, input)
+	require.ErrorContains(t, err, "loop iteration limit")
+	_, err = Render(`{% for i in items if false %}x{% endfor %}`+loop, input)
+	require.ErrorContains(t, err, "loop iteration limit")
+	_, err = Render("{{ text }}", map[string]any{"text": strings.Repeat("x", 2*bytesPerMiB)})
+	require.ErrorContains(t, err, "request size")
+	_, err = Render("{{ text }}", map[string]any{"text": strings.Repeat("字", bytesPerMiB/3+1)})
+	require.ErrorContains(t, err, "output size")
+	_, err = Render("ok", map[string]any{"data": [][]int{{1}}})
+	require.ErrorContains(t, err, "nesting depth")
+
+	// A cached template gets a fresh budget. A replacement process keeps the same limits.
+	got, err = Render(loop, input)
+	require.NoError(t, err)
+	require.Equal(t, "123", got)
+	defaultServer.process.stop()
+	_, err = Render(loop+loop, input)
+	require.ErrorContains(t, err, "loop iteration limit")
+}
+
 func TestServerConcurrentRenderAndRecovery(t *testing.T) {
-	s := &server{startPort: DefaultStartPort, endPort: DefaultEndPort}
+	s := &server{startPort: DefaultStartPort, endPort: DefaultEndPort, limits: config.DefaultJinja2xLimits()}
 	t.Cleanup(func() {
 		if s.process != nil {
 			s.process.client.http.CloseIdleConnections()

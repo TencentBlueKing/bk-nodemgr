@@ -29,6 +29,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/config"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	restclient "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/client"
 	restheader "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/header"
@@ -37,10 +38,11 @@ import (
 
 // client holds the endpoint and credentials of a single embedded server.
 type client struct {
-	url   url.URL
-	token string
-	http  *http.Client
-	rest  restclient.IClient
+	limits config.Jinja2xLimits
+	url    url.URL
+	token  string
+	http   *http.Client
+	rest   restclient.IClient
 }
 
 // The REST client and its registered metrics outlive individual server processes.
@@ -92,7 +94,7 @@ func initRESTClient(traceSvc tracing.IService) error {
 	return nil
 }
 
-func newClient(port int, token string) (*client, error) {
+func newClient(port int, token string, limits config.Jinja2xLimits) (*client, error) {
 	sharedClient.Lock()
 	defer sharedClient.Unlock()
 	if sharedClient.rest == nil {
@@ -109,10 +111,11 @@ func newClient(port int, token string) (*client, error) {
 	}
 
 	return &client{
-		url:   url.URL{Scheme: "http", Host: fmt.Sprintf("127.0.0.1:%d", port)},
-		token: token,
-		http:  sharedClient.http,
-		rest:  sharedClient.rest,
+		limits: limits,
+		url:    url.URL{Scheme: "http", Host: fmt.Sprintf("127.0.0.1:%d", port)},
+		token:  token,
+		http:   sharedClient.http,
+		rest:   sharedClient.rest,
 	}, nil
 }
 
@@ -165,6 +168,12 @@ func (cli *client) render(ctx context.Context, tmpl string, content map[string]a
 	if err != nil {
 		return "", fmt.Errorf("failed to marshal render request: %w", err)
 	}
+	if int64(len(body)) > int64(cli.limits.MaxRequestSizeMB)*bytesPerMiB {
+		return "", fmt.Errorf("jinja2 request size exceeds %d MiB", cli.limits.MaxRequestSizeMB)
+	}
+	if err := checkJSONDepth(body, cli.limits.MaxNestedDepth); err != nil {
+		return "", err
+	}
 	var result struct {
 		Result string `json:"result"`
 	}
@@ -172,5 +181,41 @@ func (cli *client) render(ctx context.Context, tmpl string, content map[string]a
 		return "", err
 	}
 
+	if int64(len(result.Result)) > int64(cli.limits.MaxOutputSizeMB)*bytesPerMiB {
+		return "", fmt.Errorf("jinja2 output size exceeds %d MiB", cli.limits.MaxOutputSizeMB)
+	}
+
 	return result.Result, nil
+}
+
+// checkJSONDepth counts containers in marshaled JSON, excluding the request envelope.
+// Scanning the encoded bytes covers typed collections without decoding a second copy.
+func checkJSONDepth(body []byte, maxDepth int) error {
+	depth := -1
+	quoted := false
+	for i := 0; i < len(body); i++ {
+		if quoted {
+			switch body[i] {
+			case '\\':
+				i++ // Skip the escaped character.
+			case '"':
+				quoted = false
+			}
+
+			continue
+		}
+		switch body[i] {
+		case '"':
+			quoted = true
+		case '{', '[':
+			depth++
+			if depth > maxDepth {
+				return fmt.Errorf("jinja2 context nesting depth exceeds %d", maxDepth)
+			}
+		case '}', ']':
+			depth--
+		}
+	}
+
+	return nil
 }
