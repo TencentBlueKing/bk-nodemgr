@@ -49,7 +49,7 @@ func DefaultOperateUser(osType criteria.OSType) (OperateUser, error) {
 	switch osType {
 	case criteria.OSWindows:
 		return OperateUserWindowsSystem, nil
-	case criteria.OSAix, criteria.OSAix6, criteria.OSAix7, criteria.OSAndroid, criteria.OSDarwin,
+	case criteria.OSAix, criteria.OSAndroid, criteria.OSDarwin,
 		criteria.OSDragonfly, criteria.OSFreebsd, criteria.OSHurd, criteria.OSIllumos, criteria.OSIos,
 		criteria.OSLinux, criteria.OSNetbsd, criteria.OSOpenbsd, criteria.OSSolaris, criteria.OSZos:
 		return OperateUserUnixRoot, nil
