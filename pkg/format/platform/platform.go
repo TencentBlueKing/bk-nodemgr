@@ -255,7 +255,6 @@ func ValidPlatforms() map[string]bool {
 	return map[string]bool{
 		"aix/ppc":         true,
 		"aix/ppc64":       true,
-		"aix/ppc64le":     true,
 		"android/386":     true,
 		"android/amd64":   true,
 		"android/arm":     true,
