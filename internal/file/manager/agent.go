@@ -730,11 +730,10 @@ const (
 )
 
 func agentPlatformDirs(plat platfmt.Platform) []string {
-	prefix := originalAgentDirNamePlatPrefix + plat.OS.String() + "_"
 	var dirs []string
 	for name, arch := range platfmt.StandardArchMap() {
 		if arch == plat.Arch {
-			dirs = append(dirs, prefix+name)
+			dirs = append(dirs, originalAgentDirNamePlatPrefix+plat.OS.String()+"_"+name)
 		}
 	}
 
