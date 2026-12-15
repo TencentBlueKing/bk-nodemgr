@@ -39,11 +39,11 @@ plugin_bintool_v2:
 	@$(MKDIR) $(OUTPUT_DIR)/plugin_bintool/v2/windows_amd64
 	@$(CP) $(CURRENT_DIR)/v2/windows/* $(OUTPUT_DIR)/plugin_bintool/v2/windows_amd64
 
-	@$(MKDIR) $(OUTPUT_DIR)/plugin_bintool/v2/aix6_ppc64
-	@$(CP) $(CURRENT_DIR)/v2/aix/* $(OUTPUT_DIR)/plugin_bintool/v2/aix6_ppc64
+	@$(MKDIR) $(OUTPUT_DIR)/plugin_bintool/v2/aix_ppc
+	@$(CP) $(CURRENT_DIR)/v2/aix/* $(OUTPUT_DIR)/plugin_bintool/v2/aix_ppc
 
-	@$(MKDIR) $(OUTPUT_DIR)/plugin_bintool/v2/aix7_ppc64
-	@$(CP) $(CURRENT_DIR)/v2/aix/* $(OUTPUT_DIR)/plugin_bintool/v2/aix7_ppc64
+	@$(MKDIR) $(OUTPUT_DIR)/plugin_bintool/v2/aix_ppc64
+	@$(CP) $(CURRENT_DIR)/v2/aix/* $(OUTPUT_DIR)/plugin_bintool/v2/aix_ppc64
 
 plugin_bintool_v3:
 	@$(ECHO) "Building v3 plugin bintool v3..."
@@ -59,11 +59,11 @@ plugin_bintool_v3:
 	@$(MKDIR) $(OUTPUT_DIR)/plugin_bintool/v3/windows_amd64
 	@$(CP) $(CURRENT_DIR)/v3/windows/* $(OUTPUT_DIR)/plugin_bintool/v3/windows_amd64
 
-	@$(MKDIR) $(OUTPUT_DIR)/plugin_bintool/v3/aix6_ppc64
-	@$(CP) $(CURRENT_DIR)/v3/aix/* $(OUTPUT_DIR)/plugin_bintool/v3/aix6_ppc64
+	@$(MKDIR) $(OUTPUT_DIR)/plugin_bintool/v3/aix_ppc
+	@$(CP) $(CURRENT_DIR)/v3/aix/* $(OUTPUT_DIR)/plugin_bintool/v3/aix_ppc
 
-	@$(MKDIR) $(OUTPUT_DIR)/plugin_bintool/v3/aix7_ppc64
-	@$(CP) $(CURRENT_DIR)/v3/aix/* $(OUTPUT_DIR)/plugin_bintool/v3/aix7_ppc64
+	@$(MKDIR) $(OUTPUT_DIR)/plugin_bintool/v3/aix_ppc64
+	@$(CP) $(CURRENT_DIR)/v3/aix/* $(OUTPUT_DIR)/plugin_bintool/v3/aix_ppc64
 
 clean:
 	@$(ECHO) "Cleaning build directory..."

@@ -159,8 +159,8 @@ const (
 	pluginBinToolDirNamePlatLinuxArm64   = "linux_arm64"
 	pluginBinToolDirNamePlatDarwinAmd64  = "darwin_amd64"
 	pluginBinToolDirNamePlatWindowsAmd64 = "windows_amd64"
-	pluginBinToolDirNamePlatAix6Ppc64    = "aix6_ppc64"
-	pluginBinToolDirNamePlatAix7Ppc64    = "aix7_ppc64"
+	pluginBinToolDirNamePlatAixPpc       = "aix_ppc"
+	pluginBinToolDirNamePlatAixPpc64     = "aix_ppc64"
 	pluginBinToolPlatformPathDepth       = 3
 	pluginBinToolFilePathDepth           = 4
 )
@@ -525,8 +525,8 @@ func (m *Manager) generatePluginBinToolV2Pkg(nCtx contextx.IContext, sourceFile 
 			{targetFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNamePlatLinuxArm64}, targetFileMode: tgzModeDir},
 			{targetFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNamePlatDarwinAmd64}, targetFileMode: tgzModeDir},
 			{targetFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNamePlatWindowsAmd64}, targetFileMode: tgzModeDir},
-			{targetFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNamePlatAix6Ppc64}, targetFileMode: tgzModeDir},
-			{targetFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNamePlatAix7Ppc64}, targetFileMode: tgzModeDir},
+			{targetFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNamePlatAixPpc}, targetFileMode: tgzModeDir},
+			{targetFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNamePlatAixPpc64}, targetFileMode: tgzModeDir},
 		},
 		[]*tgzWriteRuleStream{{
 			sourceFile: sourceFile,
@@ -552,13 +552,13 @@ func (m *Manager) generatePluginBinToolV2Pkg(nCtx contextx.IContext, sourceFile 
 					targetFileMode: tgzModeFile,
 				},
 				{
-					sourceFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNameGenerationV2, pluginBinToolDirNamePlatAix6Ppc64, tgzPathMatchingSegment1},
-					targetFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNamePlatAix6Ppc64, tgzPathMatchingSegment1},
+					sourceFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNameGenerationV2, pluginBinToolDirNamePlatAixPpc, tgzPathMatchingSegment1},
+					targetFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNamePlatAixPpc, tgzPathMatchingSegment1},
 					targetFileMode: tgzModeFile,
 				},
 				{
-					sourceFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNameGenerationV2, pluginBinToolDirNamePlatAix7Ppc64, tgzPathMatchingSegment1},
-					targetFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNamePlatAix7Ppc64, tgzPathMatchingSegment1},
+					sourceFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNameGenerationV2, pluginBinToolDirNamePlatAixPpc64, tgzPathMatchingSegment1},
+					targetFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNamePlatAixPpc64, tgzPathMatchingSegment1},
 					targetFileMode: tgzModeFile,
 				},
 			},
@@ -609,8 +609,8 @@ func (m *Manager) generatePluginBinToolV3Pkg(nCtx contextx.IContext, sourceFile 
 			{targetFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNamePlatLinuxArm64}, targetFileMode: tgzModeDir},
 			{targetFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNamePlatDarwinAmd64}, targetFileMode: tgzModeDir},
 			{targetFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNamePlatWindowsAmd64}, targetFileMode: tgzModeDir},
-			{targetFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNamePlatAix6Ppc64}, targetFileMode: tgzModeDir},
-			{targetFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNamePlatAix7Ppc64}, targetFileMode: tgzModeDir},
+			{targetFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNamePlatAixPpc}, targetFileMode: tgzModeDir},
+			{targetFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNamePlatAixPpc64}, targetFileMode: tgzModeDir},
 		},
 		[]*tgzWriteRuleStream{{
 			sourceFile: sourceFile,
@@ -636,13 +636,13 @@ func (m *Manager) generatePluginBinToolV3Pkg(nCtx contextx.IContext, sourceFile 
 					targetFileMode: tgzModeFile,
 				},
 				{
-					sourceFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNameGenerationV3, pluginBinToolDirNamePlatAix6Ppc64, tgzPathMatchingSegment1},
-					targetFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNamePlatAix6Ppc64, tgzPathMatchingSegment1},
+					sourceFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNameGenerationV3, pluginBinToolDirNamePlatAixPpc, tgzPathMatchingSegment1},
+					targetFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNamePlatAixPpc, tgzPathMatchingSegment1},
 					targetFileMode: tgzModeFile,
 				},
 				{
-					sourceFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNameGenerationV3, pluginBinToolDirNamePlatAix7Ppc64, tgzPathMatchingSegment1},
-					targetFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNamePlatAix7Ppc64, tgzPathMatchingSegment1},
+					sourceFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNameGenerationV3, pluginBinToolDirNamePlatAixPpc64, tgzPathMatchingSegment1},
+					targetFilePath: []string{pluginBinToolDirNameRoot, pluginBinToolDirNamePlatAixPpc64, tgzPathMatchingSegment1},
 					targetFileMode: tgzModeFile,
 				},
 			},
@@ -660,23 +660,22 @@ func (m *Manager) generatePluginBinToolV3Pkg(nCtx contextx.IContext, sourceFile 
 }
 
 func convPlatToPluginBinToolDirName(plat platfmt.Platform) string {
-	if plat.Arch == criteria.CPUArchAmd64 && plat.OS == criteria.OSLinux {
+	switch plat {
+	case platfmt.NewPlatform(criteria.OSLinux, criteria.CPUArchAmd64):
 		return pluginBinToolDirNamePlatLinuxAmd64
-	}
-
-	if plat.Arch == criteria.CPUArchArm64 && plat.OS == criteria.OSLinux {
+	case platfmt.NewPlatform(criteria.OSLinux, criteria.CPUArchArm64):
 		return pluginBinToolDirNamePlatLinuxArm64
-	}
-
-	if plat.Arch == criteria.CPUArchAmd64 && plat.OS == criteria.OSDarwin {
+	case platfmt.NewPlatform(criteria.OSDarwin, criteria.CPUArchAmd64):
 		return pluginBinToolDirNamePlatDarwinAmd64
-	}
-
-	if plat.Arch == criteria.CPUArchAmd64 && plat.OS == criteria.OSWindows {
+	case platfmt.NewPlatform(criteria.OSWindows, criteria.CPUArchAmd64):
 		return pluginBinToolDirNamePlatWindowsAmd64
+	case platfmt.NewPlatform(criteria.OSAix, criteria.CPUArchPpc):
+		return pluginBinToolDirNamePlatAixPpc
+	case platfmt.NewPlatform(criteria.OSAix, criteria.CPUArchPpc64):
+		return pluginBinToolDirNamePlatAixPpc64
+	default:
+		return ""
 	}
-
-	return ""
 }
 
 func convPluginBinToolDirNameToPlat(dirName string) platfmt.Platform {
@@ -697,7 +696,9 @@ func convPluginBinToolDirNameToPlat(dirName string) platfmt.Platform {
 		{
 			return platfmt.NewPlatform(criteria.OSDarwin, criteria.CPUArchAmd64)
 		}
-	case pluginBinToolDirNamePlatAix6Ppc64, pluginBinToolDirNamePlatAix7Ppc64:
+	case pluginBinToolDirNamePlatAixPpc:
+		return platfmt.NewPlatform(criteria.OSAix, criteria.CPUArchPpc)
+	case pluginBinToolDirNamePlatAixPpc64:
 		return platfmt.NewPlatform(criteria.OSAix, criteria.CPUArchPpc64)
 	default:
 		{
