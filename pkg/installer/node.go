@@ -191,18 +191,18 @@ func (params *NodeCommonParams) Validate() error {
 	return nil
 }
 
-func (params *NodeCommonParams) buildArgs(quote func(string) string) []string {
+func (params *NodeCommonParams) buildArgs(quote, quoteEquals func(string) string) []string {
 	args := []string{
-		fmt.Sprintf("--%s %s", nodeFlagDeployEnv, quoteInstallerValue(params.DeployEnv, quote)),
+		fmt.Sprintf("--%s %s", nodeFlagDeployEnv, quote(params.DeployEnv)),
 		fmt.Sprintf("--%s %d", nodeFlagGeneration, params.Generation),
-		fmt.Sprintf("--%s %s", nodeFlagNodeRole, quoteInstallerValue(params.NodeRole, quote)),
-		fmt.Sprintf("--%s %s", nodeFlagBaseDeployDir, quoteInstallerValue(params.BaseDeployDir, quote)),
+		fmt.Sprintf("--%s %s", nodeFlagNodeRole, quote(params.NodeRole)),
+		fmt.Sprintf("--%s %s", nodeFlagBaseDeployDir, quote(params.BaseDeployDir)),
 	}
 	if params.HTTPProxyOverride {
-		args = append(args, fmt.Sprintf("--%s=%s", nodeFlagHTTPProxy, quoteInstallerEqualsValue(params.HTTPProxyAddress, quote)))
+		args = append(args, fmt.Sprintf("--%s=%s", nodeFlagHTTPProxy, quoteEquals(params.HTTPProxyAddress)))
 	}
 	if params.InstallerWorkDir != "" {
-		args = append(args, fmt.Sprintf("--%s %s", nodeFlagWorkDir, quoteInstallerValue(params.InstallerWorkDir, quote)))
+		args = append(args, fmt.Sprintf("--%s %s", nodeFlagWorkDir, quote(params.InstallerWorkDir)))
 	}
 
 	return args
@@ -282,47 +282,47 @@ func (params *NodeInstallParams) Validate() error {
 	)
 }
 
-func (params *NodeInstallParams) buildArgs(quote func(string) string) []string {
-	args := params.NodeCommonParams.buildArgs(quote)
+func (params *NodeInstallParams) buildArgs(quote, quoteEquals func(string) string) []string {
+	args := params.NodeCommonParams.buildArgs(quote, quoteEquals)
 	args = append(args,
-		fmt.Sprintf("--%s %s", nodeFlagDeployToken, quoteInstallerValue(params.DeployToken, quote)),
-		fmt.Sprintf("--%s %s", nodeFlagNodeVersion, quoteInstallerValue(params.NodeVersion, quote)),
-		fmt.Sprintf("--%s %s", nodeFlagOperInstID, quoteInstallerValue(params.OperInstID, quote)),
+		fmt.Sprintf("--%s %s", nodeFlagDeployToken, quote(params.DeployToken)),
+		fmt.Sprintf("--%s %s", nodeFlagNodeVersion, quote(params.NodeVersion)),
+		fmt.Sprintf("--%s %s", nodeFlagOperInstID, quote(params.OperInstID)),
 	)
 	args = appendNodeCallbackArg(args, params.SkipCallback, params.CallbackSvrAddr, quote)
 	args = appendNodeDownloadArg(args, params.SkipDownload, params.DownloadSvrAddr, quote)
 	args = appendNodeInstallOptionalArgs(args, params.LogToStd, params.AgentID, params.RenewGSEProc, params.RenewGSETask, quote)
-	args = appendNodeFirewallArgs(args, params.FirewallFeatures, params.FirewallRemoteIPs, quote)
+	args = appendNodeFirewallArgs(args, params.FirewallFeatures, params.FirewallRemoteIPs, quoteEquals)
 
 	return append(args, params.AdditionArgs...)
 }
 
-func (params *NodeInstallParams) buildDownloadBeforeCallbackArgs(quote func(string) string) []string {
-	args := params.NodeCommonParams.buildArgs(quote)
+func (params *NodeInstallParams) buildDownloadBeforeCallbackArgs(quote, quoteEquals func(string) string) []string {
+	args := params.NodeCommonParams.buildArgs(quote, quoteEquals)
 	args = append(args,
-		fmt.Sprintf("--%s %s", nodeFlagDeployToken, quoteInstallerValue(params.DeployToken, quote)),
-		fmt.Sprintf("--%s %s", nodeFlagNodeVersion, quoteInstallerValue(params.NodeVersion, quote)),
-		fmt.Sprintf("--%s %s", nodeFlagOperInstID, quoteInstallerValue(params.OperInstID, quote)),
+		fmt.Sprintf("--%s %s", nodeFlagDeployToken, quote(params.DeployToken)),
+		fmt.Sprintf("--%s %s", nodeFlagNodeVersion, quote(params.NodeVersion)),
+		fmt.Sprintf("--%s %s", nodeFlagOperInstID, quote(params.OperInstID)),
 	)
 	args = appendNodeDownloadArg(args, params.SkipDownload, params.DownloadSvrAddr, quote)
 	args = appendNodeCallbackArg(args, params.SkipCallback, params.CallbackSvrAddr, quote)
 	args = appendNodeInstallOptionalArgs(args, params.LogToStd, params.AgentID, params.RenewGSEProc, params.RenewGSETask, quote)
-	args = appendNodeFirewallArgs(args, params.FirewallFeatures, params.FirewallRemoteIPs, quote)
+	args = appendNodeFirewallArgs(args, params.FirewallFeatures, params.FirewallRemoteIPs, quoteEquals)
 
 	return append(args, params.AdditionArgs...)
 }
 
-func (params *NodeInstallParams) buildServerFirstArgs(quote func(string) string) []string {
-	args := params.NodeCommonParams.buildArgs(quote)
+func (params *NodeInstallParams) buildServerFirstArgs(quote, quoteEquals func(string) string) []string {
+	args := params.NodeCommonParams.buildArgs(quote, quoteEquals)
 	args = appendNodeDownloadArg(args, params.SkipDownload, params.DownloadSvrAddr, quote)
 	args = appendNodeCallbackArg(args, params.SkipCallback, params.CallbackSvrAddr, quote)
 	args = append(args,
-		fmt.Sprintf("--%s %s", nodeFlagDeployToken, quoteInstallerValue(params.DeployToken, quote)),
-		fmt.Sprintf("--%s %s", nodeFlagNodeVersion, quoteInstallerValue(params.NodeVersion, quote)),
-		fmt.Sprintf("--%s %s", nodeFlagOperInstID, quoteInstallerValue(params.OperInstID, quote)),
+		fmt.Sprintf("--%s %s", nodeFlagDeployToken, quote(params.DeployToken)),
+		fmt.Sprintf("--%s %s", nodeFlagNodeVersion, quote(params.NodeVersion)),
+		fmt.Sprintf("--%s %s", nodeFlagOperInstID, quote(params.OperInstID)),
 	)
 	args = appendNodeInstallOptionalArgs(args, params.LogToStd, params.AgentID, params.RenewGSEProc, params.RenewGSETask, quote)
-	args = appendNodeFirewallArgs(args, params.FirewallFeatures, params.FirewallRemoteIPs, quote)
+	args = appendNodeFirewallArgs(args, params.FirewallFeatures, params.FirewallRemoteIPs, quoteEquals)
 
 	return append(args, params.AdditionArgs...)
 }
@@ -379,28 +379,28 @@ func (params *NodeUpgradeParams) Validate() error {
 	return nil
 }
 
-func (params *NodeUpgradeParams) buildArgs(quote func(string) string) []string {
-	args := params.NodeCommonParams.buildArgs(quote)
+func (params *NodeUpgradeParams) buildArgs(quote, quoteEquals func(string) string) []string {
+	args := params.NodeCommonParams.buildArgs(quote, quoteEquals)
 	if params.SkipDownload {
 		args = append(args,
-			fmt.Sprintf("--%s %s", nodeFlagCallbackSvrAddr, quoteInstallerValue(params.CallbackSvrAddr, quote)),
-			fmt.Sprintf("--%s %s", nodeFlagDeployToken, quoteInstallerValue(params.DeployToken, quote)),
-			fmt.Sprintf("--%s %s", nodeFlagNodeVersion, quoteInstallerValue(params.NodeVersion, quote)),
-			fmt.Sprintf("--%s %s", nodeFlagOperInstID, quoteInstallerValue(params.OperInstID, quote)),
+			fmt.Sprintf("--%s %s", nodeFlagCallbackSvrAddr, quote(params.CallbackSvrAddr)),
+			fmt.Sprintf("--%s %s", nodeFlagDeployToken, quote(params.DeployToken)),
+			fmt.Sprintf("--%s %s", nodeFlagNodeVersion, quote(params.NodeVersion)),
+			fmt.Sprintf("--%s %s", nodeFlagOperInstID, quote(params.OperInstID)),
 		)
 	} else {
 		args = append(args,
-			fmt.Sprintf("--%s %s", nodeFlagDownloadSvrAddr, quoteInstallerValue(params.DownloadSvrAddr, quote)),
-			fmt.Sprintf("--%s %s", nodeFlagCallbackSvrAddr, quoteInstallerValue(params.CallbackSvrAddr, quote)),
-			fmt.Sprintf("--%s %s", nodeFlagDeployToken, quoteInstallerValue(params.DeployToken, quote)),
-			fmt.Sprintf("--%s %s", nodeFlagNodeVersion, quoteInstallerValue(params.NodeVersion, quote)),
-			fmt.Sprintf("--%s %s", nodeFlagOperInstID, quoteInstallerValue(params.OperInstID, quote)),
+			fmt.Sprintf("--%s %s", nodeFlagDownloadSvrAddr, quote(params.DownloadSvrAddr)),
+			fmt.Sprintf("--%s %s", nodeFlagCallbackSvrAddr, quote(params.CallbackSvrAddr)),
+			fmt.Sprintf("--%s %s", nodeFlagDeployToken, quote(params.DeployToken)),
+			fmt.Sprintf("--%s %s", nodeFlagNodeVersion, quote(params.NodeVersion)),
+			fmt.Sprintf("--%s %s", nodeFlagOperInstID, quote(params.OperInstID)),
 		)
 	}
 	if params.SkipDownload {
 		args = append(args, fmt.Sprintf("--%s", nodeFlagSkipDownload))
 	}
-	args = appendNodeFirewallArgs(args, params.FirewallFeatures, params.FirewallRemoteIPs, quote)
+	args = appendNodeFirewallArgs(args, params.FirewallFeatures, params.FirewallRemoteIPs, quoteEquals)
 
 	return append(args, params.AdditionArgs...)
 }
@@ -450,14 +450,14 @@ func (params *NodeReconfigParams) Validate() error {
 	return nil
 }
 
-func (params *NodeReconfigParams) buildArgs(quote func(string) string) []string {
-	args := params.NodeCommonParams.buildArgs(quote)
+func (params *NodeReconfigParams) buildArgs(quote, quoteEquals func(string) string) []string {
+	args := params.NodeCommonParams.buildArgs(quote, quoteEquals)
 	args = append(args,
-		fmt.Sprintf("--%s %s", nodeFlagCallbackSvrAddr, quoteInstallerValue(params.CallbackSvrAddr, quote)),
-		fmt.Sprintf("--%s %s", nodeFlagDeployToken, quoteInstallerValue(params.DeployToken, quote)),
-		fmt.Sprintf("--%s %s", nodeFlagOperInstID, quoteInstallerValue(params.OperInstID, quote)),
+		fmt.Sprintf("--%s %s", nodeFlagCallbackSvrAddr, quote(params.CallbackSvrAddr)),
+		fmt.Sprintf("--%s %s", nodeFlagDeployToken, quote(params.DeployToken)),
+		fmt.Sprintf("--%s %s", nodeFlagOperInstID, quote(params.OperInstID)),
 	)
-	args = appendNodeFirewallArgs(args, params.FirewallFeatures, params.FirewallRemoteIPs, quote)
+	args = appendNodeFirewallArgs(args, params.FirewallFeatures, params.FirewallRemoteIPs, quoteEquals)
 
 	return append(args, params.AdditionArgs...)
 }
@@ -505,14 +505,14 @@ func (params *NodeUninstallParams) Validate() error {
 	return nil
 }
 
-func (params *NodeUninstallParams) buildArgs(quote func(string) string) []string {
-	args := params.NodeCommonParams.buildArgs(quote)
+func (params *NodeUninstallParams) buildArgs(quote, quoteEquals func(string) string) []string {
+	args := params.NodeCommonParams.buildArgs(quote, quoteEquals)
 	args = appendNodeCallbackArg(args, params.SkipCallback, params.CallbackSvrAddr, quote)
 	args = append(args,
-		fmt.Sprintf("--%s %s", nodeFlagDeployToken, quoteInstallerValue(params.DeployToken, quote)),
-		fmt.Sprintf("--%s %s", nodeFlagOperInstID, quoteInstallerValue(params.OperInstID, quote)),
+		fmt.Sprintf("--%s %s", nodeFlagDeployToken, quote(params.DeployToken)),
+		fmt.Sprintf("--%s %s", nodeFlagOperInstID, quote(params.OperInstID)),
 	)
-	args = appendNodeFirewallArgs(args, params.FirewallFeatures, params.FirewallRemoteIPs, quote)
+	args = appendNodeFirewallArgs(args, params.FirewallFeatures, params.FirewallRemoteIPs, quoteEquals)
 
 	return append(args, params.AdditionArgs...)
 }
@@ -551,8 +551,8 @@ func (params *NodeStepCleanTmpParams) Validate() error {
 	return validateNodeInstallerFile(params.InstallerWorkDir, params.InstallerFileName)
 }
 
-func (params *NodeStepRestartParams) buildArgs(quote func(string) string) []string {
-	args := params.NodeCommonParams.buildArgs(quote)
+func (params *NodeStepRestartParams) buildArgs(quote, quoteEquals func(string) string) []string {
+	args := params.NodeCommonParams.buildArgs(quote, quoteEquals)
 	args = append(args, fmt.Sprintf("--%s", nodeFlagForce))
 
 	return append(args, params.AdditionArgs...)
@@ -564,7 +564,7 @@ func (params *NodeStepRestartParams) ToUnixScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildArgs(unixShellSingleQuote)
+	args := params.buildArgs(unixShellSingleQuote, unixShellSingleQuote)
 	installerPath := filepath.Clean(filepath.Join(params.InstallerWorkDir, params.InstallerFileName))
 	stdoutPath := filepath.Clean(fmt.Sprintf("%s.stdout", installerPath))
 
@@ -580,7 +580,7 @@ func (params *NodeStepRestartParams) ToWindowsScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildArgs(nil)
+	args := params.buildArgs(windowsRawValue, windowsDoubleQuotedValue)
 	installerPath := winpath.Clean(winpath.Join(params.InstallerWorkDir, params.InstallerFileName))
 	stdoutPath := winpath.Clean(fmt.Sprintf("%s.stdout", installerPath))
 
@@ -590,8 +590,8 @@ func (params *NodeStepRestartParams) ToWindowsScript() (string, string, error) {
 	return scriptName, scriptContent, nil
 }
 
-func (params *NodeStepCleanTmpParams) buildArgs(quote func(string) string) []string {
-	args := params.NodeCommonParams.buildArgs(quote)
+func (params *NodeStepCleanTmpParams) buildArgs(quote, quoteEquals func(string) string) []string {
+	args := params.NodeCommonParams.buildArgs(quote, quoteEquals)
 
 	return append(args, params.AdditionArgs...)
 }
@@ -602,7 +602,7 @@ func (params *NodeStepCleanTmpParams) ToUnixScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildArgs(unixShellSingleQuote)
+	args := params.buildArgs(unixShellSingleQuote, unixShellSingleQuote)
 	installerPath := filepath.Clean(filepath.Join(params.InstallerWorkDir, params.InstallerFileName))
 	stdoutPath := filepath.Clean(fmt.Sprintf("%s.stdout", installerPath))
 
@@ -618,7 +618,7 @@ func (params *NodeStepCleanTmpParams) ToWindowsScript() (string, string, error) 
 		return "", "", err
 	}
 
-	args := params.buildArgs(nil)
+	args := params.buildArgs(windowsRawValue, windowsDoubleQuotedValue)
 	installerPath := winpath.Clean(winpath.Join(params.InstallerWorkDir, params.InstallerFileName))
 	stdoutPath := winpath.Clean(fmt.Sprintf("%s.stdout", installerPath))
 
@@ -675,17 +675,17 @@ func (params *NodeOfflineInstallParams) Validate() error {
 	)
 }
 
-func (params *NodeOfflineInstallParams) buildArgs(quote func(string) string) []string {
-	args := params.NodeCommonParams.buildArgs(quote)
+func (params *NodeOfflineInstallParams) buildArgs(quote, quoteEquals func(string) string) []string {
+	args := params.NodeCommonParams.buildArgs(quote, quoteEquals)
 	args = append(args,
-		fmt.Sprintf("--%s %s", nodeFlagDeployToken, quoteInstallerValue(params.DeployToken, quote)),
-		fmt.Sprintf("--%s %s", nodeFlagNodeVersion, quoteInstallerValue(params.NodeVersion, quote)),
-		fmt.Sprintf("--%s %s", nodeFlagOperInstID, quoteInstallerValue(params.OperInstID, quote)),
+		fmt.Sprintf("--%s %s", nodeFlagDeployToken, quote(params.DeployToken)),
+		fmt.Sprintf("--%s %s", nodeFlagNodeVersion, quote(params.NodeVersion)),
+		fmt.Sprintf("--%s %s", nodeFlagOperInstID, quote(params.OperInstID)),
 		fmt.Sprintf("--%s", nodeFlagSkipCallback),
 		fmt.Sprintf("--%s", nodeFlagSkipDownload),
 	)
 	args = appendNodeInstallOptionalArgs(args, params.LogToStd, params.AgentID, params.RenewGSEProc, params.RenewGSETask, quote)
-	args = appendNodeFirewallArgs(args, params.FirewallFeatures, params.FirewallRemoteIPs, quote)
+	args = appendNodeFirewallArgs(args, params.FirewallFeatures, params.FirewallRemoteIPs, quoteEquals)
 
 	return append(args, params.AdditionArgs...)
 }
@@ -708,7 +708,7 @@ func (params *NodeOfflineInstallParams) ToUnixScriptOffline() (string, string, e
 		unixInstallerBin(params.SudoInstall, fmt.Sprintf(`"${SCRIPT_DIR}/"%s `, unixShellSingleQuote(params.InstallerFileName))) + NodeCmdFullInstall + ` \`,
 	}
 
-	args := params.buildArgs(unixShellSingleQuote)
+	args := params.buildArgs(unixShellSingleQuote, unixShellSingleQuote)
 	for i, arg := range args {
 		if i < len(args)-1 {
 			lines = append(lines, "  "+arg+` \`)
@@ -741,7 +741,7 @@ func (params *NodeInstallParams) ToUnixScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildArgs(unixShellSingleQuote)
+	args := params.buildArgs(unixShellSingleQuote, unixShellSingleQuote)
 
 	scriptName := "install.sh"
 	stdoutPath := filepath.Clean(fmt.Sprintf("%s.stdout", params.InstallerPath))
@@ -758,7 +758,7 @@ func (params *NodeInstallParams) ToUnixScriptDownloadBeforeCallback() (string, s
 		return "", "", err
 	}
 
-	args := params.buildDownloadBeforeCallbackArgs(unixShellSingleQuote)
+	args := params.buildDownloadBeforeCallbackArgs(unixShellSingleQuote, unixShellSingleQuote)
 
 	scriptName := "install.sh"
 	stdoutPath := filepath.Clean(fmt.Sprintf("%s.stdout", params.InstallerPath))
@@ -774,9 +774,9 @@ func (params *NodeInstallParams) ToWindowsScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildServerFirstArgs(nil)
+	args := params.buildServerFirstArgs(windowsRawValue, windowsDoubleQuotedValue)
 	if params.DownloadBeforeCallback {
-		args = params.buildDownloadBeforeCallbackArgs(nil)
+		args = params.buildDownloadBeforeCallbackArgs(windowsRawValue, windowsDoubleQuotedValue)
 	}
 	scriptName := "install.bat"
 	stdoutPath := winpath.Clean(fmt.Sprintf("%s.stdout", params.InstallerPath))
@@ -796,9 +796,9 @@ func (params *NodeInstallParams) ToWindowsShellScript() (string, string, error) 
 	shellParams.BaseDeployDir = winpath.ToSlash(winpath.Clean(params.BaseDeployDir))
 	shellParams.InstallerWorkDir = winpath.ToSlash(winpath.Clean(params.InstallerWorkDir))
 
-	args := shellParams.buildServerFirstArgs(unixShellSingleQuote)
+	args := shellParams.buildServerFirstArgs(unixShellSingleQuote, unixShellSingleQuote)
 	if params.DownloadBeforeCallback {
-		args = shellParams.buildDownloadBeforeCallbackArgs(unixShellSingleQuote)
+		args = shellParams.buildDownloadBeforeCallbackArgs(unixShellSingleQuote, unixShellSingleQuote)
 	}
 	scriptName := "install.sh"
 	workDir := winpath.ToSlash(winpath.Clean(params.windowsWorkDir()))
@@ -822,7 +822,7 @@ func (params *NodeInstallParams) ToUnixScriptManual() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildServerFirstArgs(unixShellSingleQuote)
+	args := params.buildServerFirstArgs(unixShellSingleQuote, unixShellSingleQuote)
 
 	scriptName := "install.sh"
 	installerBin := unixInstallerBin(params.SudoInstall, unixShellSingleQuote(params.InstallerPath))
@@ -837,7 +837,7 @@ func (params *NodeInstallParams) ToWindowsScriptManual() (string, string, error)
 		return "", "", err
 	}
 
-	args := params.buildServerFirstArgs(nil)
+	args := params.buildServerFirstArgs(windowsRawValue, windowsDoubleQuotedValue)
 
 	scriptName := "install.bat"
 	scriptContent := fmt.Sprintf("cd %s && %s %s %s", params.windowsWorkDir(), params.InstallerPath, NodeCmdFullInstall, strings.Join(args, " "))
@@ -851,7 +851,7 @@ func (params *NodeUpgradeParams) ToUnixScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildArgs(unixShellSingleQuote)
+	args := params.buildArgs(unixShellSingleQuote, unixShellSingleQuote)
 	installerPath := filepath.Clean(filepath.Join(params.InstallerWorkDir, params.InstallerFileName))
 	stdoutPath := filepath.Clean(fmt.Sprintf("%s.stdout", installerPath))
 
@@ -867,7 +867,7 @@ func (params *NodeUpgradeParams) ToWindowsScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildArgs(nil)
+	args := params.buildArgs(windowsRawValue, windowsDoubleQuotedValue)
 	installerPath := winpath.Clean(winpath.Join(params.InstallerWorkDir, params.InstallerFileName))
 	stdoutPath := winpath.Clean(fmt.Sprintf("%s.stdout", installerPath))
 
@@ -883,7 +883,7 @@ func (params *NodeReconfigParams) ToUnixScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildArgs(unixShellSingleQuote)
+	args := params.buildArgs(unixShellSingleQuote, unixShellSingleQuote)
 	installerPath := filepath.Clean(filepath.Join(params.InstallerWorkDir, params.InstallerFileName))
 	stdoutPath := filepath.Clean(fmt.Sprintf("%s.stdout", installerPath))
 
@@ -899,7 +899,7 @@ func (params *NodeReconfigParams) ToWindowsScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildArgs(nil)
+	args := params.buildArgs(windowsRawValue, windowsDoubleQuotedValue)
 	installerPath := winpath.Clean(winpath.Join(params.InstallerWorkDir, params.InstallerFileName))
 	stdoutPath := winpath.Clean(fmt.Sprintf("%s.stdout", installerPath))
 
@@ -915,7 +915,7 @@ func (params *NodeUninstallParams) ToUnixScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildArgs(unixShellSingleQuote)
+	args := params.buildArgs(unixShellSingleQuote, unixShellSingleQuote)
 	installerPath := filepath.Clean(filepath.Join(params.InstallerWorkDir, params.InstallerFileName))
 	stdoutPath := filepath.Clean(fmt.Sprintf("%s.stdout", installerPath))
 
@@ -931,7 +931,7 @@ func (params *NodeUninstallParams) ToWindowsScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildArgs(nil)
+	args := params.buildArgs(windowsRawValue, windowsDoubleQuotedValue)
 	installerPath := winpath.Clean(winpath.Join(params.InstallerWorkDir, params.InstallerFileName))
 	stdoutPath := winpath.Clean(fmt.Sprintf("%s.stdout", installerPath))
 
@@ -946,7 +946,7 @@ func appendNodeDownloadArg(args []string, skipDownload bool, downloadSvrAddr str
 		return append(args, fmt.Sprintf("--%s", nodeFlagSkipDownload))
 	}
 
-	return append(args, fmt.Sprintf("--%s %s", nodeFlagDownloadSvrAddr, quoteInstallerValue(downloadSvrAddr, quote)))
+	return append(args, fmt.Sprintf("--%s %s", nodeFlagDownloadSvrAddr, quote(downloadSvrAddr)))
 }
 
 func appendNodeCallbackArg(args []string, skipCallback bool, callbackSvrAddr string, quote func(string) string) []string {
@@ -954,7 +954,7 @@ func appendNodeCallbackArg(args []string, skipCallback bool, callbackSvrAddr str
 		return append(args, fmt.Sprintf("--%s", nodeFlagSkipCallback))
 	}
 
-	return append(args, fmt.Sprintf("--%s %s", nodeFlagCallbackSvrAddr, quoteInstallerValue(callbackSvrAddr, quote)))
+	return append(args, fmt.Sprintf("--%s %s", nodeFlagCallbackSvrAddr, quote(callbackSvrAddr)))
 }
 
 func appendNodeInstallOptionalArgs(args []string, logToStd bool, agentID string, renewGSEProc bool, renewGSETask bool, quote func(string) string) []string {
@@ -963,7 +963,7 @@ func appendNodeInstallOptionalArgs(args []string, logToStd bool, agentID string,
 	}
 
 	if agentID != "" {
-		args = append(args, fmt.Sprintf("--%s %s", nodeFlagAgentID, quoteInstallerValue(agentID, quote)))
+		args = append(args, fmt.Sprintf("--%s %s", nodeFlagAgentID, quote(agentID)))
 	}
 
 	if renewGSEProc {
@@ -977,13 +977,13 @@ func appendNodeInstallOptionalArgs(args []string, logToStd bool, agentID string,
 	return args
 }
 
-func appendNodeFirewallArgs(args []string, features string, remoteIPs string, quote func(string) string) []string {
+func appendNodeFirewallArgs(args []string, features string, remoteIPs string, quoteEquals func(string) string) []string {
 	if features != "" {
-		args = append(args, fmt.Sprintf("--%s=%s", nodeFlagFirewallFeatures, quoteInstallerEqualsValue(features, quote)))
+		args = append(args, fmt.Sprintf("--%s=%s", nodeFlagFirewallFeatures, quoteEquals(features)))
 	}
 
 	if remoteIPs != "" {
-		args = append(args, fmt.Sprintf("--%s=%s", nodeFlagFirewallRemoteIPs, quoteInstallerEqualsValue(remoteIPs, quote)))
+		args = append(args, fmt.Sprintf("--%s=%s", nodeFlagFirewallRemoteIPs, quoteEquals(remoteIPs)))
 	}
 
 	return args

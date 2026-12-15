@@ -217,25 +217,25 @@ func (params *PluginV2InstallParams) Validate() error {
 	return nil
 }
 
-func (params *PluginV2InstallParams) buildArgs(quote func(string) string) []string {
+func (params *PluginV2InstallParams) buildArgs(quote, quoteEquals func(string) string) []string {
 	args := []string{
-		fmt.Sprintf("--%s %s", pluginV2FlagBaseDeployDir, quoteInstallerValue(params.BaseDeployDir, quote)),
-		fmt.Sprintf("--%s %s", pluginV2FlagWorkDir, quoteInstallerValue(params.InstallerWorkDir, quote)),
-		fmt.Sprintf("--%s %s", pluginV2FlagPluginGroup, quoteInstallerValue(params.PluginGroup, quote)),
-		fmt.Sprintf("--%s %s", pluginV2FlagPluginName, quoteInstallerValue(params.PluginName, quote)),
-		fmt.Sprintf("--%s %s", pluginV2FlagPluginVersion, quoteInstallerValue(params.PluginVersion, quote)),
-		fmt.Sprintf("--%s %s", pluginV2FlagPluginPkgName, quoteInstallerValue(params.PluginPkgName, quote)),
-		fmt.Sprintf("--%s %s", pluginV2FlagDeployEnv, quoteInstallerValue(params.DeployEnv, quote)),
-		fmt.Sprintf("--%s %s", pluginV2FlagDeployToken, quoteInstallerValue(params.DeployToken, quote)),
-		fmt.Sprintf("--%s %s", pluginV2FlagOperInstID, quoteInstallerValue(params.OperInstID, quote)),
+		fmt.Sprintf("--%s %s", pluginV2FlagBaseDeployDir, quote(params.BaseDeployDir)),
+		fmt.Sprintf("--%s %s", pluginV2FlagWorkDir, quote(params.InstallerWorkDir)),
+		fmt.Sprintf("--%s %s", pluginV2FlagPluginGroup, quote(params.PluginGroup)),
+		fmt.Sprintf("--%s %s", pluginV2FlagPluginName, quote(params.PluginName)),
+		fmt.Sprintf("--%s %s", pluginV2FlagPluginVersion, quote(params.PluginVersion)),
+		fmt.Sprintf("--%s %s", pluginV2FlagPluginPkgName, quote(params.PluginPkgName)),
+		fmt.Sprintf("--%s %s", pluginV2FlagDeployEnv, quote(params.DeployEnv)),
+		fmt.Sprintf("--%s %s", pluginV2FlagDeployToken, quote(params.DeployToken)),
+		fmt.Sprintf("--%s %s", pluginV2FlagOperInstID, quote(params.OperInstID)),
 	}
 
 	// Add download/callback server addresses only when not skipping
 	if !params.SkipDownload && params.DownloadSvrAddr != "" {
-		args = append(args, fmt.Sprintf("--%s %s", pluginV2FlagDownloadSvrAdd, quoteInstallerValue(params.DownloadSvrAddr, quote)))
+		args = append(args, fmt.Sprintf("--%s %s", pluginV2FlagDownloadSvrAdd, quote(params.DownloadSvrAddr)))
 	}
 	if !params.SkipCallback && params.CallbackSvrAddr != "" {
-		args = append(args, fmt.Sprintf("--%s %s", pluginV2FlagCallbackSvrAdd, quoteInstallerValue(params.CallbackSvrAddr, quote)))
+		args = append(args, fmt.Sprintf("--%s %s", pluginV2FlagCallbackSvrAdd, quote(params.CallbackSvrAddr)))
 	}
 
 	// Add skip flags when set
@@ -247,7 +247,7 @@ func (params *PluginV2InstallParams) buildArgs(quote func(string) string) []stri
 	}
 
 	if params.HTTPProxyOverride {
-		args = append(args, fmt.Sprintf("--%s=%s", pluginV2FlagHTTPProxy, quoteInstallerEqualsValue(params.HTTPProxyAddress, quote)))
+		args = append(args, fmt.Sprintf("--%s=%s", pluginV2FlagHTTPProxy, quoteEquals(params.HTTPProxyAddress)))
 	}
 	if params.RenewSubConfig {
 		args = append(args, fmt.Sprintf("--%s", pluginV2FlagRenewSubConfig))
@@ -264,7 +264,7 @@ func (params *PluginV2InstallParams) ToUnixScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildArgs(unixShellSingleQuote)
+	args := params.buildArgs(unixShellSingleQuote, unixShellSingleQuote)
 
 	// build original cmd.
 	installerFilePath := filepath.Join(params.InstallerWorkDir, params.InstallerFileName)
@@ -285,7 +285,7 @@ func (params *PluginV2InstallParams) ToWindowsScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildArgs(nil)
+	args := params.buildArgs(windowsRawValue, windowsDoubleQuotedValue)
 
 	// build original cmd.
 	installerFilePath := winpath.Join(params.InstallerWorkDir, params.InstallerFileName)
@@ -366,23 +366,23 @@ func (params *PluginV2UpgradeParams) Validate() error {
 	return nil
 }
 
-func (params *PluginV2UpgradeParams) buildArgs(quote func(string) string) []string {
+func (params *PluginV2UpgradeParams) buildArgs(quote, quoteEquals func(string) string) []string {
 	args := []string{
-		fmt.Sprintf("--%s %s", pluginV2FlagBaseDeployDir, quoteInstallerValue(params.BaseDeployDir, quote)),
-		fmt.Sprintf("--%s %s", pluginV2FlagWorkDir, quoteInstallerValue(params.InstallerWorkDir, quote)),
-		fmt.Sprintf("--%s %s", pluginV2FlagPluginGroup, quoteInstallerValue(params.PluginGroup, quote)),
-		fmt.Sprintf("--%s %s", pluginV2FlagPluginName, quoteInstallerValue(params.PluginName, quote)),
-		fmt.Sprintf("--%s %s", pluginV2FlagPluginVersion, quoteInstallerValue(params.PluginVersion, quote)),
-		fmt.Sprintf("--%s %s", pluginV2FlagPluginPkgName, quoteInstallerValue(params.PluginPkgName, quote)),
-		fmt.Sprintf("--%s %s", pluginV2FlagDeployEnv, quoteInstallerValue(params.DeployEnv, quote)),
-		fmt.Sprintf("--%s %s", pluginV2FlagDownloadSvrAdd, quoteInstallerValue(params.DownloadSvrAddr, quote)),
-		fmt.Sprintf("--%s %s", pluginV2FlagCallbackSvrAdd, quoteInstallerValue(params.CallbackSvrAddr, quote)),
-		fmt.Sprintf("--%s %s", pluginV2FlagDeployToken, quoteInstallerValue(params.DeployToken, quote)),
-		fmt.Sprintf("--%s %s", pluginV2FlagOperInstID, quoteInstallerValue(params.OperInstID, quote)),
+		fmt.Sprintf("--%s %s", pluginV2FlagBaseDeployDir, quote(params.BaseDeployDir)),
+		fmt.Sprintf("--%s %s", pluginV2FlagWorkDir, quote(params.InstallerWorkDir)),
+		fmt.Sprintf("--%s %s", pluginV2FlagPluginGroup, quote(params.PluginGroup)),
+		fmt.Sprintf("--%s %s", pluginV2FlagPluginName, quote(params.PluginName)),
+		fmt.Sprintf("--%s %s", pluginV2FlagPluginVersion, quote(params.PluginVersion)),
+		fmt.Sprintf("--%s %s", pluginV2FlagPluginPkgName, quote(params.PluginPkgName)),
+		fmt.Sprintf("--%s %s", pluginV2FlagDeployEnv, quote(params.DeployEnv)),
+		fmt.Sprintf("--%s %s", pluginV2FlagDownloadSvrAdd, quote(params.DownloadSvrAddr)),
+		fmt.Sprintf("--%s %s", pluginV2FlagCallbackSvrAdd, quote(params.CallbackSvrAddr)),
+		fmt.Sprintf("--%s %s", pluginV2FlagDeployToken, quote(params.DeployToken)),
+		fmt.Sprintf("--%s %s", pluginV2FlagOperInstID, quote(params.OperInstID)),
 	}
 
 	if params.HTTPProxyOverride {
-		args = append(args, fmt.Sprintf("--%s=%s", pluginV2FlagHTTPProxy, quoteInstallerEqualsValue(params.HTTPProxyAddress, quote)))
+		args = append(args, fmt.Sprintf("--%s=%s", pluginV2FlagHTTPProxy, quoteEquals(params.HTTPProxyAddress)))
 	}
 	args = appendInstallCPULimitArg(args, params.InstallCPULimit)
 	args = appendInstallDiskIOLimitArg(args, params.InstallDiskIOLimit)
@@ -396,7 +396,7 @@ func (params *PluginV2UpgradeParams) ToUnixScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildArgs(unixShellSingleQuote)
+	args := params.buildArgs(unixShellSingleQuote, unixShellSingleQuote)
 
 	// build original cmd.
 	installerFilePath := filepath.Join(params.InstallerWorkDir, params.InstallerFileName)
@@ -417,7 +417,7 @@ func (params *PluginV2UpgradeParams) ToWindowsScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildArgs(nil)
+	args := params.buildArgs(windowsRawValue, windowsDoubleQuotedValue)
 
 	// build original cmd.
 	installerFilePath := winpath.Join(params.InstallerWorkDir, params.InstallerFileName)
@@ -472,20 +472,20 @@ func (params *PluginV2UninstallParams) Validate() error {
 	return nil
 }
 
-func (params *PluginV2UninstallParams) buildArgs(quote func(string) string) []string {
+func (params *PluginV2UninstallParams) buildArgs(quote, quoteEquals func(string) string) []string {
 	args := []string{
-		fmt.Sprintf("--%s %s", pluginV2FlagBaseDeployDir, quoteInstallerValue(params.BaseDeployDir, quote)),
-		fmt.Sprintf("--%s %s", pluginV2FlagWorkDir, quoteInstallerValue(params.InstallerWorkDir, quote)),
-		fmt.Sprintf("--%s %s", pluginV2FlagPluginGroup, quoteInstallerValue(params.PluginGroup, quote)),
-		fmt.Sprintf("--%s %s", pluginV2FlagPluginName, quoteInstallerValue(params.PluginName, quote)),
-		fmt.Sprintf("--%s %s", pluginV2FlagDeployEnv, quoteInstallerValue(params.DeployEnv, quote)),
-		fmt.Sprintf("--%s %s", pluginV2FlagCallbackSvrAdd, quoteInstallerValue(params.CallbackSvrAddr, quote)),
-		fmt.Sprintf("--%s %s", pluginV2FlagDeployToken, quoteInstallerValue(params.DeployToken, quote)),
-		fmt.Sprintf("--%s %s", pluginV2FlagOperInstID, quoteInstallerValue(params.OperInstID, quote)),
+		fmt.Sprintf("--%s %s", pluginV2FlagBaseDeployDir, quote(params.BaseDeployDir)),
+		fmt.Sprintf("--%s %s", pluginV2FlagWorkDir, quote(params.InstallerWorkDir)),
+		fmt.Sprintf("--%s %s", pluginV2FlagPluginGroup, quote(params.PluginGroup)),
+		fmt.Sprintf("--%s %s", pluginV2FlagPluginName, quote(params.PluginName)),
+		fmt.Sprintf("--%s %s", pluginV2FlagDeployEnv, quote(params.DeployEnv)),
+		fmt.Sprintf("--%s %s", pluginV2FlagCallbackSvrAdd, quote(params.CallbackSvrAddr)),
+		fmt.Sprintf("--%s %s", pluginV2FlagDeployToken, quote(params.DeployToken)),
+		fmt.Sprintf("--%s %s", pluginV2FlagOperInstID, quote(params.OperInstID)),
 	}
 
 	if params.HTTPProxyOverride {
-		args = append(args, fmt.Sprintf("--%s=%s", pluginV2FlagHTTPProxy, quoteInstallerEqualsValue(params.HTTPProxyAddress, quote)))
+		args = append(args, fmt.Sprintf("--%s=%s", pluginV2FlagHTTPProxy, quoteEquals(params.HTTPProxyAddress)))
 	}
 
 	return args
@@ -497,7 +497,7 @@ func (params *PluginV2UninstallParams) ToUnixScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildArgs(unixShellSingleQuote)
+	args := params.buildArgs(unixShellSingleQuote, unixShellSingleQuote)
 
 	// build original cmd.
 	installerFilePath := filepath.Join(params.InstallerWorkDir, params.InstallerFileName)
@@ -518,7 +518,7 @@ func (params *PluginV2UninstallParams) ToWindowsScript() (string, string, error)
 		return "", "", err
 	}
 
-	args := params.buildArgs(nil)
+	args := params.buildArgs(windowsRawValue, windowsDoubleQuotedValue)
 
 	// build original cmd.
 	installerFilePath := winpath.Join(params.InstallerWorkDir, params.InstallerFileName)

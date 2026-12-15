@@ -25,25 +25,17 @@ func unixShellSingleQuote(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
 }
 
-// quoteInstallerValue preserves legacy rendering when no platform quote is selected.
-func quoteInstallerValue(value string, quote func(string) string) string {
-	if quote != nil {
-		return quote(value)
-	}
-
-	return value
-}
-
-// quoteInstallerEqualsValue retains the legacy double-quoted flag value on Windows.
-func quoteInstallerEqualsValue(value string, quote func(string) string) string {
-	if quote != nil {
-		return quote(value)
-	}
-
-	return `"` + value + `"`
-}
-
 // powerShellSingleQuote quotes a literal argument for PowerShell.
 func powerShellSingleQuote(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", "''") + "'"
+}
+
+// windowsRawValue preserves the legacy --flag value format without escaping.
+func windowsRawValue(value string) string {
+	return value
+}
+
+// windowsDoubleQuotedValue preserves the legacy --flag="value" format without escaping.
+func windowsDoubleQuotedValue(value string) string {
+	return `"` + value + `"`
 }
