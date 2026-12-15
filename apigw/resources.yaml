@@ -18288,6 +18288,160 @@ paths:
           oauth2PublicClientEnabled: false
           oauth2PersonalClientEnabled: false
         descriptionEn:
+  /api/v3/node/agent/update:
+    post:
+      operationId: NodeAgent_NodeAgentUpdate
+      description: 批量保存 Agent 节点的 SSH 登录 IP、端口和用户名，不触发重装或远程操作。
+      tags:
+        - NodeAgent
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                title: Agent 节点登录属性已保存，不代表已执行 SSH 连接验证。
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  data:
+                    type: object
+                  error:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      details:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            code:
+                              type: string
+                            message:
+                              type: string
+                      message:
+                        type: string
+                  message:
+                    type: string
+                  permission:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      actions:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                            name:
+                              type: string
+                            related_resource_types:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  type:
+                                    type: string
+                                  instances:
+                                    type: array
+                                    items:
+                                      type: object
+                                      properties:
+                                        id:
+                                          type: string
+                                        name:
+                                          type: string
+                                        type:
+                                          type: string
+                                        type_name:
+                                          type: string
+                                  system_id:
+                                    type: string
+                                  type_name:
+                                    type: string
+                                  system_name:
+                                    type: string
+                      apply_url:
+                        type: string
+                      system_name:
+                        type: string
+                  request_id:
+                    type: string
+          description: A successful response.
+        default:
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  details:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        '@type':
+                          type: string
+                      additionalProperties: {}
+                  message:
+                    type: string
+          description: An unexpected error response.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              title: |-
+                批量更新 Agent
+                节点的登录属性；每台主机均需提供三个登录字段，不修改凭证或触发远程操作。
+              properties:
+                host:
+                  type: array
+                  items:
+                    type: object
+                    title: 可编辑的 Agent 节点登录属性；其他节点属性不在本接口的更新范围内。
+                    properties:
+                      bk_host_id:
+                        type: integer
+                        title: 已存在的 Agent 主机 ID。
+                        format: int64
+                      login_ip:
+                        type: string
+                        title: SSH 登录 IP，支持 IPv4 和 IPv6。
+                      login_port:
+                        type: integer
+                        title: SSH 登录端口，范围为 1 至 65535。
+                        format: int64
+                      login_user:
+                        type: string
+                        title: SSH 登录用户名，不影响 GSE 操作用户。
+        required: true
+        description: ''
+      x-bk-apigateway-resource:
+        isPublic: false
+        allowApplyPermission: false
+        matchSubpath: false
+        enableWebsocket: false
+        backend:
+          name: default
+          method: post
+          path: /api/v3/node/agent/update
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs: []
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: true
+          resourcePermissionRequired: true
+          oauth2PublicClientEnabled: false
+          oauth2PersonalClientEnabled: false
+        descriptionEn:
   /api/v3/node/agent/upgrade:
     post:
       operationId: NodeAgent_NodeAgentUpgrade
