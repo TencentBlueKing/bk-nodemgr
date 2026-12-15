@@ -58,6 +58,9 @@ type IHandler interface {
 	// Exist check a host exist by conditions.
 	Exist(nCtx contextx.IContext, opts ...OptFn) (bool, error)
 
+	// Get gets a host by ID.
+	Get(nCtx contextx.IContext, hostID int64) (*types.Host, error)
+
 	// List lists hosts by page and conditions.
 	List(nCtx contextx.IContext, page types.Page, opts ...OptFn) ([]*types.Host, int64, error)
 
@@ -327,6 +330,24 @@ func (h *handler) Exist(nCtx contextx.IContext, opts ...OptFn) (bool, error) {
 	}
 
 	return h.tenantDao(tenantID).Exist(nCtx, filter)
+}
+
+// Get gets a host by ID.
+func (h *handler) Get(nCtx contextx.IContext, hostID int64) (*types.Host, error) {
+	if nCtx == nil {
+		return nil, base.ErrInvalidContext()
+	}
+	if err := nCtx.CheckTenantID(); err != nil {
+		return nil, err
+	}
+
+	filter := WithHostID(hostID)(base.AliveFilter())
+	data, err := h.tenantDao(nCtx.TenantID()).Get(nCtx, filter)
+	if err != nil {
+		return nil, err
+	}
+
+	return convertHostToTypes(data), nil
 }
 
 // List list host by page and conditions.

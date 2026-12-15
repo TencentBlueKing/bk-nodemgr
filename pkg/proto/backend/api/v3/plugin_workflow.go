@@ -273,24 +273,6 @@ func convertPluginWorkflowOperationConditionsToOperationTypes(exactCond *PluginW
 	return condition
 }
 
-// ConvertConditionsToHostTypes convert the host related conditions to host types.
-// It returns nil when no inner ip condition is specified, since the plugin deployment only records the host id
-// and the inner ip conditions have to be resolved to host ids through the host storage.
-func (x *PluginWorkflowOperationListReq) ConvertConditionsToHostTypes() *types.HostCondition {
-	exactCond := x.GetExactIncludeConditions()
-	if len(exactCond.GetBkHostInnerip()) == 0 && len(exactCond.GetBkHostInneripV6()) == 0 {
-		return nil
-	}
-
-	return &types.HostCondition{
-		StaticExactInclude: &types.HostStaticExactFields{
-			HostID:    exactCond.GetBkHostId(),
-			InnerIP:   exactCond.GetBkHostInnerip(),
-			InnerIPV6: exactCond.GetBkHostInneripV6(),
-		},
-	}
-}
-
 // ConvertConditionsToDeploymentTypes convert conditions to deployment types.
 func (x *PluginWorkflowOperationListReq) ConvertConditionsToDeploymentTypes(tokens []string) *types.PluginDeploymentCondition {
 	return convertPluginWorkflowOperationConditionsToPluginDeploymentTypes(tokens, x.GetExactIncludeConditions())
@@ -307,6 +289,11 @@ func convertPluginWorkflowOperationConditionsToPluginDeploymentTypes(tokens []st
 	if exactCond != nil {
 		condition.ExactInclude = &types.PluginDeploymentExactFields{
 			HostID:        exactCond.GetBkHostId(),
+			BizID:         exactCond.GetBkBizId(),
+			InnerIP:       exactCond.GetBkHostInnerip(),
+			InnerIPv6:     exactCond.GetBkHostInneripV6(),
+			NetworkAreaID: exactCond.GetBkNetworkareaId(),
+			NetworkUnitID: exactCond.GetBkNetworkunitId(),
 			PluginName:    exactCond.GetPluginName(),
 			PluginVersion: exactCond.GetPluginVersion(),
 		}
@@ -344,6 +331,9 @@ func convertPluginWorkOperConditionsFromTypes(condition *types.ApplicationPlugin
 	if condition.ExactInclude != nil {
 		exactCond = &PluginWorkflowOperationListReq_ExactConditions{
 			BkHostId:        condition.ExactInclude.HostID,
+			BkBizId:         condition.ExactInclude.BizID,
+			BkNetworkareaId: condition.ExactInclude.NetworkAreaID,
+			BkNetworkunitId: condition.ExactInclude.NetworkUnitID,
 			BkHostInnerip:   condition.ExactInclude.HostInnerIP,
 			BkHostInneripV6: condition.ExactInclude.HostInnerIPV6,
 			PluginName:      condition.ExactInclude.PluginName,
@@ -374,6 +364,9 @@ func convertPluginWorkflowOperationConditionsToTypes(exactCond *PluginWorkflowOp
 	if exactCond != nil {
 		condition.ExactInclude = &types.ApplicationPluginOperationListExactFields{
 			HostID:        exactCond.GetBkHostId(),
+			BizID:         exactCond.GetBkBizId(),
+			NetworkAreaID: exactCond.GetBkNetworkareaId(),
+			NetworkUnitID: exactCond.GetBkNetworkunitId(),
 			PluginName:    exactCond.GetPluginName(),
 			PluginVersion: exactCond.GetPluginVersion(),
 		}

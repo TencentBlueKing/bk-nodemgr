@@ -109,6 +109,10 @@ export interface PluginWorkflowOperationExactConditions {
   bk_biz_id: number[];
   bk_host_innerip: string[];
   bk_host_innerip_v6: string[];
+  // 按主机管控区域 ID 精确过滤。
+  bk_networkarea_id: number[];
+  // 按主机管控单元 ID 精确过滤。
+  bk_networkunit_id: number[];
 }
 
 // PluginWorkflowOperationFuzzyConditions describes the fuzzy conditions of

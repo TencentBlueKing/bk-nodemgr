@@ -1464,6 +1464,22 @@
           "items": {
             "type": "string"
           }
+        },
+        "bk_networkarea_id": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": "按主机管控区域 ID 精确过滤。"
+        },
+        "bk_networkunit_id": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": "按主机管控单元 ID 精确过滤。"
         }
       }
     },

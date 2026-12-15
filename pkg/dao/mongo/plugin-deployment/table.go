@@ -41,6 +41,7 @@ type Data struct {
 type Info struct {
 	ActionName                  string                      `json:"action_name" bson:"action_name"`
 	Process                     process                     `json:"process" bson:"process"`
+	Snapshot                    *snapshot                   `json:"snapshot,omitempty" bson:"snapshot,omitempty"`
 	ConfigSource                *target                     `json:"config_source,omitempty" bson:"config_source,omitempty"`
 	InstallerRuntime            installerRuntime            `json:"installer_runtime" bson:"installer_runtime"`
 	BaseRuntime                 baseRuntime                 `json:"base_runtime" bson:"base_runtime"`
@@ -127,6 +128,16 @@ type serviceInstanceProcessBindInfo struct {
 	Port          string `json:"port" bson:"port"`
 	Protocol      string `json:"protocol" bson:"protocol"`
 	TemplateRowID int64  `json:"template_row_id" bson:"template_row_id"`
+}
+
+// snapshot is a read-only view of the host.
+type snapshot struct {
+	HostID        int64    `json:"host_id" bson:"host_id"`
+	BizID         int64    `json:"biz_id" bson:"biz_id"`
+	InnerIPList   []string `json:"inner_ip_list" bson:"inner_ip_list"`
+	InnerIPV6List []string `json:"inner_ipv6_list" bson:"inner_ipv6_list"`
+	NetworkAreaID int64    `json:"networkarea_id" bson:"networkarea_id"`
+	NetworkUnitID int64    `json:"networkunit_id" bson:"networkunit_id"`
 }
 
 type targetHost struct {

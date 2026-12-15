@@ -588,6 +588,9 @@ type PluginWorkflowCondition struct {
 // ApplicationPluginOperationListExactFields defines the exact fields for plugin workflow operation list.
 type ApplicationPluginOperationListExactFields struct {
 	HostID        []int64
+	BizID         []int64
+	NetworkAreaID []int64
+	NetworkUnitID []int64
 	HostInnerIP   []string
 	HostInnerIPV6 []string
 	PluginName    []string
@@ -917,6 +920,11 @@ type NodeDeploymentCondition struct {
 type PluginDeploymentExactFields struct {
 	Token         []string
 	HostID        []int64
+	BizID         []int64
+	InnerIP       []string
+	InnerIPv6     []string
+	NetworkAreaID []int64
+	NetworkUnitID []int64
 	PluginName    []string
 	PluginVersion []string
 }

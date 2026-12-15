@@ -334,6 +334,7 @@ func convertPluginDeploymentInfoToTypes(info *Info) (*types.PluginDeploymentInfo
 
 	typesInfo := &types.PluginDeploymentInfo{
 		BlockingActionName: info.ActionName,
+		Snapshot:           convertSnapshotToTypes(info.Snapshot),
 		ConfigSource:       convertConfigSourceToTypes(info.ConfigSource),
 		Process: types.Process{
 			TenantID:      info.Process.TenantID,
@@ -470,6 +471,7 @@ func convertPluginDeploymentInfoFromTypes(info *types.PluginDeploymentInfo) (*In
 
 	data := &Info{
 		ActionName:   info.BlockingActionName,
+		Snapshot:     convertSnapshotFromTypes(info.Snapshot),
 		ConfigSource: convertConfigSourceFromTypes(info.ConfigSource),
 		Process: process{
 			TenantID: info.Process.TenantID,
@@ -607,6 +609,36 @@ func convertConfigSourceToTypes(configSource *target) types.Target {
 		Host:                 convertTargetHostToTypes(configSource.Host),
 		ServiceInstance:      convertServiceInstanceToTypes(configSource.ServiceInstance),
 		MatchedTopoRelations: convertTargetMatchedTopoRelationsToTypes(configSource.MatchedTopoRelations),
+	}
+}
+
+func convertSnapshotToTypes(data *snapshot) *types.PluginDeploymentSnapshot {
+	if data == nil {
+		return nil
+	}
+
+	return &types.PluginDeploymentSnapshot{
+		HostID:        data.HostID,
+		BizID:         data.BizID,
+		InnerIPList:   data.InnerIPList,
+		InnerIPV6List: data.InnerIPV6List,
+		NetworkAreaID: data.NetworkAreaID,
+		NetworkUnitID: data.NetworkUnitID,
+	}
+}
+
+func convertSnapshotFromTypes(data *types.PluginDeploymentSnapshot) *snapshot {
+	if data == nil {
+		return nil
+	}
+
+	return &snapshot{
+		HostID:        data.HostID,
+		BizID:         data.BizID,
+		InnerIPList:   data.InnerIPList,
+		InnerIPV6List: data.InnerIPV6List,
+		NetworkAreaID: data.NetworkAreaID,
+		NetworkUnitID: data.NetworkUnitID,
 	}
 }
 

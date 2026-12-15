@@ -60,6 +60,12 @@ func (d *dao) GetIndexes() []mongo.IndexModel {
 			Options: mongoOptions.Index().
 				SetExpireAfterSeconds(ExpireTimeSec),
 		},
+		{
+			Keys: bson.D{{Key: FieldKeySnapshotInnerIPList, Value: 1}},
+		},
+		{
+			Keys: bson.D{{Key: FieldKeySnapshotInnerIPV6List, Value: 1}},
+		},
 	}
 
 	return indexes

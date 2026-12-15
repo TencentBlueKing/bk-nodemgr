@@ -105,6 +105,10 @@ message PluginWorkflowOperationListReq {
     repeated int64 bk_biz_id = 5;
     repeated string bk_host_innerip = 6;
     repeated string bk_host_innerip_v6 = 7;
+    // 按主机管控区域 ID 精确过滤。
+    repeated int64 bk_networkarea_id = 8;
+    // 按主机管控单元 ID 精确过滤。
+    repeated int64 bk_networkunit_id = 9;
   }
 
   message FuzzyConditions {}

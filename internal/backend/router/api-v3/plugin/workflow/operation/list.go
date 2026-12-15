@@ -103,19 +103,6 @@ func (h *handler) ListOperation(rCtx restserver.IContext) (interface{}, error) {
 
 	deploymentCond := req.ConvertConditionsToDeploymentTypes(tokens)
 
-	matched, err := h.resolveInnerIPConditions(rCtx, req, deploymentCond)
-	if err != nil {
-		return nil, err
-	}
-
-	// no host matches the inner ip conditions, return empty result early.
-	if !matched {
-		resp := new(protoBackend.PluginWorkflowOperationListResp)
-		resp.ConvertResultFromTypes(0, nil)
-
-		return resp.GetData(), nil
-	}
-
 	// list all deployments by condition.
 	deployments, num, err := h.daoPluginDeployment.ListPluginDeployment(rCtx, page, deploymentCond)
 	if err != nil {
@@ -132,29 +119,9 @@ func (h *handler) ListOperation(rCtx restserver.IContext) (interface{}, error) {
 		return resp.GetData(), nil
 	}
 
-	hostIDList := conv.SliceToSlice[*types.PluginDeployment, int64](deployments, func(dep *types.PluginDeployment) int64 {
-		return dep.Info.Process.HostID
-	})
-
-	hosts, _, err := h.daoHost.ListHost(rCtx, types.UnlimitedPage(), &types.HostCondition{
-		StaticExactInclude: &types.HostStaticExactFields{HostID: hostIDList},
-	})
+	snapshots, err := h.resolveDeploymentSnapshots(rCtx, deployments)
 	if err != nil {
-		logger.G.Biz(rCtx).WithErr(err).Error("failed to list host")
-		return nil, resterrf.ErrWrap(resterrf.DBExecCmdFailed, err)
-	}
-
-	if len(hosts) == 0 {
-		logger.G.Biz(rCtx).Error("failed to list operation, no host found")
-		return nil, resterrf.ErrWrap(resterrf.Aborted, errors.New("no host found"))
-	}
-
-	hostIDMap, err := conv.SliceToMap[int64, *types.Host](hosts, func(host *types.Host) int64 {
-		return host.HostID
-	})
-	if err != nil {
-		logger.G.Biz(rCtx).WithErr(err).Error("failed to convert host slice to map")
-		return nil, resterrf.ErrWrap(resterrf.Aborted, err)
+		return nil, err
 	}
 
 	result := make([]*types.PluginWorkflowListOperationResult, len(deployments))
@@ -164,13 +131,14 @@ func (h *handler) ListOperation(rCtx restserver.IContext) (interface{}, error) {
 			return nil, resterrf.ErrWrap(resterrf.InvalidParameter, fmt.Errorf("invalid token. token(%s)", deployment.Token))
 		}
 
+		snapshot := snapshots[idx]
 		result[idx] = &types.PluginWorkflowListOperationResult{
-			HostID:                deployment.Info.Process.HostID,
-			BizID:                 hostIDMap[deployment.Info.Process.HostID].Static.BizID,
-			NetworkAreaID:         hostIDMap[deployment.Info.Process.HostID].Static.NetworkAreaID,
-			NetworkUnitID:         hostIDMap[deployment.Info.Process.HostID].Dynamic.NetworkUnitID,
-			InnerIPList:           hostIDMap[deployment.Info.Process.HostID].Static.InnerIPList,
-			InnerIPV6List:         hostIDMap[deployment.Info.Process.HostID].Static.InnerIPV6List,
+			HostID:                snapshot.HostID,
+			BizID:                 snapshot.BizID,
+			NetworkAreaID:         snapshot.NetworkAreaID,
+			NetworkUnitID:         snapshot.NetworkUnitID,
+			InnerIPList:           snapshot.InnerIPList,
+			InnerIPV6List:         snapshot.InnerIPV6List,
 			PluginName:            deployment.Info.Process.PluginName,
 			PluginVersion:         deployment.Info.InstallOptions.Version,
 			OperationID:           op.operation.OperationID,
@@ -186,34 +154,56 @@ func (h *handler) ListOperation(rCtx restserver.IContext) (interface{}, error) {
 	return resp.GetData(), nil
 }
 
-// resolveInnerIPConditions resolves the inner ip conditions of the request to host ids and fills them into the
-// deployment condition, since the plugin deployment only records the host id.
-// It returns false when the inner ip conditions are specified but no host matches them.
-func (h *handler) resolveInnerIPConditions(rCtx restserver.IContext, req *protoBackend.PluginWorkflowOperationListReq,
-	deploymentCond *types.PluginDeploymentCondition) (bool, error) {
+// resolveDeploymentSnapshots returns snapshots aligned with deployments and backfills missing snapshots from hosts.
+func (h *handler) resolveDeploymentSnapshots(rCtx restserver.IContext, deployments []*types.PluginDeployment) (
+	[]*types.PluginDeploymentSnapshot, error) {
 
-	hostCond := req.ConvertConditionsToHostTypes()
-	if hostCond == nil {
-		return true, nil
+	legacyHostIDs := make([]int64, 0, len(deployments))
+	for _, deployment := range deployments {
+		if deployment.Info.Snapshot == nil {
+			legacyHostIDs = append(legacyHostIDs, deployment.Info.Process.HostID)
+		}
 	}
 
-	// only the host id is needed, avoid loading the whole host documents.
-	hosts, _, err := h.daoHost.ListHostWithFields(rCtx, types.UnlimitedPage(), &types.HostFieldSelection{HostID: true}, hostCond)
-	if err != nil {
-		logger.G.Biz(rCtx).WithErr(err).Error("failed to list operation, failed to list host by inner ip")
-		return false, resterrf.ErrWrap(resterrf.DBExecCmdFailed, err)
+	legacyHostMap := make(map[int64]*types.Host, len(legacyHostIDs))
+	if len(legacyHostIDs) > 0 {
+		hosts, _, err := h.daoHost.ListHost(rCtx, types.UnlimitedPage(), &types.HostCondition{
+			StaticExactInclude: &types.HostStaticExactFields{HostID: conv.SliceUnique(legacyHostIDs)},
+		})
+		if err != nil {
+			logger.G.Biz(rCtx).WithErr(err).Error("failed to list host for deployments without snapshot")
+			return nil, resterrf.ErrWrap(resterrf.DBExecCmdFailed, err)
+		}
+		if len(hosts) == 0 {
+			logger.G.Biz(rCtx).Error("failed to list operation, no host found for deployments without snapshot")
+			return nil, resterrf.ErrWrap(resterrf.Aborted, errors.New("no host found"))
+		}
+
+		legacyHostMap, err = conv.SliceToMap[int64, *types.Host](hosts, func(host *types.Host) int64 {
+			return host.HostID
+		})
+		if err != nil {
+			logger.G.Biz(rCtx).WithErr(err).Error("failed to convert host slice to map")
+			return nil, resterrf.ErrWrap(resterrf.Aborted, err)
+		}
 	}
 
-	// an empty host id list means no filter, so it must not be filled into the deployment condition.
-	if len(hosts) == 0 {
-		return false, nil
+	snapshots := make([]*types.PluginDeploymentSnapshot, len(deployments))
+	for idx, deployment := range deployments {
+		if deployment.Info.Snapshot != nil {
+			snapshots[idx] = deployment.Info.Snapshot
+			continue
+		}
+
+		hostData, exist := legacyHostMap[deployment.Info.Process.HostID]
+		if !exist {
+			return nil, resterrf.ErrWrap(resterrf.Aborted,
+				fmt.Errorf("host not found for deployment without snapshot, host-id(%d)", deployment.Info.Process.HostID))
+		}
+		snapshots[idx] = types.NewPluginDeploymentSnapshot(hostData)
 	}
 
-	deploymentCond.ExactInclude.HostID = conv.SliceToSlice[*types.Host, int64](hosts, func(host *types.Host) int64 {
-		return host.HostID
-	})
-
-	return true, nil
+	return snapshots, nil
 }
 
 // DistinctOperation defines the plugin workflow operation distinct handler.

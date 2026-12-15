@@ -24,7 +24,8 @@ import (
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/basestorage"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
-	daoNodeDeployment "github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/node-deployment"
+	daoOperation "github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/operation"
+	plugindeployment "github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/plugin-deployment"
 	pluginworkflow "github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/plugin-workflow"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/topoevent"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/gopool"
@@ -201,67 +202,59 @@ func (s *Storage) distinctPluginWorkflow(
 	return result, nil
 }
 
-func buildNodeDeploymentIPOptions(hostInnerIPs, hostInnerIPV6s []string) []daoNodeDeployment.OptFn {
-	opts := make([]daoNodeDeployment.OptFn, 0)
+const noSuchPluginWorkflowID = "__no_such_plugin_workflow__"
+
+func buildPluginDeploymentIPOptions(hostInnerIPs, hostInnerIPV6s []string) []plugindeployment.OptFn {
+	opts := make([]plugindeployment.OptFn, 0)
 	if len(hostInnerIPs) > 0 {
-		opts = append(opts, daoNodeDeployment.WithInfoInnerIP(hostInnerIPs...))
+		opts = append(opts, plugindeployment.WithSnapshotInnerIP(hostInnerIPs...))
 	}
 	if len(hostInnerIPV6s) > 0 {
-		opts = append(opts, daoNodeDeployment.WithInfoInnerIPV6(hostInnerIPV6s...))
+		opts = append(opts, plugindeployment.WithSnapshotInnerIPV6(hostInnerIPV6s...))
 	}
 
 	return opts
 }
 
-func (s *Storage) queryHostIDsByIP(
-	nCtx contextx.IContext, hostInnerIPs, hostInnerIPV6s []string) ([]int64, error) {
+func (s *Storage) queryTriggerIDsByHostIP(
+	nCtx contextx.IContext, hostInnerIPs, hostInnerIPV6s []string) ([]string, error) {
 
-	deployments, _, err := s.daoNodeDeployment.ListNodeDeployment(
-		nCtx, types.UnlimitedPage(), buildNodeDeploymentIPOptions(hostInnerIPs, hostInnerIPV6s)...)
+	deployments, _, err := s.daoPluginDeployment.List(
+		nCtx, types.UnlimitedPage(), buildPluginDeploymentIPOptions(hostInnerIPs, hostInnerIPV6s)...)
 	if err != nil {
-		return nil, fmt.Errorf("failed to list node deployment by ip: %w", err)
-	}
-	if len(deployments) == 0 {
-		return nil, nil
+		return nil, fmt.Errorf("failed to list plugin deployment by snapshot ip: %w", err)
 	}
 
-	hostIDSet := make(map[int64]struct{}, len(deployments))
+	tokens := make([]string, 0, len(deployments))
 	for _, deployment := range deployments {
-		if deployment == nil || deployment.Info == nil {
+		if deployment == nil || deployment.Token == "" {
 			continue
 		}
-		if deployment.Info.Host.HostID <= 0 {
-			continue
-		}
-		hostIDSet[deployment.Info.Host.HostID] = struct{}{}
+		tokens = append(tokens, deployment.Token)
 	}
-
-	hostIDs := make([]int64, 0, len(hostIDSet))
-	for hostID := range hostIDSet {
-		hostIDs = append(hostIDs, hostID)
-	}
-
-	return hostIDs, nil
-}
-
-// handleIPFilter converts IP filter to workflow filter options.
-func (s *Storage) handleIPFilter(
-	nCtx contextx.IContext, hostInnerIP, hostInnerIPV6 []string) ([]pluginworkflow.OptFn, error) {
-
-	if len(hostInnerIP) == 0 && len(hostInnerIPV6) == 0 {
+	if len(tokens) == 0 {
 		return nil, nil
 	}
 
-	hostIDs, err := s.queryHostIDsByIP(nCtx, hostInnerIP, hostInnerIPV6)
+	operations, _, err := s.daoOperation.List(nCtx, types.UnlimitedPage(), daoOperation.WithInitContentToken(tokens...))
 	if err != nil {
-		return nil, fmt.Errorf("failed to query host ids by ip: %w", err)
+		return nil, fmt.Errorf("failed to list operation by deployment token: %w", err)
 	}
 
-	if len(hostIDs) == 0 {
-		return []pluginworkflow.OptFn{pluginworkflow.WithHostIDs(-1)}, nil
+	triggerSet := make(map[string]struct{}, len(operations))
+	for _, op := range operations {
+		if op == nil || op.TriggerID == "" {
+			continue
+		}
+		triggerSet[op.TriggerID] = struct{}{}
 	}
 
-	return []pluginworkflow.OptFn{pluginworkflow.WithHostIDs(hostIDs...)}, nil
+	triggerIDs := make([]string, 0, len(triggerSet))
+	for triggerID := range triggerSet {
+		triggerIDs = append(triggerIDs, triggerID)
+	}
+
+	return triggerIDs, nil
 }
 
 func (s *Storage) convertPluginWorkflowConditionsToOptions(
@@ -277,26 +270,6 @@ func (s *Storage) convertPluginWorkflowConditionsToOptions(
 			opts = append(opts, topoevent.WithOperateTimeRange(*condition.OperateTimeRange))
 		}
 
-		if condition.ExactInclude != nil {
-			ipOpts, err := s.handleIPFilter(nCtx, condition.ExactInclude.HostInnerIP, condition.ExactInclude.HostInnerIPV6)
-			if err != nil {
-				return nil, err
-			}
-			if ipOpts != nil {
-				opts = append(opts, ipOpts...)
-			}
-
-			opts = append(opts,
-				pluginworkflow.WithWorkflowID(condition.ExactInclude.WorkflowID...),
-				pluginworkflow.WithTriggerID(condition.ExactInclude.TriggerID...),
-				pluginworkflow.WithHostIDs(condition.ExactInclude.HostID...),
-				pluginworkflow.WithBizIDs(condition.ExactInclude.BizID...),
-				pluginworkflow.WithDeployPolicyID(condition.ExactInclude.DeployPolicyIDs...),
-				pluginworkflow.WithType(condition.ExactInclude.Type...),
-				pluginworkflow.WithOperator(condition.ExactInclude.Operator...),
-				pluginworkflow.WithStatus(condition.ExactInclude.Status...))
-		}
-
 		if condition.ExactExclude != nil {
 			opts = append(opts,
 				pluginworkflow.WithoutWorkflowID(condition.ExactExclude.WorkflowID...),
@@ -307,6 +280,35 @@ func (s *Storage) convertPluginWorkflowConditionsToOptions(
 				pluginworkflow.WithoutOperator(condition.ExactExclude.Operator...),
 				pluginworkflow.WithoutStatus(condition.ExactExclude.Status...))
 		}
+
+		if condition.ExactInclude == nil {
+			continue
+		}
+
+		if len(condition.ExactInclude.HostInnerIP) > 0 || len(condition.ExactInclude.HostInnerIPV6) > 0 {
+			triggerIDs, err := s.queryTriggerIDsByHostIP(nCtx,
+				condition.ExactInclude.HostInnerIP, condition.ExactInclude.HostInnerIPV6)
+			if err != nil {
+				return nil, err
+			}
+
+			if len(triggerIDs) == 0 {
+				opts = append(opts, pluginworkflow.WithWorkflowID(noSuchPluginWorkflowID))
+				continue
+			}
+
+			opts = append(opts, pluginworkflow.WithTriggerID(triggerIDs...))
+		}
+
+		opts = append(opts,
+			pluginworkflow.WithWorkflowID(condition.ExactInclude.WorkflowID...),
+			pluginworkflow.WithTriggerID(condition.ExactInclude.TriggerID...),
+			pluginworkflow.WithHostIDs(condition.ExactInclude.HostID...),
+			pluginworkflow.WithBizIDs(condition.ExactInclude.BizID...),
+			pluginworkflow.WithDeployPolicyID(condition.ExactInclude.DeployPolicyIDs...),
+			pluginworkflow.WithType(condition.ExactInclude.Type...),
+			pluginworkflow.WithOperator(condition.ExactInclude.Operator...),
+			pluginworkflow.WithStatus(condition.ExactInclude.Status...))
 	}
 
 	return opts, nil

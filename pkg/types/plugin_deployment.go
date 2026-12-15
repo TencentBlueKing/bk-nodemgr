@@ -92,12 +92,46 @@ type PluginConfigDetail struct {
 	FilePath string
 }
 
+// PluginDeploymentSnapshot preserves the target host attributes at deployment creation.
+type PluginDeploymentSnapshot struct {
+	HostID        int64
+	BizID         int64
+	InnerIPList   []string
+	InnerIPV6List []string
+	NetworkAreaID int64
+	NetworkUnitID int64
+}
+
+// NewPluginDeploymentSnapshot builds a snapshot from the target host.
+func NewPluginDeploymentSnapshot(host *Host) *PluginDeploymentSnapshot {
+	if host == nil {
+		return nil
+	}
+
+	snapshot := &PluginDeploymentSnapshot{HostID: host.HostID}
+	if host.Static != nil {
+		snapshot.BizID = host.Static.BizID
+		snapshot.InnerIPList = host.Static.InnerIPList
+		snapshot.InnerIPV6List = host.Static.InnerIPV6List
+		snapshot.NetworkAreaID = host.Static.NetworkAreaID
+	}
+	if host.Dynamic != nil {
+		snapshot.NetworkUnitID = host.Dynamic.NetworkUnitID
+	}
+
+	return snapshot
+}
+
 // PluginDeploymentInfo defines the plugin deployment info.
 type PluginDeploymentInfo struct {
 	BlockingActionName string
 
 	// Process is the process info.
 	Process Process
+
+	// Snapshot is the read-only target host snapshot captured at deployment creation.
+	// A nil snapshot indicates a legacy deployment or a best-effort fill failure.
+	Snapshot *PluginDeploymentSnapshot
 
 	// ConfigSource is the object used to render collection config values.
 	ConfigSource Target

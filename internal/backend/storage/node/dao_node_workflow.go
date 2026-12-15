@@ -210,6 +210,17 @@ func (s *Storage) convertNodeWorkflowConditionsToOptions(
 			opts = append(opts, topoevent.WithOperateTimeRange(*condition.OperateTimeRange))
 		}
 
+		if condition.ExactExclude != nil {
+			opts = append(opts,
+				daoNodeWorkflow.WithoutWorkflowID(condition.ExactExclude.WorkflowID...),
+				daoNodeWorkflow.WithoutBizID(condition.ExactExclude.BizID...),
+				daoNodeWorkflow.WithoutType(condition.ExactExclude.Type...),
+				daoNodeWorkflow.WithoutOperator(condition.ExactExclude.Operator...),
+				daoNodeWorkflow.WithoutStatus(condition.ExactExclude.Status...),
+				daoNodeWorkflow.WithoutDeployPolicyID(condition.ExactExclude.DeployPolicyIDs...),
+				daoNodeWorkflow.WithoutNodeRole(condition.ExactExclude.NodeRole...))
+		}
+
 		if condition.ExactInclude == nil {
 			continue
 		}
@@ -239,17 +250,6 @@ func (s *Storage) convertNodeWorkflowConditionsToOptions(
 			daoNodeWorkflow.WithType(condition.ExactInclude.Type...),
 			daoNodeWorkflow.WithOperator(condition.ExactInclude.Operator...),
 			daoNodeWorkflow.WithStatus(condition.ExactInclude.Status...))
-
-		if condition.ExactExclude != nil {
-			opts = append(opts,
-				daoNodeWorkflow.WithoutWorkflowID(condition.ExactExclude.WorkflowID...),
-				daoNodeWorkflow.WithoutBizID(condition.ExactExclude.BizID...),
-				daoNodeWorkflow.WithoutType(condition.ExactExclude.Type...),
-				daoNodeWorkflow.WithoutOperator(condition.ExactExclude.Operator...),
-				daoNodeWorkflow.WithoutStatus(condition.ExactExclude.Status...),
-				daoNodeWorkflow.WithoutDeployPolicyID(condition.ExactExclude.DeployPolicyIDs...),
-				daoNodeWorkflow.WithoutNodeRole(condition.ExactExclude.NodeRole...))
-		}
 	}
 
 	return opts, nil
