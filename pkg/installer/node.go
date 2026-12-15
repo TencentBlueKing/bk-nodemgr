@@ -564,12 +564,12 @@ func (params *NodeStepRestartParams) ToUnixScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildArgs(shellSingleQuote)
+	args := params.buildArgs(unixShellSingleQuote)
 	installerPath := filepath.Clean(filepath.Join(params.InstallerWorkDir, params.InstallerFileName))
 	stdoutPath := filepath.Clean(fmt.Sprintf("%s.stdout", installerPath))
 
 	scriptName := "restart.sh"
-	scriptContent := fmt.Sprintf("chmod +x -- %s && %s %s %s >%s 2>&1 &", shellSingleQuote(installerPath), shellSingleQuote(installerPath), NodeCmdStepRestart, strings.Join(args, " "), shellSingleQuote(stdoutPath))
+	scriptContent := fmt.Sprintf("chmod +x -- %s && %s %s %s >%s 2>&1 &", unixShellSingleQuote(installerPath), unixShellSingleQuote(installerPath), NodeCmdStepRestart, strings.Join(args, " "), unixShellSingleQuote(stdoutPath))
 
 	return scriptName, scriptContent, nil
 }
@@ -602,12 +602,12 @@ func (params *NodeStepCleanTmpParams) ToUnixScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildArgs(shellSingleQuote)
+	args := params.buildArgs(unixShellSingleQuote)
 	installerPath := filepath.Clean(filepath.Join(params.InstallerWorkDir, params.InstallerFileName))
 	stdoutPath := filepath.Clean(fmt.Sprintf("%s.stdout", installerPath))
 
 	scriptName := "clean.sh"
-	scriptContent := fmt.Sprintf("chmod +x -- %s && %s %s %s >%s 2>&1 &", shellSingleQuote(installerPath), shellSingleQuote(installerPath), NodeCmdStepCleanTmp, strings.Join(args, " "), shellSingleQuote(stdoutPath))
+	scriptContent := fmt.Sprintf("chmod +x -- %s && %s %s %s >%s 2>&1 &", unixShellSingleQuote(installerPath), unixShellSingleQuote(installerPath), NodeCmdStepCleanTmp, strings.Join(args, " "), unixShellSingleQuote(stdoutPath))
 
 	return scriptName, scriptContent, nil
 }
@@ -701,14 +701,14 @@ func (params *NodeOfflineInstallParams) ToUnixScriptOffline() (string, string, e
 		"#!/bin/bash",
 		`set -e`,
 		`SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"`,
-		fmt.Sprintf(`DATA_DIR=%s`, shellSingleQuote(dataDir)),
+		fmt.Sprintf(`DATA_DIR=%s`, unixShellSingleQuote(dataDir)),
 		`mkdir -p "${DATA_DIR}"`,
 		fmt.Sprintf(`cp -rf "${SCRIPT_DIR}/%s/." "${DATA_DIR}/"`, OfflinePkgRelPathData),
-		fmt.Sprintf(`chmod +x -- "${SCRIPT_DIR}/"%s`, shellSingleQuote(params.InstallerFileName)),
-		unixInstallerBin(params.SudoInstall, fmt.Sprintf(`"${SCRIPT_DIR}/"%s `, shellSingleQuote(params.InstallerFileName))) + NodeCmdFullInstall + ` \`,
+		fmt.Sprintf(`chmod +x -- "${SCRIPT_DIR}/"%s`, unixShellSingleQuote(params.InstallerFileName)),
+		unixInstallerBin(params.SudoInstall, fmt.Sprintf(`"${SCRIPT_DIR}/"%s `, unixShellSingleQuote(params.InstallerFileName))) + NodeCmdFullInstall + ` \`,
 	}
 
-	args := params.buildArgs(shellSingleQuote)
+	args := params.buildArgs(unixShellSingleQuote)
 	for i, arg := range args {
 		if i < len(args)-1 {
 			lines = append(lines, "  "+arg+` \`)
@@ -719,7 +719,7 @@ func (params *NodeOfflineInstallParams) ToUnixScriptOffline() (string, string, e
 
 	lines = append(lines,
 		fmt.Sprintf(`echo "--- %s ---"`, DataFileName),
-		fmt.Sprintf(`cat %s`, shellSingleQuote(dataDir+"/"+DataFileName)),
+		fmt.Sprintf(`cat %s`, unixShellSingleQuote(dataDir+"/"+DataFileName)),
 	)
 
 	return OfflinePkgInstallScriptName, strings.Join(lines, "\n") + "\n", nil
@@ -741,12 +741,12 @@ func (params *NodeInstallParams) ToUnixScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildArgs(shellSingleQuote)
+	args := params.buildArgs(unixShellSingleQuote)
 
 	scriptName := "install.sh"
 	stdoutPath := filepath.Clean(fmt.Sprintf("%s.stdout", params.InstallerPath))
-	installerBin := unixInstallerBin(params.SudoInstall, shellSingleQuote(params.InstallerPath))
-	scriptContent := fmt.Sprintf("%s %s %s >%s 2>&1 &", installerBin, NodeCmdFullInstall, strings.Join(args, " "), shellSingleQuote(stdoutPath))
+	installerBin := unixInstallerBin(params.SudoInstall, unixShellSingleQuote(params.InstallerPath))
+	scriptContent := fmt.Sprintf("%s %s %s >%s 2>&1 &", installerBin, NodeCmdFullInstall, strings.Join(args, " "), unixShellSingleQuote(stdoutPath))
 
 	return scriptName, scriptContent, nil
 }
@@ -758,12 +758,12 @@ func (params *NodeInstallParams) ToUnixScriptDownloadBeforeCallback() (string, s
 		return "", "", err
 	}
 
-	args := params.buildDownloadBeforeCallbackArgs(shellSingleQuote)
+	args := params.buildDownloadBeforeCallbackArgs(unixShellSingleQuote)
 
 	scriptName := "install.sh"
 	stdoutPath := filepath.Clean(fmt.Sprintf("%s.stdout", params.InstallerPath))
-	installerBin := unixInstallerBin(params.SudoInstall, shellSingleQuote(params.InstallerPath))
-	scriptContent := fmt.Sprintf("%s %s %s >%s 2>&1 &", installerBin, NodeCmdFullInstall, strings.Join(args, " "), shellSingleQuote(stdoutPath))
+	installerBin := unixInstallerBin(params.SudoInstall, unixShellSingleQuote(params.InstallerPath))
+	scriptContent := fmt.Sprintf("%s %s %s >%s 2>&1 &", installerBin, NodeCmdFullInstall, strings.Join(args, " "), unixShellSingleQuote(stdoutPath))
 
 	return scriptName, scriptContent, nil
 }
@@ -796,9 +796,9 @@ func (params *NodeInstallParams) ToWindowsShellScript() (string, string, error) 
 	shellParams.BaseDeployDir = winpath.ToSlash(winpath.Clean(params.BaseDeployDir))
 	shellParams.InstallerWorkDir = winpath.ToSlash(winpath.Clean(params.InstallerWorkDir))
 
-	args := shellParams.buildServerFirstArgs(shellSingleQuote)
+	args := shellParams.buildServerFirstArgs(unixShellSingleQuote)
 	if params.DownloadBeforeCallback {
-		args = shellParams.buildDownloadBeforeCallbackArgs(shellSingleQuote)
+		args = shellParams.buildDownloadBeforeCallbackArgs(unixShellSingleQuote)
 	}
 	scriptName := "install.sh"
 	workDir := winpath.ToSlash(winpath.Clean(params.windowsWorkDir()))
@@ -806,11 +806,11 @@ func (params *NodeInstallParams) ToWindowsShellScript() (string, string, error) 
 	stdoutPath := winpath.ToSlash(winpath.Clean(fmt.Sprintf("%s.stdout", params.InstallerPath)))
 	scriptContent := fmt.Sprintf(
 		"cd %s && %s %s %s >%s 2>&1 &",
-		shellSingleQuote(workDir),
-		shellSingleQuote(installerPath),
+		unixShellSingleQuote(workDir),
+		unixShellSingleQuote(installerPath),
 		NodeCmdFullInstall,
 		strings.Join(args, " "),
-		shellSingleQuote(stdoutPath),
+		unixShellSingleQuote(stdoutPath),
 	)
 
 	return scriptName, scriptContent, nil
@@ -822,10 +822,10 @@ func (params *NodeInstallParams) ToUnixScriptManual() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildServerFirstArgs(shellSingleQuote)
+	args := params.buildServerFirstArgs(unixShellSingleQuote)
 
 	scriptName := "install.sh"
-	installerBin := unixInstallerBin(params.SudoInstall, shellSingleQuote(params.InstallerPath))
+	installerBin := unixInstallerBin(params.SudoInstall, unixShellSingleQuote(params.InstallerPath))
 	scriptContent := fmt.Sprintf("%s %s %s", installerBin, NodeCmdFullInstall, strings.Join(args, " "))
 
 	return scriptName, scriptContent, nil
@@ -851,12 +851,12 @@ func (params *NodeUpgradeParams) ToUnixScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildArgs(shellSingleQuote)
+	args := params.buildArgs(unixShellSingleQuote)
 	installerPath := filepath.Clean(filepath.Join(params.InstallerWorkDir, params.InstallerFileName))
 	stdoutPath := filepath.Clean(fmt.Sprintf("%s.stdout", installerPath))
 
 	scriptName := "upgrade.sh"
-	scriptContent := fmt.Sprintf("chmod +x -- %s && %s %s %s >%s 2>&1 &", shellSingleQuote(installerPath), shellSingleQuote(installerPath), NodeCmdFullUpgrade, strings.Join(args, " "), shellSingleQuote(stdoutPath))
+	scriptContent := fmt.Sprintf("chmod +x -- %s && %s %s %s >%s 2>&1 &", unixShellSingleQuote(installerPath), unixShellSingleQuote(installerPath), NodeCmdFullUpgrade, strings.Join(args, " "), unixShellSingleQuote(stdoutPath))
 
 	return scriptName, scriptContent, nil
 }
@@ -883,12 +883,12 @@ func (params *NodeReconfigParams) ToUnixScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildArgs(shellSingleQuote)
+	args := params.buildArgs(unixShellSingleQuote)
 	installerPath := filepath.Clean(filepath.Join(params.InstallerWorkDir, params.InstallerFileName))
 	stdoutPath := filepath.Clean(fmt.Sprintf("%s.stdout", installerPath))
 
 	scriptName := "reconfig.sh"
-	scriptContent := fmt.Sprintf("chmod +x -- %s && %s %s %s >%s 2>&1 &", shellSingleQuote(installerPath), shellSingleQuote(installerPath), NodeCmdFullReconfig, strings.Join(args, " "), shellSingleQuote(stdoutPath))
+	scriptContent := fmt.Sprintf("chmod +x -- %s && %s %s %s >%s 2>&1 &", unixShellSingleQuote(installerPath), unixShellSingleQuote(installerPath), NodeCmdFullReconfig, strings.Join(args, " "), unixShellSingleQuote(stdoutPath))
 
 	return scriptName, scriptContent, nil
 }
@@ -915,12 +915,12 @@ func (params *NodeUninstallParams) ToUnixScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildArgs(shellSingleQuote)
+	args := params.buildArgs(unixShellSingleQuote)
 	installerPath := filepath.Clean(filepath.Join(params.InstallerWorkDir, params.InstallerFileName))
 	stdoutPath := filepath.Clean(fmt.Sprintf("%s.stdout", installerPath))
 
 	scriptName := "uninstall.sh"
-	scriptContent := fmt.Sprintf("chmod +x -- %s && %s %s %s >%s 2>&1 &", shellSingleQuote(installerPath), shellSingleQuote(installerPath), NodeCmdFullUninstall, strings.Join(args, " "), shellSingleQuote(stdoutPath))
+	scriptContent := fmt.Sprintf("chmod +x -- %s && %s %s %s >%s 2>&1 &", unixShellSingleQuote(installerPath), unixShellSingleQuote(installerPath), NodeCmdFullUninstall, strings.Join(args, " "), unixShellSingleQuote(stdoutPath))
 
 	return scriptName, scriptContent, nil
 }

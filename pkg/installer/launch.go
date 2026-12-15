@@ -53,8 +53,8 @@ func RenderUnixScript(render func() (string, string, error)) (string, error) {
 	}
 
 	// Preserve literal script content and the trailing newline previously added by echo.
-	quotedPath := shellSingleQuote("./" + name)
-	return fmt.Sprintf("printf '%%s\\n' %s > %s && sh %s", shellSingleQuote(content), quotedPath, quotedPath), nil
+	quotedPath := unixShellSingleQuote("./" + name)
+	return fmt.Sprintf("printf '%%s\\n' %s > %s && sh %s", unixShellSingleQuote(content), quotedPath, quotedPath), nil
 }
 
 // UnixWorkspaceCommand creates and enters a workspace before executing command.
@@ -64,7 +64,7 @@ func UnixWorkspaceCommand(workDir, command string) (string, error) {
 		return "", errors.New("installer work dir is empty")
 	}
 
-	quotedWorkDir := shellSingleQuote(workDir)
+	quotedWorkDir := unixShellSingleQuote(workDir)
 
 	return fmt.Sprintf("mkdir -p -- %s && cd -- %s && %s", quotedWorkDir, quotedWorkDir, command), nil
 }
@@ -114,8 +114,8 @@ func WindowsShellLaunchCommand(workDir, scriptName string) (string, error) {
 	}
 
 	return fmt.Sprintf("cd -- %s && sh %s",
-		shellSingleQuote(winpath.ToSlash(winpath.Clean(workDir))),
-		shellSingleQuote(scriptName)), nil
+		unixShellSingleQuote(winpath.ToSlash(winpath.Clean(workDir))),
+		unixShellSingleQuote(scriptName)), nil
 }
 
 // EnsureWindowsWorkDirCommand creates the installer workspace through an encoded PowerShell command.
@@ -136,7 +136,7 @@ func EnsureWindowsShellWorkDirCommand(workDir string) (string, error) {
 		return "", errors.New("installer work dir is empty")
 	}
 
-	return fmt.Sprintf("mkdir -p -- %s", shellSingleQuote(winpath.ToSlash(winpath.Clean(workDir)))), nil
+	return fmt.Sprintf("mkdir -p -- %s", unixShellSingleQuote(winpath.ToSlash(winpath.Clean(workDir)))), nil
 }
 
 func encodedPowerShellCommand(script string) string {

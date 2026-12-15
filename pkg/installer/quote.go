@@ -20,7 +20,8 @@ package installer
 
 import "strings"
 
-func shellSingleQuote(value string) string {
+// unixShellSingleQuote quotes a literal argument for POSIX shells, including Cygwin sh.
+func unixShellSingleQuote(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
 }
 
@@ -42,6 +43,7 @@ func quoteInstallerEqualsValue(value string, quote func(string) string) string {
 	return `"` + value + `"`
 }
 
+// powerShellSingleQuote quotes a literal argument for PowerShell.
 func powerShellSingleQuote(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", "''") + "'"
 }

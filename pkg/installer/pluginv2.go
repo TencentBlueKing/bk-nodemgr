@@ -264,17 +264,17 @@ func (params *PluginV2InstallParams) ToUnixScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildArgs(shellSingleQuote)
+	args := params.buildArgs(unixShellSingleQuote)
 
 	// build original cmd.
 	installerFilePath := filepath.Join(params.InstallerWorkDir, params.InstallerFileName)
-	cmdStr := fmt.Sprintf("%s %s %s", shellSingleQuote(installerFilePath), pluginV2CmdFullInstall, strings.Join(args, " "))
+	cmdStr := fmt.Sprintf("%s %s %s", unixShellSingleQuote(installerFilePath), pluginV2CmdFullInstall, strings.Join(args, " "))
 
 	// wrap cmd with stdout.
 	scriptName := fmt.Sprintf("pluginv2_install_%s_%s.sh", params.PluginGroup, params.PluginName)
 
 	stdoutPath := filepath.Join(params.InstallerWorkDir, fmt.Sprintf("%s.stdout", scriptName))
-	scriptContent := fmt.Sprintf("%s >%s 2>&1 &", cmdStr, shellSingleQuote(stdoutPath))
+	scriptContent := fmt.Sprintf("%s >%s 2>&1 &", cmdStr, unixShellSingleQuote(stdoutPath))
 
 	return scriptName, scriptContent, nil
 }
@@ -396,17 +396,17 @@ func (params *PluginV2UpgradeParams) ToUnixScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildArgs(shellSingleQuote)
+	args := params.buildArgs(unixShellSingleQuote)
 
 	// build original cmd.
 	installerFilePath := filepath.Join(params.InstallerWorkDir, params.InstallerFileName)
-	cmdStr := fmt.Sprintf("%s %s %s", shellSingleQuote(installerFilePath), pluginV2CmdFullUpgrade, strings.Join(args, " "))
+	cmdStr := fmt.Sprintf("%s %s %s", unixShellSingleQuote(installerFilePath), pluginV2CmdFullUpgrade, strings.Join(args, " "))
 
 	// wrap cmd with stdout.
 	scriptName := fmt.Sprintf("pluginv2_upgrade_%s_%s.sh", params.PluginGroup, params.PluginName)
 
 	stdoutPath := filepath.Join(params.InstallerWorkDir, fmt.Sprintf("%s.stdout", scriptName))
-	scriptContent := fmt.Sprintf("%s >%s 2>&1 &", cmdStr, shellSingleQuote(stdoutPath))
+	scriptContent := fmt.Sprintf("%s >%s 2>&1 &", cmdStr, unixShellSingleQuote(stdoutPath))
 
 	return scriptName, scriptContent, nil
 }
@@ -497,17 +497,17 @@ func (params *PluginV2UninstallParams) ToUnixScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildArgs(shellSingleQuote)
+	args := params.buildArgs(unixShellSingleQuote)
 
 	// build original cmd.
 	installerFilePath := filepath.Join(params.InstallerWorkDir, params.InstallerFileName)
-	cmdStr := fmt.Sprintf("%s %s %s", shellSingleQuote(installerFilePath), pluginV2CmdFullUninstall, strings.Join(args, " "))
+	cmdStr := fmt.Sprintf("%s %s %s", unixShellSingleQuote(installerFilePath), pluginV2CmdFullUninstall, strings.Join(args, " "))
 
 	// wrap cmd with stdout.
 	scriptName := fmt.Sprintf("pluginv2_uninstall_%s_%s.sh", params.PluginGroup, params.PluginName)
 
 	stdoutPath := filepath.Join(params.InstallerWorkDir, fmt.Sprintf("%s.stdout", scriptName))
-	scriptContent := fmt.Sprintf("%s >%s 2>&1 &", cmdStr, shellSingleQuote(stdoutPath))
+	scriptContent := fmt.Sprintf("%s >%s 2>&1 &", cmdStr, unixShellSingleQuote(stdoutPath))
 
 	return scriptName, scriptContent, nil
 }
