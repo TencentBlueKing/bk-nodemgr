@@ -19,6 +19,7 @@
 package pluginv2
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
@@ -107,10 +108,11 @@ func (act *actionUpdateProcessV2) Do(ctx *action.InstanceContext) (err error) {
 	if err = std.Initialize(ctx, param.PluginActionStandardParam); err != nil {
 		return err
 	}
-	// Keep the process write last so a failed deployment save cannot replace the previous runtime.
-	if err := std.Save(); err != nil {
-		return err
-	}
+	defer func() {
+		if storeErr := std.Save(); storeErr != nil {
+			err = errors.Join(storeErr, err)
+		}
+	}()
 
 	nCtx := std.Context()
 	process := std.DeployInfo().Process
