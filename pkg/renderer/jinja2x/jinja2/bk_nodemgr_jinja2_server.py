@@ -17,13 +17,16 @@ import os
 import socket
 import sys
 import threading
+import time
 import urllib.error
 import urllib.request
+from contextvars import ContextVar
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import six
+from jinja2 import nodes
 from jinja2.sandbox import SandboxedEnvironment as Environment
 
 """
@@ -40,9 +43,73 @@ class BackendFunctionError(Exception):
     """Raised when a backend template function call fails during rendering."""
 
 
+class RenderLimitError(Exception):
+    """A limit violation must never fall back to the unrendered template."""
+
+
+class RenderBudget:
+    def __init__(self, limits):
+        self.deadline = time.monotonic() + limits["RenderTimeoutSeconds"]
+        self.iterations = limits["MaxLoopIterations"]
+        self.output_bytes = limits["MaxOutputSizeMB"] * 1024 * 1024
+
+    def remaining_time(self):
+        remaining = self.deadline - time.monotonic()
+        if remaining <= 0:
+            raise RenderLimitError("render timeout exceeded")
+        return remaining
+
+    def collect(self, chunks):
+        parts = []
+        for chunk in chunks:
+            self.remaining_time()
+            self.output_bytes -= len(chunk.encode("utf-8"))
+            if self.output_bytes < 0:
+                raise RenderLimitError("render output size exceeded")
+            parts.append(chunk)
+        self.remaining_time()
+        return "".join(parts)
+
+
+# Compiled templates are cached across threads; counters belong to the active render.
+_active_budget = ContextVar("render_budget", default=None)
+
+
+def check_iteration():
+    budget = _active_budget.get()
+    if budget is not None:
+        budget.remaining_time()
+        budget.iterations -= 1
+        if budget.iterations < 0:
+            raise RenderLimitError("loop iteration limit exceeded")
+    return True
+
+
+def check_depth(value, remaining):
+    if not isinstance(value, (dict, list)):
+        return
+    if remaining <= 0:
+        raise RenderLimitError("context nesting depth exceeded")
+    for child in value.values() if isinstance(value, dict) else value:
+        check_depth(child, remaining - 1)
+
+
 @lru_cache(maxsize=256)
 def compile_template(data):
-    return Environment().from_string(data)
+    env = Environment()
+    env.check_iteration = check_iteration
+    tree = env.parse(data)
+    for loop in tree.find_all(nodes.For):
+        # Use an environment attribute so a template variable cannot shadow the check.
+        check = nodes.Call(
+            nodes.EnvironmentAttribute("check_iteration"), [], [], None, None
+        )
+        if loop.test is not None:
+            # Count candidates before filtering, including ones that produce no output.
+            loop.test = nodes.And(check, loop.test).set_lineno(loop.lineno)
+        else:
+            loop.body.insert(0, nodes.ExprStmt(check).set_lineno(loop.lineno))
+    return env.from_string(tree)
 
 
 def find_element(element, dict_data):
@@ -75,9 +142,7 @@ def _call_backend_function(
             f"{function_name} backend endpoint is not configured"
         )
     if not tenant_id:
-        raise BackendFunctionError(
-            f"{function_name} requires a trusted tenant id"
-        )
+        raise BackendFunctionError(f"{function_name} requires a trusted tenant id")
 
     try:
         encoded_payload = json.dumps(payload).encode("utf-8")
@@ -105,8 +170,14 @@ def _call_backend_function(
         url, data=encoded_payload, headers=headers, method="POST"
     )
     try:
-        with _NO_PROXY_OPENER.open(req, timeout=BACKEND_FUNCTION_TIMEOUT_SECONDS) as resp:
+        budget = _active_budget.get()
+        timeout = BACKEND_FUNCTION_TIMEOUT_SECONDS
+        if budget is not None:
+            timeout = min(timeout, budget.remaining_time())
+        with _NO_PROXY_OPENER.open(req, timeout=timeout) as resp:
             raw_body = resp.read().decode("utf-8")
+        if budget is not None:
+            budget.remaining_time()
     except urllib.error.HTTPError as exc:
         err_detail = ""
         try:
@@ -119,9 +190,7 @@ def _call_backend_function(
             f"{function_name} backend returned HTTP {exc.code}: {err_detail}"
         ) from exc
     except (urllib.error.URLError, OSError, ValueError) as exc:
-        raise BackendFunctionError(
-            f"{function_name} request failed: {exc}"
-        ) from exc
+        raise BackendFunctionError(f"{function_name} request failed: {exc}") from exc
 
     try:
         body = json.loads(raw_body)
@@ -157,9 +226,7 @@ def make_get_hosts_by_node(
         if not isinstance(config_hosts, list) or not all(
             isinstance(item, dict) for item in config_hosts
         ):
-            raise BackendFunctionError(
-                "get_hosts_by_node expects a list of node dicts"
-            )
+            raise BackendFunctionError("get_hosts_by_node expects a list of node dicts")
 
         first = config_hosts[0]
         # Form D: static IP pass-through without calling backend.
@@ -170,9 +237,7 @@ def make_get_hosts_by_node(
             )
 
         try:
-            cache_key = json.dumps(
-                config_hosts, sort_keys=True, separators=(",", ":")
-            )
+            cache_key = json.dumps(config_hosts, sort_keys=True, separators=(",", ":"))
         except (TypeError, ValueError) as exc:
             raise BackendFunctionError(
                 f"get_hosts_by_node invalid nodes argument: {exc}"
@@ -195,9 +260,7 @@ def make_get_hosts_by_node(
         if hosts is None:
             hosts = []
         if not isinstance(hosts, list):
-            raise BackendFunctionError(
-                "get_hosts_by_node response data must be a list"
-            )
+            raise BackendFunctionError("get_hosts_by_node response data must be a list")
 
         cache[cache_key] = copy.deepcopy(hosts)
         return hosts
@@ -220,12 +283,16 @@ def nested_render_data(data, context, extra_globals=None):
             render_ctx = dict(context)
             render_ctx.update(extra_globals)
         try:
-            # 尝试渲染用户参数，后端函数调用失败透出，其余异常保持原样返回
-            return compile_template(data).render(render_ctx)
-        except BackendFunctionError:
+            template = compile_template(data)
+            budget = _active_budget.get()
+            if budget is None:
+                return template.render(render_ctx)
+            budget.remaining_time()
+            return budget.collect(template.generate(render_ctx))
+        except (BackendFunctionError, RenderLimitError):
             raise
         except Exception:
-            # Preserve the original template on non-backend-function rendering errors.
+            # Preserve the original template on ordinary rendering errors.
             return data
     elif isinstance(data, dict):
         if "$for" in data and "$item" in data and "$body" in data:
@@ -247,9 +314,7 @@ def nested_render_data(data, context, extra_globals=None):
             return data_list
 
         for key, value in data.items():
-            data[key] = nested_render_data(
-                value, context, extra_globals=extra_globals
-            )
+            data[key] = nested_render_data(value, context, extra_globals=extra_globals)
     elif isinstance(data, list):
         for index, value in enumerate(data):
             data[index] = nested_render_data(
@@ -368,11 +433,27 @@ class RenderHandler(BaseHTTPRequestHandler):
             length = int(self.headers["Content-Length"])
             if length < 0:
                 raise ValueError("invalid content length")
+            limits = self.server.limits
+            if length > limits["MaxRequestSizeMB"] * 1024 * 1024:
+                self.close_connection = (
+                    True  # Do not reuse a connection with an unread body.
+                )
+                self.respond(413, {"error": "render request size exceeded"})
+                return
+            budget = RenderBudget(limits)
             request = json.loads(self.rfile.read(length))
-            template = request["template"].replace("\r\n", "\n").replace("\r", "\n")
+            template = request["template"]
+            if (
+                len(template.encode("utf-8"))
+                > limits["MaxTemplateSizeMB"] * 1024 * 1024
+            ):
+                raise RenderLimitError("template size exceeded")
+            template = template.replace("\r\n", "\n").replace("\r", "\n")
             context = request["context"]
             if not isinstance(context, dict):
                 raise TypeError("context must be a dict")
+            check_depth(context, limits["MaxNestedDepth"])
+            budget.remaining_time()
             extra_globals = {
                 "get_hosts_by_node": make_get_hosts_by_node(
                     backend_base_url=getattr(self.server, "backend_base_url", ""),
@@ -384,7 +465,23 @@ class RenderHandler(BaseHTTPRequestHandler):
                     baggage=self.headers.get("baggage", ""),
                 )
             }
-            result = nested_render_data(template, context, extra_globals=extra_globals)
+            token = _active_budget.set(budget)
+            try:
+                result = nested_render_data(
+                    template, context, extra_globals=extra_globals
+                )
+            finally:
+                _active_budget.reset(token)
+            # Plain text and ordinary template errors skip streamed generation.
+            budget.remaining_time()
+            if len(result.encode("utf-8")) > limits["MaxOutputSizeMB"] * 1024 * 1024:
+                raise RenderLimitError("render output size exceeded")
+        except RenderLimitError as exc:
+            self.respond(422, {"error": str(exc)})
+            return
+        except RecursionError:
+            self.respond(422, {"error": "context nesting depth exceeded"})
+            return
         except BackendFunctionError as exc:
             self.respond(502, {"error": str(exc)})
             return
@@ -398,6 +495,7 @@ def serve(start_port, end_port):
     token = os.environ.pop("JINJA2_SERVER_TOKEN").encode("utf-8")
     if not token:
         raise ValueError("missing server token")
+    limits = json.loads(os.environ.pop("JINJA2_RENDER_LIMITS"))
     backend_base_url = os.environ.pop("JINJA2_BACKEND_BASE_URL", "").rstrip("/")
     for port in range(start_port, end_port + 1):
         try:
@@ -406,6 +504,7 @@ def serve(start_port, end_port):
             continue
         with server:
             server.token = token
+            server.limits = limits
             server.backend_base_url = backend_base_url
 
             # The Go parent owns stdin; EOF also detects an unexpected parent exit.

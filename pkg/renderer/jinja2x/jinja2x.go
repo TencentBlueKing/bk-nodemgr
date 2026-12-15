@@ -20,12 +20,13 @@
 package jinja2x
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 )
 
-const renderTimeout = time.Minute
+const bytesPerMiB = 1 << 20
 
 // Handler the handler for jinja2x.
 type Handler struct {
@@ -38,7 +39,11 @@ func (h Handler) Render(tmpl string, content map[string]any) (string, error) {
 
 // RenderWithContext renders a template with the caller's trace context and deadline.
 func (h Handler) RenderWithContext(nCtx contextx.IContext, tmpl string, content map[string]any) (string, error) {
-	ctx, cancel := contextx.WithTimeout(nCtx, renderTimeout)
+	limits := defaultServer.renderLimits()
+	if int64(len(tmpl)) > int64(limits.MaxTemplateSizeMB)*bytesPerMiB {
+		return "", fmt.Errorf("jinja2 template size exceeds %d MiB", limits.MaxTemplateSizeMB)
+	}
+	ctx, cancel := contextx.WithTimeout(nCtx, time.Duration(limits.RenderTimeoutSeconds)*time.Second)
 	defer cancel()
 
 	client, err := defaultServer.getClient(ctx)

@@ -25,6 +25,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -117,7 +118,12 @@ func extractJinja2ExecBinary() (string, func(), error) {
 
 // The embedded process has a lifecycle independent from the starting request.
 // nolint: contextcheck
-func startServer(ctx context.Context, start, end int, backend BackendConfig) (*serverProcess, error) {
+func (srv *server) startServer(ctx context.Context) (*serverProcess, error) {
+	start, end, backend := srv.startPort, srv.endPort, srv.backend
+	limits, err := json.Marshal(srv.limits)
+	if err != nil {
+		return nil, fmt.Errorf("failed to encode jinja2 limits: %w", err)
+	}
 	binPath, err := jinja2ExecBinaryPath()
 	if err != nil {
 		return nil, err
@@ -130,7 +136,7 @@ func startServer(ctx context.Context, start, end int, backend BackendConfig) (*s
 	processCtx, cancel := context.WithCancel(context.Background())
 	// nolint: gosec
 	cmd := exec.CommandContext(processCtx, binPath, "--serve", strconv.Itoa(start), strconv.Itoa(end))
-	cmd.Env = append(os.Environ(), "JINJA2_SERVER_TOKEN="+token)
+	cmd.Env = append(os.Environ(), "JINJA2_SERVER_TOKEN="+token, "JINJA2_RENDER_LIMITS="+string(limits))
 	if backend.BaseURL != "" {
 		cmd.Env = append(cmd.Env, "JINJA2_BACKEND_BASE_URL="+backend.BaseURL)
 	}
@@ -196,7 +202,7 @@ func startServer(ctx context.Context, start, end int, backend BackendConfig) (*s
 			process.stop()
 			return nil, fmt.Errorf("jinja2 server failed to bind configured port range %d-%d", start, end)
 		}
-		process.client, err = newClient(port, token)
+		process.client, err = newClient(port, token, srv.limits)
 		if err != nil {
 			process.stop()
 			return nil, err

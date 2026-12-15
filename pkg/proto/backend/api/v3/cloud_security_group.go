@@ -18,7 +18,13 @@
 
 package v3
 
-import "github.com/TencentBlueKing/bk-nodemgr/pkg/cloudsg"
+import (
+	"fmt"
+	"time"
+
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/cloudsg"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
+)
 
 // Validate validates the pool list request.
 func (x *TopoCloudSecurityGroupPoolListReq) Validate() error {
@@ -33,11 +39,14 @@ func (x *TopoCloudSecurityGroupPoolListResp) ConvertPoolsFromTypes(pools []cloud
 	items := make([]*CloudSecurityGroupPool, len(pools))
 	for idx, pool := range pools {
 		items[idx] = &CloudSecurityGroupPool{
-			PoolId:   new(string),
-			PoolName: new(string),
+			PoolId:           new(string),
+			PoolName:         new(string),
+			Vendor:           new(string),
+			SecurityGroupIds: append([]string(nil), pool.SecurityGroupIDs...),
 		}
 		*items[idx].PoolId = pool.PoolID
 		*items[idx].PoolName = pool.PoolName
+		*items[idx].Vendor = string(pool.Vendor)
 	}
 
 	x.Data = &TopoCloudSecurityGroupPoolListResp_Data{Items: items}
@@ -49,10 +58,130 @@ func (x *TopoCloudSecurityGroupPoolListResp) ConvertPoolsToTypes() []cloudsg.Clo
 	pools := make([]cloudsg.CloudSecurityGroupPoolSummary, len(items))
 	for idx, item := range items {
 		pools[idx] = cloudsg.CloudSecurityGroupPoolSummary{
-			PoolID:   item.GetPoolId(),
-			PoolName: item.GetPoolName(),
+			PoolID:           item.GetPoolId(),
+			PoolName:         item.GetPoolName(),
+			Vendor:           cloudsg.CloudSecurityGroupVendor(item.GetVendor()),
+			SecurityGroupIDs: append([]string(nil), item.GetSecurityGroupIds()...),
 		}
 	}
 
 	return pools
+}
+
+// Validate validates the binding list request.
+func (x *TopoCloudSecurityGroupBindingListReq) Validate() error {
+	return validatePage(x.GetPage())
+}
+
+// AutoConvert converts request defaults.
+func (x *TopoCloudSecurityGroupBindingListReq) AutoConvert() {}
+
+// PageTimeout returns the binding list paging timeout.
+func (x *TopoCloudSecurityGroupBindingListReq) PageTimeout() time.Duration {
+	return backendPagingListTimeout
+}
+
+// PageLimit returns the maximum binding list page size.
+func (x *TopoCloudSecurityGroupBindingListReq) PageLimit() int {
+	return maxAccessPointLimit
+}
+
+// ConvertPageToTypes converts the binding list page to types.
+func (x *TopoCloudSecurityGroupBindingListReq) ConvertPageToTypes() (types.Page, error) {
+	return convPageToTypes(x.GetPage(), x.PageLimit())
+}
+
+// ConvertConditionsToTypes converts exact topology filters to types.
+func (x *TopoCloudSecurityGroupBindingListReq) ConvertConditionsToTypes() *types.CloudSecurityGroupBindingCondition {
+	condition := new(types.CloudSecurityGroupBindingCondition)
+	if exact := x.GetExactIncludeConditions(); exact != nil {
+		condition.NetworkAreaID = exact.BkNetworkareaId
+		condition.NetworkUnitID = exact.BkNetworkunitId
+		condition.AccessPointID = exact.AccesspointId
+	}
+
+	return condition
+}
+
+// ConvertConditionsFromTypes converts exact topology filters from types.
+func (x *TopoCloudSecurityGroupBindingListReq) ConvertConditionsFromTypes(
+	condition *types.CloudSecurityGroupBindingCondition,
+) {
+	if condition == nil {
+		return
+	}
+
+	x.ExactIncludeConditions = &TopoCloudSecurityGroupBindingListReq_ExactConditions{
+		BkNetworkareaId: condition.NetworkAreaID,
+		BkNetworkunitId: condition.NetworkUnitID,
+		AccesspointId:   condition.AccessPointID,
+	}
+}
+
+// ConvertBindingsFromTypes converts access point binding rows to proto.
+func (x *TopoCloudSecurityGroupBindingListResp) ConvertBindingsFromTypes(total int64, bindings []types.CloudSecurityGroupBinding) {
+	items := make([]*CloudSecurityGroupBinding, len(bindings))
+	for idx, binding := range bindings {
+		item := &CloudSecurityGroupBinding{
+			BkNetworkareaId:   new(int64),
+			BkNetworkareaName: new(string),
+			BkNetworkunitId:   new(int64),
+			BkNetworkunitName: new(string),
+			Accesspoint:       convertAccessPointFromTypes(binding.AccessPoint),
+		}
+		*item.BkNetworkareaId = binding.NetworkAreaID
+		*item.BkNetworkareaName = binding.NetworkAreaName
+		*item.BkNetworkunitId = binding.NetworkUnitID
+		*item.BkNetworkunitName = binding.NetworkUnitName
+		items[idx] = item
+	}
+
+	x.Data = &TopoCloudSecurityGroupBindingListResp_Data{Total: total, Items: items}
+}
+
+// ConvertBindingsToTypes converts access point binding rows to types.
+func (x *TopoCloudSecurityGroupBindingListResp) ConvertBindingsToTypes() (int64, []types.CloudSecurityGroupBinding) {
+	items := x.GetData().GetItems()
+	bindings := make([]types.CloudSecurityGroupBinding, len(items))
+	for idx, item := range items {
+		bindings[idx] = types.CloudSecurityGroupBinding{
+			NetworkAreaID:   item.GetBkNetworkareaId(),
+			NetworkAreaName: item.GetBkNetworkareaName(),
+			NetworkUnitID:   item.GetBkNetworkunitId(),
+			NetworkUnitName: item.GetBkNetworkunitName(),
+			AccessPoint:     convertAccessPointToTypes(item.GetAccesspoint()),
+		}
+	}
+
+	return x.GetData().GetTotal(), bindings
+}
+
+// Validate validates the binding update request.
+func (x *TopoCloudSecurityGroupBindingUpdateReq) Validate() error {
+	if x.AccesspointId == nil || x.GetAccesspointId() < 0 {
+		return fmt.Errorf("accesspoint_id is required")
+	}
+	if x.PoolBinding == nil {
+		return fmt.Errorf("pool_binding is required")
+	}
+
+	return nil
+}
+
+// AutoConvert converts request defaults.
+func (x *TopoCloudSecurityGroupBindingUpdateReq) AutoConvert() {}
+
+// ConvertPoolBindingToTypes converts the complete channel binding to types.
+func (x *TopoCloudSecurityGroupBindingUpdateReq) ConvertPoolBindingToTypes() types.CloudSecurityGroupPoolBinding {
+	return types.CloudSecurityGroupPoolBinding{
+		Cluster: x.PoolBinding.GetCluster(),
+		File:    x.PoolBinding.GetFile(),
+		Data:    x.PoolBinding.GetData(),
+	}
+}
+
+// ConvertBindingUpdateResult converts the updated access point ID to proto.
+func (x *TopoCloudSecurityGroupBindingUpdateResp) ConvertBindingUpdateResult(accessPointID int64) {
+	x.Data = &TopoCloudSecurityGroupBindingUpdateResp_Data{AccesspointId: new(int64)}
+	*x.Data.AccesspointId = accessPointID
 }

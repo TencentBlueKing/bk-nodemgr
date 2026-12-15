@@ -175,6 +175,36 @@ func TestHandler_MutationsStayTenantScopedForDefaultNetworkArea(t *testing.T) {
 	assert.Equal(t, "tenant-b-original", tenantBRecord.Name)
 }
 
+func TestHandler_UpdateCloudSecurityGroupPoolBindingPreservesEndpoints(t *testing.T) {
+	db, h := testHandler(t)
+	tenantACtx := testContext(t, "tenant_a")
+	tenantBCtx := testContext(t, "tenant_b")
+
+	fixture := accessPointFixture("tenant_a", 91501, "tenant-a-binding")
+	insertAccessPointDocuments(t, db, fixture)
+
+	err := h.UpdateCloudSecurityGroupPoolBinding(tenantACtx, 91501, types.CloudSecurityGroupPoolBinding{
+		Cluster: "pool-a",
+		File:    "pool-b",
+		Data:    "",
+	})
+	require.NoError(t, err)
+
+	record, err := h.Get(tenantACtx, 91501)
+	require.NoError(t, err)
+	assert.Equal(t, fixture.Endpoints.Cluster, record.Endpoints.Cluster)
+	assert.Equal(t, fixture.Endpoints.File, record.Endpoints.File)
+	assert.Equal(t, fixture.Endpoints.Data, record.Endpoints.Data)
+	assert.Equal(t, &types.CloudSecurityGroupPoolBinding{
+		Cluster: "pool-a",
+		File:    "pool-b",
+		Data:    "",
+	}, record.CloudSecurityGroupPoolBinding)
+
+	err = h.UpdateCloudSecurityGroupPoolBinding(tenantBCtx, 91501, types.CloudSecurityGroupPoolBinding{})
+	assert.ErrorIs(t, err, base.ErrRecordNoFound())
+}
+
 func TestHandler_CreateRejectsCrossTenantAccessPoint(t *testing.T) {
 	_, h := testHandler(t)
 	tenantACtx := testContext(t, "tenant_a")

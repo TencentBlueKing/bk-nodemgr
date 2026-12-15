@@ -24,5 +24,6 @@
 - [values.yaml](values.yaml)：当前 Chart 的默认配置；依赖组件的参数见同包 `charts/*/values.yaml`。
 - [values-example.yaml](values-example.yaml)：可选自监控和 Ingress 配置片段，**不是完整安装配置**。
 - 环境差异保存到自己的 `values-env.yaml`；必填项、覆盖规则及敏感信息处理见 [准备环境配置](INSTALL.md#准备环境配置)。
+- 登录回跳地址白名单默认不启用；多入口及代理部署的配置方式见 [登录回跳地址白名单](CONFIGURATION.md#登录回跳地址白名单)。
 
 使用 Helmfile 部署时，请从 [Helmfile 指南](https://github.com/TencentBlueKing/bk-nodemgr/blob/master/install/helmfile/bk-nodemgr/README.md) 进入；Helmfile environment 与原生 Chart values 不是同一种配置输入。

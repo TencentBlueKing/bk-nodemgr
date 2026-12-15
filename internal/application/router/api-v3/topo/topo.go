@@ -83,6 +83,9 @@ func Load(rg *gin.RouterGroup, capability *options.Capability) {
 	// accesspoint apis.
 	h.rg.POST("/accesspoint/list", restserver.Handler(h.ListAccessPoint))
 	h.rg.POST("/accesspoint/list/brief", restserver.Handler(h.ListAccessPointBrief))
+	h.rg.POST("/cloud_security_group_pool/list", restserver.Handler(h.ListCloudSecurityGroupPools))
+	h.rg.POST("/cloud_security_group_binding/list", restserver.Handler(h.ListCloudSecurityGroupBindings))
+	h.rg.POST("/cloud_security_group_binding/update", restserver.Handler(h.UpdateCloudSecurityGroupBinding))
 
 	// topo graph.
 	h.rg.POST("/graph/get", restserver.Handler(h.GetGraph))

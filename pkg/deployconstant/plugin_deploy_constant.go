@@ -76,6 +76,9 @@ type PluginDeployConf struct {
 	// v2 custom.
 	V2RunDir  string
 	V2DataDir string
+
+	// V3DataDir lets V3 plugins reuse an existing V2 data directory without moving files.
+	V3DataDir string
 }
 
 // Validate checks if the deployment configuration is valid.
@@ -86,6 +89,10 @@ func (conf PluginDeployConf) Validate() error {
 
 	if err := conf.HostIDPushMode.Validate(); err != nil {
 		return fmt.Errorf("invalid host id push mode: %w", err)
+	}
+
+	if err := ValidateDeployDir(conf.OsType, conf.V3DataDir); err != nil {
+		return fmt.Errorf("invalid pluginCustom.v3DataDir: %w", err)
 	}
 
 	return nil
@@ -170,8 +177,12 @@ func (conf PluginDeployConf) GeneratePluginRunDir(pluginGroup, pluginName string
 	return tool.JoinPath(conf.OsType, conf.GeneratePluginHomeDir(pluginGroup, pluginName), pluginRunDirName)
 }
 
-// GeneratePluginDataDir generates the data directory based on plugin group and plugin name.
+// GeneratePluginDataDir returns the configured shared directory or the plugin's own data directory.
 func (conf PluginDeployConf) GeneratePluginDataDir(pluginGroup, pluginName string) string {
+	if conf.V3DataDir != "" {
+		return conf.V3DataDir
+	}
+
 	return tool.JoinPath(conf.OsType, conf.GeneratePluginHomeDir(pluginGroup, pluginName), pluginDataDirName)
 }
 

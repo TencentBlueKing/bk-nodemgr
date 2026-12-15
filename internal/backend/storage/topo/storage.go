@@ -55,6 +55,8 @@ const (
 	metricOperationDeleteNetworkUnit                         = "delete_networkunit"
 	metricOperationCountAccessPoint                          = "count_accesspoint"
 	metricOperationListAccessPoint                           = "list_accesspoint"
+	metricOperationListCloudSecurityGroupBindings            = "list_cloud_security_group_bindings"
+	metricOperationUpdateCloudSecurityGroupPoolBinding       = "update_cloud_security_group_pool_binding"
 	metricOperationGetHostDistributionByNodeRole             = "get_host_distribution_by_node_role"
 	metricOperationGetHostDistributionByNetworkAreaID        = "get_host_distribution_by_networkarea_id"
 	metricOperationGetHostDistributionByNodeVersion          = "get_host_distribution_by_node_version"
