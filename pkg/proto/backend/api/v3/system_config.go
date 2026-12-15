@@ -52,6 +52,7 @@ func (x *SystemConfig) ConvertFromTypes(value types.SystemConfig) {
 		Enabled: value.DefaultDirectNetworkUnit.Enabled,
 		Name:    value.DefaultDirectNetworkUnit.Name,
 	}
+	x.CloudSecurityGroup = &SystemConfig_CloudSecurityGroup{Enabled: value.CloudSecurityGroup.Enabled}
 	x.GseDeployConfigs = make([]*SystemConfig_GSEDeployConfig, 0, len(value.GSEDeployConfigs))
 	for _, conf := range value.GSEDeployConfigs {
 		x.GseDeployConfigs = append(x.GseDeployConfigs, &SystemConfig_GSEDeployConfig{
@@ -90,6 +91,9 @@ func (x *SystemConfig) ConvertToTypes() types.SystemConfig {
 		DefaultDirectNetworkUnit: types.SystemConfigDefaultDirectNetworkUnit{
 			Enabled: x.GetDefaultDirectNetworkUnit().GetEnabled(),
 			Name:    x.GetDefaultDirectNetworkUnit().GetName(),
+		},
+		CloudSecurityGroup: types.SystemConfigCloudSecurityGroup{
+			Enabled: x.GetCloudSecurityGroup().GetEnabled(),
 		},
 		GSEDeployConfigs: conv.SliceToSlice(x.GetGseDeployConfigs(), func(conf *SystemConfig_GSEDeployConfig) types.SystemConfigGSEDeploy {
 			return types.SystemConfigGSEDeploy{

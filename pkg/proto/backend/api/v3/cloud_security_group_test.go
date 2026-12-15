@@ -41,7 +41,10 @@ func TestConvertAccessPoint_CloudSecurityGroupPoolBinding(t *testing.T) {
 
 func TestTopoCloudSecurityGroupPoolListResp_PoolsRoundTrip(t *testing.T) {
 	pools := []cloudsg.CloudSecurityGroupPoolSummary{
-		{PoolID: "pool-a", PoolName: "Pool A"},
+		{
+			PoolID: "pool-a", PoolName: "Pool A", Vendor: "tencentcloud",
+			SecurityGroupIDs: []string{"sg-a", "sg-b"},
+		},
 		{PoolID: "pool-b", PoolName: "Pool B"},
 	}
 
@@ -49,4 +52,83 @@ func TestTopoCloudSecurityGroupPoolListResp_PoolsRoundTrip(t *testing.T) {
 	resp.ConvertPoolsFromTypes(pools)
 
 	assert.Equal(t, pools, resp.ConvertPoolsToTypes())
+}
+
+func TestTopoCloudSecurityGroupBindingListResp_RoundTrip(t *testing.T) {
+	resp := new(TopoCloudSecurityGroupBindingListResp)
+	resp.ConvertBindingsFromTypes(2, []types.CloudSecurityGroupBinding{
+		{
+			NetworkAreaID:   0,
+			NetworkAreaName: "default",
+			NetworkUnitID:   10,
+			NetworkUnitName: "unit-a",
+			AccessPoint: &types.AccessPoint{
+				ID:   20,
+				Name: "ap-a",
+			},
+		},
+		{
+			NetworkAreaID:   1,
+			NetworkAreaName: "area-b",
+			NetworkUnitID:   11,
+			NetworkUnitName: "unit-b",
+			AccessPoint: &types.AccessPoint{
+				ID:   21,
+				Name: "ap-b",
+				CloudSecurityGroupPoolBinding: &types.CloudSecurityGroupPoolBinding{
+					Cluster: "pool-a",
+					File:    "",
+					Data:    "pool-b",
+				},
+			},
+		},
+	})
+
+	total, bindings := resp.ConvertBindingsToTypes()
+	assert.Equal(t, int64(2), total)
+	if assert.Len(t, bindings, 2) {
+		assert.Equal(t, int64(0), bindings[0].NetworkAreaID)
+		assert.Equal(t, "unit-a", bindings[0].NetworkUnitName)
+		assert.Nil(t, bindings[0].AccessPoint.CloudSecurityGroupPoolBinding)
+		assert.Equal(t, types.CloudSecurityGroupPoolBinding{
+			Cluster: "pool-a", File: "", Data: "pool-b",
+		}, *bindings[1].AccessPoint.CloudSecurityGroupPoolBinding)
+	}
+}
+
+func TestTopoCloudSecurityGroupBindingListReq_ConditionsPreserveZeroArea(t *testing.T) {
+	areaID := int64(0)
+	unitID := int64(10)
+	accessPointID := int64(20)
+	condition := &types.CloudSecurityGroupBindingCondition{
+		NetworkAreaID: &areaID,
+		NetworkUnitID: &unitID,
+		AccessPointID: &accessPointID,
+	}
+	req := new(TopoCloudSecurityGroupBindingListReq)
+	req.ConvertConditionsFromTypes(condition)
+
+	assert.Equal(t, condition, req.ConvertConditionsToTypes())
+}
+
+func TestTopoCloudSecurityGroupBindingUpdateReq_ValidateAndConvert(t *testing.T) {
+	accessPointID := int64(20)
+	req := &TopoCloudSecurityGroupBindingUpdateReq{
+		AccesspointId: &accessPointID,
+		PoolBinding: &CloudSecurityGroupPoolBinding{
+			Cluster: new(string),
+			File:    new(string),
+			Data:    new(string),
+		},
+	}
+	*req.PoolBinding.Cluster = "pool-a"
+	*req.PoolBinding.Data = "pool-b"
+
+	assert.NoError(t, req.Validate())
+	assert.Equal(t, types.CloudSecurityGroupPoolBinding{
+		Cluster: "pool-a", File: "", Data: "pool-b",
+	}, req.ConvertPoolBindingToTypes())
+
+	req.PoolBinding = nil
+	assert.Error(t, req.Validate())
 }

@@ -19,6 +19,7 @@
 package backend
 
 import (
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/cloudsg"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/pageexecutor"
 	protoBackend "github.com/TencentBlueKing/bk-nodemgr/pkg/proto/backend/api/v3"
@@ -50,6 +51,19 @@ type IHandlerAccessPoint interface {
 	// @param condition the filter conditions.
 	// @return the access-point brief list with page and the total count with filter and error.
 	ListAccessPointBrief(nCtx contextx.IContext, page types.Page, condition *types.AccessPointCondition) ([]*types.AccessPoint, int64, error)
+
+	// ListCloudSecurityGroupPools lists globally configured pool summaries.
+	ListCloudSecurityGroupPools(nCtx contextx.IContext) ([]cloudsg.CloudSecurityGroupPoolSummary, error)
+
+	// ListCloudSecurityGroupBindings lists access point channel bindings by exact topology conditions.
+	ListCloudSecurityGroupBindings(
+		nCtx contextx.IContext, page types.Page, condition *types.CloudSecurityGroupBindingCondition,
+	) ([]types.CloudSecurityGroupBinding, int64, error)
+
+	// UpdateCloudSecurityGroupBinding replaces all three channel bindings of one access point.
+	UpdateCloudSecurityGroupBinding(
+		nCtx contextx.IContext, accessPointID int64, binding types.CloudSecurityGroupPoolBinding,
+	) error
 }
 
 // IHandlerBusiness defines the business Handler.
@@ -258,6 +272,64 @@ func (h *Handler) ListAccessPointBrief(nCtx contextx.IContext, page types.Page, 
 	}
 
 	return result.Items, total, nil
+}
+
+// ListCloudSecurityGroupPools lists globally configured pool summaries.
+func (h *Handler) ListCloudSecurityGroupPools(nCtx contextx.IContext) ([]cloudsg.CloudSecurityGroupPoolSummary, error) {
+	resp, err := h.cli.listCloudSecurityGroupPools(nCtx, new(protoBackend.TopoCloudSecurityGroupPoolListReq))
+	if err != nil {
+		return nil, err
+	}
+
+	return resp.ConvertPoolsToTypes(), nil
+}
+
+// ListCloudSecurityGroupBindings lists access point channel bindings by exact topology conditions.
+func (h *Handler) ListCloudSecurityGroupBindings(
+	nCtx contextx.IContext, page types.Page, condition *types.CloudSecurityGroupBindingCondition,
+) ([]types.CloudSecurityGroupBinding, int64, error) {
+
+	req := new(protoBackend.TopoCloudSecurityGroupBindingListReq)
+	req.ConvertConditionsFromTypes(condition)
+
+	var total int64
+	executor := pageexecutor.NewPageExecutor[types.CloudSecurityGroupBinding](req.PageLimit(), req.PageTimeout())
+	fn := func(nCtx contextx.IContext, page types.Page) ([]types.CloudSecurityGroupBinding, error) {
+		req.Page = convertPage(page)
+		resp, err := h.cli.listCloudSecurityGroupBindings(nCtx, req)
+		if err != nil {
+			return nil, err
+		}
+
+		var bindings []types.CloudSecurityGroupBinding
+		total, bindings = resp.ConvertBindingsToTypes()
+
+		return bindings, nil
+	}
+	result, err := executor.Execute(nCtx, page, fn)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	return result.Items, total, nil
+}
+
+// UpdateCloudSecurityGroupBinding replaces all three channel bindings of one access point.
+func (h *Handler) UpdateCloudSecurityGroupBinding(
+	nCtx contextx.IContext, accessPointID int64, binding types.CloudSecurityGroupPoolBinding,
+) error {
+
+	req := &protoBackend.TopoCloudSecurityGroupBindingUpdateReq{
+		AccesspointId: &accessPointID,
+		PoolBinding: &protoBackend.CloudSecurityGroupPoolBinding{
+			Cluster: &binding.Cluster,
+			File:    &binding.File,
+			Data:    &binding.Data,
+		},
+	}
+	_, err := h.cli.updateCloudSecurityGroupBinding(nCtx, req)
+
+	return err
 }
 
 // ===============================================================================

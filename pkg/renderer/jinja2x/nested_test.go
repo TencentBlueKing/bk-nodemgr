@@ -35,6 +35,22 @@ func portableRender(_ contextx.IContext, tmpl string, content map[string]any) (s
 	return gotemplate.New().Render(tmpl, content)
 }
 
+func TestNestedRenderLimits(t *testing.T) {
+	ctx := contextx.Background()
+	budget := nestedBudget{iterations: 3, outputBytes: 10}
+	loop := map[string]any{"$for": "items", "$item": "i", "$body": "ok"}
+	input := map[string]any{"items": []int{1, 2}}
+	_, err := budget.renderNestedValue(ctx, portableRender, []any{loop, loop}, input, "items", 2)
+	require.ErrorContains(t, err, "loop iteration limit")
+
+	_, err = budget.renderNestedValue(ctx, portableRender, []any{loop}, input, "items", 1)
+	require.ErrorContains(t, err, "nesting depth")
+
+	budget = nestedBudget{outputBytes: 5}
+	_, err = budget.renderNestedValue(ctx, portableRender, []any{"abc", "def"}, input, "items", 1)
+	require.ErrorContains(t, err, "output size")
+}
+
 // TestRenderNestedMapContextLoop checks the $for/$item/$body expansion owned by the jinja2 model.
 func TestRenderNestedMapContextLoop(t *testing.T) {
 	t.Run("expands list binding item and base context", func(t *testing.T) {

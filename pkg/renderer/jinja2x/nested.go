@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"time"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 )
@@ -43,9 +44,16 @@ func (h Handler) RenderNestedMapWithContext(nCtx contextx.IContext, nested, cont
 
 // renderNestedMap renders nested values, keeping non-template values as is.
 func renderNestedMap(nCtx contextx.IContext, render renderStringFunc, nested, context map[string]any) (map[string]any, error) {
+	limits := defaultServer.renderLimits()
+	ctx, cancel := contextx.WithTimeout(nCtx, time.Duration(limits.RenderTimeoutSeconds)*time.Second)
+	defer cancel()
+	budget := nestedBudget{
+		iterations:  limits.MaxLoopIterations,
+		outputBytes: int64(limits.MaxOutputSizeMB) * bytesPerMiB,
+	}
 	rendered := make(map[string]any, len(nested))
 	for key, value := range nested {
-		renderedValue, err := renderNestedValue(nCtx, render, value, context, key)
+		renderedValue, err := budget.renderNestedValue(ctx, render, value, context, key, limits.MaxNestedDepth-1)
 		if err != nil {
 			return nil, err
 		}
@@ -56,8 +64,35 @@ func renderNestedMap(nCtx contextx.IContext, render renderStringFunc, nested, co
 	return rendered, nil
 }
 
+// nestedBudget is shared by all branches of one nested map expansion.
+type nestedBudget struct {
+	iterations  int
+	outputBytes int64
+}
+
+// checkDepth counts containers only, so scalar leaves are valid at the boundary.
+func checkDepth(value any, depth int, path string) error {
+	if depth > 0 {
+		return nil
+	}
+	switch value.(type) {
+	case map[string]any, []any:
+		return fmt.Errorf("jinja2 nesting depth exceeded at %s", path)
+	}
+
+	return nil
+}
+
 // renderNestedValue renders one value; path locates it in error messages.
-func renderNestedValue(nCtx contextx.IContext, render renderStringFunc, value any, context map[string]any, path string) (any, error) {
+func (budget *nestedBudget) renderNestedValue(nCtx contextx.IContext, render renderStringFunc, value any,
+	context map[string]any, path string, depth int) (any, error) {
+
+	if err := nCtx.Err(); err != nil {
+		return nil, err
+	}
+	if err := checkDepth(value, depth, path); err != nil {
+		return nil, err
+	}
 	switch typedValue := value.(type) {
 	case string:
 		rendered, err := render(nCtx, typedValue, context)
@@ -65,15 +100,20 @@ func renderNestedValue(nCtx contextx.IContext, render renderStringFunc, value an
 			return nil, fmt.Errorf("failed to render %s: %w", path, err)
 		}
 
+		budget.outputBytes -= int64(len(rendered))
+		if budget.outputBytes < 0 {
+			return nil, fmt.Errorf("jinja2 nested output size exceeded at %s", path)
+		}
+
 		return rendered, nil
 	case map[string]any:
 		if isLoopDefinition(typedValue) {
-			return renderLoop(nCtx, render, typedValue, context, path)
+			return budget.renderLoop(nCtx, render, typedValue, context, path, depth)
 		}
 
 		rendered := make(map[string]any, len(typedValue))
 		for key, item := range typedValue {
-			renderedItem, err := renderNestedValue(nCtx, render, item, context, path+"."+key)
+			renderedItem, err := budget.renderNestedValue(nCtx, render, item, context, path+"."+key, depth-1)
 			if err != nil {
 				return nil, err
 			}
@@ -85,7 +125,7 @@ func renderNestedValue(nCtx contextx.IContext, render renderStringFunc, value an
 	case []any:
 		rendered := make([]any, len(typedValue))
 		for index, item := range typedValue {
-			renderedItem, err := renderNestedValue(nCtx, render, item, context, fmt.Sprintf("%s[%d]", path, index))
+			renderedItem, err := budget.renderNestedValue(nCtx, render, item, context, fmt.Sprintf("%s[%d]", path, index), depth-1)
 			if err != nil {
 				return nil, err
 			}
@@ -109,7 +149,9 @@ func isLoopDefinition(value map[string]any) bool {
 }
 
 // renderLoop expands a loop definition into a list, binding each item into a context copy.
-func renderLoop(nCtx contextx.IContext, render renderStringFunc, definition, context map[string]any, path string) (any, error) {
+func (budget *nestedBudget) renderLoop(nCtx contextx.IContext, render renderStringFunc, definition, context map[string]any,
+	path string, depth int) (any, error) {
+
 	forPath, ok := definition[loopForKey].(string)
 	if !ok {
 		return nil, fmt.Errorf("failed to render %s: %s must be a string, value(%v)", path, loopForKey, definition[loopForKey])
@@ -130,11 +172,17 @@ func renderLoop(nCtx contextx.IContext, render renderStringFunc, definition, con
 		return nil, fmt.Errorf("failed to render %s: %s path(%s) is not an array", path, loopForKey, forPath)
 	}
 
+	// Reserve all iterations before allocating the output, including for nested loops.
+	if items.Len() > budget.iterations {
+		return nil, fmt.Errorf("jinja2 loop iteration limit exceeded at %s", path)
+	}
+	budget.iterations -= items.Len()
 	body := definition[loopBodyKey]
 	rendered := make([]any, 0, items.Len())
 	for index := 0; index < items.Len(); index++ {
 		itemContext := contextWithItem(context, itemName, items.Index(index).Interface())
-		renderedItem, err := renderNestedValue(nCtx, render, body, itemContext, fmt.Sprintf("%s[%d]", path, index))
+		itemPath := fmt.Sprintf("%s[%d]", path, index)
+		renderedItem, err := budget.renderNestedValue(nCtx, render, body, itemContext, itemPath, depth-1)
 		if err != nil {
 			return nil, err
 		}

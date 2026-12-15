@@ -44,6 +44,7 @@ func (x *GetSystemConfigResp) ConvertSystemConfigFromTypes(value types.SystemCon
 		DefaultDirectNetworkUnit: &SystemConfig_DefaultDirectNetworkUnit{
 			Enabled: value.DefaultDirectNetworkUnit.Enabled, Name: value.DefaultDirectNetworkUnit.Name,
 		},
+		CloudSecurityGroup: &SystemConfig_CloudSecurityGroup{Enabled: value.CloudSecurityGroup.Enabled},
 		GseDeployConfigs: conv.SliceToSlice(value.GSEDeployConfigs, func(conf types.SystemConfigGSEDeploy) *SystemConfig_GSEDeployConfig {
 			return &SystemConfig_GSEDeployConfig{
 				Generation:     conf.Generation,

@@ -29,7 +29,9 @@ from pathlib import Path
 from django.core.exceptions import FieldDoesNotExist
 from django.core.management.base import BaseCommand
 
+from apps.node_man import constants
 from apps.node_man.models import (
+    GsePluginDesc,
     Host,
     Packages,
     PluginConfigTemplate,
@@ -300,12 +302,11 @@ class ExportHandler(object):
         if output_dir.exists():
             shutil.rmtree(str(output_dir))
 
-        paths = self.write_js(plan)
-        log_to_stderr(f"wrote {len(paths)} files under {OUTPUT_DIR} ({plan['process_count']} processes, {plan['config_count']} configs)")
-        log_to_stderr(
-            "import inside the bk-nodemgr pod: ./mongo.sh login, then "
-            f'load("<dir>/<tenant>/<biz_id>/<plugin>.js") or load("<dir>/{SELECTED_FILE}")'
-        )
+        paths = self.write_group_files(plan["groups"], output_dir)
+        if paths:
+            manifest = output_dir / SELECTED_FILE
+            self.write_selection_file(paths, manifest)
+            log_to_stderr(f'wrote {len(paths)} plugin files, import with load("{manifest}")')
 
     def fetch_subscriptions(self) -> typing.Dict[int, typing.Dict[str, typing.Any]]:
         """读取主插件订阅并按订阅 ID 建立索引。"""
@@ -336,20 +337,26 @@ class ExportHandler(object):
     def fetch_rows(self) -> typing.List[typing.Dict[str, typing.Any]]:
         """组装进程导出所需的订阅、主机和步骤参数数据。"""
         subscriptions = self.fetch_subscriptions()
-        if not subscriptions:
-            return []
-
         subscription_ids = sorted(subscriptions)
         step_params = self.fetch_step_params(subscription_ids)
-        processes = ProcessStatus.objects.filter(
-            source_type=ProcessStatus.SourceType.DEFAULT, is_latest=True, source_id__isnull=False,
-            source_id__in=[str(subscription_id) for subscription_id in subscription_ids],
-        ).values(
+        fields = (
             "bk_host_id", "name", "status", "version", "is_auto", "listen_ip", "listen_port", "setup_path",
             "log_path", "pid_path", "configs", "source_id", *tenant_value_fields(ProcessStatus),
         )
+        processes = ProcessStatus.objects.filter(
+            source_type=ProcessStatus.SourceType.DEFAULT, is_latest=True, source_id__isnull=False,
+            source_id__in=[str(subscription_id) for subscription_id in subscription_ids],
+        ).values(*fields)
+
+        # GSE can discover official processes without an installation subscription.
+        official_names = GsePluginDesc.objects.filter(category=constants.CategoryType.official).values_list("name", flat=True)
+        unbound = ProcessStatus.objects.filter(
+            source_type=ProcessStatus.SourceType.DEFAULT, is_latest=True, source_id__isnull=True,
+            proc_type=constants.ProcType.PLUGIN, name__in=official_names,
+        ).order_by("-id").values(*fields)
 
         process_records = list(processes)
+        process_records.extend(unbound)
         host_ids = {process["bk_host_id"] for process in process_records if process["bk_host_id"]}
         host_records = Host.objects.filter(bk_host_id__in=host_ids).values(
             "bk_host_id", "bk_biz_id", "os_type", "cpu_arch", "bk_agent_id", *tenant_value_fields(Host)
@@ -358,30 +365,34 @@ class ExportHandler(object):
 
         rows = []
         for process in process_records:
-            try:
-                subscription_id = int(process["source_id"])
-            except (TypeError, ValueError):
-                continue
-            subscription = subscriptions.get(subscription_id)
-            if subscription is None or subscription["plugin"] != (process["name"] or ""):
-                continue
+            subscription_id = process["source_id"]
+            subscription = {}
+            if subscription_id is not None:
+                try:
+                    subscription_id = int(subscription_id)
+                except (TypeError, ValueError):
+                    continue
+                subscription = subscriptions.get(subscription_id)
+                if subscription is None or subscription["plugin"] != (process["name"] or ""):
+                    continue
 
             host = hosts.get(process["bk_host_id"])
             if host is None:
                 continue
 
-            tenant = subscription["tenant"] or process.get("tenant_id") or host.get("tenant_id") or FALLBACK_TENANT_ID
-            params = step_params.get((subscription_id, subscription["plugin"]), {})
+            tenant = subscription.get("tenant") or process.get("tenant_id") or host.get("tenant_id") or FALLBACK_TENANT_ID
+            params = step_params.get((subscription_id, process["name"]), {})
             rows.append({
                 "host_id": int(process["bk_host_id"]), "biz_id": int(host["bk_biz_id"]), "os_type": (host["os_type"] or "").lower(),
                 "cpu_arch": host["cpu_arch"] or "", "agent_id": host["bk_agent_id"] or "", "status": process["status"] or "",
                 "version": process["version"] or "", "is_auto": process["is_auto"] or "", "listen_ip": process["listen_ip"] or "",
                 "listen_port": int(process["listen_port"] or 0), "setup_path": process["setup_path"] or "",
                 "log_path": process["log_path"] or "", "pid_path": process["pid_path"] or "", "configs": json_column(process["configs"], []),
-                "node_type": subscription["node_type"], "object_type": subscription["object_type"], "scope": subscription["nodes"],
-                "params": params, "plugin": subscription["plugin"], "tenant": tenant,
+                "node_type": subscription.get("node_type", ""), "object_type": subscription.get("object_type", ""),
+                "scope": subscription.get("nodes", []), "unbound": subscription_id is None,
+                "params": params, "plugin": process["name"], "tenant": tenant,
             })
-        rows.sort(key=lambda row: (row["biz_id"], row["plugin"], row["host_id"]))
+        rows.sort(key=lambda row: (row["biz_id"], row["plugin"], row["host_id"], row["unbound"]))
         return rows
 
     def fetch_config_templates(self) -> typing.Dict[str, typing.List[typing.Dict[str, typing.Any]]]:
@@ -509,8 +520,14 @@ class ExportHandler(object):
                 continue
 
             tenant = row["tenant"] or FALLBACK_TENANT_ID
-            group_key = (tenant, row["biz_id"], plugin)
-            group = groups.setdefault(group_key, {"processes": {}, "configs": {}})
+            key = (tenant, row["biz_id"], plugin)
+            unbound = row["unbound"]
+            # Bound rows are processed first so a host never appears in both exports.
+            bound_group = groups.get(key + (False,))
+            if unbound and bound_group and row["host_id"] in bound_group["processes"]:
+                duplicates += 1
+                continue
+            group = groups.setdefault(key + (unbound,), {"processes": {}, "configs": {}})
 
             template = self.select_config_template(templates.get(plugin, []), row)
             control_key = (tenant, plugin, row["version"], row["os_type"].lower(), row["cpu_arch"])
@@ -518,15 +535,18 @@ class ExportHandler(object):
 
             if row["host_id"] in group["processes"]:
                 duplicates += 1
+                if unbound:
+                    continue
             group["processes"][row["host_id"]] = self.build_process(row, template, commands)
             group["configs"][row["host_id"]] = self.build_configs(row, template)
 
         ordered_groups = []
-        for tenant, biz_id, plugin in sorted(groups):
-            group = groups[(tenant, biz_id, plugin)]
+        for tenant, biz_id, plugin, unbound in sorted(groups):
+            group = groups[(tenant, biz_id, plugin, unbound)]
             ordered_hosts = sorted(group["processes"])
             ordered_groups.append({
                 "tenant": tenant, "biz_id": biz_id, "plugin": plugin,
+                "unbound": unbound,
                 "processes": [group["processes"][host] for host in ordered_hosts],
                 "configs": [config for host in ordered_hosts for config in sorted(group["configs"][host], key=lambda item: item["name"])],
             })
@@ -556,16 +576,16 @@ class ExportHandler(object):
                 self.CONFIG_FILTER_FIELDS, BATCH_SIZE, self.now_iso
             )
 
-    def write_group_files(self, plan: typing.Dict[str, typing.Any]) -> typing.List[Path]:
+    def write_group_files(self, groups: typing.List[typing.Dict[str, typing.Any]], output_dir: Path) -> typing.List[Path]:
         """按租户、业务和插件生成独立的 JS 导入文件。"""
-        output_dir = Path(OUTPUT_DIR)
         written = []
-        for group in plan["groups"]:
+        for group in groups:
             tenant_dir = self.safe_path_component(group["tenant"])
             biz_dir = output_dir / tenant_dir / str(group["biz_id"])
             biz_dir.mkdir(parents=True, exist_ok=True)
-            path = biz_dir / f"{group['plugin']}.js"
-            with path.open("w") as handle:
+            suffix = ".unbound.js" if group["unbound"] else ".js"
+            path = biz_dir / (group["plugin"] + suffix)
+            with path.open("x") as handle:
                 title = f"tenant: {group['tenant']}, biz: {group['biz_id']}, plugin: {group['plugin']}"
                 handle.write(f"// Generated by export_nodeman_process.py at {self.now_iso}\n")
                 handle.write(f"// {title}, tenant: {group['tenant']}\n")
@@ -574,33 +594,23 @@ class ExportHandler(object):
             written.append(path)
         return written
 
-    def write_selection_file(self, plan: typing.Dict[str, typing.Any]) -> Path:
+    def write_selection_file(self, paths: typing.List[Path], manifest: Path) -> None:
         """生成批量导入清单，运维可按需注释掉不需要导入的行。"""
-        output_dir = Path(OUTPUT_DIR)
-        output_dir.mkdir(parents=True, exist_ok=True)
-        path = output_dir / SELECTED_FILE
-        with path.open("w") as handle:
+        with manifest.open("w") as handle:
             handle.write(f"// Generated by export_nodeman_process.py at {self.now_iso}\n")
             handle.write("// Uses the currently connected MongoDB database.\n")
             handle.write("// Comment out any line below to skip that file, then run:\n")
-            handle.write(f'//   load("<path to this {SELECTED_FILE}>")\n')
+            handle.write(f'//   load("<path to this {manifest.name}>")\n')
             handle.write("var files = [\n")
-            for group in plan["groups"]:
-                handle.write(f'  "{self.safe_path_component(group["tenant"])}/{group["biz_id"]}/{group["plugin"]}.js",\n')
+            for path in paths:
+                handle.write(f'  "{path.relative_to(manifest.parent).as_posix()}",\n')
             handle.write("];\n")
             handle.write('files.forEach(function (file) { load(__dirname + "/" + file); });\n')
-            handle.write(f'print("imported {len(plan["groups"])} files");\n')
-        return path
-
-    def write_js(self, plan: typing.Dict[str, typing.Any]) -> typing.List[Path]:
-        """按业务/插件生成导入文件，并生成批量导入清单。"""
-        paths = self.write_group_files(plan)
-        if paths:
-            paths.append(self.write_selection_file(plan))
-        return paths
+            handle.write('print("imported " + files.length + " files");\n')
 
     def print_summary(self, plan: typing.Dict[str, typing.Any]) -> None:
         """输出导出计划摘要和分组统计。"""
+        log_to_stderr(f"unbound official processes: {sum(len(group['processes']) for group in plan['groups'] if group['unbound'])}")
         log_to_stderr(f"output dir: {OUTPUT_DIR}")
         log_to_stderr(f"source rows: {plan['total']}, skipped: {plan['skipped']}, duplicate hosts: {plan['duplicates']}")
         log_to_stderr(
@@ -608,7 +618,7 @@ class ExportHandler(object):
         )
         for group in plan["groups"]:
             log_to_stderr(
-                f"  tenant={group['tenant']} biz_id={group['biz_id']} plugin={group['plugin']} "
+                f"  unbound={group['unbound']} tenant={group['tenant']} biz_id={group['biz_id']} plugin={group['plugin']} "
                 f"processes={len(group['processes'])} configs={len(group['configs'])}"
             )
 

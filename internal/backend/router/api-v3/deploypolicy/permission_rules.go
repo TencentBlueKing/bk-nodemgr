@@ -19,10 +19,25 @@
 package deploypolicy
 
 import (
+	"strconv"
+
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/auth"
 	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
+
+func buildDeployPolicyResources(ids ...int64) []types.AuthResource {
+	resources := make([]types.AuthResource, 0, len(ids))
+	for _, id := range ids {
+		resources = append(resources, types.AuthResource{
+			SystemID: types.SystemIDNodeMgr,
+			Type:     types.AuthResourceTypeDeployPolicy,
+			ID:       strconv.FormatInt(id, 10),
+		})
+	}
+
+	return resources
+}
 
 func (h *handler) narrowAuthorizedDeployPolicyIDs(
 	rCtx restserver.IContext, action auth.Action, requestedIDs []int64,

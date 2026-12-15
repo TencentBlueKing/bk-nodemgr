@@ -81,7 +81,7 @@ func TestClientRender_HeadersAndBackendErrorMessage(t *testing.T) {
 	port := parsed.Port()
 	require.NotEmpty(t, port)
 
-	cli, err := newClient(0, "shared-token")
+	cli, err := newClient(0, "shared-token", defaultServer.renderLimits())
 	require.NoError(t, err)
 	cli.url = *parsed
 

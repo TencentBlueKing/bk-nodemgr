@@ -35,6 +35,9 @@ message SystemConfig {
     string name = 2;
   }
   DefaultDirectNetworkUnit default_direct_network_unit = 7;
+  // 云安全组授权与定期巡检开关。
+  message CloudSecurityGroup { bool enabled = 1; }
+  CloudSecurityGroup cloud_security_group = 9;
   // 按 GSE
   // 代际和操作系统配置的安装默认设置，不解析单次部署覆盖或目标主机实际状态。
   message GSEDeployConfig {

@@ -57,9 +57,8 @@ func (executor *Executor) executeChangeActionPluginApplyConfig(nCtx contextx.ICo
 	if err != nil {
 		return fmt.Errorf("failed to execute change action plugin apply config: %w", err)
 	}
-	executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID)
 
-	return nil
+	return executor.recordWorkflowChild(nCtx, execution, tasks, types.WorkflowDomainPlugin, workflowID)
 }
 
 func newPluginConfigDeployment(nCtx contextx.IContext, task *ChangeTask) (*types.PluginDeployment, error) {
