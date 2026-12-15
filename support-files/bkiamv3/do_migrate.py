@@ -226,6 +226,7 @@ class Client(object):
         self.system_id_set = set()
         self.resource_id_set = set()
         self.action_id_set = set()
+        self.instance_selection_tenants = {}
 
     # 调用权限中心方法
     def _call_iam_api(self, http_func, path, data):
@@ -553,9 +554,20 @@ class Client(object):
         if not d_instance_selection_id:
             return False, "the field `id` required"
 
-        data.pop("id")
+        # IAM V3 accepts tenant_id only when creating an instance selection.
+        fields = dict(data)
+        fields.pop("id")
+        expected = fields.pop("tenant_id", None)
+        current = self.instance_selection_tenants.get(d_instance_selection_id)
+        if expected and current != expected:
+            tenant = repr(current) if current is not None else "unknown"
+            print(
+                "WARNING: instance selection %s/%s tenant_id: current=%s, expected=%r; "
+                "keeping the existing tenant and continuing sync; review manually if needed"
+                % (system_id, d_instance_selection_id, tenant, expected)
+            )
         return self.api_update_instance_selection(
-            system_id, d_instance_selection_id, data
+            system_id, d_instance_selection_id, fields
         )
 
     def delete_instance_selection(self, system_id, data):
@@ -640,7 +652,7 @@ class Client(object):
         if not d_instance_selection_id:
             return False, "the field `id` required"
 
-        if d_instance_selection_id not in self.instance_selection_id_set:
+        if d_instance_selection_id not in self.instance_selection_tenants:
             return self.add_instance_selection(system_id, data)
         return self.update_instance_selection(system_id, data)
 
@@ -823,7 +835,7 @@ class Client(object):
                     "because the system is not registered yet] do api_query fail",
                     message,
                 )
-            return set(), set(), set(), set()
+            return set(), set(), set(), {}
 
         system = data.get("base_info", {}) or {}
         resource_types = data.get("resource_types", []) or []
@@ -833,9 +845,12 @@ class Client(object):
         system_ids = {system.get("id")}
         resource_type_ids = {r.get("id") for r in resource_types}
         action_ids = {a.get("id") for a in actions}
-        instance_selection_ids = {r.get("id") for r in instance_selections}
+        instance_selection_tenants = {
+            selection.get("id"): selection.get("tenant_id")
+            for selection in instance_selections
+        }
 
-        return system_ids, resource_type_ids, action_ids, instance_selection_ids
+        return system_ids, resource_type_ids, action_ids, instance_selection_tenants
 
     def do_operation(self, op, system_id, data):
         if op not in self.operation_funcs:
@@ -845,12 +860,12 @@ class Client(object):
         return getattr(self, self.operation_funcs[op])(system_id, data)
 
     def setup_models(
-        self, system_id_set, resource_id_set, action_id_set, instance_selection_id_set
+        self, system_id_set, resource_id_set, action_id_set, instance_selection_tenants
     ):
         self.system_id_set = system_id_set
         self.resource_id_set = resource_id_set
         self.action_id_set = action_id_set
-        self.instance_selection_id_set = instance_selection_id_set
+        self.instance_selection_tenants = instance_selection_tenants
 
 
 # ---------- ping
@@ -918,12 +933,12 @@ def do_migrate(
     )
 
     # 1. query all data of the system
-    system_ids, resource_type_ids, action_ids, instance_selection_ids = (
+    system_ids, resource_type_ids, action_ids, instance_selection_tenants = (
         client.query_all_models(system_id)
     )
 
     client.setup_models(
-        system_ids, resource_type_ids, action_ids, instance_selection_ids
+        system_ids, resource_type_ids, action_ids, instance_selection_tenants
     )
 
     for op in operations:
