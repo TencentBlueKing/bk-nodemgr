@@ -369,6 +369,8 @@ const (
 	binToolDirNameAgentPlatLinuxArm64   = "agent_linux_arm64"
 	binToolDirNameAgentPlatDarwinAmd64  = "agent_darwin_amd64"
 	binToolDirNameAgentPlatWindowsAmd64 = "agent_windows_amd64"
+	binToolDirNameAgentPlatAixPpc       = "agent_aix_ppc"
+	binToolDirNameAgentPlatAixPpc64     = "agent_aix_ppc64"
 	binToolDirNameProxyPlatLinuxAmd64   = "proxy_linux_amd64"
 	binToolDirNameProxyPlatLinuxArm64   = "proxy_linux_arm64"
 )
@@ -407,6 +409,8 @@ func (m *Manager) generateBinToolPkg(nCtx contextx.IContext, sourceFile io.ReadC
 			{targetFilePath: []string{binToolDirNameRoot, binToolDirNameAgentPlatLinuxArm64}, targetFileMode: tgzModeDir},
 			{targetFilePath: []string{binToolDirNameRoot, binToolDirNameAgentPlatDarwinAmd64}, targetFileMode: tgzModeDir},
 			{targetFilePath: []string{binToolDirNameRoot, binToolDirNameAgentPlatWindowsAmd64}, targetFileMode: tgzModeDir},
+			{targetFilePath: []string{binToolDirNameRoot, binToolDirNameAgentPlatAixPpc}, targetFileMode: tgzModeDir},
+			{targetFilePath: []string{binToolDirNameRoot, binToolDirNameAgentPlatAixPpc64}, targetFileMode: tgzModeDir},
 			{targetFilePath: []string{binToolDirNameRoot, binToolDirNameProxyPlatLinuxAmd64}, targetFileMode: tgzModeDir},
 			{targetFilePath: []string{binToolDirNameRoot, binToolDirNameProxyPlatLinuxArm64}, targetFileMode: tgzModeDir},
 		},
@@ -431,6 +435,16 @@ func (m *Manager) generateBinToolPkg(nCtx contextx.IContext, sourceFile io.ReadC
 				{
 					sourceFilePath: []string{tgzPathMatchingSegment1, binToolDirNameAgentPlatWindowsAmd64, tgzPathMatchingSegment2},
 					targetFilePath: []string{binToolDirNameRoot, binToolDirNameAgentPlatWindowsAmd64, tgzPathMatchingSegment2},
+					targetFileMode: tgzModeFile,
+				},
+				{
+					sourceFilePath: []string{tgzPathMatchingSegment1, binToolDirNameAgentPlatAixPpc, tgzPathMatchingSegment2},
+					targetFilePath: []string{binToolDirNameRoot, binToolDirNameAgentPlatAixPpc, tgzPathMatchingSegment2},
+					targetFileMode: tgzModeFile,
+				},
+				{
+					sourceFilePath: []string{tgzPathMatchingSegment1, binToolDirNameAgentPlatAixPpc64, tgzPathMatchingSegment2},
+					targetFilePath: []string{binToolDirNameRoot, binToolDirNameAgentPlatAixPpc64, tgzPathMatchingSegment2},
 					targetFileMode: tgzModeFile,
 				},
 				{
@@ -459,29 +473,27 @@ func (m *Manager) generateBinToolPkg(nCtx contextx.IContext, sourceFile io.ReadC
 
 func convPlatToBinToolDirName(releaseType types.ReleaseType, plat platfmt.Platform) string {
 	if releaseType == types.ReleaseTypeAgent {
-		if plat.Arch == criteria.CPUArchAmd64 && plat.OS == criteria.OSLinux {
+		switch plat {
+		case platfmt.NewPlatform(criteria.OSLinux, criteria.CPUArchAmd64):
 			return binToolDirNameAgentPlatLinuxAmd64
-		}
-
-		if plat.Arch == criteria.CPUArchArm64 && plat.OS == criteria.OSLinux {
+		case platfmt.NewPlatform(criteria.OSLinux, criteria.CPUArchArm64):
 			return binToolDirNameAgentPlatLinuxArm64
-		}
-
-		if plat.Arch == criteria.CPUArchAmd64 && plat.OS == criteria.OSDarwin {
+		case platfmt.NewPlatform(criteria.OSDarwin, criteria.CPUArchAmd64):
 			return binToolDirNameAgentPlatDarwinAmd64
-		}
-
-		if plat.Arch == criteria.CPUArchAmd64 && plat.OS == criteria.OSWindows {
+		case platfmt.NewPlatform(criteria.OSWindows, criteria.CPUArchAmd64):
 			return binToolDirNameAgentPlatWindowsAmd64
+		case platfmt.NewPlatform(criteria.OSAix, criteria.CPUArchPpc):
+			return binToolDirNameAgentPlatAixPpc
+		case platfmt.NewPlatform(criteria.OSAix, criteria.CPUArchPpc64):
+			return binToolDirNameAgentPlatAixPpc64
 		}
 	}
 
 	if releaseType == types.ReleaseTypeProxy {
-		if plat.Arch == criteria.CPUArchAmd64 && plat.OS == criteria.OSLinux {
+		switch plat {
+		case platfmt.NewPlatform(criteria.OSLinux, criteria.CPUArchAmd64):
 			return binToolDirNameProxyPlatLinuxAmd64
-		}
-
-		if plat.Arch == criteria.CPUArchArm64 && plat.OS == criteria.OSLinux {
+		case platfmt.NewPlatform(criteria.OSLinux, criteria.CPUArchArm64):
 			return binToolDirNameProxyPlatLinuxArm64
 		}
 	}
@@ -507,6 +519,10 @@ func convBinToolDirNameToPlat(dirName string) platfmt.Platform {
 		{
 			return platfmt.NewPlatform(criteria.OSDarwin, criteria.CPUArchAmd64)
 		}
+	case binToolDirNameAgentPlatAixPpc:
+		return platfmt.NewPlatform(criteria.OSAix, criteria.CPUArchPpc)
+	case binToolDirNameAgentPlatAixPpc64:
+		return platfmt.NewPlatform(criteria.OSAix, criteria.CPUArchPpc64)
 	case binToolDirNameProxyPlatLinuxAmd64:
 		{
 			return platfmt.NewPlatform(criteria.OSLinux, criteria.CPUArchAmd64)

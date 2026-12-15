@@ -201,14 +201,14 @@ plugin_bintool/v2/linux_amd64/<tool files>
 plugin_bintool/v2/linux_arm64/<tool files>
 plugin_bintool/v2/darwin_amd64/<tool files>
 plugin_bintool/v2/windows_amd64/<tool files>
-plugin_bintool/v2/aix6_ppc64/<tool files>
-plugin_bintool/v2/aix7_ppc64/<tool files>
+plugin_bintool/v2/aix_ppc/<tool files>
+plugin_bintool/v2/aix_ppc64/<tool files>
 plugin_bintool/v3/linux_amd64/<tool files>
 plugin_bintool/v3/linux_arm64/<tool files>
 plugin_bintool/v3/darwin_amd64/<tool files>
 plugin_bintool/v3/windows_amd64/<tool files>
-plugin_bintool/v3/aix6_ppc64/<tool files>
-plugin_bintool/v3/aix7_ppc64/<tool files>
+plugin_bintool/v3/aix_ppc/<tool files>
+plugin_bintool/v3/aix_ppc64/<tool files>
 ```
 
 发布后，V2 和 V3 插件工具包会分别生成 release 包，包内不再保留 `v2` / `v3` 层级，统一为：
@@ -218,8 +218,8 @@ plugin_bintool/linux_amd64/<tool files>
 plugin_bintool/linux_arm64/<tool files>
 plugin_bintool/darwin_amd64/<tool files>
 plugin_bintool/windows_amd64/<tool files>
-plugin_bintool/aix6_ppc64/<tool files>
-plugin_bintool/aix7_ppc64/<tool files>
+plugin_bintool/aix_ppc/<tool files>
+plugin_bintool/aix_ppc64/<tool files>
 ```
 
 ## 4. `cert` 证书包支持哪两种格式？
