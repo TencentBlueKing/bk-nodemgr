@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -262,7 +263,7 @@ func checkGSE2OriginAgentPkg(file io.ReadCloser) (*types.OriginPkgDetail, error)
 			filePathRegex: []string{".*", buildPrefixMatchRegex(originalAgentDirNamePlatPrefix)},
 			callback: func(path []string, _ io.Reader) error {
 				plat := convAgentDirNameToPlat(path[1])
-				if plat == platfmt.UnknownPlatform() || !plat.Validate() || convPlatToAgentDirName(plat) != path[1] {
+				if plat == platfmt.UnknownPlatform() || !plat.Validate() || !slices.Contains(agentPlatformDirs(plat), path[1]) {
 					return fmt.Errorf("invalid agent platform directory: %s", path[1])
 				}
 
@@ -312,6 +313,11 @@ func checkGSE2OriginAgentPkg(file io.ReadCloser) (*types.OriginPkgDetail, error)
 		if !seenAgent {
 			return nil, fmt.Errorf("missing agent binary in platform directory: %s", dir)
 		}
+	}
+
+	// Each complete directory must identify a distinct platform.
+	if len(agentDirs) != len(plats) {
+		return nil, fmt.Errorf("conflicting agent platform directories: %v", conv.MapKeyToSlice(agentDirs))
 	}
 
 	detail.Platforms = conv.MapValueToSlice(plats)
@@ -631,13 +637,13 @@ func (m *Manager) generateAgentPkg(nCtx contextx.IContext, originDetail *types.O
 					// get things from origin agent.
 					{
 						sourceFile: originAgentFile,
-						fileRules: []tgzWriteRuleFile{
-							{
-								sourceFilePath: []string{tgzPathMatchingSegment1, convPlatToAgentDirName(plat), originalAgentDirNameBin, tgzPathMatchingSegment2},
+						fileRules: conv.SliceToSlice(agentPlatformDirs(plat), func(dir string) tgzWriteRuleFile {
+							return tgzWriteRuleFile{
+								sourceFilePath: []string{tgzPathMatchingSegment1, dir, originalAgentDirNameBin, tgzPathMatchingSegment2},
 								targetFilePath: []string{agentPkgDirNameBin, tgzPathMatchingSegment2},
 								targetFileMode: tgzModeExe,
-							},
-						},
+							}
+						}),
 					},
 					// get things from origin cert.
 					{
@@ -723,8 +729,15 @@ const (
 	agentPkgFileNameAgent          = "gse_agent"
 )
 
-func convPlatToAgentDirName(plat platfmt.Platform) string {
-	return fmt.Sprintf("%s%s_%s", originalAgentDirNamePlatPrefix, plat.OS.String(), plat.Arch.ToPkgArch())
+func agentPlatformDirs(plat platfmt.Platform) []string {
+	var dirs []string
+	for name, arch := range platfmt.StandardArchMap() {
+		if arch == plat.Arch {
+			dirs = append(dirs, originalAgentDirNamePlatPrefix+plat.OS.String()+"_"+name)
+		}
+	}
+
+	return dirs
 }
 
 func convAgentDirNameToPlat(dirName string) platfmt.Platform {
