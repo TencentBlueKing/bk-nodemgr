@@ -204,8 +204,8 @@ printf '%%s' "$BEGIN_MARK"
 printf '{"oper_inst_id":"%%s","status":"timeout","error":"wait status file timeout after %%s seconds"}' "$OPER_INST_ID" "$TIMEOUT"
 printf '%%s' "$END_MARK"
 exit 0
-`, shellSingleQuote(params.StatusFilePath), shellSingleQuote(params.OperInstID), params.TimeoutSeconds,
-		shellSingleQuote(beginMark), shellSingleQuote(endMark)), nil
+`, unixShellSingleQuote(params.StatusFilePath), unixShellSingleQuote(params.OperInstID), params.TimeoutSeconds,
+		unixShellSingleQuote(beginMark), unixShellSingleQuote(endMark)), nil
 }
 
 // ToWindowsScript renders the offline wait-status script for windows hosts. It mirrors

@@ -700,9 +700,9 @@ func (params *PluginDebugParams) ToUnixScript() (string, string, error) {
 		return "", "", err
 	}
 
-	args := params.buildArgs(shellSingleQuote)
+	args := params.buildArgs(unixShellSingleQuote)
 	installerFilePath := filepath.Join(params.InstallerWorkDir, params.InstallerFileName)
-	cmdStr := fmt.Sprintf("%s %s %s", shellSingleQuote(installerFilePath), pluginCmdFullDebug, strings.Join(args, " "))
+	cmdStr := fmt.Sprintf("%s %s %s", unixShellSingleQuote(installerFilePath), pluginCmdFullDebug, strings.Join(args, " "))
 	scriptName := fmt.Sprintf("plugin_debug_%s_%s_%s.sh", params.PluginGroup, params.PluginName, params.DebugAction)
 
 	return scriptName, cmdStr, nil
