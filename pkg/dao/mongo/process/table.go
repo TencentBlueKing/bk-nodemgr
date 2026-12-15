@@ -53,7 +53,19 @@ type Process struct {
 	Controller    processController    `json:"controller" bson:"controller"`
 	Resource      processResource      `json:"resource" bson:"resource"`
 	MonitorPolicy processMonitorPolicy `json:"monitor_policy" bson:"monitor_policy"`
+	Runtime       *processRuntime      `json:"runtime,omitempty" bson:"runtime,omitempty"`
 	Requirements  []processRequirement `json:"requirements,omitempty" bson:"requirements,omitempty"`
+}
+
+type processRuntime struct {
+	BaseDeployDir string `json:"base_deploy_dir" bson:"base_deploy_dir"`
+	DeployDir     string `json:"deploy_dir" bson:"deploy_dir"`
+	PluginHomeDir string `json:"plugin_home_dir" bson:"plugin_home_dir"`
+	LogDir        string `json:"log_dir" bson:"log_dir"`
+	DataDir       string `json:"data_dir" bson:"data_dir"`
+	RunDir        string `json:"run_dir" bson:"run_dir"`
+	ConfigDir     string `json:"config_dir" bson:"config_dir"`
+	SubConfigDir  string `json:"sub_config_dir" bson:"sub_config_dir"`
 }
 
 type processRequirement struct {

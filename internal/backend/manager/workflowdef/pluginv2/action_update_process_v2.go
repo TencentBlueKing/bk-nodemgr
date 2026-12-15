@@ -19,13 +19,13 @@
 package pluginv2
 
 import (
-	"errors"
 	"fmt"
 	"time"
 
 	pluginV2Utils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/pluginv2/utils"
 	pluginStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/plugin"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/action"
 )
 
@@ -107,15 +107,29 @@ func (act *actionUpdateProcessV2) Do(ctx *action.InstanceContext) (err error) {
 	if err = std.Initialize(ctx, param.PluginActionStandardParam); err != nil {
 		return err
 	}
-	defer func() {
-		if storeErr := std.Save(); storeErr != nil {
-			err = errors.Join(storeErr, err)
-		}
-	}()
+	// Keep the process write last so a failed deployment save cannot replace the previous runtime.
+	if err := std.Save(); err != nil {
+		return err
+	}
 
 	nCtx := std.Context()
 	process := std.DeployInfo().Process
 	process.TenantID = nCtx.TenantID()
+	// Stop and sub-config operations must not write back a previously loaded snapshot.
+	process.Runtime = nil
+	if ctx.Data.OperationDefName == OperDefNamePluginEnsurePluginV2 {
+		base := std.DeployInfo().BaseRuntime
+		process.Runtime = &types.ProcessRuntime{
+			BaseDeployDir: base.BaseDeployDir,
+			DeployDir:     base.DeployDir,
+			PluginHomeDir: base.PluginHomeDir,
+			LogDir:        base.LogDir,
+			DataDir:       base.DataDir,
+			RunDir:        base.RunDir,
+			ConfigDir:     base.ConfigDir,
+			SubConfigDir:  base.SubConfigDir,
+		}
+	}
 
 	if err = act.daoProcessV2.UpdateProcessV2(nCtx, &process); err != nil {
 		return fmt.Errorf("failed to update process v2, plugin-name(%s), host-id(%d): %w", process.PluginName, process.HostID, err)

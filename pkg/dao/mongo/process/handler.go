@@ -327,6 +327,9 @@ func generateProcessUpdates(fields types.ProcessUpdateFields, data *Process) map
 	if fields.MonitorPolicy {
 		updates[FieldKeyMonitorPolicy] = data.MonitorPolicy
 	}
+	if fields.Runtime && data.Runtime != nil {
+		updates[FieldKeyRuntime] = data.Runtime
+	}
 	if fields.Requirements {
 		updates[FieldKeyRequirements] = data.Requirements
 	}
@@ -756,6 +759,7 @@ func convertProcessToTypes(data *Process) *types.Process {
 			CPULimitPercent: data.Resource.CPULimitPercent,
 			MemLimitPercent: data.Resource.MemLimitPercent,
 		},
+		Runtime: convertProcessRuntimeToTypes(data.Runtime),
 		MonitorPolicy: types.ProcessMonitorPolicy{
 			RestartType:    types.ProcessRestartType(data.MonitorPolicy.RestartType),
 			StartCheckSecs: data.MonitorPolicy.StartCheckSecs,
@@ -803,6 +807,7 @@ func convProcessFromTypes(process *types.Process) *Process {
 			CPULimitPercent: process.Resource.CPULimitPercent,
 			MemLimitPercent: process.Resource.MemLimitPercent,
 		},
+		Runtime: convProcessRuntimeFromTypes(process.Runtime),
 		MonitorPolicy: processMonitorPolicy{
 			RestartType:    string(process.MonitorPolicy.RestartType),
 			StartCheckSecs: process.MonitorPolicy.StartCheckSecs,
@@ -820,6 +825,40 @@ func convProcessFromTypes(process *types.Process) *Process {
 	}
 
 	return data
+}
+
+func convertProcessRuntimeToTypes(runtime *processRuntime) *types.ProcessRuntime {
+	if runtime == nil {
+		return nil
+	}
+
+	return &types.ProcessRuntime{
+		BaseDeployDir: runtime.BaseDeployDir,
+		DeployDir:     runtime.DeployDir,
+		PluginHomeDir: runtime.PluginHomeDir,
+		LogDir:        runtime.LogDir,
+		DataDir:       runtime.DataDir,
+		RunDir:        runtime.RunDir,
+		ConfigDir:     runtime.ConfigDir,
+		SubConfigDir:  runtime.SubConfigDir,
+	}
+}
+
+func convProcessRuntimeFromTypes(runtime *types.ProcessRuntime) *processRuntime {
+	if runtime == nil {
+		return nil
+	}
+
+	return &processRuntime{
+		BaseDeployDir: runtime.BaseDeployDir,
+		DeployDir:     runtime.DeployDir,
+		PluginHomeDir: runtime.PluginHomeDir,
+		LogDir:        runtime.LogDir,
+		DataDir:       runtime.DataDir,
+		RunDir:        runtime.RunDir,
+		ConfigDir:     runtime.ConfigDir,
+		SubConfigDir:  runtime.SubConfigDir,
+	}
 }
 
 func convProcessInfoFromTypes(info types.ProcessInfo) processInfo {

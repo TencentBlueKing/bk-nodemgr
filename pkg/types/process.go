@@ -268,8 +268,22 @@ type Process struct {
 	Resource      ProcessResource
 	MonitorPolicy ProcessMonitorPolicy
 
+	// Runtime records the last successful deployment's directories. Legacy processes may have none.
+	Runtime *ProcessRuntime
 	// Requirements records the dependency files applied to the process.
 	Requirements []ProcessRequirement
+}
+
+// ProcessRuntime holds the directories used to deploy a plugin, not paths discovered on the host.
+type ProcessRuntime struct {
+	BaseDeployDir string
+	DeployDir     string
+	PluginHomeDir string
+	LogDir        string
+	DataDir       string
+	RunDir        string
+	ConfigDir     string
+	SubConfigDir  string
 }
 
 // ProcessRequirement records a dependency file applied to a process.
@@ -296,6 +310,7 @@ type ProcessUpdateFields struct {
 	Controller    bool
 	Resource      bool
 	MonitorPolicy bool
+	Runtime       bool
 	Requirements  bool
 }
 

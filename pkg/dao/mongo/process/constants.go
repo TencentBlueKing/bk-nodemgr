@@ -40,6 +40,9 @@ const (
 	// FieldKeyMonitorPolicy the monitor policy field key.
 	FieldKeyMonitorPolicy = "data.monitor_policy"
 
+	// FieldKeyRuntime identifies the directories used by the last successful deployment.
+	FieldKeyRuntime = "data.runtime"
+
 	// FieldKeyRequirements is the field key for the applied dependency files.
 	FieldKeyRequirements = "data.requirements"
 

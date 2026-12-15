@@ -19,7 +19,6 @@
 package plugin
 
 import (
-	"errors"
 	"fmt"
 	"time"
 
@@ -110,14 +109,13 @@ func (act *actUpdateProcess) Do(ctx *action.InstanceContext) (err error) {
 	if err = std.Initialize(ctx, param.PluginActionStandardParam); err != nil {
 		return err
 	}
-	defer func() {
-		if storeErr := std.Save(); storeErr != nil {
-			err = errors.Join(storeErr, err)
-		}
-	}()
+	// Keep the process write last so a failed deployment save cannot replace the previous runtime.
+	if err := std.Save(); err != nil {
+		return err
+	}
 
 	nCtx := std.Context()
-	process := &std.DeployInfo().Process
+	process := std.DeployInfo().Process
 	fields := types.ProcessUpdateFields{
 		HostID:        true,
 		BizID:         true,
@@ -135,7 +133,22 @@ func (act *actUpdateProcess) Do(ctx *action.InstanceContext) (err error) {
 		MonitorPolicy: true,
 		Requirements:  true,
 	}
-	err = act.daoProcess.UpdateProcess(nCtx, process.HostID, process.PluginName, fields, process)
+	switch ctx.Data.OperationDefName {
+	case OperDefNameInstallPlugin, OperDefNameInstallPluginNoStart, OperDefNameUpgradePlugin:
+		base := std.DeployInfo().BaseRuntime
+		process.Runtime = &types.ProcessRuntime{
+			BaseDeployDir: base.BaseDeployDir,
+			DeployDir:     base.DeployDir,
+			PluginHomeDir: base.PluginHomeDir,
+			LogDir:        base.LogDir,
+			DataDir:       base.DataDir,
+			RunDir:        base.RunDir,
+			ConfigDir:     base.ConfigDir,
+			SubConfigDir:  base.SubConfigDir,
+		}
+		fields.Runtime = true
+	}
+	err = act.daoProcess.UpdateProcess(nCtx, process.HostID, process.PluginName, fields, &process)
 	if err != nil {
 		return fmt.Errorf("failed to update process, plugin-name(%s), host-id(%d): %w",
 			std.DeployInfo().Process.PluginName, std.DeployInfo().Process.HostID, err)
