@@ -28,6 +28,9 @@ import (
 
 // IHandlerNodeAgent defines the node agent Handler.
 type IHandlerNodeAgent interface {
+	// UpdateAgent saves persistent login properties without remote operations.
+	UpdateAgent(nCtx contextx.IContext, param *types.NodeAgentUpdateParam) error
+
 	// InstallAgent node agent.
 	// @param nCtx contextx.IContext, contains tenant-id and username.
 	// @param installParam the install param.
@@ -83,6 +86,18 @@ type IHandlerNodeAgent interface {
 
 	// AssignUnitAgentMulti batch-assigns multiple network units to hosts.
 	AssignUnitAgentMulti(nCtx contextx.IContext, param *types.NodeAgentAssignUnitMultiParam) (*types.NodeAgentAssignUnitResult, error)
+}
+
+// UpdateAgent saves persistent Agent login properties without remote operations.
+func (h *Handler) UpdateAgent(nCtx contextx.IContext, param *types.NodeAgentUpdateParam) error {
+	req := new(protoBackend.NodeAgentUpdateReq)
+	req.ConvertParamFromTypes(param)
+
+	if _, err := h.cli.updateNodeAgent(nCtx, req); err != nil {
+		return fmt.Errorf("failed to update agent: %w", err)
+	}
+
+	return nil
 }
 
 // InstallAgent node agent.

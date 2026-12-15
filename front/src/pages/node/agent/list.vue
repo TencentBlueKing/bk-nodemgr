@@ -377,10 +377,13 @@
         <TableColumn
           field="action"
           :title="t('platform.nodeMan.operate')"
-          :width="95"
+          :width="160"
           fixed="right"
         >
           <template #default="{ row }">
+            <Button theme="primary" text class="mr-[12px]" @click="openAgentProperties(row)">
+              {{ t('platform.nodeMan.agentProperties.view') }}
+            </Button>
             <!-- 重装按钮：有权限正常点击，无权限灰色+锁hover+点击申请权限 -->
             <Button
               v-if="hasAgentOperateAuth(row)"
@@ -453,6 +456,15 @@
 
     <bk-footer></bk-footer>
 
+    <agent-properties-sideslider
+      v-model:is-show="isShowAgentProperties"
+      :host="propertiesHost"
+      :business-name="propertiesBusinessName"
+      :network-area-name="propertiesHost ? getAreaLabel(propertiesHost.info) : ''"
+      :network-unit-name="propertiesHost ? getUnitLabel(propertiesHost.info) : ''"
+      @updated="getAgentList"
+    />
+
     <upgrade-sideslider
       v-model:is-show="upgradePreviewData.isShow"
       :hosts="upgradePreviewData.hosts"
@@ -500,6 +512,7 @@ import { Table, TableColumn } from '@blueking/table';
 
 import processSideslider from '../plugin/process-sideslider.vue';
 
+import AgentPropertiesSideslider from './agent-properties-sideslider.vue';
 import AgentImport from './import.vue';
 import AgentSetup from './setup.vue';
 import UpgradeSideslider from './upgrade-sideslider.vue';
@@ -603,6 +616,12 @@ const upgradePreviewData = reactive({ isShow: false, hosts: [] as Host[] });
 const isShowAgentSetup = ref(false);
 const isShowAgentReinstall = ref(false);
 const reinstallData = ref<Host[]>([]);
+const isShowAgentProperties = ref(false);
+const propertiesHost = ref<Host | null>(null);
+const openAgentProperties = (host: Host) => {
+  propertiesHost.value = host;
+  isShowAgentProperties.value = true;
+};
 
 const assignUnitDisabledState = computed(() => {
   const selected = selection.value;
@@ -726,6 +745,11 @@ const selection = computed(() => tableData.value.filter((item: any) => item.chec
 const total = computed(() => pagination.count);
 // eslint-disable-next-line max-len
 const bizListMap = computed(() => new Map<number, string>(mainStore.businessList.map((item: any) => [item.bk_biz_id, item.bk_biz_name])));
+const propertiesBusinessName = computed(() => {
+  if (!propertiesHost.value) return '';
+  const { bk_biz_id: bizId } = propertiesHost.value.info;
+  return String(bizListMap.value.get(bizId) || bizId);
+});
 const networkAreaListMap = ref(new Map<number, string>([]));
 const networkUnitListMap = ref(new Map<number, string>([]));
 const unassignedAreaId = Number(window.PROJECT_CONFIG.UNASSIGNED_NETWORK_AREA_ID);
