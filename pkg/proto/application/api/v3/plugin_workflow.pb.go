@@ -737,10 +737,8 @@ type PluginWorkflowOperationExactConditions struct {
 	BkBizId         []int64                `protobuf:"varint,5,rep,packed,name=bk_biz_id,json=bkBizId,proto3" json:"bk_biz_id"`
 	BkHostInnerip   []string               `protobuf:"bytes,6,rep,name=bk_host_innerip,json=bkHostInnerip,proto3" json:"bk_host_innerip"`
 	BkHostInneripV6 []string               `protobuf:"bytes,7,rep,name=bk_host_innerip_v6,json=bkHostInneripV6,proto3" json:"bk_host_innerip_v6"`
-	// 按主机管控区域 ID 精确过滤。
-	BkNetworkareaId []int64 `protobuf:"varint,8,rep,packed,name=bk_networkarea_id,json=bkNetworkareaId,proto3" json:"bk_networkarea_id"`
-	// 按主机管控单元 ID 精确过滤。
-	BkNetworkunitId []int64 `protobuf:"varint,9,rep,packed,name=bk_networkunit_id,json=bkNetworkunitId,proto3" json:"bk_networkunit_id"`
+	BkNetworkareaId []int64                `protobuf:"varint,8,rep,packed,name=bk_networkarea_id,json=bkNetworkareaId,proto3" json:"bk_networkarea_id"`
+	BkNetworkunitId []int64                `protobuf:"varint,9,rep,packed,name=bk_networkunit_id,json=bkNetworkunitId,proto3" json:"bk_networkunit_id"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
