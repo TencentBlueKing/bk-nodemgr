@@ -263,7 +263,7 @@ func pluginBinToolRequiredFiles(plat platfmt.Platform) map[string]bool {
 		suffix = ".bat"
 	case criteria.OSDarwin:
 		suffix = ".zsh"
-	case criteria.OSAix6, criteria.OSAix7:
+	case criteria.OSAix:
 		suffix = ".ksh"
 	default:
 		suffix = ".sh"
@@ -697,14 +697,8 @@ func convPluginBinToolDirNameToPlat(dirName string) platfmt.Platform {
 		{
 			return platfmt.NewPlatform(criteria.OSDarwin, criteria.CPUArchAmd64)
 		}
-	case pluginBinToolDirNamePlatAix6Ppc64:
-		{
-			return platfmt.NewPlatform(criteria.OSAix6, criteria.CPUArchPpc64)
-		}
-	case pluginBinToolDirNamePlatAix7Ppc64:
-		{
-			return platfmt.NewPlatform(criteria.OSAix7, criteria.CPUArchPpc64)
-		}
+	case pluginBinToolDirNamePlatAix6Ppc64, pluginBinToolDirNamePlatAix7Ppc64:
+		return platfmt.NewPlatform(criteria.OSAix, criteria.CPUArchPpc64)
 	default:
 		{
 			return platfmt.NewPlatform(criteria.OSUnknown, criteria.CPUArchUnknown)

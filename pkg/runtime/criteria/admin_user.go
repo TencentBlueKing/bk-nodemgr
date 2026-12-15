@@ -40,7 +40,7 @@ func DefaultAdminUser(osType OSType) (AdminUser, error) {
 	switch osType {
 	case OSWindows:
 		return AdminUserWindowsAdministrator, nil
-	case OSAix, OSAix6, OSAix7, OSAndroid, OSDarwin, OSDragonfly, OSFreebsd, OSHurd,
+	case OSAix, OSAndroid, OSDarwin, OSDragonfly, OSFreebsd, OSHurd,
 		OSIllumos, OSIos, OSLinux, OSNetbsd, OSOpenbsd, OSSolaris, OSZos:
 		return AdminUserUnixRoot, nil
 	default:
