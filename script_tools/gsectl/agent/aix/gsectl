@@ -1,0 +1,768 @@
+#!/bin/ksh
+# vim:ft=sh sts=4 ts=4 expandtab
+
+# 切换到本脚本(gsectl)所在的目录，并设置WORK_HOME变量为上一级目录
+case "$0" in
+    */*) cd "${0%/*}" || exit 1 ;;
+esac
+WORK_HOME=${PWD%/bin}
+WORK_HOME=$(echo "$WORK_HOME" |sed 's/\/$//g')
+INSTALL_ENV=$(echo "$WORK_HOME" |awk -F/ '{print $(NF-1)}')
+
+# 设置agent的max open files
+ulimit -n 409600 2>/dev/null
+ulimit -c unlimited
+
+usage () {
+    echo "useage: gsectl ACTION [MODULE_NAME ... ]"
+    echo ""
+    echo "ACTION list: start, stop, restart"
+    echo " start    start gse_agent"
+    echo " stop     stop gse_agent"
+    echo " restart  restart gse_agent"
+    echo " reload   reload gse_agent"
+    echo " watch    watch gse_agent without systemd"
+}
+
+# 输出日志,带上时间
+ok_echo() {
+	typeset timestamp=$(date +%Y-%m-%d_%H:%M:%S)
+	typeset level=INFO
+    typeset func_seq=$action
+
+	echo "[$timestamp] $level|$LINENO|${func_seq}: $@"
+
+	return 0
+}
+
+# 启动agent
+start_by_binary () {
+
+        typeset ret=0
+        typeset rt
+        typeset info
+
+        gse_agent_info=$(_status)
+        rt=$?
+        set -A info $gse_agent_info
+        case $rt in
+            0) status="process:gse_agent pid:${info[0]} etime:${info[1]} Already RUNNING" ;;
+            1) status="ERROR STATUS" ;;
+            2) status="EXIT" ;;
+            3) status="Reload failed" ;;
+            4) status="have more than one ppid equal 1" ;;
+        esac
+
+        if [ $rt -eq 0 ];then
+            printf "%s: %s\n" "gse_agent" "$status"
+            exit 0
+        else
+            ok_echo "have no gse_agent Running, status: $status, then starting"
+        fi
+
+        if [ $rt -eq 4 ];then
+            if [ $(ps -ef |grep gse_agent |grep -F "$WORK_HOME" |awk '$3 == 1' |grep -Ev grep |wc -l) -ge 1 ];then
+                ok_echo "have more than one agentWorker process with ppid equal 1, need to kill"
+                #ps -ef |grep gse_agent |grep -F "$WORK_HOME" |awk '$3 == 1' |awk '{print $2}' |xargs kill -9
+            fi
+        fi
+
+        ok_echo "start gse_agent ..."
+        ( ./gse_agent -f "$WORK_HOME/etc/gse_agent.conf" ) 1>"/tmp/start_${node_type}_tmp.log" 2>&1; sleep 3
+
+
+    __status;
+    if [ $? -ne 0 ];then
+        if is_use_systemd ;then
+            systemctl status "${INSTALL_ENV}_${module}"
+        else
+            tail "/tmp/start_${node_type}_tmp.log"
+        fi
+        return 1
+    fi
+}
+
+# 停止agent
+stop_by_binary () {
+    # 调用gse_agent --quit停止进程，并等待它退出
+    if [ -f ./gse_agent ]; then
+        ( ./gse_agent --quit ) >/dev/null 2>&1
+        sleep 3
+    else
+        ok_echo "no such file: gse_agent. "
+        return 1
+    fi
+
+    _status
+    # 状态码为2的时候，表示进程不存在的了
+    if [ $? -eq 2 ]; then
+        ok_echo "gse agent stop successful"
+        return 0
+    else
+        ok_echo "gse agent stop failed"
+        return 1
+    fi
+}
+
+# 重启agent
+restart_by_binary () {
+    stop_by_binary $module && start_by_binary $module
+}
+
+# 重载agent
+reload_by_binary () {
+    ok_echo "reload gse_agent ..."
+    ( ./gse_agent --reload ) >/dev/null 2>&1; sleep 5
+
+    __status;
+}
+
+# 检测agent状态
+status_by_binary () {
+    typeset rt
+    typeset info
+
+    gse_agent_info=$(_status)
+    rt=$?
+    set -A info $gse_agent_info
+    case $rt in
+        0) status="pid:${info[0]} etime:${info[1]} RUNNING" ;;
+        1) status="ERROR STATUS" ;;
+        2) status="EXIT" ;;
+        3) status="Reload failed" ;;
+        4) status="have more than one ppid equal 1" ;;
+    esac
+    printf "%s: %s\n" "gse_agent" "$status"
+    return $rt
+}
+
+# 检测agent健康状态
+healthz_by_binary () {
+    typeset rt=
+    typeset info
+
+    info=$(_healthz)
+    printf "%s\n" "$info"
+    return $rt
+}
+
+red_echo ()     { [ "$HASTTY" != "1" ] && echo "$@" || print "\033[031;1m$*\033[0m"; }
+blue_echo ()    { [ "$HASTTY" != "1" ] && echo "$@" || print "\033[034;1m$*\033[0m"; }
+green_echo ()   { [ "$HASTTY" != "1" ] && echo "$@" || print "\033[032;1m$*\033[0m"; }
+
+log () {
+    # 打印消息, 并记录到日志, 日志文件由 LOG_FILE 变量定义
+    typeset retval=$?
+    typeset timestamp=$(date +%Y%m%d-%H%M%S)
+    typeset level=INFO
+    typeset func_seq=$action
+    typeset logfile=${LOG_FILE:=/tmp/watch_${INSTALL_ENV}_${node_type}.log}
+    typeset minute
+    typeset firstday
+
+    # 如果当前时间为当月1号0点时间,则重命名日志文件名称
+    # 获取当前时间的分钟数及当月1号
+    minute=$(date +%M)
+    firstday=$(date +%d)
+
+    # 判断是否为当月1号0点时间
+    if [ "$minute" = "00" ] && [ "$firstday" = "01" ]; then
+        last_month=$(date '+%Y %m' | awk '{if ($2 == 1) print ($1 - 1) "12"; else printf "%04d%02d", $1, $2 - 1}')
+        if [ -f "${LOG_FILE}_${last_month}.log" ];then
+            ok_echo "backup log already exists"
+        else
+            echo "[$(blue_echo ${EXTERNAL_IP}-$LAN_IP)]$timestamp $level|$LINENO|${func_seq} The current day is first day of month, reset the log file to new one ." >> "$logfile"
+            [ -f "$LOG_FILE" ] && mv "$LOG_FILE" "${LOG_FILE}_${last_month}.log"
+            touch "$LOG_FILE"
+            if [ -f /tmp/watch_gse2_agent.log ];then
+                mv /tmp/watch_gse2_agent.log "/tmp/watch_gse2_agent_${last_month}.log"
+            fi
+        fi
+    fi
+
+    typeset opt=
+
+    if [[ "$1" == -* ]]; then
+         opt=$1
+         shift 1
+    else
+         opt=""
+    fi
+
+    print "$opt" "[$(blue_echo ${EXTERNAL_IP:-$LAN_IP})]$timestamp|$LINENO\t$*"
+    echo "[$(blue_echo ${EXTERNAL_IP}-$LAN_IP)]$timestamp $level|$LINENO|${func_seq} $*" >> "$logfile"
+
+    return $retval
+}
+
+watch_by_binary () {
+    log "================================="
+    log "Start detecting..."
+    typeset module="agent"
+
+    # 设置记录上次脚本运行的文件
+    LAST_RUN_FILE=/var/run/already_run_times_$module
+
+    # 如果文件存在，则读取文件中记录的次数
+    if [ -f $LAST_RUN_FILE ]; then
+        run_count=$(cat $LAST_RUN_FILE)
+    else
+        run_count=0
+    fi
+
+    # 如果当前时间为整点时间,则重置计数,重新开始检测
+    # 获取当前时间的分钟数
+    minute=$(date +%M)
+
+    # 判断是否为整点时间
+    if [ "$minute" = "00" ]; then
+        if [ -f $LAST_RUN_FILE ] && [ "$run_count" -gt 0 ];then
+            log "The current time is on the hour, reset the counter $run_count -> 0, and restart the detection."
+            echo 0 > $LAST_RUN_FILE
+        fi
+    fi
+
+    # 设置告警阈值
+    THRESHOLD=5
+
+    # 检查上一次脚本是否存在
+    if [ -f /var/run/gsectl_check_agent_status.pid ]; then
+        pid=$(cat /var/run/gsectl_check_agent_status.pid)
+        if ps -p "$pid" >/dev/null 2>&1; then
+            log "$(date +'%Y-%m-%d %H:%M:%S') Last Script: $0 Detection status: PID:$pid is until running , no longer checking the status of the module: ${module}"
+            return
+        else
+            # 如果超过阈值，则发出告警
+            if [ "$run_count" -ge $THRESHOLD ]; then
+                log "$(date +'%Y-%m-%d %H:%M:%S') Script: $0 Detection status: Failed to start the process, exceeded $run_count cycles, no longer checking the status of the module: ${module}"
+                return
+            else
+                log "$(date +'%Y-%m-%d %H:%M:%S') The previous script: $0 watch has ended, starting a new detection"
+            fi
+        fi
+    fi
+
+    # 记录当前脚本的 PID
+    echo $$ > /var/run/gsectl_check_agent_status.pid
+
+    # 检测gse_agent是否正常存在的逻辑
+    if [ -z "${module}" ]; then
+        ok_echo "watch: get module: ${module} failed"
+        log "watch: get module: ${module} failed"
+    else
+        if ! _status ${module}; then
+            stop_by_binary
+
+            if ! start_by_binary ;then
+                log "$(date +'%Y-%m-%d %H:%M:%S') Process failed to start, increment counter"
+                run_count=$((run_count + 1))
+                echo $run_count > $LAST_RUN_FILE
+            fi
+        else
+            if [ "$run_count" -ne 0 ];then
+                log "$(date +'%Y-%m-%d %H:%M:%S') The previous script: $0 Detection ${module} status is Running , then reset the count"
+                echo 0 > $LAST_RUN_FILE
+            fi
+        fi
+    fi
+    return
+}
+
+start_by_systemd () {
+    if is_systemd_supported ;then
+        add_config_to_systemd
+    fi
+
+    if is_use_systemd ;then
+        stop_by_binary
+        systemctl start "${INSTALL_ENV}_${module}"
+        __status;
+    else
+        start_by_binary
+    fi
+}
+
+stop_by_systemd () {
+    if is_use_systemd ;then
+        systemctl stop "${INSTALL_ENV}_${module}"
+        __status;
+    else
+        stop_by_binary
+    fi
+}
+
+restart_by_systemd () {
+    if is_systemd_supported ;then
+        add_config_to_systemd
+    fi
+
+    if is_use_systemd ;then
+        stop_by_binary
+        systemctl restart "${INSTALL_ENV}_${module}"
+        __status;
+    else
+        stop_by_binary
+        start_by_systemd
+    fi
+}
+
+reload_by_systemd () {
+    if is_systemd_supported ;then
+        add_config_to_systemd
+    fi
+
+    if is_use_systemd ;then
+        systemctl reload "${INSTALL_ENV}_${module}"
+        __status;
+    else
+        reload_by_binary
+    fi
+}
+
+status_by_systemd () {
+    if is_use_systemd ;then
+        systemctl status "${INSTALL_ENV}_${module}"
+    else
+        status_by_binary
+    fi
+}
+
+healthz_by_systemd () {
+    healthz_by_binary
+}
+
+start_by_crontab () {
+    if is_use_systemd ;then
+        remove_systemd_config
+        start_by_binary
+        add_startup_to_boot
+        setup_crontab
+    else
+        start_by_binary
+        add_startup_to_boot
+        setup_crontab
+    fi
+    return
+}
+
+stop_by_crontab () {
+    remove_crontab
+    stop_by_binary
+    return
+}
+
+
+reload_by_crontab () {
+    if is_use_systemd ;then
+        remove_systemd_config
+        reload_by_binary
+        add_startup_to_boot
+        setup_crontab
+    else
+        reload_by_binary
+        add_startup_to_boot
+        setup_crontab
+    fi
+    return
+}
+
+restart_by_crontab () {
+    if is_use_systemd ;then
+        remove_systemd_config
+        restart_by_binary
+        add_startup_to_boot
+        setup_crontab
+    else
+        restart_by_binary
+        add_startup_to_boot
+        setup_crontab
+    fi
+    return
+}
+
+
+status_by_crontab () {
+    status_by_binary
+    return
+}
+
+healthz_by_crontab () {
+    healthz_by_binary
+    return
+}
+
+watch_by_crontab () {
+    watch_by_binary
+    return
+}
+
+
+start_by_rclocal () {
+    remove_crontab
+    if is_use_systemd ;then
+        remove_systemd_config
+        start_by_binary
+    else
+        start_by_binary
+    fi
+
+    add_startup_to_boot
+    return
+}
+
+stop_by_rclocal () {
+    stop_by_binary
+    return
+}
+
+reload_by_rclocal () {
+    remove_crontab
+    if is_use_systemd ;then
+        remove_systemd_config
+    fi
+
+    reload_by_binary
+    add_startup_to_boot
+    return
+}
+
+restart_by_rclocal () {
+    remove_crontab
+    if is_use_systemd ;then
+        remove_systemd_config
+    fi
+    restart_by_binary
+    add_startup_to_boot
+    return
+}
+
+
+status_by_rclocal () {
+    status_by_binary
+    return
+}
+
+healthz_by_rclocal () {
+    healthz_by_binary
+    return
+}
+
+is_systemd_supported () {
+    # AIX does not support systemd.
+    return 1
+}
+
+is_use_systemd () {
+    return 1
+}
+
+get_os_info () {
+    OS_INFO=$(uname -s)
+}
+
+get_os_type () {
+    get_os_info
+    OS_TYPE=$(echo "$OS_INFO" | tr '[:upper:]' '[:lower:]')
+}
+
+check_rc_file () {
+    get_os_type
+    [ "$OS_TYPE" = aix ] && [ -d /etc/rc.d/rc2.d ]
+}
+
+add_startup_to_boot () {
+    typeset module=agent
+    check_rc_file || return 1
+    ctl="$WORK_HOME/bin/gsectl"
+    case "$ctl" in
+        *"'"*) ok_echo "Cannot quote startup path: $ctl"; return 1 ;;
+    esac
+    rcdir=/etc/rc.d/rc2.d
+    # Different installations can share the same INSTALL_ENV.
+    rcname=$(printf '%s' "${WORK_HOME#/usr/local/}" | tr '/' '_')
+    ok_echo "Check startup items for $ctl in $rcdir"
+    tmpfile="$rcdir/.$rcname.$$"
+    cat > "$tmpfile" <<EOF || { rm -f "$tmpfile"; return 1; }
+#!/bin/ksh
+# Managed by gsectl for $ctl
+[ -x '$ctl' ] || exit 0
+case "\$1" in
+    start) exec '$ctl' start $module 1>>'/var/log/${INSTALL_ENV}_${node_type}.log' 2>&1 ;;
+    stop) exec '$ctl' stop $module ;;
+    *) exit 1 ;;
+esac
+EOF
+    for rcfile in "$rcdir/K$rcname" "$rcdir/S$rcname"; do
+        if [ -L "$rcfile" ] || { [ -e "$rcfile" ] && ! grep -Fx "# Managed by gsectl for $ctl" "$rcfile" >/dev/null; }; then
+            ok_echo "Refusing to replace unrelated startup file: $rcfile"
+            rm -f "$tmpfile"
+            return 1
+        fi
+    done
+
+    chmod 755 "$tmpfile" || { rm -f "$tmpfile"; return 1; }
+    for rcfile in "$rcdir/K$rcname" "$rcdir/S$rcname"; do
+        if [ -x "$rcfile" ] && [ "$(< "$tmpfile")" = "$(< "$rcfile")" ]; then
+            continue
+        fi
+        if ! cp -p "$tmpfile" "$tmpfile.new" || ! mv "$tmpfile.new" "$rcfile"; then
+            rm -f "$tmpfile" "$tmpfile.new"
+            return 1
+        fi
+    done
+    rm -f "$tmpfile"
+}
+
+add_config_to_systemd () {
+    return 1
+}
+
+remove_systemd_config (){
+    return 1
+}
+
+setup_crontab () {
+    typeset tmpcron
+
+    #if [ -n "$(crontab -l | grep "$WORK_HOME/bin/gsectl" |grep -Ev '^[[:space:]]*#')" ];then
+    if crontab -l 2>/dev/null | grep -F "$WORK_HOME/bin/gsectl" | grep -qEv '^[[:space:]]*#'; then
+        ok_echo "The watch detection entry is already in the crontab..."
+        return 0
+    fi
+
+    tmpcron=/tmp/cron.$$.$RANDOM
+
+    (
+        umask 077
+        set -C
+        exec > "$tmpcron" || exit 1
+        crontab -l | grep -v "$WORK_HOME/bin/gsectl"
+        echo "#$WORK_HOME/bin/gsectl Agent check, add by NodeMan @ $(date +'%Y-%m-%d %H:%M:%S')"
+        echo "* * * * * $WORK_HOME/bin/gsectl watch agent 1>>/tmp/watch_gse2_agent.log 2>&1"
+    ) || return 1
+
+    crontab "$tmpcron" || { rm -f "$tmpcron"; return 1; }
+    rm -f "$tmpcron"
+    crontab -l |grep -E "$WORK_HOME"
+}
+
+remove_crontab (){
+    typeset tmpcron
+    tmpcron=/tmp/cron.$$.$RANDOM
+
+    (
+        umask 077
+        set -C
+        exec > "$tmpcron" || exit 1
+        crontab -l | grep -Ev "$WORK_HOME"
+        [ $? -le 1 ]
+    ) || return 1
+    crontab "$tmpcron" || { rm -f "$tmpcron"; return 1; }
+    rm -f "$tmpcron"
+}
+
+get_process_runtime (){
+    typeset p_status PID TIME_DIFF check
+    p_status=1
+
+    sleep 3
+
+    check=1
+    while [ "$check" -le 20 ]; do
+        COLUMNS=4096 ps -eo ppid,pid,etime,args | awk -v home="$WORK_HOME/" '
+            $1 == 1 && $4 ~ /(^|\/)gse_agent$/ &&
+            ($4 == home "bin/gse_agent" || index($0 " ", " " home "etc/gse_agent.conf ")) {
+                n=split($3, t, /[-:]/)
+                print $2, t[n]+t[n-1]*60+(n>=3 ? t[n-2]*3600 : 0)+(n==4 ? t[1]*86400 : 0)
+            }
+        ' | while read -r PID TIME_DIFF; do
+            if [ "$TIME_DIFF" -le 20 ]; then
+                ok_echo "gse_agent -> $PID has been running for $TIME_DIFF seconds, check $check times"
+                p_status=0
+                break
+            else
+                ok_echo "gse_agent -> $PID has been running for $TIME_DIFF seconds, restart not yet successful, check $check times"
+                sleep 1
+            fi
+        done
+        [ "$p_status" -eq 0 ] && break
+        check=$((check + 1))
+    done
+    return $p_status
+}
+
+__status (){
+    typeset module="agent"
+
+    # 最多等待20s来判断是否真正启动成功
+    i=0
+    while [ "$i" -le 20 ]; do
+        if [ "$action" = "stop" ];then
+            if [ "$(COLUMNS=4096 ps -eo ppid,pid,args | grep "gse_${module}" | grep -Fc "${WORK_HOME}")" -eq 0 ];then
+                ok_echo "gse_${module} $action $action success"
+                break
+            elif [ "$i" -eq 20 ];then
+                ok_echo "gse_${module} $action $action failed"
+                return 1
+            else
+                sleep 1
+            fi
+        else
+            if _status >/dev/null; then
+                # 启动正常，直接退出，返回码0
+                ok_echo "gse agent start successful"
+
+                if [ "$action" = "start" ] || [ "$action" = "restart" ];then
+
+                    if ! get_process_runtime ;then
+                        ok_echo "gse_agent $action failed"
+                        return 3
+                    fi
+                elif [ "$action" = "reload" ];then
+                    for a in 0 1 2 3 4 5; do
+                        get_process_runtime
+                        g_R=$?
+                        if [ $g_R -eq 0 ];then
+                            break
+                        elif [ $g_R -ne 0 ];then
+                            sleep 2
+                        elif [ "$a" -eq 5 ];then
+                            ok_echo "gse_agent $action failed"
+                            return 3
+                        fi
+                    done
+                fi
+
+                return 0
+            elif [ "$i" -eq 20 ]; then
+                # i等于20，超时退出，返回码1
+                echo "gse agent start failed"
+                return 1
+            else
+                sleep 2
+            fi
+        fi
+        i=$((i + 1))
+    done
+}
+
+# 返回码：
+# 0: 正常，且成对出现
+# 1：异常，存在master进程但是worker不存在
+# 2: 异常，没有master进程存在
+# 3: 异常，进程重启、reload、启动失败
+_status () {
+    typeset processes agent_id_file has_pid_file=0
+
+    if [ "$action" = "reload" ];then
+        # 如果是reload,需要新的进程启动,才能继续判断进程是否符合正常情况
+
+        if ! get_process_runtime ;then
+            ok_echo "gse_agent $action failed"
+            return 3
+        fi
+    fi
+
+    # AIX identifies the installation from the command line instead of /proc/PID/exe.
+    agent_id_file="$WORK_HOME/bin/run/agent.pid"
+    [ -f "$agent_id_file" ] && has_pid_file=1
+    processes=$(COLUMNS=4096 ps -eo ppid,pid,etime,args) || return 1
+    printf '%s\n' "$processes" | awk -v home="$WORK_HOME/" -v has_pid_file="$has_pid_file" '
+        {
+            workers[$1]++
+            if ($1 != 1 || $4 !~ /(^|\/)gse_agent$/) next
+            if ($4 == home "bin/gse_agent" || index($0 " ", " " home "etc/gse_agent.conf ")) {
+                if (++masters == 1) {
+                    pid=$2
+                    etime=$3
+                    command=substr($0, index($0, $4))
+                }
+            }
+        }
+        END {
+            if (!masters) exit 2
+            if (masters > 1 && has_pid_file) exit 4
+            if (!workers[pid]) exit 1
+            print pid, etime, command
+        }
+    '
+}
+
+_healthz () {
+    ./gse_agent --healthz
+}
+
+get_auto_type () {
+    # 由节点管理进行渲染，当前环境使用 rclocal
+    echo "rclocal"
+    return
+
+    if is_systemd_supported ;then
+        echo "systemd"
+    else
+        echo "crontab"
+    fi
+}
+
+detect_node_type () {
+    case $WORK_HOME in
+        *"$INSTALL_ENV"/proxy) node_type=proxy ;;
+        *"$INSTALL_ENV"/agent) node_type=agent ;;
+        *) node_type=unknown ;;
+    esac
+
+    echo "$node_type" > "$WORK_HOME/.gse_node_type"
+}
+
+# main
+action="$1"; [ "$#" -eq 0 ] || shift
+module="agent"
+
+auto_type=$(get_auto_type)
+
+if [ -s "$WORK_HOME/.gse_node_type" ]; then
+    read -r node_type  < "$WORK_HOME/.gse_node_type"
+else
+    detect_node_type
+fi
+
+if [ "${node_type}" = "unknown" ];then
+    ok_echo "wrong node type: ${node_type}"
+    exit
+fi
+
+if [ "$auto_type" = "systemd" ]; then
+      case $action in
+          start) start_by_systemd 2>&1 | tee /tmp/nm_"${auto_type}"_"${action}".log ;;
+          stop) stop_by_systemd 2>&1 | tee /tmp/nm_"${auto_type}"_"${action}".log ;;
+          restart) restart_by_systemd 2>&1 | tee /tmp/nm_"${auto_type}"_"${action}".log ;;
+          status) status_by_systemd 2>&1 | tee /tmp/nm_"${auto_type}"_"${action}".log ;;
+          reload) reload_by_systemd 2>&1 | tee /tmp/nm_"${auto_type}"_"${action}".log ;;
+          healthz) healthz_by_systemd 2>&1 | tee /tmp/nm_"${auto_type}"_"${action}".log ;;
+          -h|*) usage ; exit 255 ;;
+     esac
+elif [ "$auto_type" = "crontab" ]; then
+      case $action in
+          start) start_by_crontab 2>&1 | tee /tmp/nm_"${auto_type}"_"${action}".log ;;
+          stop) stop_by_crontab 2>&1 | tee /tmp/nm_"${auto_type}"_"${action}".log ;;
+          restart) restart_by_crontab 2>&1 | tee /tmp/nm_"${auto_type}"_"${action}".log ;;
+          status) status_by_crontab 2>&1 | tee /tmp/nm_"${auto_type}"_"${action}".log ;;
+          reload) reload_by_crontab 2>&1 | tee /tmp/nm_"${auto_type}"_"${action}".log ;;
+          healthz) healthz_by_crontab 2>&1 | tee /tmp/nm_"${auto_type}"_"${action}".log ;;
+          watch) watch_by_crontab 2>&1 | tee /tmp/nm_"${auto_type}"_"${action}".log ;;
+          -h|*) usage ; exit 255 ;;
+      esac
+elif [ "$auto_type" = "rclocal" ]; then
+    case $action in
+        start) start_by_rclocal 2>&1 | tee /tmp/nm_"${auto_type}"_"${action}".log ;;
+        stop) stop_by_rclocal 2>&1 | tee /tmp/nm_"${auto_type}"_"${action}".log ;;
+        restart) restart_by_rclocal 2>&1 | tee /tmp/nm_"${auto_type}"_"${action}".log ;;
+        status) status_by_rclocal 2>&1 | tee /tmp/nm_"${auto_type}"_"${action}".log ;;
+        reload) reload_by_rclocal 2>&1 | tee /tmp/nm_"${auto_type}"_"${action}".log ;;
+        healthz) healthz_by_rclocal 2>&1 | tee /tmp/nm_"${auto_type}"_"${action}".log ;;
+        -h|*) usage ; exit 255 ;;
+    esac
+fi
+
+
+exit $?
