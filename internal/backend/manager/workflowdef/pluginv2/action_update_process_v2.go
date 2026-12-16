@@ -114,26 +114,16 @@ func (act *actionUpdateProcessV2) Do(ctx *action.InstanceContext) (err error) {
 		}
 	}()
 
+	return updateProcessV2(std, act.daoProcessV2, nil)
+}
+
+func updateProcessV2(std *pluginV2Utils.PluginActionStandarder, dao pluginStg.IDaoProcessV2, runtime *types.ProcessRuntime) error {
 	nCtx := std.Context()
 	process := std.DeployInfo().Process
 	process.TenantID = nCtx.TenantID()
-	// Stop and sub-config operations must not write back a previously loaded snapshot.
-	process.Runtime = nil
-	if ctx.Data.OperationDefName == OperDefNamePluginEnsurePluginV2 {
-		base := std.DeployInfo().BaseRuntime
-		process.Runtime = &types.ProcessRuntime{
-			BaseDeployDir: base.BaseDeployDir,
-			DeployDir:     base.DeployDir,
-			PluginHomeDir: base.PluginHomeDir,
-			LogDir:        base.LogDir,
-			DataDir:       base.DataDir,
-			RunDir:        base.RunDir,
-			ConfigDir:     base.ConfigDir,
-			SubConfigDir:  base.SubConfigDir,
-		}
-	}
+	process.Runtime = runtime
 
-	if err = act.daoProcessV2.UpdateProcessV2(nCtx, &process); err != nil {
+	if err := dao.UpdateProcessV2(nCtx, &process); err != nil {
 		return fmt.Errorf("failed to update process v2, plugin-name(%s), host-id(%d): %w", process.PluginName, process.HostID, err)
 	}
 

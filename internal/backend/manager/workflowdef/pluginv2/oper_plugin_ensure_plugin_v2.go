@@ -66,7 +66,7 @@ func (oper *operPluginEnsurePluginV2) ActionDefNames() []string {
 		ActionNameInstallPluginV2,
 		ActionNameWaitPluginInstallerCompleteV2,
 		ActionNameStartProcessV2,
-		ActionNameUpdateProcessV2,
+		ActionNameUpdateProcessWithRuntimeV2,
 	}
 }
 
@@ -87,7 +87,7 @@ func (oper *operPluginEnsurePluginV2) DefaultParameters() operation.Param {
 			ActionNameInstallPluginV2:                    true,
 			ActionNameWaitPluginInstallerCompleteV2:      false,
 			ActionNameStartProcessV2:                     true,
-			ActionNameUpdateProcessV2:                    true,
+			ActionNameUpdateProcessWithRuntimeV2:         true,
 		},
 	}
 }

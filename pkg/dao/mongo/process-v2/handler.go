@@ -269,6 +269,7 @@ func generateProcessUpdates(data *Process) map[string]any {
 	if data.Runtime != nil {
 		updates[FieldKeyRuntime] = data.Runtime
 	}
+
 	return updates
 }
 
