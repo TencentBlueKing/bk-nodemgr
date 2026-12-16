@@ -29,10 +29,11 @@ import (
 	resterrf "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/errf"
 	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/gse"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
 
-// AgentUpdate saves the editable persistent login properties without remote operations.
+// AgentUpdate saves the editable persistent properties without remote operations.
 func (h *handler) AgentUpdate(rCtx restserver.IContext) (interface{}, error) {
 	req := new(protoBackend.NodeAgentUpdateReq)
 	if err := rCtx.BindJSON(req); err != nil {
@@ -40,8 +41,8 @@ func (h *handler) AgentUpdate(rCtx restserver.IContext) (interface{}, error) {
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	updates := req.ConvertHostToTypes()
-	hosts, err := h.getUpdateNodeHosts(rCtx, updates)
+	hostIDs, groups := req.ConvertHostToTypes()
+	hosts, err := h.getUpdateNodeHosts(rCtx, hostIDs)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to update agent, failed to get host list")
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
@@ -54,31 +55,61 @@ func (h *handler) AgentUpdate(rCtx restserver.IContext) (interface{}, error) {
 		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, authErr)
 	}
 
-	if err := h.storageHost.UpdateHostDynamicFields(rCtx, req.ConvertHostFieldsToTypes(), updates...); err != nil {
-		logger.G.Biz(rCtx).WithErr(err).Error("failed to update agent, failed to update host")
-		return nil, resterrf.ErrWrap(resterrf.DBExecCmdFailed, err)
+	if err := resolveOperateUsers(hosts, groups); err != nil {
+		logger.G.Biz(rCtx).WithErr(err).Error("failed to update agent, invalid operate user")
+		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
-	hostIDs := conv.SliceToSlice(updates, func(host *types.Host) int64 { return host.HostID })
+	for fields, updates := range groups {
+		if err := h.storageHost.UpdateHostDynamicFields(rCtx, fields, updates...); err != nil {
+			logger.G.Biz(rCtx).WithErr(err).Error("failed to update agent, failed to update host")
+			return nil, resterrf.ErrWrap(resterrf.DBExecCmdFailed, err)
+		}
+	}
 	if err := h.storageHost.TouchHostOperationTime(rCtx, hostIDs...); err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Warn("failed to touch host operation time after agent update")
 	}
-	logger.G.Biz(rCtx).With("host-id", hostIDs).Info("updated agent login properties")
+	logger.G.Biz(rCtx).With("host-id", hostIDs).Info("updated agent properties")
 
 	resp := &protoBackend.NodeAgentUpdateResp{Data: &protoBackend.NodeAgentUpdateResp_Data{}}
 
 	return resp.GetData(), nil
 }
 
-func (h *handler) getUpdateNodeHosts(nCtx contextx.IContext, updates []*types.Host) ([]*types.Host, error) {
-	hostIDs := conv.SliceToSlice(updates, func(host *types.Host) int64 { return host.HostID })
+// Resolve every requested identity against the stored OS before writing any group.
+func resolveOperateUsers(hosts []*types.Host, groups map[types.HostDynamicFields][]*types.Host) error {
+	hostByID := make(map[int64]*types.Host, len(hosts))
+	for _, host := range hosts {
+		hostByID[host.HostID] = host
+	}
+	for fields, updates := range groups {
+		if !fields.OperateUser {
+			continue
+		}
+		for _, update := range updates {
+			host, ok := hostByID[update.HostID]
+			if !ok {
+				return fmt.Errorf("agent host not found: %d", update.HostID)
+			}
+			user, err := gse.ResolveOperateUser(host.Dynamic.NodeOsType, update.Dynamic.OperateUser)
+			if err != nil {
+				return fmt.Errorf("invalid operate user for host(%d): %w", update.HostID, err)
+			}
+			update.Dynamic.OperateUser = user.String()
+		}
+	}
+
+	return nil
+}
+
+func (h *handler) getUpdateNodeHosts(nCtx contextx.IContext, hostIDs []int64) ([]*types.Host, error) {
 	hosts, _, err := h.storageHost.ListHost(nCtx, types.UnlimitedPage(), &types.HostCondition{
 		StaticExactInclude: &types.HostStaticExactFields{HostID: hostIDs},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list agent hosts: %w", err)
 	}
-	if len(hosts) != len(updates) {
-		return nil, fmt.Errorf("agent host not found: requested %d, found %d", len(updates), len(hosts))
+	if len(hosts) != len(hostIDs) {
+		return nil, fmt.Errorf("agent host not found: requested %d, found %d", len(hostIDs), len(hosts))
 	}
 	for _, host := range hosts {
 		if host.Dynamic.NodeRole != types.NodeRoleAgent {

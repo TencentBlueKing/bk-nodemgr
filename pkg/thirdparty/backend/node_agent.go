@@ -28,7 +28,7 @@ import (
 
 // IHandlerNodeAgent defines the node agent Handler.
 type IHandlerNodeAgent interface {
-	// UpdateAgent saves persistent login properties without remote operations.
+	// UpdateAgent saves persistent properties without remote operations.
 	UpdateAgent(nCtx contextx.IContext, param *types.NodeAgentUpdateParam) error
 
 	// InstallAgent node agent.
@@ -88,7 +88,7 @@ type IHandlerNodeAgent interface {
 	AssignUnitAgentMulti(nCtx contextx.IContext, param *types.NodeAgentAssignUnitMultiParam) (*types.NodeAgentAssignUnitResult, error)
 }
 
-// UpdateAgent saves persistent Agent login properties without remote operations.
+// UpdateAgent saves persistent Agent properties without remote operations.
 func (h *Handler) UpdateAgent(nCtx contextx.IContext, param *types.NodeAgentUpdateParam) error {
 	req := new(protoBackend.NodeAgentUpdateReq)
 	req.ConvertParamFromTypes(param)

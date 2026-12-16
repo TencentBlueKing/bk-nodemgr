@@ -25,7 +25,7 @@ import (
 	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
 )
 
-// Update saves the editable persistent Agent login properties.
+// Update saves the editable persistent Agent properties.
 func (h *handler) Update(rCtx restserver.IContext) (interface{}, error) {
 	req := new(protoApplication.NodeAgentUpdateReq)
 	if err := rCtx.BindJSON(req); err != nil {
@@ -37,7 +37,7 @@ func (h *handler) Update(rCtx restserver.IContext) (interface{}, error) {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to update agent, failed to update host")
 		return nil, resterrf.ErrWrap(resterrf.ThirdpartyRequestFailed, err)
 	}
-	logger.G.Biz(rCtx).With("count", len(req.GetHost())).Info("updated agent login properties")
+	logger.G.Biz(rCtx).With("count", len(req.GetHost())).Info("updated agent properties")
 
 	resp := &protoApplication.NodeAgentUpdateResp{Data: &protoApplication.NodeAgentUpdateResp_Data{}}
 

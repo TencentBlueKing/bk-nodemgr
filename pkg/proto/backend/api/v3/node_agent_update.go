@@ -26,7 +26,7 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
 
-// Validate checks the editable login properties and rejects duplicate hosts.
+// Validate checks the editable properties and rejects duplicate hosts.
 func (x *NodeAgentUpdateReq) Validate() error {
 	if len(x.GetHost()) == 0 {
 		return errors.New("host can not be empty")
@@ -49,13 +49,17 @@ func (x *NodeAgentUpdateReq) Validate() error {
 	return nil
 }
 
-// AutoConvert leaves the supplied login properties unchanged.
+// AutoConvert leaves the supplied properties unchanged.
 func (x *NodeAgentUpdateReq) AutoConvert() {}
 
 // Validate checks that every editable property has a valid value.
 func (x *NodeAgentUpdateHost) Validate() error {
 	if x.GetBkHostId() <= 0 {
 		return errors.New("bk_host_id must be > 0")
+	}
+	fields := x.ConvertHostFieldsToTypes()
+	if fields.OperateUser && !fields.LoginIP {
+		return nil
 	}
 	if err := validateIPList([]string{x.GetLoginIp()}, "login_ip"); err != nil {
 		return err
@@ -70,21 +74,25 @@ func (x *NodeAgentUpdateHost) Validate() error {
 	return nil
 }
 
-// ConvertHostToTypes converts only the editable Agent login properties.
-func (x *NodeAgentUpdateReq) ConvertHostToTypes() []*types.Host {
-	hosts := make([]*types.Host, 0, len(x.GetHost()))
+// ConvertHostToTypes groups validated updates by the fields supplied for each host.
+func (x *NodeAgentUpdateReq) ConvertHostToTypes() ([]int64, map[types.HostDynamicFields][]*types.Host) {
+	hostIDs := make([]int64, 0, len(x.GetHost()))
+	groups := make(map[types.HostDynamicFields][]*types.Host)
 	for _, host := range x.GetHost() {
-		hosts = append(hosts, &types.Host{
+		hostIDs = append(hostIDs, host.GetBkHostId())
+		fields := host.ConvertHostFieldsToTypes()
+		groups[fields] = append(groups[fields], &types.Host{
 			HostID: host.GetBkHostId(),
 			Dynamic: &types.HostDynamic{
-				LoginIP:   host.GetLoginIp(),
-				LoginPort: host.GetLoginPort(),
-				LoginUser: host.GetLoginUser(),
+				LoginIP:     host.GetLoginIp(),
+				LoginPort:   host.GetLoginPort(),
+				LoginUser:   host.GetLoginUser(),
+				OperateUser: host.GetOperateUser(),
 			},
 		})
 	}
 
-	return hosts
+	return hostIDs, groups
 }
 
 // ConvertParamFromTypes converts a metadata-only Agent update to the backend request.
@@ -92,15 +100,22 @@ func (x *NodeAgentUpdateReq) ConvertParamFromTypes(param *types.NodeAgentUpdateP
 	x.Host = make([]*NodeAgentUpdateHost, len(param.Hosts))
 	for idx, host := range param.Hosts {
 		x.Host[idx] = &NodeAgentUpdateHost{
-			BkHostId:  host.HostID,
-			LoginIp:   host.LoginIP,
-			LoginPort: host.LoginPort,
-			LoginUser: host.LoginUser,
+			BkHostId:    host.HostID,
+			LoginIp:     host.LoginIP,
+			LoginPort:   host.LoginPort,
+			LoginUser:   host.LoginUser,
+			OperateUser: host.OperateUser,
 		}
 	}
 }
 
-// ConvertHostFieldsToTypes returns the fixed whitelist for Agent property updates.
-func (x *NodeAgentUpdateReq) ConvertHostFieldsToTypes() types.HostDynamicFields {
-	return types.HostDynamicFields{LoginIP: true, LoginPort: true, LoginUser: true}
+// ConvertHostFieldsToTypes keeps the SSH group independent from the optional GSE account.
+func (x *NodeAgentUpdateHost) ConvertHostFieldsToTypes() types.HostDynamicFields {
+	login := x.GetLoginIp() != "" || x.GetLoginPort() != 0 || x.GetLoginUser() != ""
+	return types.HostDynamicFields{
+		LoginIP:     login,
+		LoginPort:   login,
+		LoginUser:   login,
+		OperateUser: x.OperateUser != nil,
+	}
 }

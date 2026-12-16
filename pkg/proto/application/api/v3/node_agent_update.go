@@ -26,7 +26,7 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
 
-// Validate checks the editable login properties and rejects duplicate hosts.
+// Validate checks the editable properties and rejects duplicate hosts.
 func (x *NodeAgentUpdateReq) Validate() error {
 	if len(x.GetHost()) == 0 {
 		return errors.New("host can not be empty")
@@ -49,13 +49,17 @@ func (x *NodeAgentUpdateReq) Validate() error {
 	return nil
 }
 
-// AutoConvert leaves the supplied login properties unchanged.
+// AutoConvert leaves the supplied properties unchanged.
 func (x *NodeAgentUpdateReq) AutoConvert() {}
 
 // Validate checks that every editable property has a valid value.
 func (x *NodeAgentUpdateHost) Validate() error {
 	if x.GetBkHostId() <= 0 {
 		return errors.New("bk_host_id must be > 0")
+	}
+	// The three SSH fields default to zero when only the GSE identity is supplied.
+	if x.OperateUser != nil && x.GetLoginIp() == "" && x.GetLoginPort() == 0 && x.GetLoginUser() == "" {
+		return nil
 	}
 	if err := validateIPList([]string{x.GetLoginIp()}, "login_ip"); err != nil {
 		return err
@@ -70,15 +74,16 @@ func (x *NodeAgentUpdateHost) Validate() error {
 	return nil
 }
 
-// ConvertParamToTypes converts only the editable Agent login properties.
+// ConvertParamToTypes converts only the editable Agent properties.
 func (x *NodeAgentUpdateReq) ConvertParamToTypes() *types.NodeAgentUpdateParam {
 	hosts := make([]*types.NodeAgentUpdateHost, 0, len(x.GetHost()))
 	for _, host := range x.GetHost() {
 		hosts = append(hosts, &types.NodeAgentUpdateHost{
-			HostID:    host.GetBkHostId(),
-			LoginIP:   host.GetLoginIp(),
-			LoginPort: host.GetLoginPort(),
-			LoginUser: host.GetLoginUser(),
+			HostID:      host.GetBkHostId(),
+			LoginIP:     host.GetLoginIp(),
+			LoginPort:   host.GetLoginPort(),
+			LoginUser:   host.GetLoginUser(),
+			OperateUser: host.OperateUser,
 		})
 	}
 
