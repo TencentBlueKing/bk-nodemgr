@@ -20,6 +20,34 @@ import (
 	"go.mongodb.org/mongo-driver/bson"
 )
 
+func TestProcessRuntimeBSONRoundTrip(t *testing.T) {
+	runtime := &types.ProcessRuntime{
+		BaseDeployDir: "/opt", DeployDir: "/opt/plugin", PluginHomeDir: "/opt/plugin/default/beat",
+		LogDir: "/var/log/beat", DataDir: "/var/lib/gse", RunDir: "/run/beat",
+		ConfigDir: "/etc/beat", SubConfigDir: "/etc/beat/conf.d",
+	}
+	stored := convProcessFromTypes(&types.Process{Runtime: runtime})
+	loaded := convertProcessToTypes(stored)
+	stored.Runtime.DataDir = "/changed"
+	require.Equal(t, "/var/lib/gse", runtime.DataDir)
+	require.Equal(t, "/var/lib/gse", loaded.Runtime.DataDir)
+
+	encoded, err := bson.Marshal(convProcessFromTypes(loaded))
+	require.NoError(t, err)
+	require.Equal(t, runtime.DataDir, bson.Raw(encoded).Lookup("runtime", "data_dir").StringValue())
+
+	var data Process
+	require.NoError(t, bson.Unmarshal(encoded, &data))
+	require.Equal(t, runtime, convertProcessToTypes(&data).Runtime)
+	require.Equal(t, data.Runtime, generateProcessUpdates(types.ProcessUpdateFields{Runtime: true}, &data)[FieldKeyRuntime])
+	require.NotContains(t, generateProcessUpdates(types.ProcessUpdateFields{Info: true}, &data), FieldKeyRuntime)
+
+	legacy, err := bson.Marshal(convProcessFromTypes(&types.Process{}))
+	require.NoError(t, err)
+	require.Zero(t, bson.Raw(legacy).Lookup("runtime").Type)
+	require.Nil(t, convertProcessToTypes(&Process{}).Runtime)
+}
+
 func TestProcessRequirementsBSONRoundTrip(t *testing.T) {
 	requirements := []types.ProcessRequirement{{
 		RequirementID:  "0b6f0f18-6f1f-4c88-9d3f-2a4f1f3d1a11",

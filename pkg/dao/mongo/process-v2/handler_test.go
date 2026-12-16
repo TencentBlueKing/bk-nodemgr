@@ -25,7 +25,37 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/criteria"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 	"github.com/stretchr/testify/require"
+	"go.mongodb.org/mongo-driver/bson"
 )
+
+func TestProcessRuntimeBSONRoundTrip(t *testing.T) {
+	runtime := &types.ProcessRuntime{
+		BaseDeployDir: "/opt", DeployDir: "/opt/plugin", PluginHomeDir: "/opt/plugins",
+		LogDir: "/var/log/gse", DataDir: "/var/lib/gse", RunDir: "/run/gse",
+		ConfigDir: "/etc/gse", SubConfigDir: "/etc/gse/beat",
+	}
+	stored := convProcessFromTypes(&types.Process{Runtime: runtime})
+	loaded := convertProcessToTypes(stored)
+	stored.Runtime.DataDir = "/changed"
+	require.Equal(t, "/var/lib/gse", runtime.DataDir)
+	require.Equal(t, "/var/lib/gse", loaded.Runtime.DataDir)
+
+	encoded, err := bson.Marshal(convProcessFromTypes(loaded))
+	require.NoError(t, err)
+	require.Equal(t, runtime.RunDir, bson.Raw(encoded).Lookup("runtime", "run_dir").StringValue())
+
+	var data Process
+	require.NoError(t, bson.Unmarshal(encoded, &data))
+	require.Equal(t, runtime, convertProcessToTypes(&data).Runtime)
+	require.Equal(t, data.Runtime, generateProcessUpdates(&data)[FieldKeyRuntime])
+
+	legacy := convProcessFromTypes(&types.Process{})
+	encoded, err = bson.Marshal(legacy)
+	require.NoError(t, err)
+	require.Zero(t, bson.Raw(encoded).Lookup("runtime").Type)
+	require.Nil(t, convertProcessToTypes(legacy).Runtime)
+	require.NotContains(t, generateProcessUpdates(legacy), FieldKeyRuntime)
+}
 
 func TestConvProcessKeepsRuntimeFields(t *testing.T) {
 	process := &types.Process{

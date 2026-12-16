@@ -74,7 +74,7 @@ func (oper *operInstallPluginNoStart) ActionDefNames() []string {
 		ActionNameCheckPluginRequirements,
 		ActionNameApplyPluginRequirements,
 		ActionNameMarkPluginProcessStopped,
-		ActionNameUpdateProcess,
+		ActionNameUpdateProcessWithRuntime,
 	}
 }
 
@@ -99,7 +99,7 @@ func (oper *operInstallPluginNoStart) DefaultParameters() operation.Param {
 			ActionNameCheckPluginRequirements:            true,
 			ActionNameApplyPluginRequirements:            true,
 			ActionNameMarkPluginProcessStopped:           true,
-			ActionNameUpdateProcess:                      true,
+			ActionNameUpdateProcessWithRuntime:           true,
 		},
 	}
 }

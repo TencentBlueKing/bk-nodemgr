@@ -52,7 +52,7 @@ type IHandler interface {
 	// Delete delete a v2 process by host id and plugin name.
 	Delete(nCtx contextx.IContext, hostID int64, pluginName string) error
 
-	// Update update a v2 process by host id and plugin name.
+	// Update writes a v2 process, preserving the stored runtime when process.Runtime is nil.
 	Update(nCtx contextx.IContext, hostID int64, pluginName string, process *types.Process) error
 
 	// UpdateInfo update the process info of a v2 process by host id and plugin name.
@@ -224,7 +224,7 @@ func (h *Handler) Delete(nCtx contextx.IContext, hostID int64, pluginName string
 	return nil
 }
 
-// Update update a v2 process by host id and plugin name.
+// Update writes a v2 process, preserving the stored runtime when process.Runtime is nil.
 func (h *Handler) Update(nCtx contextx.IContext, hostID int64, pluginName string, process *types.Process) error {
 	if err := nCtx.CheckTenantID(); err != nil {
 		return fmt.Errorf("failed to check tenant id: %v", err)
@@ -240,34 +240,37 @@ func (h *Handler) Update(nCtx contextx.IContext, hostID int64, pluginName string
 	}
 
 	data := convProcessFromTypes(process)
-
-	updates := []*base.DocumentFieldUpdate{
-		{
-			Filter: filter,
-			Fields: map[string]any{
-				FieldKeyHostID:        data.HostID,
-				FieldKeyBizID:         data.BizID,
-				FieldKeyPluginName:    data.Name,
-				FieldKeyGroup:         data.Group,
-				FieldKeyPkgName:       data.PluginPkgName,
-				FieldKeyGeneration:    data.Generation,
-				FieldKeyPlatform:      data.Platform,
-				FieldKeyBindIP:        data.BindIP,
-				FieldKeyBindPort:      data.BindPort,
-				FieldKeyInfo:          data.Info,
-				FieldKeyIdentity:      data.Identity,
-				FieldKeyController:    data.Controller,
-				FieldKeyResource:      data.Resource,
-				FieldKeyMonitorPolicy: data.MonitorPolicy,
-			},
-		},
-	}
-
+	updates := []*base.DocumentFieldUpdate{{Filter: filter, Fields: generateProcessUpdates(data)}}
 	if err := h.tenantDao(nCtx.TenantID()).UpdateOneFieldBulk(nCtx, updates); err != nil {
 		return fmt.Errorf("failed to update process v2: %v", err)
 	}
 
 	return nil
+}
+
+func generateProcessUpdates(data *Process) map[string]any {
+	updates := map[string]any{
+		FieldKeyHostID:        data.HostID,
+		FieldKeyBizID:         data.BizID,
+		FieldKeyPluginName:    data.Name,
+		FieldKeyGroup:         data.Group,
+		FieldKeyPkgName:       data.PluginPkgName,
+		FieldKeyGeneration:    data.Generation,
+		FieldKeyPlatform:      data.Platform,
+		FieldKeyBindIP:        data.BindIP,
+		FieldKeyBindPort:      data.BindPort,
+		FieldKeyInfo:          data.Info,
+		FieldKeyIdentity:      data.Identity,
+		FieldKeyController:    data.Controller,
+		FieldKeyResource:      data.Resource,
+		FieldKeyMonitorPolicy: data.MonitorPolicy,
+	}
+	// A nil runtime leaves the last successful deployment's directories untouched.
+	if data.Runtime != nil {
+		updates[FieldKeyRuntime] = data.Runtime
+	}
+
+	return updates
 }
 
 // UpdateInfo update the process info of a v2 process by host id and plugin name.
@@ -408,6 +411,7 @@ func convertProcessToTypes(data *Process) *types.Process {
 			CPULimitPercent: data.Resource.CPULimitPercent,
 			MemLimitPercent: data.Resource.MemLimitPercent,
 		},
+		Runtime: convertProcessRuntimeToTypes(data.Runtime),
 		MonitorPolicy: types.ProcessMonitorPolicy{
 			RestartType:    types.ProcessRestartType(data.MonitorPolicy.RestartType),
 			StartCheckSecs: data.MonitorPolicy.StartCheckSecs,
@@ -455,12 +459,47 @@ func convProcessFromTypes(process *types.Process) *Process {
 			CPULimitPercent: process.Resource.CPULimitPercent,
 			MemLimitPercent: process.Resource.MemLimitPercent,
 		},
+		Runtime: convProcessRuntimeFromTypes(process.Runtime),
 		MonitorPolicy: processMonitorPolicy{
 			RestartType:    string(process.MonitorPolicy.RestartType),
 			StartCheckSecs: process.MonitorPolicy.StartCheckSecs,
 			StopCheckSecs:  process.MonitorPolicy.StopCheckSecs,
 			OpTimeoutSecs:  process.MonitorPolicy.OpTimeoutSecs,
 		},
+	}
+}
+
+func convertProcessRuntimeToTypes(runtime *processRuntime) *types.ProcessRuntime {
+	if runtime == nil {
+		return nil
+	}
+
+	return &types.ProcessRuntime{
+		BaseDeployDir: runtime.BaseDeployDir,
+		DeployDir:     runtime.DeployDir,
+		PluginHomeDir: runtime.PluginHomeDir,
+		LogDir:        runtime.LogDir,
+		DataDir:       runtime.DataDir,
+		RunDir:        runtime.RunDir,
+		ConfigDir:     runtime.ConfigDir,
+		SubConfigDir:  runtime.SubConfigDir,
+	}
+}
+
+func convProcessRuntimeFromTypes(runtime *types.ProcessRuntime) *processRuntime {
+	if runtime == nil {
+		return nil
+	}
+
+	return &processRuntime{
+		BaseDeployDir: runtime.BaseDeployDir,
+		DeployDir:     runtime.DeployDir,
+		PluginHomeDir: runtime.PluginHomeDir,
+		LogDir:        runtime.LogDir,
+		DataDir:       runtime.DataDir,
+		RunDir:        runtime.RunDir,
+		ConfigDir:     runtime.ConfigDir,
+		SubConfigDir:  runtime.SubConfigDir,
 	}
 }
 

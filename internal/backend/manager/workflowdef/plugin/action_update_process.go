@@ -116,8 +116,12 @@ func (act *actUpdateProcess) Do(ctx *action.InstanceContext) (err error) {
 		}
 	}()
 
-	nCtx := std.Context()
-	process := &std.DeployInfo().Process
+	return updateProcess(std, act.daoProcess, nil)
+}
+
+func updateProcess(std *pluginUtils.PluginActionStandarder, dao pluginStg.IDaoProcess, runtime *types.ProcessRuntime) error {
+	process := std.DeployInfo().Process
+	process.Runtime = runtime
 	fields := types.ProcessUpdateFields{
 		HostID:        true,
 		BizID:         true,
@@ -134,9 +138,9 @@ func (act *actUpdateProcess) Do(ctx *action.InstanceContext) (err error) {
 		Resource:      true,
 		MonitorPolicy: true,
 		Requirements:  true,
+		Runtime:       runtime != nil,
 	}
-	err = act.daoProcess.UpdateProcess(nCtx, process.HostID, process.PluginName, fields, process)
-	if err != nil {
+	if err := dao.UpdateProcess(std.Context(), process.HostID, process.PluginName, fields, &process); err != nil {
 		return fmt.Errorf("failed to update process, plugin-name(%s), host-id(%d): %w",
 			std.DeployInfo().Process.PluginName, std.DeployInfo().Process.HostID, err)
 	}
