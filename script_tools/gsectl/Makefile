@@ -31,6 +31,12 @@ bintool:
 	@$(MKDIR) $(OUTPUT_DIR)/bintool/agent_linux_arm64
 	@$(CP) $(CURRENT_DIR)/agent/linux/gsectl $(OUTPUT_DIR)/bintool/agent_linux_arm64
 
+	@$(MKDIR) $(OUTPUT_DIR)/bintool/agent_aix_ppc
+	@$(CP) $(CURRENT_DIR)/agent/aix/gsectl $(OUTPUT_DIR)/bintool/agent_aix_ppc
+
+	@$(MKDIR) $(OUTPUT_DIR)/bintool/agent_aix_ppc64
+	@$(CP) $(CURRENT_DIR)/agent/aix/gsectl $(OUTPUT_DIR)/bintool/agent_aix_ppc64
+
 	@$(MKDIR) $(OUTPUT_DIR)/bintool/agent_darwin_amd64
 	@$(CP) $(CURRENT_DIR)/agent/darwin/gsectl $(OUTPUT_DIR)/bintool/agent_darwin_amd64
 
