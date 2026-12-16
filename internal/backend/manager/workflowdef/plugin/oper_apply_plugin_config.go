@@ -61,11 +61,12 @@ func (oper *operApplyPluginConfig) ActionDefNames() []string {
 		ActionNameInjectMainConfigDetail,
 		ActionNameRenderPluginDeployment,
 		ActionNameEnsureAndUpdatePluginConfigDetails,
-		ActionNameRemovePluginSubConfig,
 		ActionNameRenderPluginConfig,
 		ActionNamePushPluginConfig,
+		ActionNameRemovePluginSubConfig,
 		ActionNameReloadProcess,
 		ActionNameUpdateProcess,
+		ActionNameUpdateProcessConfigRecord,
 	}
 }
 
@@ -73,6 +74,7 @@ func (oper *operApplyPluginConfig) ActionDefNames() []string {
 func (oper *operApplyPluginConfig) DefaultParameters() operation.Param {
 	content := conv.StructToMapIgnoreError(oper.param)
 	content["only_remove_renamed"] = true
+	content["defer_process_config_update"] = true
 
 	return operation.Param{
 		Timeout:     10 * time.Minute, // nolint: mnd
@@ -85,11 +87,12 @@ func (oper *operApplyPluginConfig) DefaultParameters() operation.Param {
 			ActionNameInjectMainConfigDetail:             true,
 			ActionNameRenderPluginDeployment:             true,
 			ActionNameEnsureAndUpdatePluginConfigDetails: true,
-			ActionNameRemovePluginSubConfig:              true,
 			ActionNameRenderPluginConfig:                 true,
 			ActionNamePushPluginConfig:                   true,
+			ActionNameRemovePluginSubConfig:              true,
 			ActionNameReloadProcess:                      true,
 			ActionNameUpdateProcess:                      true,
+			ActionNameUpdateProcessConfigRecord:          true,
 		},
 	}
 }

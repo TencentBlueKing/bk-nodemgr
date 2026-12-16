@@ -194,6 +194,16 @@ func (act *actionRemovePluginSubConfig) Do(ctx *action.InstanceContext) (err err
 		return err
 	}
 
+	if param.OnlyRemoveRenamed {
+		fullPaths, err = act.excludeDesiredConfigPaths(std, pluginConf, fullPaths)
+		if err != nil {
+			return err
+		}
+		if len(fullPaths) == 0 {
+			return nil
+		}
+	}
+
 	if err = act.executeRemoveSubConfigScript(std, fullPaths); err != nil {
 		return err
 	}
@@ -261,6 +271,47 @@ func (act *actionRemovePluginSubConfig) fetchRemoveSubConfigs(
 	}
 
 	return configs, nil
+}
+
+// excludeDesiredConfigPaths keeps files that are still used by this deployment.
+func (act *actionRemovePluginSubConfig) excludeDesiredConfigPaths(
+	std *pluginUtils.PluginActionStandarder, pluginConf *types.PluginDeploymentPluginConf, paths []string) ([]string, error) {
+
+	deployInfo := std.DeployInfo()
+	osType := deployInfo.Process.Platform.OS
+	desiredPaths := make(map[string]struct{}, len(pluginConf.ConfigFilesDetail))
+	for _, detail := range pluginConf.ConfigFilesDetail {
+		if detail == nil {
+			continue
+		}
+
+		dir := deployInfo.BaseRuntime.SubConfigDir
+		if detail.IsMainConfig {
+			dir = deployInfo.BaseRuntime.ConfigDir
+		}
+		fullPath, err := act.buildRemoveSubConfigFullPath(dir, osType, detail.FileName)
+		if err != nil {
+			return nil, fmt.Errorf("failed to build desired config path, file-name(%s): %w", detail.FileName, err)
+		}
+		if osType == criteria.OSWindows {
+			fullPath = strings.ToLower(fullPath)
+		}
+		desiredPaths[fullPath] = struct{}{}
+	}
+
+	obsoletePaths := make([]string, 0, len(paths))
+	for _, fullPath := range paths {
+		key := fullPath
+		if osType == criteria.OSWindows {
+			key = strings.ToLower(key)
+		}
+		if _, ok := desiredPaths[key]; ok {
+			continue
+		}
+		obsoletePaths = append(obsoletePaths, fullPath)
+	}
+
+	return obsoletePaths, nil
 }
 
 func (act *actionRemovePluginSubConfig) executeRemoveSubConfigScript(
