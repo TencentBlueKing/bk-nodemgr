@@ -51,8 +51,8 @@ platform:
       credentialValid: Valid
       credentialInvalid: Invalid
       lastSyncAt: Last Sync
-      metadataOnly: Saving only updates login information. It does not install, restart, or reconnect the Agent.
-      agentRequired: Only hosts with an existing Agent can edit login information.
+      metadataOnly: Saving only updates node properties. It does not install, restart, or reconnect the Agent.
+      agentRequired: Only hosts with an existing Agent support property editing.
       invalidLoginIp: Enter a valid IPv4 or IPv6 login address
       invalidLoginPort: Enter an integer port from 1 to 65535
       saveFailed: Failed to save. Check the error message and try again.
