@@ -4,6 +4,7 @@ import type { Ref } from 'vue';
 import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import type { NodeAgentUpdateHost } from '@/@types/node_agent';
 import { NodeAgentService } from '@/api/modules/node_agent';
 import { VALIDATE_REGEX } from '@/common/const';
 import { scrollToFirstErrorByClassNames } from '@/common/util';
@@ -16,15 +17,20 @@ export default function useAgentProperties(
 ) {
   const { t } = useI18n();
   const formRef = ref<InstanceType<typeof Form>>();
-  const formData = reactive({ login_ip: '', login_port: '', login_user: '' });
+  const formData = reactive({ login_ip: '', login_port: '', login_user: '', operate_user: '' });
   const originData = ref({ ...formData });
   const loading = ref(false);
   const saveError = ref('');
   const auth = useAuthLock('agent_operate', () => getHost()?.info.bk_biz_id);
   const isAgent = computed(() => getHost()?.state.node_role === 'agent');
   const canEdit = computed(() => isAgent.value && auth.hasAuth.value);
-  const isDirty = computed(() => Object.keys(formData)
-    .some(key => formData[key as keyof typeof formData] !== originData.value[key as keyof typeof formData]));
+  const isWindows = computed(() => getHost()?.info.os_type === 'windows');
+  const loginChanged = computed(() => formData.login_ip !== originData.value.login_ip
+    || formData.login_port !== originData.value.login_port
+    || formData.login_user !== originData.value.login_user);
+  const operateUserChanged = computed(() => !isWindows.value
+    && formData.operate_user !== originData.value.operate_user);
+  const isDirty = computed(() => loginChanged.value || operateUserChanged.value);
   const ipv4 = new RegExp(`^${VALIDATE_REGEX.IPV4}$`);
   const ipv6 = new RegExp(`^${VALIDATE_REGEX.IPV6}$`);
   const isValidLoginIp = (value: string) => {
@@ -56,10 +62,12 @@ export default function useAgentProperties(
 
   watch(isShow, async (visible) => {
     const info = visible ? getHost()?.info : null;
+    const defaultUser = isWindows.value ? 'system' : 'root';
     Object.assign(formData, {
       login_ip: info?.login_ip ?? '',
       login_port: info?.login_port ? String(info.login_port) : '',
       login_user: info?.login_user ?? '',
+      operate_user: info?.operate_user || (visible && isAgent.value ? defaultUser : ''),
     });
     originData.value = { ...formData };
     saveError.value = '';
@@ -92,20 +100,19 @@ export default function useAgentProperties(
     loading.value = true;
     saveError.value = '';
     try {
-      const valid = await formRef.value?.validate().catch(() => false);
-      if (!valid) {
+      if (loginChanged.value && !await formRef.value?.validate().catch(() => false)) {
         scrollToFirstErrorByClassNames();
         return;
       }
       if (!canEdit.value) return;
-      await NodeAgentService.NodeAgentUpdate({
-        host: [{
-          bk_host_id: host.bk_host_id,
-          login_ip: formData.login_ip,
-          login_port: Number(formData.login_port),
-          login_user: formData.login_user,
-        }],
-      });
+      const update: NodeAgentUpdateHost = { bk_host_id: host.bk_host_id };
+      if (loginChanged.value) {
+        update.login_ip = formData.login_ip;
+        update.login_port = Number(formData.login_port);
+        update.login_user = formData.login_user;
+      }
+      if (operateUserChanged.value) update.operate_user = formData.operate_user;
+      await NodeAgentService.NodeAgentUpdate({ host: [update] });
       originData.value = { ...formData };
       isShow.value = false;
       Message({ theme: 'success', message: t('message.success.edit') });
@@ -124,6 +131,8 @@ export default function useAgentProperties(
     loading,
     saveError,
     canEdit,
+    isWindows,
+    loginChanged,
     isDirty,
     handleSave,
     handleBeforeClose,

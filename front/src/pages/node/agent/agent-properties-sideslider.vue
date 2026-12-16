@@ -21,14 +21,32 @@
           {{ t('platform.nodeMan.agentProperties.agentRequired') }}
         </p>
         <Form ref="formRef" :model="formData" :rules="rules" form-type="vertical">
-          <Form.FormItem :label="t('platform.nodeMan.installAgentPage.loginIp')" property="login_ip" required>
+          <Form.FormItem
+            :label="t('platform.nodeMan.installAgentPage.loginIp')"
+            property="login_ip"
+            :required="loginChanged"
+          >
             <Input v-model="formData.login_ip" :disabled="!canEdit || loading" />
           </Form.FormItem>
-          <Form.FormItem :label="t('platform.nodeMan.installAgentPage.loginPort')" property="login_port" required>
+          <Form.FormItem
+            :label="t('platform.nodeMan.installAgentPage.loginPort')"
+            property="login_port"
+            :required="loginChanged"
+          >
             <Input v-model="formData.login_port" :disabled="!canEdit || loading" />
           </Form.FormItem>
-          <Form.FormItem :label="t('platform.nodeMan.installAgentPage.loginUser')" property="login_user" required>
+          <Form.FormItem
+            :label="t('platform.nodeMan.installAgentPage.loginUser')"
+            property="login_user"
+            :required="loginChanged"
+          >
             <Input v-model="formData.login_user" :disabled="!canEdit || loading" />
+          </Form.FormItem>
+          <Form.FormItem :label="t('installProxy.operateUser')" property="operate_user">
+            <Input v-model="formData.operate_user" :disabled="!canEdit || isWindows || loading" />
+            <p class="text-[12px] text-[#979BA5]">
+              {{ isWindows ? t('installProxy.operateUserWindowsTip') : t('installProxy.operateUserTip') }}
+            </p>
           </Form.FormItem>
         </Form>
         <p v-if="saveError" role="alert" class="text-[12px] text-[#EA3636]">{{ saveError }}</p>
@@ -81,6 +99,8 @@ const {
   loading,
   saveError,
   canEdit,
+  isWindows,
+  loginChanged,
   isDirty,
   handleSave,
   handleBeforeClose,
@@ -125,7 +145,6 @@ const properties = computed(() => {
         ? t(`platform.nodeMan.agentProperties.${info.login_credit_valid ? 'credentialValid' : 'credentialInvalid'}`)
         : '--',
     },
-    { label: t('installProxy.operateUser'), value: info.operate_user || '--' },
     { label: t('platform.nodeMan.agentProperties.lastSyncAt'), value: formatTimeByTimezone(state.last_sync_at) },
   ];
 });

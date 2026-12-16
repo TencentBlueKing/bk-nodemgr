@@ -250,25 +250,27 @@ export interface NodeAgentUpgradeCheckResult {
   category: string;
 }
 
-// 批量更新 Agent
-// 节点的登录属性；每台主机均需提供三个登录字段，不修改凭证或触发远程操作。
+// 批量更新 Agent 节点属性，不修改凭证或触发远程操作。
 export interface NodeAgentUpdateReq {
   host: NodeAgentUpdateHost[];
 }
 
-// 可编辑的 Agent 节点登录属性；其他节点属性不在本接口的更新范围内。
+// 可单独更新 GSE 操作用户；修改 SSH 登录信息时需同时提供 IP、端口和用户名。
 export interface NodeAgentUpdateHost {
   // 已存在的 Agent 主机 ID。
   bk_host_id: number;
   // SSH 登录 IP，支持 IPv4 和 IPv6。
-  login_ip: string;
+  login_ip?: string;
   // SSH 登录端口，范围为 1 至 65535。
-  login_port: number;
+  login_port?: number;
   // SSH 登录用户名，不影响 GSE 操作用户。
-  login_user: string;
+  login_user?: string;
+  // GSE 操作用户，与 SSH 登录用户独立；未传保持原值，传空恢复操作系统默认用户。
+  // Unix 使用已有账户，Windows 仅支持 system；不创建账户或授予权限。
+  operate_user?: string;
 }
 
-// Agent 节点登录属性已保存，不代表已执行 SSH 连接验证。
+// Agent 节点属性已保存，不代表已验证账户或 SSH 连接。
 export interface NodeAgentUpdateResp {
   code: number;
   message: string;

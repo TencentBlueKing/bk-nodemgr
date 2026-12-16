@@ -9,7 +9,7 @@ const fetch = new Fetch({
 });
 
 export const NodeAgentService = {
-  // 批量保存 Agent 节点的 SSH 登录 IP、端口和用户名，不触发重装或远程操作。
+  // 批量保存 Agent 的 SSH 登录信息或 GSE 操作用户，不触发远程操作。
   NodeAgentUpdate: async <Request = NodeAgentUpdateReq, ResponseData = NodeAgentUpdateResp['data']>(params?: Request, config?: Config) => await fetch.post<Request, ResponseData>('/api/v3/node/agent/update')(params, config),
   // 批量安装节点 Agent。
   NodeAgentInstall: async <Request = NodeAgentInstallReq, ResponseData = NodeAgentInstallResp['data']>(params?: Request, config?: Config) => await fetch.post<Request, ResponseData>('/api/v3/node/agent/install')(params, config),
