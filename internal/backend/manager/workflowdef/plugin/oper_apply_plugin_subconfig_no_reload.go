@@ -62,14 +62,18 @@ func (oper *operApplyPluginSubConfigNoReload) ActionDefNames() []string {
 		ActionNameEnsureAndUpdatePluginConfigDetails,
 		ActionNameRenderPluginConfig,
 		ActionNamePushPluginConfig,
+		ActionNameUpdateProcessConfigRecord,
 	}
 }
 
 // DefaultParameters returns the default parameters.
 func (oper *operApplyPluginSubConfigNoReload) DefaultParameters() operation.Param {
+	content := conv.StructToMapIgnoreError(oper.param)
+	content["defer_process_config_update"] = true
+
 	return operation.Param{
 		Timeout:     10 * time.Minute, // nolint: mnd
-		InitContent: conv.StructToMapIgnoreError(oper.param),
+		InitContent: content,
 		RetryStartPoint: map[string]bool{
 			ActionNameFetchPluginProcess:                 true,
 			ActionNameVerifyPluginAvailability:           true,
@@ -78,6 +82,7 @@ func (oper *operApplyPluginSubConfigNoReload) DefaultParameters() operation.Para
 			ActionNameEnsureAndUpdatePluginConfigDetails: true,
 			ActionNameRenderPluginConfig:                 true,
 			ActionNamePushPluginConfig:                   true,
+			ActionNameUpdateProcessConfigRecord:          true,
 		},
 	}
 }

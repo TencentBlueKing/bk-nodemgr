@@ -285,6 +285,7 @@ func (mgr *Manager) registerDefPlugin() error {
 		plugin.NewActionRenderPluginDeployment(pluginCap),
 		plugin.NewActionAllocatePluginBindAddress(pluginCap),
 		plugin.NewActionRenderPluginConfig(pluginCap),
+		plugin.NewActionUpdateProcessConfigRecord(pluginCap),
 		plugin.NewActionOverwritePluginConfigForCompatibility(pluginCap),
 		plugin.NewActionWaitPluginInstallerComplete(pluginCap),
 		plugin.NewActionInstallPlugin(pluginCap),
