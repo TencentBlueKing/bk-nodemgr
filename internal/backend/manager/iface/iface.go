@@ -220,6 +220,9 @@ type ISyncManager interface {
 
 	// LaunchCleanOrphanProcess launch a task to clean the processes whose host no longer exists. returns the trigger-id.
 	LaunchCleanOrphanProcess(ctx contextx.IContext) (string, error)
+
+	// LaunchCleanUnboundFiles launches a one-time cleanup and returns its trigger ID.
+	LaunchCleanUnboundFiles(ctx contextx.IContext) (string, error)
 }
 
 // IDeployPolicyManager defines the DeployPolicyManager interface.

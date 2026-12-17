@@ -209,3 +209,13 @@ func (x *CleanOrphanProcessReq) AutoConvert() {
 func (x *CleanOrphanProcessReq) Validate() error {
 	return nil
 }
+
+// AutoConvert applies request defaults.
+func (x *CleanUnboundFilesReq) AutoConvert() {
+	// Intentionally empty: cleanup uses the authenticated tenant.
+}
+
+// Validate accepts an empty cleanup request.
+func (x *CleanUnboundFilesReq) Validate() error {
+	return nil
+}

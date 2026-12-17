@@ -353,6 +353,24 @@ message CleanOrphanProcessResp {
   Data data = 5;
 }
 
+// 请求为当前租户发起一次文件制品清理，无需指定租户或文件组。
+message CleanUnboundFilesReq {}
+
+// 清理任务的提交结果。
+message CleanUnboundFilesResp {
+  int32 code = 1;
+  string message = 2;
+  string request_id = 3;
+  Error error = 4;
+  Permission permission = 6;
+
+  message Data {
+    // 本次清理任务的触发器 ID。
+    string trigger_id = 1;
+  }
+  Data data = 5;
+}
+
 // sync service.
 service Sync {
   // 发起从 CMDB 同步业务与主机信息的任务。
@@ -535,6 +553,14 @@ service Sync {
       returns (CleanOrphanProcessResp) {
     option (google.api.http) = {
       post : "/api/v3/sync/process/clean_orphan"
+      body : "*"
+    };
+  }
+
+  // 异步清理当前租户超过两个月且无数据库绑定的上传文件、安装包和导出文件。
+  rpc CleanUnboundFiles(CleanUnboundFilesReq) returns (CleanUnboundFilesResp) {
+    option (google.api.http) = {
+      post : "/api/v3/sync/file/clean_unbound"
       body : "*"
     };
   }
