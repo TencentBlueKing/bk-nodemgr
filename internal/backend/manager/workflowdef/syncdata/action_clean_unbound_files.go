@@ -76,7 +76,7 @@ func (act *actionCleanUnboundFiles) Description() string {
 
 // Timeout returns the timeout.
 func (act *actionCleanUnboundFiles) Timeout() time.Duration {
-	return 90 * time.Minute // nolint:mnd
+	return 10 * time.Minute // nolint:mnd
 }
 
 // MaxRetryCount returns the max retry count.
