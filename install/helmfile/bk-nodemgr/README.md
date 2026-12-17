@@ -109,7 +109,7 @@ flowchart LR
 
 填写示例见 [`environments/example/env.yaml`](environments/example/env.yaml) 的 `apigwSync`。应用凭证默认复用 `global.appCode`、`global.appSecret`；开启 KMS 时仍由 Chart 的 KMS 集成解析凭证。管理 API 地址默认复用 `global.bkApiUrlTmpl`，仅将 `{gateway_name}` 替换为 `{api_name}`，保留其余路径（包括 stage）。不要提交真实凭证。
 
-普通环境只需配置 `enabled`、`mcp.enabled` 和 `config.stages`：填写实际 stage 名称及网关可访问的 Backend 回源地址，替换示例中的 `REPLACE_WITH_*` 后再启用。回源地址只包含协议、域名或 IP 和可选端口，不包含路径。默认不发布 stage，MCP 同步默认关闭。
+普通环境只需配置 `enabled`、`mcp.enabled` 和 `config.stages`：示例 stage 为 `prod`，回源地址使用 example 的 Backend Service 域名和 `basicServer` 端口 `28102`。修改 release、namespace 或端口时，须同步调整回源地址；API Gateway 无法访问集群 Service 时，改用其可达的地址。回源地址只包含协议、域名或 IP 和可选端口，不包含路径。启用前核对实际配置，默认不发布 stage，MCP 同步默认关闭。
 
 网关名 `bk-nodemgr` 和默认不发布参数由模板提供，无需重复填写环境变量。只有管理 API 地址规则与全局模板不同、使用独立同步应用或需要其他高级参数时，才显式配置 `apigwSync.extraEnvVars`；也可通过 `overrides/backend.yaml` 覆盖。显式列表（包括空列表）不会与自动生成的环境变量合并。
 
