@@ -103,6 +103,19 @@ flowchart LR
 - 顶层 `iamV3.system.id`、`iamV4.system.id`：已注册的 IAM system ID，默认 `bk_nodemgr`，不从 `global.appCode` 推导，须与对应运行时 `backend.config.iamV3.systemID`、`backend.config.iamV4.systemID` 保持一致。`iamV3.provider.host`、`iamV4.provider.host` 为空时，使用 `global.bkApiUrlTmpl` 生成 `bk-nodemgr` 网关地址；原生 overrides 仍优先。
 - `iamV3.provider.path`、`iamV4.provider.path` 未设置或为空时，分别取 `backend.config.iamV3.callbackPath`、`backend.config.iamV4.callbackPath`，默认是 `/api/v3/iam/v3/resource`、`/api/v3/iam/v4/resource`。显式 `provider.path` 优先；`callbackPath` 不改变 Backend 固定路由，自定义外部路径需配置相应网关映射。在原生 overrides 中修改 `callbackPath` 时，须同时覆盖对应的 `provider.path`，因为 environment 映射已在 overrides 加载前完成。
 
+### apigwSync
+
+顶层 `apigwSync` 映射到 backend release 的 Chart 原生配置，默认 `enabled: false`。启用后由 Chart 的 post-install/post-upgrade Job 同步网关，不新增独立 release。
+
+启用前在 `env.yaml` 的 `apigwSync` 下配置：
+
+- `extraEnvVars`：填写 `BK_APP_CODE`、`BK_APP_SECRET` 和 `BK_API_URL_TMPL`。它们是同步 Job 的原生环境变量，不会从 `global.appCode`、`global.appSecret`、`global.bkApiUrlTmpl` 自动推导；开启 KMS 时，应用凭证由 Chart 的 KMS 集成解析。
+- `config.stages`：填写实际 stage 名称、backend 配置和网关可访问的 Backend 地址；Chart 默认值中的空 stage 和示例 host 不能直接用于实际部署。
+
+`extraEnvVars` 和 `config.stages` 均按列表整体覆盖。自定义 `extraEnvVars` 时应显式保留 `NO_PUB: "true"`，且不要设置 `RELEASE_STAGES`，除非确实需要发布；当前同步脚本只要收到非空 `RELEASE_STAGES` 就会执行对应 stage 的发布。关闭发布不代表只读：同步仍会更新网关配置、资源、文档和授权，并删除不在资源定义中的旧资源。
+
+完整字段及默认值见 `../../helm/bk-nodemgr/values.yaml` 的 `apigwSync`。`overrides/backend.yaml` 中的原生配置仍优先于 environment 映射。
+
 ### application
 
 - `application.config.front.*`：前端页面使用的 BlueKing URL。
