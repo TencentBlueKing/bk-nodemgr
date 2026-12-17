@@ -16,11 +16,11 @@ OUTPUT_DIR  := $(CURDIR)/build/$(VERSION)
 GO_FLAGS := -trimpath
 LD_FLAGS := -ldflags "-s -w -X 'main.Version=$(VERSION)' -X 'main.CommitSHA=$(GITHASH)' -X 'main.BuildTime=$(BUILDTIME)'"
 
-# 支持的操作系统
-OSES := linux darwin windows
-
-# 支持的架构
-ARCHES := amd64 arm64 arm
+# 支持的平台组合
+PLATFORMS := linux/amd64 linux/arm64 linux/arm \
+             darwin/amd64 darwin/arm64 \
+             windows/amd64 windows/arm64 windows/arm \
+             aix/ppc64
 
 # UPX压缩配置
 UPX_ENABLED ?=
@@ -66,23 +66,19 @@ build: | pre
 # 跨平台构建所有组合
 platform-builds: | pre
 	@$(ECHO) "Building $(APP_NAME) $(VERSION) for all platforms..."
-	@$(foreach os,$(OSES),\
-		$(foreach arch,$(ARCHES),\
-			if [ "$(os)" = "darwin" ] && [ "$(arch)" = "arm" ]; then \
-				$(ECHO) "Skipping unsupported platform: $(os)/$(arch)"; \
-			else \
-				$(ECHO) "Building for $(os)/$(arch)..." && \
-				ext=$(if $(filter windows,$(os)),.exe,) && \
-				binary="$(OUTPUT_DIR)/$(APP_NAME)_$(os)_$(arch)$$ext" && \
-				GOOS=$(os) GOARCH=$(arch) $(GO) build $(GO_FLAGS) $(LD_FLAGS) \
-					-o "$$binary" $(MAIN_PATH) && \
-				$(ECHO) "Built: $$binary" && \
-				if [ "$(UPX_ENABLED)" ]; then \
-					$(MAKE) compress-binary BINARY=$$binary PLATFORM=$(os)/$(arch); \
-				fi || exit 1; \
-			fi; \
-		)\
-	)
+	@set -e; for platform in $(PLATFORMS); do \
+		os=$${platform%/*}; \
+		arch=$${platform#*/}; \
+		$(ECHO) "Building for $$platform..."; \
+		binary="$(OUTPUT_DIR)/$(APP_NAME)_$${os}_$$arch"; \
+		if [ "$$os" = "windows" ]; then binary="$$binary.exe"; fi; \
+		GOOS=$$os GOARCH=$$arch $(GO) build $(GO_FLAGS) $(LD_FLAGS) \
+			-o "$$binary" $(MAIN_PATH); \
+		$(ECHO) "Built: $$binary"; \
+		if [ "$(UPX_ENABLED)" ]; then \
+			$(MAKE) compress-binary BINARY="$$binary" PLATFORM="$$platform"; \
+		fi; \
+	done
 
 # 压缩二进制文件
 build-matrix: | pre
@@ -151,15 +147,7 @@ help:
 	@$(ECHO) "  VERSION           - 设置版本号 (默认: git tag或'v0.0.0')"
 	@$(ECHO) ""
 	@$(ECHO) "支持的平台组合:"
-	@$(foreach os,$(OSES),\
-		$(foreach arch,$(ARCHES),\
-			if [ "$(os)" = "darwin" ] && [ "$(arch)" = "arm" ]; then \
-				$(ECHO) "  ✗ $(os)/$(arch) (不支持)"; \
-			else \
-				$(ECHO) "  ✓ $(os)/$(arch)"; \
-			fi; \
-		)\
-	)
+	@$(foreach platform,$(PLATFORMS),$(ECHO) "  ✓ $(platform)";)
 
 # 检查UPX是否可用
 check-upx:
