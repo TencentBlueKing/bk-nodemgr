@@ -20,12 +20,13 @@ See [Workflow usage](workflow.md) for parent dispatch status and child workflow 
 
 每个 `config_files_detail` item 遵循 proto 文档化结构：
 
-| Field            | 含义                                                      |
-| ---------------- | --------------------------------------------------------- |
-| `template_name`  | 配置模板名称；优先用于生成 deploy-policy 管理的配置文件名 |
-| `name`           | 配置文件名称；当 `template_name` 为空时作为生成名称来源   |
-| `content`        | 可选配置内容；具体解释以插件配置模板 contract 为准        |
-| `is_main_config` | 该项是否为主配置；该 mode 用于生成 sub config             |
+| Field            | 含义                                                           |
+| ---------------- | -------------------------------------------------------------- |
+| `template_name`  | 配置模板名称；优先用于生成 deploy-policy 管理的配置标识        |
+| `name`           | 当 `template_name` 为空时，作为自动生成配置标识的来源          |
+| `file_name`      | 实际落地文件名；指定后原样使用，未指定时使用自动生成的配置标识 |
+| `content`        | 可选配置内容；具体解释以插件配置模板 contract 为准             |
+| `is_main_config` | 该项是否为主配置；该 mode 用于生成 sub config                  |
 
 有效的 template item 至少需要提供 `template_name` 或 `name`。如果两者都为空，该 item 不会产生配置声明。
 
@@ -93,14 +94,14 @@ WORKFLOW_ID="$(printf '%s' "${EXECUTE_RESPONSE}" | jq -r '.data.workflow_id')"
 
 平台会把该 spec 解释为 `plugin_name` 的 template-based sub config desired state。
 
-系统先根据 `template_name` 或 `name` 生成 deploy-policy 管理的配置文件名称：
+系统先根据 `template_name` 或 `name` 生成 deploy-policy 管理的配置唯一标识：
 
 ```text
 主机粒度：<config_name> = <base_name>_deploy_<deploy_policy_id>_host_<host_id><ext>
 服务实例粒度：<config_name> = <base_name>_deploy_<deploy_policy_id>_service_instance_<service_instance_id><ext>
 ```
 
-文件名包含目标类型及其 ID，用于区分同一策略下不同目标的配置。
+配置标识包含目标类型及其 ID，用于区分同一策略下不同目标的配置。`file_name` 与标识独立：指定时直接作为落地文件名，不追加策略或目标后缀；未指定时使用上述自动生成的标识作为文件名。用户应自行安排文件名；同一目录中相同的文件名会被覆盖，平台不做重名防护。
 
 然后对 deploy policy `scope` 解析出的目标插件声明缺失的 sub config file。该 mode 不声明插件安装、插件启动、插件包选择或插件版本升级；后续 apply sub config workflow 仍要求目标侧已有可操作的 `plugin_name` 插件。
 
@@ -120,7 +121,7 @@ execute 返回 `data.workflow_id`，用于标识已发起的配置收敛任务�
 <plugin_home> = <base_deploy_dir>/<deploy_env>/plugin/<plugin_group>/<plugin_name>
 ```
 
-对每个有效 template item，系统生成一个非主配置文件。配置文件路径由目标插件的 sub config 路径规则和生成的 `<config_name>` 决定。
+对每个有效 template item，系统生成一个非主配置文件。配置文件路径由目标插件的 sub config 路径规则和 `file_name` 决定；未指定 `file_name` 时使用生成的 `<config_name>`。
 
 本页示例最终生成的配置名称为：
 
@@ -132,7 +133,7 @@ Windows 使用 `\` 作为路径分隔符。配置文件写入与删除按进程�
 
 ## 重复行为
 
-该 mode 的语义基于 desired state：如果 deploy-policy 管理的目标 sub config file 已经存在，则本轮不重复创建同名配置。
+该 mode 的语义基于 desired state：按配置标识比较声明，文件名、模板和自定义上下文未变化时不重复下发。修改 `file_name` 不改变配置标识，但会触发配置更新。
 
 公开 contract 不定义 idempotency key、retry window、rollback rule，也不定义重复 API 调用的时序保证。
 

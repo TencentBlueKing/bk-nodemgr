@@ -204,6 +204,7 @@ func convProcessConfigToTypes(config *ProcessConfig) *types.ProcessConfig {
 
 	return &types.ProcessConfig{
 		Name:                config.Name,
+		FileName:            config.FileName,
 		TemplateName:        config.TemplateName,
 		ProcessName:         config.ProcessName,
 		HostID:              config.HostID,
@@ -275,6 +276,7 @@ func convProcessConfigFromTypes(config *types.ProcessConfig) *ProcessConfig {
 
 	return &ProcessConfig{
 		Name:                config.Name,
+		FileName:            config.FileName,
 		TemplateName:        config.TemplateName,
 		ProcessName:         config.ProcessName,
 		HostID:              config.HostID,

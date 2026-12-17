@@ -20,11 +20,12 @@ See [Workflow usage](workflow.md) for parent dispatch status and child workflow 
 
 每个 `config_files_detail` item 遵循 proto 文档化结构：
 
-| Field            | 含义                                                   |
-| ---------------- | ------------------------------------------------------ |
-| `name`           | 配置文件名称                                           |
-| `content`        | 配置文件内容                                           |
-| `is_main_config` | 该项是否为主配置；该 mode 使用 `false` 声明 sub config |
+| Field            | 含义                                                           |
+| ---------------- | -------------------------------------------------------------- |
+| `name`           | 自动生成配置标识的来源；`template_name` 非空时优先使用模板名   |
+| `file_name`      | 实际落地文件名；指定后原样使用，未指定时使用自动生成的配置标识 |
+| `content`        | 配置文件内容                                                   |
+| `is_main_config` | 该项是否为主配置；该 mode 使用 `false` 声明 sub config         |
 
 ## 最小 payload 和 curl template
 
@@ -60,6 +61,7 @@ CREATE_RESPONSE="$(curl -sS -X POST "${BK_NODEMGR_API_BASE}/api/v3/deploy_policy
           "config_files_detail": [
             {
               "name": "example.conf",
+              "file_name": "example.conf",
               "content": "key=value",
               "is_main_config": false
             }
@@ -91,6 +93,8 @@ WORKFLOW_ID="$(printf '%s' "${EXECUTE_RESPONSE}" | jq -r '.data.workflow_id')"
 
 平台会把该 spec 解释为 `plugin_name` 的 config-only desired state。
 
+配置标识按模板名或 `name`、策略 ID 和目标类型及 ID 自动生成，与 `file_name` 独立。`file_name` 指定后原样用于落地，未指定时以自动生成的配置标识作为文件名。用户应自行安排文件名；同一目录中相同的文件名会被覆盖，平台不做重名防护。
+
 它不声明插件安装、插件包选择或插件版本升级。如果插件可能不存在，应先使用 `specify_plugin` 或其他文档化插件安装流程。
 
 ## 即时输出
@@ -112,7 +116,7 @@ execute 返回 `data.workflow_id`，用于标识已发起的配置收敛任务�
 对于 `config_files_detail` 中 `is_main_config=false` 的每个 item，系统保证最终存在对应配置文件：
 
 ```text
-<plugin_home>/etc/<plugin_name>/<name>
+<plugin_home>/etc/<plugin_name>/<file_name>
 ```
 
 本页示例最终生成：

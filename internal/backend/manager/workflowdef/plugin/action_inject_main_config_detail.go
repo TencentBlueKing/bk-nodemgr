@@ -148,6 +148,7 @@ func (act *actionInjectMainConfigDetail) Do(ctx *action.InstanceContext) (err er
 	configDetails := conv.SliceToSlice(mainConfigKeys, func(key types.PluginPkgConfigTemplateKey) *types.PluginConfigDetail {
 		return &types.PluginConfigDetail{
 			Name:         key.Name,
+			FileName:     key.Name,
 			TemplateName: key.Name,
 			IsMainConfig: key.IsMainConfig,
 		}

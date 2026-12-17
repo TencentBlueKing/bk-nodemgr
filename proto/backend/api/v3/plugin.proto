@@ -171,6 +171,8 @@ message PluginListConfigFilesResp {
     string md5 = 8;
     string file_path = 9;
     google.protobuf.Struct custom_config_context = 10;
+    // 实际落地文件名；为空时使用 name，显式值原样使用，不追加后缀。
+    string file_name = 11;
   }
 
   message Data { repeated ConfigFile items = 1; }

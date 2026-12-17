@@ -30,6 +30,45 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
+func TestProcessConfigFileNameBSONRoundTrip(t *testing.T) {
+	for _, fileName := range []string{"", "rendered.yaml"} {
+		t.Run("file-name-"+fileName, func(t *testing.T) {
+			want := &types.ProcessConfig{
+				Name: "config-identity", FileName: fileName, ProcessName: "plugin", HostID: 1,
+			}
+			stored := convProcessConfigFromTypes(want)
+			encoded, err := bson.Marshal(stored)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var decoded ProcessConfig
+			if err := bson.Unmarshal(encoded, &decoded); err != nil {
+				t.Fatal(err)
+			}
+			if got := convProcessConfigToTypes(&decoded); !reflect.DeepEqual(got, want) {
+				t.Fatalf("roundtrip = %#v, want %#v", got, want)
+			}
+			key := stored.UniqueKey()
+			stored.FileName = "another.yaml"
+			if stored.UniqueKey() != key {
+				t.Fatal("file name must not change config identity")
+			}
+		})
+	}
+
+	encoded, err := bson.Marshal(bson.M{"name": "legacy-identity"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var legacy ProcessConfig
+	if err := bson.Unmarshal(encoded, &legacy); err != nil {
+		t.Fatal(err)
+	}
+	if got := convProcessConfigToTypes(&legacy); got.FileName != "" || got.Name != "legacy-identity" {
+		t.Fatalf("legacy config = %#v, want empty file name and unchanged identity", got)
+	}
+}
+
 func Test_convProcessConfigCustomConfigContext(t *testing.T) {
 	want := map[string]any{
 		"env": "prod",

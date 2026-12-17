@@ -609,10 +609,69 @@ func (mgr *Manager) LaunchApplyPluginConfig(nCtx contextx.IContext, param types.
 	return workflowID, nil
 }
 
+// preparePluginSubConfigFileNames resolves legacy filenames before apply or removal workflows start.
+func (mgr *Manager) preparePluginSubConfigFileNames(nCtx contextx.IContext, deploy *types.PluginDeployment) error {
+	if deploy.PluginConf == nil {
+		return nil
+	}
+
+	names := append([]string(nil), deploy.PluginConf.RemoveConfigFileName...)
+	for _, detail := range deploy.PluginConf.ConfigFilesDetail {
+		if detail == nil || detail.IsMainConfig {
+			continue
+		}
+
+		name := detail.Name
+		if name == "" {
+			name = detail.TemplateName
+		}
+		if name != "" {
+			names = append(names, name)
+		}
+	}
+	if len(names) == 0 && !deploy.PluginConf.RemoveAllConfigs {
+		return nil
+	}
+
+	configs, _, err := mgr.conf.StoragePlugin.ListProcessConfigs(nCtx, types.UnlimitedPage(), &types.ProcessConfigCondition{
+		ExactInclude: &types.ProcessConfigExactFields{
+			HostID:       []int64{deploy.Info.Process.HostID},
+			ProcessName:  []string{deploy.Info.Process.PluginName},
+			Name:         names,
+			IsMainConfig: []bool{false},
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("failed to get process configs for filename preparation: %w", err)
+	}
+
+	legacyConfigs := make([]*types.ProcessConfig, 0, len(configs))
+	for _, config := range configs {
+		if config.FileName != "" {
+			continue
+		}
+
+		// Before filename separation, the config identity was the deployed filename.
+		config.FileName = config.Name
+		legacyConfigs = append(legacyConfigs, config)
+	}
+	if len(legacyConfigs) == 0 {
+		return nil
+	}
+	if err := mgr.conf.StoragePlugin.UpsertProcessConfigs(nCtx, legacyConfigs...); err != nil {
+		return fmt.Errorf("failed to save prepared process config filenames: %w", err)
+	}
+
+	return nil
+}
+
 func (mgr *Manager) createApplyPluginConfigOper(
 	nCtx contextx.IContext, triggerCtl workflow.ITriggerCtl, operator string, deploy *types.PluginDeployment,
 ) error {
 
+	if err := mgr.preparePluginSubConfigFileNames(nCtx, deploy); err != nil {
+		return err
+	}
 	if err := mgr.conf.StoragePlugin.CreatePluginDeployment(nCtx, deploy); err != nil {
 		return fmt.Errorf("failed to create plugin deployment for host-id(%d), plugin-name(%s): %w",
 			deploy.Info.Process.HostID, deploy.Info.Process.PluginName, err)
@@ -684,6 +743,9 @@ func (mgr *Manager) LaunchApplyPluginSubConfig(nCtx contextx.IContext, param typ
 	for _, pluginDeploy := range param.PluginDeployments {
 		deploy := pluginDeploy
 		gp.Go(func() error {
+			if err := mgr.preparePluginSubConfigFileNames(nCtx, deploy); err != nil {
+				return err
+			}
 			if err := mgr.conf.StoragePlugin.CreatePluginDeployment(nCtx, deploy); err != nil {
 				logger.G.Biz(nCtx).
 					WithErr(err).
@@ -788,6 +850,9 @@ func (mgr *Manager) LaunchApplyPluginSubConfigNoReload(nCtx contextx.IContext, p
 	for _, pluginDeploy := range param.PluginDeployments {
 		deploy := pluginDeploy
 		gp.Go(func() error {
+			if err := mgr.preparePluginSubConfigFileNames(nCtx, deploy); err != nil {
+				return err
+			}
 			if err := mgr.conf.StoragePlugin.CreatePluginDeployment(nCtx, deploy); err != nil {
 				logger.G.Biz(nCtx).
 					WithErr(err).
@@ -892,6 +957,9 @@ func (mgr *Manager) LaunchRemovePluginSubConfig(nCtx contextx.IContext, param ty
 	for _, pluginDeploy := range param.PluginDeployments {
 		deploy := pluginDeploy
 		gp.Go(func() error {
+			if err := mgr.preparePluginSubConfigFileNames(nCtx, deploy); err != nil {
+				return err
+			}
 			if err := mgr.conf.StoragePlugin.CreatePluginDeployment(nCtx, deploy); err != nil {
 				logger.G.Biz(nCtx).
 					WithErr(err).
@@ -995,6 +1063,9 @@ func (mgr *Manager) LaunchRemovePluginSubConfigNoReload(nCtx contextx.IContext, 
 	for _, pluginDeploy := range param.PluginDeployments {
 		deploy := pluginDeploy
 		gp.Go(func() error {
+			if err := mgr.preparePluginSubConfigFileNames(nCtx, deploy); err != nil {
+				return err
+			}
 			if err := mgr.conf.StoragePlugin.CreatePluginDeployment(nCtx, deploy); err != nil {
 				logger.G.Biz(nCtx).
 					WithErr(err).

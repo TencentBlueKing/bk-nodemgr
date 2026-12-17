@@ -687,6 +687,7 @@ func (x *PluginListConfigFilesResp) ConvertConfigFilesFromTypes(configFiles []*t
 	x.Data.Items, err = conv.SliceToSliceWithError(configFiles, func(config *types.ProcessConfig) (*PluginListConfigFilesResp_ConfigFile, error) {
 		item := &PluginListConfigFilesResp_ConfigFile{
 			Name:         config.Name,
+			FileName:     config.FileName,
 			TemplateName: config.TemplateName,
 			ProcessName:  config.ProcessName,
 			BkHostId:     config.HostID,
@@ -719,6 +720,7 @@ func (x *PluginListConfigFilesResp) ConvertConfigFilesToTypes() []*types.Process
 	return conv.SliceToSlice(x.GetData().GetItems(), func(item *PluginListConfigFilesResp_ConfigFile) *types.ProcessConfig {
 		config := &types.ProcessConfig{
 			Name:         item.GetName(),
+			FileName:     item.GetFileName(),
 			TemplateName: item.GetTemplateName(),
 			ProcessName:  item.GetProcessName(),
 			HostID:       item.GetBkHostId(),

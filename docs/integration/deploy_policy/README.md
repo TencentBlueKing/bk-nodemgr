@@ -43,13 +43,13 @@ curl template 按 mode 拆分：
 
 公开的 deploy-policy endpoints：
 
-| 步骤            | Method and path                              | 即时输出                                |
-| --------------- | -------------------------------------------- | --------------------------------------- |
-| 创建策略        | `POST /api/v3/deploy_policy/create`          | `data.deploy_policy_id`                 |
-| 执行策略        | `POST /api/v3/deploy_policy/execute`         | `data.workflow_id`                      |
+| 步骤          | Method and path                            | 即时输出                                                      |
+| ------------- | ------------------------------------------ | ------------------------------------------------------------- |
+| 创建策略      | `POST /api/v3/deploy_policy/create`        | `data.deploy_policy_id`                                       |
+| 执行策略      | `POST /api/v3/deploy_policy/execute`       | `data.workflow_id`                                            |
 | Workflow list | `POST /api/v3/deploy_policy/workflow/list` | `data.total`, `data.items` with parent status and child links |
-| 查询策略        | `POST /api/v3/deploy_policy/list`            | `data.total`, `data.items`              |
-| 更新策略        | `POST /api/v3/deploy_policy/update`          | 响应结构见 Swagger                      |
+| 查询策略      | `POST /api/v3/deploy_policy/list`          | `data.total`, `data.items`                                    |
+| 更新策略      | `POST /api/v3/deploy_policy/update`        | 响应结构见 Swagger                                            |
 
 curl template 中的 `BK_NODEMGR_API_BASE` 由调用方提供，表示当前部署的 API base URL；deploy-policy contract 不定义统一 gateway 或认证 header。
 
@@ -113,7 +113,7 @@ curl template 中的 `BK_NODEMGR_API_BASE` 由调用方提供，表示当前部�
 
 `specify_plugin_sub_config_template` 用于按配置模板为已安装插件声明 deploy-policy 管理的 sub config file。文档化行为是 config-only：对 deploy policy `scope` 目标生成缺失的 sub config file，不安装或升级插件。
 
-该 mode 使用 `template_name` 或 `name` 生成配置名：主机粒度为 `<base_name>_deploy_<deploy_policy_id>_host_<host_id><ext>`，服务实例粒度为 `<base_name>_deploy_<deploy_policy_id>_service_instance_<service_instance_id><ext>`。
+该 mode 使用 `template_name` 或 `name` 生成配置标识：主机粒度为 `<base_name>_deploy_<deploy_policy_id>_host_<host_id><ext>`，服务实例粒度为 `<base_name>_deploy_<deploy_policy_id>_service_instance_<service_instance_id><ext>`。可通过 `file_name` 单独指定落地文件名，指定后原样使用，未指定时以配置标识作为文件名。
 
 详情和 curl template：[specify_plugin_sub_config_template](specify_plugin_sub_config_template.md)。
 

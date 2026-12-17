@@ -36,6 +36,7 @@ var _ base.IData = &ProcessConfig{}
 // The schema is the same as the v3 process config table, only the main config file is persisted.
 type ProcessConfig struct {
 	Name                string         `json:"name" bson:"name"`
+	FileName            string         `json:"file_name" bson:"file_name"`
 	TemplateName        string         `json:"template_name" bson:"template_name"`
 	ProcessName         string         `json:"process_name" bson:"process_name"`
 	HostID              int64          `json:"host_id" bson:"host_id"`

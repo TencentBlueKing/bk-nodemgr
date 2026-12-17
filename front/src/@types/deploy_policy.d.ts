@@ -8,6 +8,7 @@ export interface DeployPolicyMeta {
 // PluginConfigDetail describes the plugin config detail.
 export interface PluginConfigDetail {
   name: string;
+  file_name?: string;
   content: string;
   is_main_config: boolean;
   template_name: string;
