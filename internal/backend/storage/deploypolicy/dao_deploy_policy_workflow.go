@@ -88,11 +88,8 @@ func (s *Storage) createDeployPolicyWorkflow(nCtx contextx.IContext, operationID
 func (s *Storage) updateDeployPolicyWorkflowStatus(nCtx contextx.IContext, workflowID string,
 	status types.DeployPolicyWorkflowStatus, finishTime time.Time) error {
 
-	if err := s.daoDeployPolicyWorkflow.UpdateStatus(nCtx, workflowID, status); err != nil {
-		return fmt.Errorf("failed to update deploy policy workflow status: %w", err)
-	}
-	if err := s.daoDeployPolicyWorkflow.UpdateFinishTime(nCtx, workflowID, finishTime); err != nil {
-		return fmt.Errorf("failed to update deploy policy workflow finish time: %w", err)
+	if err := s.daoDeployPolicyWorkflow.UpdateResult(nCtx, workflowID, status, finishTime); err != nil {
+		return fmt.Errorf("failed to update deploy policy workflow result: %w", err)
 	}
 
 	return nil

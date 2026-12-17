@@ -35,6 +35,7 @@ type IHandler interface {
 	Create(nCtx contextx.IContext, workflow *types.DeployPolicyWorkflow) error
 	Get(nCtx contextx.IContext, opts ...OptFn) (*types.DeployPolicyWorkflow, error)
 	List(nCtx contextx.IContext, page types.Page, opts ...OptFn) ([]*types.DeployPolicyWorkflow, int64, error)
+	UpdateResult(nCtx contextx.IContext, workflowID string, status types.DeployPolicyWorkflowStatus, finishTime time.Time) error
 	Count(nCtx contextx.IContext, opts ...OptFn) (int64, error)
 	UpdateStatus(nCtx contextx.IContext, workflowID string, status types.DeployPolicyWorkflowStatus) error
 	UpdateFinishTime(nCtx contextx.IContext, workflowID string, finishTime time.Time) error
@@ -151,6 +152,33 @@ func (h *Handler) Count(nCtx contextx.IContext, opts ...OptFn) (int64, error) {
 	}
 
 	return total, nil
+}
+
+// UpdateResult atomically updates a workflow's status and finish time.
+// A zero finishTime clears the finish time for a running operation.
+func (h *Handler) UpdateResult(
+	nCtx contextx.IContext, workflowID string, status types.DeployPolicyWorkflowStatus, finishTime time.Time,
+) error {
+
+	if workflowID == "" {
+		return base.ErrInvalidParam(errors.New("workflow id is empty"))
+	}
+	if err := status.Validate(); err != nil {
+		return base.ErrInvalidParam(err)
+	}
+	d, err := h.tenantDao(nCtx)
+	if err != nil {
+		return fmt.Errorf("failed to resolve workflow tenant: %w", err)
+	}
+	updates := []*base.DocumentFieldUpdate{{
+		Filter: WithWorkflowID(workflowID)(base.AliveFilter()),
+		Fields: map[string]any{FieldKeyStatus: string(status), FieldKeyFinishTime: finishTime},
+	}}
+	if err := d.UpdateOneFieldBulk(nCtx, updates); err != nil {
+		return fmt.Errorf("failed to update deploy policy workflow result: %w", err)
+	}
+
+	return nil
 }
 
 // UpdateStatus updates the status of one tenant-scoped workflow.
