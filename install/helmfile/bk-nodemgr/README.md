@@ -107,6 +107,8 @@ flowchart LR
 
 顶层 `apigwSync` 映射到 backend release 的 Chart 原生配置，默认 `enabled: false`。启用后由 Chart 的 post-install/post-upgrade Job 同步网关，不新增独立 release。
 
+完整填写示例见 [`environments/example/env.yaml`](environments/example/env.yaml) 的 `apigwSync`。复制环境后，替换其中所有 `REPLACE_WITH_*` 占位值，核对 `BK_APP_CODE`，再将 `enabled` 改为 `true`；不要提交真实凭证。示例保持不发布 stage，MCP 同步默认关闭。
+
 启用前在 `env.yaml` 的 `apigwSync` 下配置：
 
 - `extraEnvVars`：填写 `BK_APP_CODE`、`BK_APP_SECRET` 和 `BK_API_URL_TMPL`。它们是同步 Job 的原生环境变量，不会从 `global.appCode`、`global.appSecret`、`global.bkApiUrlTmpl` 自动推导；开启 KMS 时，应用凭证由 Chart 的 KMS 集成解析。
