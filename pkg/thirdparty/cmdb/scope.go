@@ -19,9 +19,12 @@
 package cmdb
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"time"
 
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/batchexecutor"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/pageexecutor"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
@@ -94,9 +97,22 @@ func (h *Handler) getHostTargetByScopeSetTemplate(nCtx contextx.IContext, scope 
 		return nil, fmt.Errorf("failed to get target by scope set template: %w", err)
 	}
 
-	targets := convHostToTarget(hosts)
+	if len(hosts) == 0 || (len(scope.SetTemplateIDs) == 0 && len(scope.SetIDs) == 0) {
+		return []*types.Target{}, nil
+	}
+	if err := h.fillHostTopoRelations(nCtx, hosts); err != nil {
+		return nil, fmt.Errorf("failed to fill host topo relations: %w", err)
+	}
 
-	return targets, nil
+	targets := convHostToTarget(hosts)
+	hostModuleIDs := conv.SliceUnique(collectTargetModuleIDs(targets))
+	modules, err := h.findModulesByIDs(nCtx, scope.BizID, hostModuleIDs)
+	if err != nil {
+		return nil, fmt.Errorf("failed to find set template modules: %w", err)
+	}
+	matchedModuleIDs := filterSetTemplateModuleIDs(modules, scope.SetTemplateIDs, scope.SetIDs)
+
+	return filterTemplateHostTargetsByModuleIDs(targets, matchedModuleIDs), nil
 }
 
 func (h *Handler) getServiceTargetByScopeSetTemplate(nCtx contextx.IContext, scope *types.ScopeSetTemplate) ([]*types.Target, error) {
@@ -189,9 +205,30 @@ func (h *Handler) getHostTargetByScopeServiceTemplate(nCtx contextx.IContext, sc
 		return nil, fmt.Errorf("failed to get target by scope service template: %w", err)
 	}
 
-	targets := convHostToTarget(hosts)
+	if len(hosts) == 0 || (len(scope.ServiceTemplateIDs) == 0 && len(scope.ModuleIDs) == 0) {
+		return []*types.Target{}, nil
+	}
+	if err := h.fillHostTopoRelations(nCtx, hosts); err != nil {
+		return nil, fmt.Errorf("failed to fill host topo relations: %w", err)
+	}
 
-	return targets, nil
+	targets := convHostToTarget(hosts)
+	var matchedModuleIDs []int64
+	if len(scope.ServiceTemplateIDs) == 0 {
+		matchedModuleIDs = conv.SliceUnique(scope.ModuleIDs)
+	} else {
+		hostModuleIDs := conv.SliceUnique(collectTargetModuleIDs(targets))
+		if len(scope.ModuleIDs) > 0 {
+			hostModuleIDs = conv.SliceIntersect(hostModuleIDs, scope.ModuleIDs)
+		}
+		modules, err := h.findModulesByIDs(nCtx, scope.BizID, hostModuleIDs)
+		if err != nil {
+			return nil, fmt.Errorf("failed to find service template modules: %w", err)
+		}
+		matchedModuleIDs = filterServiceTemplateModuleIDs(modules, scope.ServiceTemplateIDs, scope.ModuleIDs)
+	}
+
+	return filterTemplateHostTargetsByModuleIDs(targets, matchedModuleIDs), nil
 }
 
 func (h *Handler) getServiceTargetByScopeServiceTemplate(nCtx contextx.IContext, scope *types.ScopeServiceTemplate) ([]*types.Target, error) {
@@ -655,6 +692,52 @@ func (h *Handler) buildListServiceInstanceDetailByModuleIDFn(bizID int64, module
 	}
 }
 
+func (h *Handler) findModulesByIDs(nCtx contextx.IContext, bizID int64, moduleIDs []int64) ([]*ModuleInfo, error) {
+	result, err := batchexecutor.Collect(nCtx, moduleIDs,
+		func(nCtx contextx.IContext, ids []int64) ([]*ModuleInfo, error) {
+			resp, err := h.cli.findModuleBatch(nCtx, &FindModuleBatchReq{
+				BKBizID: bizID,
+				BKIDs:   ids,
+				Fields: []string{
+					string(ccFieldBKModuleID), string(ccFieldBKSetID),
+					string(ccFieldServiceTemplateID), string(ccFieldSetTemplateID),
+				},
+			})
+			if err != nil {
+				return nil, fmt.Errorf("failed to find module batch: %w", err)
+			}
+			if resp == nil {
+				return []*ModuleInfo{}, nil
+			}
+
+			return *resp, nil
+		},
+		batchexecutor.WithBatchSize(CCModuleIDBatchSize),
+		batchexecutor.WithTimeout(ccQueryTimeout),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to collect modules: %w", err)
+	}
+
+	return result.Items, nil
+}
+
+func filterTemplateHostTargetsByModuleIDs(targets []*types.Target, matchedModuleIDs []int64) []*types.Target {
+	if len(matchedModuleIDs) == 0 {
+		return []*types.Target{}
+	}
+
+	relationsByModuleID := buildModuleMatchedTopoRelationsByModuleID(matchedModuleIDs)
+	matchedTargets := filterTargetsWithMatchedTopoRelations(withMatchedTopoRelationsByHostTopo(targets, relationsByModuleID))
+	for _, target := range matchedTargets {
+		slices.SortFunc(target.MatchedTopoRelations, func(a, b types.TargetMatchedTopoRelation) int {
+			return cmp.Compare(a.TopoInstID, b.TopoInstID)
+		})
+	}
+
+	return matchedTargets
+}
+
 // getModuleIDsByServiceTemplateIDs gets module IDs by service template IDs.
 func (h *Handler) getModuleIDsByServiceTemplateIDs(
 	nCtx contextx.IContext,
@@ -667,54 +750,30 @@ func (h *Handler) getModuleIDsByServiceTemplateIDs(
 		return conv.SliceUnique(moduleIDs), nil
 	}
 
-	matchedModuleIDs, err := h.getModuleIDsByServiceTemplate(nCtx, bizID, serviceTemplateIDs)
-	if err != nil {
-		return nil, err
-	}
-
-	if len(moduleIDs) == 0 {
-		return matchedModuleIDs, nil
-	}
-
-	moduleIDSet := buildInt64Set(moduleIDs)
-	filteredModuleIDs := make([]int64, 0, len(matchedModuleIDs))
-	for _, moduleID := range matchedModuleIDs {
-		if _, exists := moduleIDSet[moduleID]; exists {
-			filteredModuleIDs = append(filteredModuleIDs, moduleID)
-		}
-	}
-
-	return filteredModuleIDs, nil
-}
-
-func (h *Handler) getModuleIDsByServiceTemplate(nCtx contextx.IContext, bizID int64, serviceTemplateIDs []int64) ([]int64, error) {
-	if len(serviceTemplateIDs) == 0 {
-		return []int64{}, nil
-	}
-
-	// Query all modules in the business.
 	allModules, err := h.searchAllModules(nCtx, bizID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to search all modules: %w", err)
 	}
 
-	// Build template ID set for fast lookup
-	templateIDSet := make(map[int64]struct{}, len(serviceTemplateIDs))
-	for _, id := range serviceTemplateIDs {
-		templateIDSet[id] = struct{}{}
-	}
+	return filterServiceTemplateModuleIDs(allModules, serviceTemplateIDs, moduleIDs), nil
+}
 
-	// Filter modules matching service_template_id
-	moduleIDs := make([]int64, 0)
-	for _, module := range allModules {
-		if module.ServiceTemplateID > CCInvalidID {
-			if _, exists := templateIDSet[module.ServiceTemplateID]; exists {
-				moduleIDs = append(moduleIDs, module.BKModuleID)
-			}
+func filterServiceTemplateModuleIDs(modules []*ModuleInfo, serviceTemplateIDs, moduleIDs []int64) []int64 {
+	templateIDSet := buildInt64Set(serviceTemplateIDs)
+	matched := make([]int64, 0)
+	for _, module := range modules {
+		if module == nil || module.ServiceTemplateID <= CCInvalidID {
+			continue
+		}
+		if _, ok := templateIDSet[module.ServiceTemplateID]; ok {
+			matched = append(matched, module.BKModuleID)
 		}
 	}
+	if len(moduleIDs) > 0 {
+		return conv.SliceIntersect(matched, moduleIDs)
+	}
 
-	return conv.SliceUnique(moduleIDs), nil
+	return conv.SliceUnique(matched)
 }
 
 // getModuleIDsBySetTemplateIDs gets module IDs by set template IDs.
@@ -734,17 +793,23 @@ func (h *Handler) getModuleIDsBySetTemplateIDs(
 		return nil, fmt.Errorf("failed to search all modules: %w", err)
 	}
 
-	// Build template ID set for fast lookup
-	templateIDSet := make(map[int64]struct{}, len(setTemplateIDs))
-	for _, id := range setTemplateIDs {
-		templateIDSet[id] = struct{}{}
-	}
+	return filterSetTemplateModuleIDs(allModules, setTemplateIDs, setIDs), nil
+}
+
+func filterSetTemplateModuleIDs(modules []*ModuleInfo, setTemplateIDs, setIDs []int64) []int64 {
+	templateIDSet := buildInt64Set(setTemplateIDs)
 	setIDSet := buildInt64Set(setIDs)
 
 	// Filter modules matching set_template_id
 	moduleIDs := make([]int64, 0)
-	for _, module := range allModules {
+	for _, module := range modules {
+		if module == nil {
+			continue
+		}
 		if len(templateIDSet) > 0 {
+			if module.SetTemplateID <= CCInvalidID {
+				continue
+			}
 			if _, exists := templateIDSet[module.SetTemplateID]; !exists {
 				continue
 			}
@@ -758,7 +823,7 @@ func (h *Handler) getModuleIDsBySetTemplateIDs(
 		moduleIDs = append(moduleIDs, module.BKModuleID)
 	}
 
-	return conv.SliceUnique(moduleIDs), nil
+	return conv.SliceUnique(moduleIDs)
 }
 
 // searchAllModules searches all modules in a business.
