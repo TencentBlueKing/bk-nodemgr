@@ -38,8 +38,7 @@ func parseProjectionParam(ctx *action.InstanceContext) (*OperParamComposeProject
 	if param.TenantID == "" || param.HostID <= 0 || len(param.SourceTokens) == 0 {
 		return nil, fmt.Errorf("projection tenant, execution host and source tokens are required")
 	}
-	if err := types.ValidatePluginSubConfigSourceOperations(param.SourceOperation, param.SourceOperations,
-		len(param.SourceTokens)); err != nil {
+	if err := param.SourceOperation.Validate(); err != nil {
 		return nil, err
 	}
 

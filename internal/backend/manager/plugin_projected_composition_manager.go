@@ -79,7 +79,7 @@ func (mgr *Manager) LaunchComposeProjectedPluginSubConfigs(
 	}
 	def := plugin.NewOperComposeProjectedPluginSubConfigs(plugin.OperParamComposeProjectedPluginSubConfigs{
 		TenantID: nCtx.TenantID(), HostID: param.HostID, Operator: param.Operator,
-		SourceTokens: tokens, SourceOperation: param.SourceOperation, SourceOperations: param.SourceOperations,
+		SourceTokens: tokens, SourceOperation: param.SourceOperation,
 	})
 	if _, err := triggerCtl.CreateOperation(nCtx, def, def.DefaultParameters()); err != nil {
 		return "", fmt.Errorf("failed to create projection operation: %w", err)
@@ -96,8 +96,7 @@ func validateProjectionDeployments(nCtx contextx.IContext, param types.ComposePr
 	if nCtx.TenantID() == "" || param.HostID <= 0 {
 		return fmt.Errorf("projection tenant and execution host are required")
 	}
-	if err := types.ValidatePluginSubConfigSourceOperations(param.SourceOperation, param.SourceOperations,
-		len(param.PluginDeployments)); err != nil {
+	if err := param.SourceOperation.Validate(); err != nil {
 		return err
 	}
 	if err := validateCompositionDeployments(nCtx, param.PluginDeployments); err != nil {
@@ -127,7 +126,7 @@ func validateProjectionDeployments(nCtx contextx.IContext, param types.ComposePr
 }
 
 func validateProjectionTargetNames(options types.PluginDeploymentApplyPluginSubConfigOptions, names map[string]bool) error {
-	fileNames := make([]string, 0, len(options.ConfigFilesDetail)+len(options.RemoveConfigFileName))
+	fileNames := make([]string, 0, len(options.ConfigFilesDetail))
 	for _, detail := range options.ConfigFilesDetail {
 		if detail == nil {
 			return fmt.Errorf("projection target config detail is required")
@@ -135,7 +134,6 @@ func validateProjectionTargetNames(options types.PluginDeploymentApplyPluginSubC
 		// The existing template resolver uses TemplateName when Name is omitted.
 		fileNames = append(fileNames, conv.NonEmptyOr(detail.Name, detail.TemplateName))
 	}
-	fileNames = append(fileNames, options.RemoveConfigFileName...)
 	for _, name := range fileNames {
 		if name == "" {
 			return fmt.Errorf("projection target config name is required")

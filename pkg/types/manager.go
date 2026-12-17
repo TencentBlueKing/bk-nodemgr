@@ -212,7 +212,7 @@ type ApplyPluginSubConfigParam struct {
 	PluginDeployments []*PluginDeployment
 }
 
-// PluginSubConfigSourceOperation selects the source preparation or post-cleanup operation.
+// PluginSubConfigSourceOperation selects the source preparation operation.
 type PluginSubConfigSourceOperation string
 
 const (
@@ -224,15 +224,13 @@ const (
 	PluginSubConfigSourceUpgrade PluginSubConfigSourceOperation = "upgrade"
 	// PluginSubConfigSourceApplyConfig applies the source main config before applying target configs.
 	PluginSubConfigSourceApplyConfig PluginSubConfigSourceOperation = "apply_config"
-	// PluginSubConfigSourceUninstall removes the source plugin after all target configs are cleaned up.
-	PluginSubConfigSourceUninstall PluginSubConfigSourceOperation = "uninstall"
 )
 
 // Validate checks the source operation.
 func (oper PluginSubConfigSourceOperation) Validate() error {
 	switch oper {
 	case PluginSubConfigSourceNone, PluginSubConfigSourceInstall, PluginSubConfigSourceUpgrade,
-		PluginSubConfigSourceApplyConfig, PluginSubConfigSourceUninstall:
+		PluginSubConfigSourceApplyConfig:
 		return nil
 	default:
 		return fmt.Errorf("invalid plugin sub-config source operation: %s", oper)
@@ -257,33 +255,8 @@ type ComposeProjectedPluginSubConfigsParam struct {
 	Operator          string
 	DeployPolicyIDs   []int64
 	PluginDeployments []*PluginDeployment
-	// SourceOperation applies to all sources when SourceOperations is empty.
+	// SourceOperation applies to all sources in the batch.
 	SourceOperation PluginSubConfigSourceOperation
-	// SourceOperations follows PluginDeployments order and is mutually exclusive with SourceOperation.
-	// When provided, every source must have an explicit operation, including none.
-	SourceOperations []PluginSubConfigSourceOperation
-}
-
-// ValidatePluginSubConfigSourceOperations checks unified or per-source operation selection.
-func ValidatePluginSubConfigSourceOperations(unified PluginSubConfigSourceOperation,
-	operations []PluginSubConfigSourceOperation, sourceCount int) error {
-
-	if len(operations) == 0 {
-		return unified.Validate()
-	}
-	if unified != "" {
-		return fmt.Errorf("source_operation and source_operations are mutually exclusive")
-	}
-	if len(operations) != sourceCount {
-		return fmt.Errorf("source_operations count(%d) does not match source count(%d)", len(operations), sourceCount)
-	}
-	for index, oper := range operations {
-		if err := oper.Validate(); err != nil {
-			return fmt.Errorf("invalid source operation at index(%d): %w", index, err)
-		}
-	}
-
-	return nil
 }
 
 // RemovePluginSubConfigParam define the param of LaunchRemovePluginSubConfig.
