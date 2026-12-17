@@ -9091,6 +9091,16 @@ paths:
                       type: array
                       items:
                         type: string
+                    bk_networkarea_id:
+                      type: array
+                      items:
+                        type: integer
+                        format: int64
+                    bk_networkunit_id:
+                      type: array
+                      items:
+                        type: integer
+                        format: int64
                 fuzzy_include_conditions:
                   type: object
               description: |-
@@ -17567,6 +17577,9 @@ paths:
                     properties:
                       is_sudo:
                         type: boolean
+                        title: |-
+                          登录用户为非 root 且已配置免密 sudo 时置为 true，安装器调用将通过 sudo -n
+                          提权执行；默认为 false
                       os_type:
                         type: string
                       login_ip:
@@ -18291,7 +18304,7 @@ paths:
   /api/v3/node/agent/update:
     post:
       operationId: NodeAgent_NodeAgentUpdate
-      description: 批量保存 Agent 节点的 SSH 登录 IP、端口和用户名，不触发重装或远程操作。
+      description: 批量保存 Agent 的 SSH 登录信息或 GSE 操作用户，不触发远程操作。
       tags:
         - NodeAgent
       responses:
@@ -18300,7 +18313,7 @@ paths:
             application/json:
               schema:
                 type: object
-                title: Agent 节点登录属性已保存，不代表已执行 SSH 连接验证。
+                title: Agent 节点属性已保存，不代表已验证账户或 SSH 连接。
                 properties:
                   code:
                     type: integer
@@ -18397,15 +18410,13 @@ paths:
           application/json:
             schema:
               type: object
-              title: |-
-                批量更新 Agent
-                节点的登录属性；每台主机均需提供三个登录字段，不修改凭证或触发远程操作。
+              title: 批量更新 Agent 节点属性，不修改凭证或触发远程操作。
               properties:
                 host:
                   type: array
                   items:
                     type: object
-                    title: 可编辑的 Agent 节点登录属性；其他节点属性不在本接口的更新范围内。
+                    title: 可单独更新 GSE 操作用户；修改 SSH 登录信息时需同时提供 IP、端口和用户名。
                     properties:
                       bk_host_id:
                         type: integer
@@ -18421,6 +18432,11 @@ paths:
                       login_user:
                         type: string
                         title: SSH 登录用户名，不影响 GSE 操作用户。
+                      operate_user:
+                        type: string
+                        title: |-
+                          GSE 操作用户，与 SSH 登录用户独立；未传保持原值，传空恢复操作系统默认用户。
+                          Unix 使用已有账户，Windows 仅支持 system；不创建账户或授予权限。
         required: true
         description: ''
       x-bk-apigateway-resource:
@@ -33362,6 +33378,9 @@ paths:
                     properties:
                       is_sudo:
                         type: boolean
+                        title: |-
+                          登录用户为非 root 且已配置免密 sudo 时置为 true，安装器调用将通过 sudo -n
+                          提权执行；默认为 false
                       os_type:
                         type: string
                       login_ip:
@@ -40142,6 +40161,16 @@ paths:
                       type: array
                       items:
                         type: string
+                    bk_networkarea_id:
+                      type: array
+                      items:
+                        type: integer
+                        format: int64
+                    bk_networkunit_id:
+                      type: array
+                      items:
+                        type: integer
+                        format: int64
                 fuzzy_include_conditions:
                   type: object
               description: |-
@@ -45193,7 +45222,6 @@ paths:
                               format: int64
                             custom_spec:
                               type: object
-                              title: 历史自定义部署规格，未指定时为空。
                               properties:
                                 resource:
                                   type: object
@@ -45359,7 +45387,7 @@ paths:
           resourcePermissionRequired: true
           oauth2PublicClientEnabled: false
           oauth2PersonalClientEnabled: false
-        descriptionEn: Read recoverable parameters from selected historical plugin installation operations for use in a new installation. Does not install, retry, or modify historical tasks.
+        descriptionEn:
   /api/v3/open/plugin/workflow/operation/install_params/get:
     post:
       operationId: OpenPluginWorkflow_OpenPluginWorkflowOperationInstallParamsGet
@@ -45400,7 +45428,6 @@ paths:
                               format: int64
                             custom_spec:
                               type: object
-                              title: 历史自定义部署规格，未指定时为空。
                               properties:
                                 resource:
                                   type: object
@@ -45566,7 +45593,7 @@ paths:
           resourcePermissionRequired: true
           oauth2PublicClientEnabled: false
           oauth2PersonalClientEnabled: false
-        descriptionEn: Read recoverable parameters from selected historical plugin installation operations for execution diagnosis. Does not install, retry, or modify historical tasks.
+        descriptionEn:
   /api/v3/open/node/workflow/operation/install_params/get:
     post:
       operationId: OpenNodeWorkflow_OpenNodeWorkflowOperationInstallParamsGet
