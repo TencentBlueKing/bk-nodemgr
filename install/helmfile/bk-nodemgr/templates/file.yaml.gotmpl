@@ -81,10 +81,10 @@ backend:
 {{- $_ := set $userManager "useLegacyUsername" false }}
 {{- end }}
 {{- $_ := set $config "userManager" $userManager }}
-{{- range $configName := list "infoServer" "adminServer" "basicServer" "downloadServer" "exportServer" "downloader" "repo" "mongodb" "redis" "userManager" }}
+{{- range $configName := list "infoServer" "adminServer" "basicServer" "downloadServer" "exportServer" "downloader" "repo" "mongodb" "redis" "gse" "userManager" }}
 {{- $current := deepCopy (dig $configName dict $config) }}
 {{- if and $gatewayEnabled (not (hasKey $current "traceSampleRate")) }}
-{{- $_ := set $current "traceSampleRate" 1 }}
+{{- $_ := set $current "traceSampleRate" (ternary 0 1 (has $configName (list "mongodb" "redis"))) }}
 {{- end }}
 {{- $_ := set $config $configName $current }}
 {{- end }}

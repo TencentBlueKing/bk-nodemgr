@@ -193,7 +193,9 @@ Grafana 默认配置：
 | `false` | 空 | 不自动启用 Trace 上报 |
 | `false` | 非空 | 仅外部采集端（保留 Gateway） |
 
-Gateway 启用时，`file`、`backend`、`application` 的 tracing 自动指向它，未显式设置的采样率默认为 `1`。Gateway 关闭时，不再自动注入 OTLP 配置及采样率，沿用 Chart 默认值或用户显式配置。内置自监控关闭时，也不再默认开启 Profiling 或注入 Pyroscope 地址；服务日志与 Metrics 接口仍保留。
+Gateway 启用时，`file`、`backend`、`application` 的 tracing 自动指向它。HTTP 服务端、Workflow、内部服务调用、第三方服务调用、文件存储与下载及 Global Trace 的缺省采样率为 `1`；MongoDB、Redis 的缺省采样率为 `0`。仅对相应服务支持的组件生效，不会启用原本关闭的业务功能。用户在 `env.yaml` 的 `<service>.config.<component>.traceSampleRate` 中显式配置的值（包括 `0`）优先，Global Trace 使用 `<service>.config.tracing.globalService.traceSampleRate`；原生 overrides 仍可覆盖最终值。
+
+Gateway 关闭时，不再自动注入 OTLP 配置及采样率，沿用 Chart 默认值或用户显式配置。内置自监控关闭时，也不再默认开启 Profiling 或注入 Pyroscope 地址；服务日志与 Metrics 接口仍保留。
 
 如需额外发送到统一采集端，在 `env.yaml` 的 `opentelemetryGateway.exporters` 中填写原生 Collector exporter 配置即可。模板会自动将所有额外 exporter 加入 traces pipeline；无需填写 receivers、processors 或 pipelines。多个 namespace 各自保留 Gateway 时，填写相同的采集端地址即可汇聚，跨 namespace 请使用 Service 完整 DNS，避免指回当前 Gateway 或形成转发环路。`otlp/tempo` 为内置 Tempo 保留名称。高级自定义仍放在 `overrides/*.yaml`，其配置优先于模板生成值。
 
