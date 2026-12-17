@@ -38,20 +38,31 @@ func saveAndWaitCompositionChild(act action.Definition, storagePlugin pluginStg.
 	if workflowID == "" {
 		return nil
 	}
+	saveErr := saveCompositionChild(storageAction, std, act.Name(), workflowID)
+	// A reference persistence failure must not leave the already launched child unobserved.
+	waitErr := waitCompositionChild(storagePlugin, std, workflowID, act.Timeout())
+	if saveErr != nil {
+		return saveErr
+	}
+
+	return waitErr
+}
+
+func saveCompositionChild(storageAction workflow.IStorageActionInstance, std *pluginUtils.PluginActionStandarder,
+	actionName, workflowID string) error {
+
 	refs := []types.SubWorkflowRef{{WorkflowID: workflowID, WorkflowDomain: types.WorkflowDomainPlugin}}
 	serialized, err := types.SerializeSubWorkflowRefs(refs)
 	if err != nil {
 		return fmt.Errorf("failed to serialize composition child references: %w", err)
 	}
+	if std.InstanceData().PrivateData == nil {
+		std.InstanceData().PrivateData = make(map[string]any)
+	}
 	std.InstanceData().PrivateData[types.PDKeySubWorkflowRefs] = serialized
 	if err := storageAction.UpsertActionInstancePrivateData(std.Context(), std.InstanceData().OperationInstanceID,
-		act.Name(), map[string]any{types.PDKeySubWorkflowRefs: serialized}); err != nil {
+		actionName, map[string]any{types.PDKeySubWorkflowRefs: serialized}); err != nil {
 		return fmt.Errorf("failed to save composition child references: %w", err)
-	}
-	for _, ref := range refs {
-		if err := waitCompositionChild(storagePlugin, std, ref.WorkflowID, act.Timeout()); err != nil {
-			return err
-		}
 	}
 
 	return nil

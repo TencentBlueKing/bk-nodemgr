@@ -108,7 +108,7 @@ func (act *actionPrepareSubConfigSource) Do(ctx *action.InstanceContext) error {
 func (act *actionPrepareSubConfigSource) launchSource(std *pluginUtils.PluginActionStandarder,
 	sourceOperation types.PluginSubConfigSourceOperation) (string, error) {
 
-	if sourceOperation == types.PluginSubConfigSourceNone {
+	if sourceOperation == types.PluginSubConfigSourceNone || sourceOperation == types.PluginSubConfigSourceUninstall {
 		return "", nil
 	}
 	// Only the copied options value is changed here. Child launch persists a new token;
@@ -129,6 +129,11 @@ func (act *actionPrepareSubConfigSource) launchSource(std *pluginUtils.PluginAct
 	case types.PluginSubConfigSourceUpgrade:
 		return act.pluginManager.LaunchUpgradePlugin(std.Context(), types.UpgradePluginParam{
 			Type: types.PluginWorkflowTypeUpgrade, HostIDs: []int64{info.Process.HostID}, BizIDs: []int64{info.Process.BizID},
+			Operator: std.Operator(), PluginDeployments: []*types.PluginDeployment{deploy},
+		})
+	case types.PluginSubConfigSourceApplyConfig:
+		return act.pluginManager.LaunchApplyPluginConfig(std.Context(), types.ApplyPluginConfigParam{
+			Type: types.PluginWorkflowTypeApplyPluginConfig, HostIDs: []int64{info.Process.HostID}, BizIDs: []int64{info.Process.BizID},
 			Operator: std.Operator(), PluginDeployments: []*types.PluginDeployment{deploy},
 		})
 	default:

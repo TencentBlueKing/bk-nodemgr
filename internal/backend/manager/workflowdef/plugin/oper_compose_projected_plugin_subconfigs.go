@@ -32,11 +32,12 @@ const OperDefNameComposeProjectedPluginSubConfigs = "compose_projected_plugin_su
 // OperParamComposeProjectedPluginSubConfigs persists the ordered source deployments of a batch.
 // No individual source process represents the batch itself.
 type OperParamComposeProjectedPluginSubConfigs struct {
-	TenantID        string                               `json:"tenant_id"`
-	Operator        string                               `json:"operator"`
-	HostID          int64                                `json:"host_id"`
-	SourceTokens    []string                             `json:"source_tokens"`
-	SourceOperation types.PluginSubConfigSourceOperation `json:"source_operation"`
+	TenantID         string                                 `json:"tenant_id"`
+	Operator         string                                 `json:"operator"`
+	HostID           int64                                  `json:"host_id"`
+	SourceTokens     []string                               `json:"source_tokens"`
+	SourceOperation  types.PluginSubConfigSourceOperation   `json:"source_operation"`
+	SourceOperations []types.PluginSubConfigSourceOperation `json:"source_operations"`
 }
 
 // NewOperComposeProjectedPluginSubConfigs creates a batch source preparation and sequential target operation.

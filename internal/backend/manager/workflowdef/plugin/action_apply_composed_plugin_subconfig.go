@@ -116,6 +116,9 @@ func (act *actionApplyComposedPluginSubConfig) Do(ctx *action.InstanceContext) e
 func (act *actionApplyComposedPluginSubConfig) launchTarget(std *pluginUtils.PluginActionStandarder) (string, error) {
 	info := std.DeployInfo()
 	options := info.ApplyPluginSubConfigOptions
+	if len(options.RemoveConfigFileName) > 0 {
+		return act.launchCleanup(std)
+	}
 	source, err := act.storagePlugin.GetProcess(std.Context(), info.Process.HostID, info.Process.PluginName)
 	if err != nil {
 		return "", fmt.Errorf("failed to get current source process: %w", err)
@@ -140,6 +143,66 @@ func (act *actionApplyComposedPluginSubConfig) launchTarget(std *pluginUtils.Plu
 		Type: types.PluginWorkflowTypeApplyPluginSubConfig, HostIDs: []int64{source.HostID}, BizIDs: []int64{source.BizID},
 		Operator: std.Operator(), PluginDeployments: []*types.PluginDeployment{deploy},
 	})
+}
+
+func (act *actionApplyComposedPluginSubConfig) launchCleanup(std *pluginUtils.PluginActionStandarder) (string, error) {
+	info := std.DeployInfo()
+	options := info.ApplyPluginSubConfigOptions
+	if options.PluginName == "" || options.Set == "" || len(options.ConfigFilesDetail) > 0 {
+		return "", fmt.Errorf("cleanup requires a target plugin and config set without apply details")
+	}
+	configs, _, err := act.storagePlugin.ListProcessConfigs(std.Context(), types.UnlimitedPage(), &types.ProcessConfigCondition{
+		ExactInclude: &types.ProcessConfigExactFields{
+			HostID: []int64{info.Process.HostID}, ProcessName: []string{options.PluginName},
+			Name: options.RemoveConfigFileName, Set: []string{options.Set}, IsMainConfig: []bool{false},
+		},
+	})
+	if err != nil {
+		return "", fmt.Errorf("failed to get owned cleanup configs: %w", err)
+	}
+	if len(configs) == 0 {
+		// A completed cleanup may be encountered again on an explicit workflow retry.
+		return "", nil
+	}
+	names := conv.SliceToSlice(configs, func(config *types.ProcessConfig) string { return config.Name })
+	processes, _, err := act.storagePlugin.ListProcesses(std.Context(), types.UnlimitedPage(), &types.ProcessCondition{
+		ExactInclude: &types.ProcessExactFields{
+			HostID: []int64{info.Process.HostID}, PluginName: []string{options.PluginName},
+		},
+	})
+	if err != nil {
+		return "", fmt.Errorf("failed to get cleanup target process: %w", err)
+	}
+	if len(processes) == 0 {
+		keys := conv.SliceToSlice(configs, func(config *types.ProcessConfig) *types.ProcessConfigUniqueKey {
+			return &types.ProcessConfigUniqueKey{
+				HostID: config.HostID, ProcessName: config.ProcessName, Name: config.Name, IsMainConfig: false,
+			}
+		})
+		if err := act.storagePlugin.DeleteProcessConfigs(std.Context(), keys...); err != nil {
+			return "", fmt.Errorf("failed to delete configs of absent target process: %w", err)
+		}
+
+		return "", nil
+	}
+	process := processes[0]
+	deploy := types.NewPluginDeployment(&types.PluginDeploymentInfo{
+		Process: types.Process{
+			TenantID: std.Context().TenantID(), HostID: info.Process.HostID, PluginName: options.PluginName, BizID: process.BizID,
+		}, ConfigSource: info.ConfigSource,
+	}, &types.PluginDeploymentPluginConf{RemoveConfigFileName: names})
+
+	param := types.RemovePluginSubConfigParam{
+		Type: types.PluginWorkflowTypeRemovePluginSubConfig, HostIDs: []int64{info.Process.HostID},
+		BizIDs: []int64{process.BizID}, Operator: std.Operator(), PluginDeployments: []*types.PluginDeployment{deploy},
+	}
+	if process.Info.Status != types.ProcessStatusRunning {
+		param.Type = types.PluginWorkflowTypeRemovePluginSubConfigNoReload
+
+		return act.pluginManager.LaunchRemovePluginSubConfigNoReload(std.Context(), param)
+	}
+
+	return act.pluginManager.LaunchRemovePluginSubConfig(std.Context(), param)
 }
 
 func composedCustomContext(options types.PluginDeploymentApplyPluginSubConfigOptions, source *types.Process) (map[string]any, error) {
