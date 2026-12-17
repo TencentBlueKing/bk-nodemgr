@@ -179,6 +179,10 @@ func (act *actionGenOperExecuteDeployPolicy) Do(ctx *action.InstanceContext) err
 		}
 	}
 
+	if err := trigCtl.ActivateTrigger(nCtx); err != nil {
+		return fmt.Errorf("failed to activate execute deploy policy trigger: %w", err)
+	}
+
 	logger.G.Sys().Ctx(nCtx).With("action", act.Name(), "tenant-id", std.TenantID(),
 		"total-policies", total, "dsu-count", len(dsuGroup)).
 		Info("executed deploy policy")
