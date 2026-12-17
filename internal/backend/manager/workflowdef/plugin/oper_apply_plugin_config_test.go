@@ -45,18 +45,20 @@ func TestPluginOperationsSelectProcessRuntime(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.oper.Name(), func(t *testing.T) {
 			actions := tt.oper.ActionDefNames()
-			resolveIndex := slices.Index(actions, ActionNameResolvePluginProcessRuntime)
+			injectIndex := slices.Index(actions, ActionNameInjectPluginCustomDeployConfig)
+			runtimeIndex := slices.Index(actions, ActionNameInjectPluginCustomDeployConfigWithProcessRuntime)
 			if tt.consumer != "" {
-				injectIndex := slices.Index(actions, ActionNameInjectPluginCustomDeployConfig)
 				consumerIndex := slices.Index(actions, tt.consumer)
-				if injectIndex < 0 || resolveIndex <= injectIndex || consumerIndex <= resolveIndex {
-					t.Fatalf("expected Inject -> Resolve -> %s, got %v", tt.consumer, actions)
+				if injectIndex >= 0 || runtimeIndex < 0 || consumerIndex <= runtimeIndex ||
+					slices.Contains(actions[runtimeIndex+1:], ActionNameInjectPluginCustomDeployConfigWithProcessRuntime) {
+
+					t.Fatalf("expected one runtime-aware Inject before %s and no generation-only Inject, got %v", tt.consumer, actions)
 				}
-				if !tt.oper.DefaultParameters().RetryStartPoint[ActionNameResolvePluginProcessRuntime] {
-					t.Fatal("Resolve must be a retry start point")
+				if !tt.oper.DefaultParameters().RetryStartPoint[ActionNameInjectPluginCustomDeployConfigWithProcessRuntime] {
+					t.Fatal("runtime-aware Inject must be a retry start point")
 				}
-			} else if resolveIndex >= 0 {
-				t.Fatal("install and upgrade must retain the generated layout without Resolve")
+			} else if injectIndex < 0 || runtimeIndex >= 0 {
+				t.Fatal("install and upgrade must use generation-only Inject without runtime-aware Inject")
 			}
 			writesRuntime := slices.Contains(actions, ActionNameUpdateProcessWithRuntime)
 			if writesRuntime != (tt.consumer == "") {

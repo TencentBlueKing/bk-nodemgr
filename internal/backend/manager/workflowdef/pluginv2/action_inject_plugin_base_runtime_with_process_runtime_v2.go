@@ -26,59 +26,72 @@ import (
 	pluginUtils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/plugin/utils"
 	pluginV2Utils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/pluginv2/utils"
 	pluginStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/plugin"
+	topoStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/topo"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/base"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/action"
 )
 
-// ActionNameResolvePluginProcessRuntimeV2 identifies the v2 process runtime resolution action.
-const ActionNameResolvePluginProcessRuntimeV2 = "resolve_plugin_process_runtime_v2"
+// ActionNameInjectPluginBaseRuntimeWithProcessRuntimeV2 identifies runtime injection using recorded process directories.
+const ActionNameInjectPluginBaseRuntimeWithProcessRuntimeV2 = "inject_plugin_base_runtime_with_process_runtime_v2"
 
-// NewActionResolvePluginProcessRuntimeV2 creates an action that resolves recorded v2 process directories.
-func NewActionResolvePluginProcessRuntimeV2(capability *Capability) action.Definition {
-	return &actionResolvePluginProcessRuntimeV2{
+// NewActionInjectPluginBaseRuntimeWithProcessRuntimeV2 creates an action that generates runtime with recorded directories.
+func NewActionInjectPluginBaseRuntimeWithProcessRuntimeV2(capability *Capability) action.Definition {
+	return &actionInjectPluginBaseRuntimeWithProcessRuntimeV2{
 		daoPluginDeployment: capability.StoragePlugin,
 		daoProcessV2:        capability.StoragePlugin,
+		daoHost:             capability.StorageTopo,
+		daoDomainGse:        capability.StorageTopo,
 	}
 }
 
-type actionResolvePluginProcessRuntimeV2 struct {
+type actionInjectPluginBaseRuntimeWithProcessRuntimeV2 struct {
 	daoPluginDeployment pluginStg.IDaoPluginDeployment
 	daoProcessV2        pluginStg.IDaoProcessV2
+	daoHost             topoStg.IStorageHost
+	daoDomainGse        topoStg.IStorageDomainGse
 }
 
 // Name returns the action name.
-func (act *actionResolvePluginProcessRuntimeV2) Name() string {
-	return ActionNameResolvePluginProcessRuntimeV2
+func (act *actionInjectPluginBaseRuntimeWithProcessRuntimeV2) Name() string {
+	return ActionNameInjectPluginBaseRuntimeWithProcessRuntimeV2
 }
 
 // Version returns the action version.
-func (act *actionResolvePluginProcessRuntimeV2) Version() string { return "1.0.0" }
+func (act *actionInjectPluginBaseRuntimeWithProcessRuntimeV2) Version() string {
+	return "v1.0.0" // nolint: goconst
+}
 
 // Description returns the action description.
-func (act *actionResolvePluginProcessRuntimeV2) Description() string {
-	return "resolve plugin process runtime v2"
+func (act *actionInjectPluginBaseRuntimeWithProcessRuntimeV2) Description() string {
+	return "inject plugin base runtime with process runtime v2"
 }
 
 // Timeout returns the action timeout.
-func (act *actionResolvePluginProcessRuntimeV2) Timeout() time.Duration { return 1 * time.Minute }
+func (act *actionInjectPluginBaseRuntimeWithProcessRuntimeV2) Timeout() time.Duration {
+	return time.Minute
+}
 
 // Tags returns the action tags.
-func (act *actionResolvePluginProcessRuntimeV2) Tags() []action.Tag { return []action.Tag{} }
+func (act *actionInjectPluginBaseRuntimeWithProcessRuntimeV2) Tags() []action.Tag {
+	return []action.Tag{}
+}
 
 // Queue returns the execution queue.
-func (act *actionResolvePluginProcessRuntimeV2) Queue() action.Queue { return action.QueueDefault }
+func (act *actionInjectPluginBaseRuntimeWithProcessRuntimeV2) Queue() action.Queue {
+	return action.QueueDefault
+}
 
 // MaxRetryCount returns the retry limit.
-func (act *actionResolvePluginProcessRuntimeV2) MaxRetryCount() uint { return 3 } // nolint: mnd
+func (act *actionInjectPluginBaseRuntimeWithProcessRuntimeV2) MaxRetryCount() uint { return 1 }
 
 // DelayFn returns the retry delay.
-func (act *actionResolvePluginProcessRuntimeV2) DelayFn(attempt int) func() {
+func (act *actionInjectPluginBaseRuntimeWithProcessRuntimeV2) DelayFn(attempt int) func() {
 	return action.DefaultBackoffDelayFn(act, attempt)
 }
 
-// Do resolves recorded process directories while retaining the generated fallback layout.
-func (act *actionResolvePluginProcessRuntimeV2) Do(ctx *action.InstanceContext) (err error) {
+// Do generates runtime and prefers the complete recorded process directory snapshot.
+func (act *actionInjectPluginBaseRuntimeWithProcessRuntimeV2) Do(ctx *action.InstanceContext) (err error) {
 	param := new(pluginV2Utils.PluginActionStandardParam)
 	if err = conv.MapToStruct(ctx.Data.Content, param); err != nil {
 		return err
@@ -94,6 +107,10 @@ func (act *actionResolvePluginProcessRuntimeV2) Do(ctx *action.InstanceContext) 
 			err = errors.Join(storeErr, err)
 		}
 	}()
+
+	if err = generatePluginBaseRuntimeV2(std, act.daoHost, act.daoDomainGse); err != nil {
+		return err
+	}
 
 	info := std.DeployInfo()
 	process, err := act.daoProcessV2.GetProcessV2(std.Context(), info.Process.HostID, info.Process.PluginName)
@@ -111,11 +128,11 @@ func (act *actionResolvePluginProcessRuntimeV2) Do(ctx *action.InstanceContext) 
 }
 
 // DisplayNameZh returns the Chinese display name.
-func (act *actionResolvePluginProcessRuntimeV2) DisplayNameZh() string {
-	return "解析 V2 插件进程运行时"
+func (act *actionInjectPluginBaseRuntimeWithProcessRuntimeV2) DisplayNameZh() string {
+	return "注入 V2 插件基础运行时及进程运行目录"
 }
 
 // DisplayNameEn returns the English display name.
-func (act *actionResolvePluginProcessRuntimeV2) DisplayNameEn() string {
-	return "Resolve V2 Plugin Process Runtime"
+func (act *actionInjectPluginBaseRuntimeWithProcessRuntimeV2) DisplayNameEn() string {
+	return "Inject V2 Plugin Base Runtime With Process Runtime"
 }

@@ -53,8 +53,7 @@ func (oper *operStopPluginV2) Name() string {
 // ActionDefNames returns the action def names.
 func (oper *operStopPluginV2) ActionDefNames() []string {
 	return []string{
-		ActionNameInjectPluginBaseRuntimeV2,
-		ActionNameResolvePluginProcessRuntimeV2,
+		ActionNameInjectPluginBaseRuntimeWithProcessRuntimeV2,
 		ActionNameFinishIfPluginProcessV2NotAlive,
 		ActionNameFetchPluginProcessV2,
 		ActionNameStopProcessV2,
@@ -68,12 +67,11 @@ func (oper *operStopPluginV2) DefaultParameters() operation.Param {
 		Timeout:     10 * time.Minute, // nolint: mnd
 		InitContent: conv.StructToMapIgnoreError(oper.param),
 		RetryStartPoint: map[string]bool{
-			ActionNameResolvePluginProcessRuntimeV2:   true,
-			ActionNameInjectPluginBaseRuntimeV2:       true,
-			ActionNameFinishIfPluginProcessV2NotAlive: true,
-			ActionNameFetchPluginProcessV2:            true,
-			ActionNameStopProcessV2:                   true,
-			ActionNameUpdateProcessV2:                 true,
+			ActionNameInjectPluginBaseRuntimeWithProcessRuntimeV2: true,
+			ActionNameFinishIfPluginProcessV2NotAlive:             true,
+			ActionNameFetchPluginProcessV2:                        true,
+			ActionNameStopProcessV2:                               true,
+			ActionNameUpdateProcessV2:                             true,
 		},
 	}
 }

@@ -43,20 +43,35 @@ func TestPluginV2OperationsSelectProcessRuntime(t *testing.T) {
 			t.Parallel()
 			actions := tt.oper.ActionDefNames()
 			inject := slices.Index(actions, ActionNameInjectPluginBaseRuntimeV2)
-			resolve := slices.Index(actions, ActionNameResolvePluginProcessRuntimeV2)
-			if inject < 0 {
-				t.Fatal("operation does not generate the target runtime")
-			}
+			withRuntime := slices.Index(actions, ActionNameInjectPluginBaseRuntimeWithProcessRuntimeV2)
+			selected := ActionNameInjectPluginBaseRuntimeV2
 			if tt.resolve {
+				selected = ActionNameInjectPluginBaseRuntimeWithProcessRuntimeV2
 				fetch := slices.Index(actions, ActionNameFetchPluginProcessV2)
-				if resolve != inject+1 || fetch <= resolve {
-					t.Fatalf("expected Inject -> Resolve -> Fetch, got %v", actions)
+				if inject >= 0 || withRuntime != 0 || fetch <= withRuntime {
+					t.Fatalf("expected only WithProcessRuntime before Fetch, got %v", actions)
 				}
-				if !tt.oper.DefaultParameters().RetryStartPoint[ActionNameResolvePluginProcessRuntimeV2] {
-					t.Error("runtime resolution is not a retry start point")
+			} else if inject < 0 || withRuntime >= 0 {
+				t.Fatalf("ensure must use only pure Inject, got %v", actions)
+			}
+			retryPoints := tt.oper.DefaultParameters().RetryStartPoint
+			if !retryPoints[selected] {
+				t.Errorf("%s is not a retry start point", selected)
+			}
+			if _, exists := retryPoints["resolve_plugin_process_runtime_v2"]; exists {
+				t.Fatal("removed Resolve is still a retry start point")
+			}
+			unselected := ActionNameInjectPluginBaseRuntimeWithProcessRuntimeV2
+			if tt.resolve {
+				unselected = ActionNameInjectPluginBaseRuntimeV2
+			}
+			if _, exists := retryPoints[unselected]; exists {
+				t.Errorf("unselected %s is still a retry start point", unselected)
+			}
+			for _, name := range actions {
+				if name == "resolve_plugin_process_runtime_v2" {
+					t.Fatal("operation still chains the removed Resolve action")
 				}
-			} else if resolve >= 0 {
-				t.Fatal("ensure must retain the generated target runtime")
 			}
 			writesRuntime := slices.Contains(actions, ActionNameUpdateProcessWithRuntimeV2)
 			if writesRuntime != !tt.resolve {

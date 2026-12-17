@@ -53,8 +53,7 @@ func (oper *operApplyPluginSubConfigV2) Name() string {
 // ActionDefNames returns the action def names.
 func (oper *operApplyPluginSubConfigV2) ActionDefNames() []string {
 	return []string{
-		ActionNameInjectPluginBaseRuntimeV2,
-		ActionNameResolvePluginProcessRuntimeV2,
+		ActionNameInjectPluginBaseRuntimeWithProcessRuntimeV2,
 		ActionNameFetchPluginProcessV2,
 		ActionNameVerifyPluginAvailabilityV2,
 		ActionNameCheckPluginProcessAliveV2,
@@ -73,17 +72,16 @@ func (oper *operApplyPluginSubConfigV2) DefaultParameters() operation.Param {
 		Timeout:     10 * time.Minute, // nolint: mnd
 		InitContent: conv.StructToMapIgnoreError(oper.param),
 		RetryStartPoint: map[string]bool{
-			ActionNameResolvePluginProcessRuntimeV2:        true,
-			ActionNameFetchPluginProcessV2:                 true,
-			ActionNameVerifyPluginAvailabilityV2:           true,
-			ActionNameCheckPluginProcessAliveV2:            true,
-			ActionNameInjectPluginBaseRuntimeV2:            true,
-			ActionNameRenderPluginDeploymentV2:             true,
-			ActionNameEnsureAndUpdatePluginConfigDetailsV2: true,
-			ActionNameRenderPluginConfigV2:                 true,
-			ActionNamePushPluginConfigV2:                   true,
-			ActionNameReloadProcessV2:                      true,
-			ActionNameUpdateProcessV2:                      true,
+			ActionNameInjectPluginBaseRuntimeWithProcessRuntimeV2: true,
+			ActionNameFetchPluginProcessV2:                        true,
+			ActionNameVerifyPluginAvailabilityV2:                  true,
+			ActionNameCheckPluginProcessAliveV2:                   true,
+			ActionNameRenderPluginDeploymentV2:                    true,
+			ActionNameEnsureAndUpdatePluginConfigDetailsV2:        true,
+			ActionNameRenderPluginConfigV2:                        true,
+			ActionNamePushPluginConfigV2:                          true,
+			ActionNameReloadProcessV2:                             true,
+			ActionNameUpdateProcessV2:                             true,
 		},
 	}
 }

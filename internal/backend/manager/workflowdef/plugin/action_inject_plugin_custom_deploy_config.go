@@ -128,7 +128,22 @@ func (act *actionInjectPluginCustomDeployConfig) Do(ctx *action.InstanceContext)
 		}
 	}()
 
-	host, err := act.daoHost.GetHostByID(std.Context(), std.DeployInfo().Process.HostID)
+	if err := injectPluginCustomDeployConfig(std, act.daoHost, act.daoDomainGse); err != nil {
+		return err
+	}
+
+	std.InstanceData().Log().
+		Zh("注入插件自定义部署配置成功, 当前部署配置为(%+v), Installer部署配置为(%+v)", std.DeployInfo().BaseRuntime, std.DeployInfo().InstallerRuntime).
+		En("inject plugin custom deploy config successfully, current deploy config(%+v), Installer deploy config(%+v)", std.DeployInfo().BaseRuntime, std.DeployInfo().InstallerRuntime).
+		Info()
+
+	return nil
+}
+
+func injectPluginCustomDeployConfig(std *pluginUtils.PluginActionStandarder,
+	daoHost topoStg.IStorageHost, daoDomainGse topoStg.IStorageDomainGse) error {
+
+	host, err := daoHost.GetHostByID(std.Context(), std.DeployInfo().Process.HostID)
 	if err != nil {
 		return fmt.Errorf("failed to get host by ID: %w", err)
 	}
@@ -143,7 +158,7 @@ func (act *actionInjectPluginCustomDeployConfig) Do(ctx *action.InstanceContext)
 		return fmt.Errorf("failed to get plugin deploy conf: %w", err)
 	}
 
-	customDeployConfig, err := act.daoDomainGse.GetNetworkUnitCustomDeployConfig(std.Context(), host.Dynamic.NetworkUnitID, host.Dynamic.NodeOsType)
+	customDeployConfig, err := daoDomainGse.GetNetworkUnitCustomDeployConfig(std.Context(), host.Dynamic.NetworkUnitID, host.Dynamic.NodeOsType)
 	if err != nil {
 		return fmt.Errorf("failed to get network unit custom deploy config: %w", err)
 	}
@@ -207,11 +222,6 @@ func (act *actionInjectPluginCustomDeployConfig) Do(ctx *action.InstanceContext)
 		PluginCommonConstants: pluginConstant.GetPluginCommonConstants(std.DeployInfo().Process.PluginPkgName),
 		GlobalCommonConstants: pluginConstant.GetGlobalCommonConstants(),
 	}
-
-	std.InstanceData().Log().
-		Zh("注入插件自定义部署配置成功, 当前部署配置为(%+v), Installer部署配置为(%+v)", std.DeployInfo().BaseRuntime, std.DeployInfo().InstallerRuntime).
-		En("inject plugin custom deploy config successfully, current deploy config(%+v), Installer deploy config(%+v)", std.DeployInfo().BaseRuntime, std.DeployInfo().InstallerRuntime).
-		Info()
 
 	return nil
 }

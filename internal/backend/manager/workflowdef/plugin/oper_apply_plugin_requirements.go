@@ -55,8 +55,7 @@ func (oper *operApplyPluginRequirements) ActionDefNames() []string {
 	return []string{
 		ActionNameFetchPluginProcess,
 		ActionNameCheckPluginProcessAlive,
-		ActionNameInjectPluginCustomDeployConfig,
-		ActionNameResolvePluginProcessRuntime,
+		ActionNameInjectPluginCustomDeployConfigWithProcessRuntime,
 		ActionNameCheckPluginRequirements,
 		ActionNameStopProcess,
 		ActionNameRemovePluginRequirements,
@@ -72,16 +71,15 @@ func (oper *operApplyPluginRequirements) DefaultParameters() operation.Param {
 		Timeout:     20 * time.Minute, // nolint: mnd
 		InitContent: conv.StructToMapIgnoreError(oper.param),
 		RetryStartPoint: map[string]bool{
-			ActionNameFetchPluginProcess:             true,
-			ActionNameCheckPluginProcessAlive:        true,
-			ActionNameInjectPluginCustomDeployConfig: true,
-			ActionNameResolvePluginProcessRuntime:    true,
-			ActionNameCheckPluginRequirements:        true,
-			ActionNameStopProcess:                    true,
-			ActionNameRemovePluginRequirements:       true,
-			ActionNameApplyPluginRequirements:        true,
-			ActionNameStartProcess:                   true,
-			ActionNameUpdateProcess:                  true,
+			ActionNameFetchPluginProcess:                               true,
+			ActionNameCheckPluginProcessAlive:                          true,
+			ActionNameInjectPluginCustomDeployConfigWithProcessRuntime: true,
+			ActionNameCheckPluginRequirements:                          true,
+			ActionNameStopProcess:                                      true,
+			ActionNameRemovePluginRequirements:                         true,
+			ActionNameApplyPluginRequirements:                          true,
+			ActionNameStartProcess:                                     true,
+			ActionNameUpdateProcess:                                    true,
 		},
 	}
 }

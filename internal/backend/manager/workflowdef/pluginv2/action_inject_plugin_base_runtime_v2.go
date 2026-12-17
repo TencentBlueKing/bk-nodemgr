@@ -130,7 +130,13 @@ func (act *actionInjectPluginBaseRuntimeV2) Do(ctx *action.InstanceContext) (err
 		}
 	}()
 
-	host, err := act.daoHost.GetHostByID(std.Context(), std.DeployInfo().Process.HostID)
+	return generatePluginBaseRuntimeV2(std, act.daoHost, act.daoDomainGse)
+}
+
+func generatePluginBaseRuntimeV2(std *pluginV2Utils.PluginActionStandarder,
+	daoHost topoStg.IStorageHost, daoDomainGse topoStg.IStorageDomainGse) error {
+
+	host, err := daoHost.GetHostByID(std.Context(), std.DeployInfo().Process.HostID)
 	if err != nil {
 		return fmt.Errorf("failed to get host by ID: %w", err)
 	}
@@ -145,7 +151,7 @@ func (act *actionInjectPluginBaseRuntimeV2) Do(ctx *action.InstanceContext) (err
 		return fmt.Errorf("failed to get plugin deploy conf: %w", err)
 	}
 
-	customDeployConfig, err := act.daoDomainGse.GetNetworkUnitCustomDeployConfig(std.Context(), host.Dynamic.NetworkUnitID, host.Dynamic.NodeOsType)
+	customDeployConfig, err := daoDomainGse.GetNetworkUnitCustomDeployConfig(std.Context(), host.Dynamic.NetworkUnitID, host.Dynamic.NodeOsType)
 	if err != nil {
 		return fmt.Errorf("failed to get network unit custom deploy config: %w", err)
 	}
@@ -196,7 +202,7 @@ func (act *actionInjectPluginBaseRuntimeV2) Do(ctx *action.InstanceContext) (err
 	std.DeployInfo().InstallerRuntime.HTTPProxyOverride = pluginV2Constant.HTTPProxyOverride
 	std.DeployInfo().InstallerRuntime.HTTPProxyAddress = pluginV2Constant.HTTPProxyAddress
 
-	act.injectBaseRuntime(std, pluginV2Constant, nodeConstant, nodeRole, customDeployConfig)
+	injectBaseRuntimeV2(std, pluginV2Constant, nodeConstant, nodeRole, customDeployConfig)
 
 	std.InstanceData().Log().
 		Zh("注入插件 V2 基础运行时成功, 当前部署配置为(%+v), Installer部署配置为(%+v)",
@@ -208,7 +214,7 @@ func (act *actionInjectPluginBaseRuntimeV2) Do(ctx *action.InstanceContext) (err
 	return nil
 }
 
-func (act *actionInjectPluginBaseRuntimeV2) injectBaseRuntime(std *pluginV2Utils.PluginActionStandarder,
+func injectBaseRuntimeV2(std *pluginV2Utils.PluginActionStandarder,
 	pluginConstant pluginV2DeployConf, nodeConstant deployconstant.NodeDeployConf, nodeRole types.NodeRole,
 	customDeployConfig *types.CustomDeployConfig) {
 

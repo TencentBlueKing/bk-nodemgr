@@ -24,9 +24,7 @@ import (
 	pluginUtils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/plugin/utils"
 	pluginStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/plugin"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/criteria"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/action"
 )
 
 func TestBuildPushFileTaskUsesProcessRuntime(t *testing.T) {
@@ -89,34 +87,12 @@ func (dao *configTargetDeploymentDAO) UpdatePluginDeploymentInfo(
 
 func newConfigTargetStandarder(t *testing.T) *pluginUtils.PluginActionStandarder {
 	t.Helper()
-	info := &types.PluginDeploymentInfo{
-		BaseRuntime: types.PluginDeploymentBaseRuntime{
-			ConfigDir:    "/new-layout/etc",
-			SubConfigDir: "/new-layout/etc/children",
-		},
-		Process: types.Process{
-			TenantID: "tenant-1",
-			Runtime: &types.ProcessRuntime{
-				BaseDeployDir: "/recorded",
-				DeployDir:     "/recorded/plugins",
-				PluginHomeDir: "/recorded/plugins/example",
-				LogDir:        "/recorded/log",
-				DataDir:       "/recorded/data",
-				RunDir:        "/recorded/run",
-				ConfigDir:     "/recorded/etc",
-				SubConfigDir:  "/recorded/etc/children",
-			},
-		},
+	dao, deps, ctx := newPluginRuntimeFixture(t, configTargetProcessRuntime())
+	inject := &actionInjectPluginCustomDeployConfigWithProcessRuntime{
+		daoPluginDeployment: dao, daoHost: deps, daoDomainGse: deps,
 	}
-	info.Process.Platform.OS = criteria.OSLinux
-	dao := &configTargetDeploymentDAO{info: info}
-	ctx := &action.InstanceContext{
-		Ctx:  contextx.Background(),
-		Data: &action.InstanceData{Content: map[string]any{"token": "deployment-1"}},
-	}
-	resolve := &actionResolvePluginProcessRuntime{daoPluginDeployment: dao}
-	if err := resolve.Do(ctx); err != nil {
-		t.Fatalf("resolve process runtime: %v", err)
+	if err := inject.Do(ctx); err != nil {
+		t.Fatalf("inject deploy config with process runtime: %v", err)
 	}
 
 	std := pluginUtils.NewPluginActionStandarder(dao)
