@@ -142,22 +142,16 @@ func (h *handler) ListWithLatestInstBriefData(nCtx contextx.IContext, operationI
 		{Key: FieldKeyOperationID, Value: 1},
 		{Key: FieldKeyLatestInstBriefData, Value: 1},
 	})
-	cursor, err := h.dao.GetClient().Find(nCtx, filter, findOpt)
+	datas, err := h.dao.List(nCtx, filter, findOpt)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query operation instance summaries: %w", err)
 	}
-	defer func() { _ = cursor.Close(nCtx) }()
-
-	var tables []*base.TableBroker[*Operation]
-	if err := cursor.All(nCtx, &tables); err != nil {
-		return nil, fmt.Errorf("failed to read operation instance summaries: %w", err)
-	}
-	operations := make([]*operation.Operation, 0, len(tables))
-	for _, table := range tables {
-		if table == nil || table.Data == nil {
+	operations := make([]*operation.Operation, 0, len(datas))
+	for _, data := range datas {
+		if data == nil {
 			return nil, errors.New("operation instance summary document data is missing")
 		}
-		operations = append(operations, convertOperationFromDB(table.Data))
+		operations = append(operations, convertOperationFromDB(data))
 	}
 
 	return operations, nil
