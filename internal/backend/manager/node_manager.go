@@ -37,6 +37,7 @@ import (
 )
 
 // createOrderedNodeTrigger creates an ordered trigger whose max concurrency is read from the given global setting.
+// nolint: unparam
 func (mgr *Manager) createOrderedNodeTrigger(nCtx contextx.IContext, settingName string, settingDefault string) (workflow.ITriggerCtl, error) {
 	maxConcurrencyNum, err := conv.ToInt64(globalsettings.Get(nCtx, settingName, settingDefault))
 	if err != nil {
@@ -307,7 +308,7 @@ func (mgr *Manager) getNodeInstallOperationDefAgent(deploy *types.NodeDeployment
 	// direct install.
 	if deploy.Info.InstallOptions.DirectInstall {
 		switch criteria.OSType(deploy.Info.Host.Static.OSType) {
-		case criteria.OSLinux, criteria.OSDarwin:
+		case criteria.OSLinux, criteria.OSDarwin, criteria.OSAix:
 			switch deploy.Info.InstallOptions.InstallMethod {
 			case types.NodeInstallMethodAuto, types.NodeInstallMethodSSH:
 				return node.NewOperInstallNodeBySSH(node.OperParamInstallNodeBySSH{
@@ -356,7 +357,7 @@ func (mgr *Manager) getNodeInstallOperationDefAgent(deploy *types.NodeDeployment
 
 	// install by relay.
 	switch criteria.OSType(deploy.Info.Host.Static.OSType) {
-	case criteria.OSLinux, criteria.OSDarwin:
+	case criteria.OSLinux, criteria.OSDarwin, criteria.OSAix:
 		switch deploy.Info.InstallOptions.InstallMethod {
 		case types.NodeInstallMethodAuto, types.NodeInstallMethodSSH:
 			return node.NewOperInstallPagentNodeBySSH(node.OperParamInstallPagentNodeBySSH{

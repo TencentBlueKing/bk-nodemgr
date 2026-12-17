@@ -25,6 +25,16 @@ func unixShellSingleQuote(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
 }
 
+// unixSafePath ensures a Unix path operand cannot be parsed as an option flag by
+// commands (such as AIX or BSD chmod/cd) that reject "--" after operands.
+func unixSafePath(value string) string {
+	if strings.HasPrefix(value, "-") {
+		return "./" + value
+	}
+
+	return value
+}
+
 // powerShellSingleQuote quotes a literal argument for PowerShell.
 func powerShellSingleQuote(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", "''") + "'"

@@ -107,22 +107,15 @@ func detectInfoBySSH(client *sshx.Client) (
 	}
 
 	switch osType {
-	case criteria.OSLinux, criteria.OSDarwin:
+	case criteria.OSLinux, criteria.OSDarwin, criteria.OSAix:
 	default:
 		return "", "", "", fmt.Errorf("unsupported os type, os-type(%s)", osType)
 	}
 
 	// 2. detect target cpu arch
-	cpuArchStr, _, err := client.RunCommand("uname -m")
+	cpuArch, err = detectCPUArchBySSH(client, osType)
 	if err != nil {
-		return "", "", "", fmt.Errorf("failed to run (uname -m): %w", err)
-	}
-	cpuArchStr = strings.TrimFunc(strings.ToLower(cpuArchStr), func(r rune) bool {
-		return r == '\n'
-	})
-	cpuArch, err = platfmt.NormalizeArch(cpuArchStr)
-	if err != nil {
-		return "", "", "", fmt.Errorf("failed to detect info: %w", err)
+		return "", "", "", err
 	}
 
 	// 3. detect target dir
@@ -135,4 +128,37 @@ func detectInfoBySSH(client *sshx.Client) (
 	})
 
 	return osType, cpuArch, connectedDir, nil
+}
+
+func detectCPUArchBySSH(client *sshx.Client, osType criteria.OSType) (criteria.CPUArch, error) {
+	if osType == criteria.OSAix {
+		// AIX uname -m returns a machine identifier, not the CPU architecture.
+		bitmode, _, err := client.RunCommand("getconf KERNEL_BITMODE")
+		if err != nil {
+			return "", fmt.Errorf("failed to run (getconf KERNEL_BITMODE): %w", err)
+		}
+
+		switch strings.TrimSpace(bitmode) {
+		case "64":
+			return criteria.CPUArchPpc64, nil
+		case "32":
+			return criteria.CPUArchPpc, nil
+		default:
+			return "", fmt.Errorf("failed to detect aix cpu arch, unsupported kernel bitmode(%s)", strings.TrimSpace(bitmode))
+		}
+	}
+
+	cpuArchStr, _, err := client.RunCommand("uname -m")
+	if err != nil {
+		return "", fmt.Errorf("failed to run (uname -m): %w", err)
+	}
+	cpuArchStr = strings.TrimFunc(strings.ToLower(cpuArchStr), func(r rune) bool {
+		return r == '\n'
+	})
+	cpuArch, err := platfmt.NormalizeArch(cpuArchStr)
+	if err != nil {
+		return "", fmt.Errorf("failed to detect info: %w", err)
+	}
+
+	return cpuArch, nil
 }
