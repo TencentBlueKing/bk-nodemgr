@@ -39,3 +39,13 @@ func unixSafePath(value string) string {
 func powerShellSingleQuote(value string) string {
 	return "'" + strings.ReplaceAll(value, "'", "''") + "'"
 }
+
+// windowsRawValue preserves the legacy --flag value format without escaping.
+func windowsRawValue(value string) string {
+	return value
+}
+
+// windowsDoubleQuotedValue preserves the legacy --flag="value" format without escaping.
+func windowsDoubleQuotedValue(value string) string {
+	return `"` + value + `"`
+}
