@@ -365,9 +365,10 @@ func (act *actionRemovePluginSubConfig) buildRemoveSubConfigFullPaths(
 	pathSet := make(map[string]struct{}, len(configs))
 	paths := make([]string, 0, len(configs))
 	for _, config := range configs {
-		fullPath, err := act.buildRemoveSubConfigFullPath(subConfigDir, osType, config.Name)
+		fileName := config.FileName
+		fullPath, err := act.buildRemoveSubConfigFullPath(subConfigDir, osType, fileName)
 		if err != nil {
-			return nil, fmt.Errorf("failed to build remove sub config path, file-name(%s): %w", config.Name, err)
+			return nil, fmt.Errorf("failed to build remove sub config path, file-name(%s): %w", fileName, err)
 		}
 
 		if _, ok := pathSet[fullPath]; ok {

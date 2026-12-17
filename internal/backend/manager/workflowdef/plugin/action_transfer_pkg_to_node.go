@@ -324,7 +324,7 @@ func (act *actionTransferPluginPkgToNode) pushOfflinePluginConfig(
 		}
 
 		tasks = append(tasks, &types.PushFileDetail{
-			FileName:    conf.Name,
+			FileName:    conf.FileName,
 			FileContent: conf.Content,
 			StoreDir:    configDir,
 			Owner:       targetHost.Dynamic.OperateUser,
@@ -332,8 +332,8 @@ func (act *actionTransferPluginPkgToNode) pushOfflinePluginConfig(
 		})
 
 		std.InstanceData().Log().
-			Zh("准备推送插件主配置文件(%s)到主机(%d), 目录(%s)", conf.Name, targetHost.HostID, configDir).
-			En("prepare to push plugin main config file(%s) to host(%d) in dir(%s)", conf.Name, targetHost.HostID, configDir).
+			Zh("准备推送插件主配置文件(%s)到主机(%d), 目录(%s)", conf.FileName, targetHost.HostID, configDir).
+			En("prepare to push plugin main config file(%s) to host(%d) in dir(%s)", conf.FileName, targetHost.HostID, configDir).
 			Info()
 	}
 

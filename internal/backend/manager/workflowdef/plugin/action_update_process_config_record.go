@@ -120,6 +120,7 @@ func (act *actionUpdateProcessConfigRecord) Do(ctx *action.InstanceContext) (err
 	configs := conv.SliceToSlice(pluginConf.ConfigFilesDetail, func(detail *types.PluginConfigDetail) *types.ProcessConfig {
 		return &types.ProcessConfig{
 			Name:                detail.Name,
+			FileName:            detail.FileName,
 			TemplateName:        detail.TemplateName,
 			ProcessName:         std.DeployInfo().Process.PluginName,
 			HostID:              std.DeployInfo().Process.HostID,

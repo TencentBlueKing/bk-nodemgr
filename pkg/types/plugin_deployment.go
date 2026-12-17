@@ -76,8 +76,11 @@ type PluginDeploymentPluginConf struct {
 
 // PluginConfigDetail defines the plugin config detail.
 type PluginConfigDetail struct {
-	// Name is the config file name.
+	// Name identifies the config independently of its destination filename.
 	Name string
+
+	// FileName is the destination filename, resolved by the configuration entry point.
+	FileName string
 
 	// TemplateName is the original plugin template config name.
 	TemplateName string

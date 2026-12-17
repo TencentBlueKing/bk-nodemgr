@@ -22,6 +22,9 @@ const (
 	// FieldKeyName process config field name.
 	FieldKeyName = "data.name"
 
+	// FieldKeyFileName process config field file name.
+	FieldKeyFileName = "data.file_name"
+
 	// FieldKeyTemplateName process config field template name.
 	FieldKeyTemplateName = "data.template_name"
 

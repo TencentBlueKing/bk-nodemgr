@@ -159,6 +159,7 @@ func (act *actionRenderPluginConfigV2) upsertMainConfigs(
 
 		mainConfigs = append(mainConfigs, &types.ProcessConfig{
 			Name:                detail.Name,
+			FileName:            detail.FileName,
 			TemplateName:        detail.TemplateName,
 			ProcessName:         std.DeployInfo().Process.PluginName,
 			HostID:              std.DeployInfo().Process.HostID,
