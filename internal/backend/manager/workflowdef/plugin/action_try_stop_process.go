@@ -26,6 +26,7 @@ import (
 	pluginUtils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/plugin/utils"
 	pluginStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/plugin"
 	topoStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/topo"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/base"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/deployconstant"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/format/platform"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
@@ -46,6 +47,7 @@ func NewActionTryStopProcess(capability *Capability) action.Definition {
 	return &actTryStopProcess{
 		daoPluginDeployment: capability.StoragePlugin,
 		daoPlugin:           capability.StoragePlugin,
+		daoProcess:          capability.StoragePlugin,
 		fileHandler:         capability.FileHandler,
 		daoHost:             capability.StorageTopo,
 		daoDomainGse:        capability.StorageTopo,
@@ -62,6 +64,7 @@ type ActionParamTryStopProcess struct {
 type actTryStopProcess struct {
 	daoPluginDeployment pluginStg.IDaoPluginDeployment
 	daoPlugin           pluginStg.IDaoPlugin
+	daoProcess          pluginStg.IDaoProcess
 	fileHandler         file.IReleasePluginHandler
 	daoHost             topoStg.IStorageHost
 	daoDomainGse        topoStg.IStorageDomainGse
@@ -295,6 +298,14 @@ func (act *actTryStopProcess) buildStopProcessSpec(std *pluginUtils.PluginAction
 		PluginHomeDir: pluginConstant.GeneratePluginHomeDir(plugin.Group, plugin.Name),
 		RunDir:        pluginConstant.GeneratePluginRunDir(plugin.Group, plugin.Name),
 		LogDir:        conv.NonEmptyOr(customDeployConfig.PluginRuntime.LogDir, pluginConstant.LogDir),
+	}
+
+	runningProcess, err := act.daoProcess.GetProcess(nCtx, host.HostID, plugin.Name)
+	if err != nil && !errors.Is(err, base.ErrRecordNoFound()) {
+		return types.ProcessSpec{}, fmt.Errorf("failed to get process runtime: %w", err)
+	}
+	if runningProcess != nil {
+		pluginUtils.ApplyProcessRuntime(&runtime, runningProcess.Runtime)
 	}
 
 	return buildPluginProcessSpec(process, host, pluginPkg, runtime), nil

@@ -167,9 +167,7 @@ func (act *actionInjectPluginCustomDeployConfig) Do(ctx *action.InstanceContext)
 	}
 
 	// installer workdir priority: user specified in info > network unit custom deploy config > deploy constant default.
-	if std.DeployInfo().InstallerRuntime.BaseWorkDir != "" {
-		pluginConstant.BaseWorkDir = std.DeployInfo().InstallerRuntime.BaseWorkDir
-	}
+	pluginConstant.BaseWorkDir = conv.NonEmptyOr(std.DeployInfo().InstallerRuntime.BaseWorkDir, pluginConstant.BaseWorkDir)
 
 	if err := deployconstant.ValidateDeployDir(host.Dynamic.NodeOsType, pluginConstant.BaseWorkDir); err != nil {
 		return fmt.Errorf("invalid installer base_work_dir: %w", err)
@@ -208,6 +206,10 @@ func (act *actionInjectPluginCustomDeployConfig) Do(ctx *action.InstanceContext)
 		SubConfigDir:          pluginConstant.GeneratePluginSubConfigDir(std.DeployInfo().Process.PluginGroup, std.DeployInfo().Process.PluginName),
 		PluginCommonConstants: pluginConstant.GetPluginCommonConstants(std.DeployInfo().Process.PluginPkgName),
 		GlobalCommonConstants: pluginConstant.GetGlobalCommonConstants(),
+	}
+
+	if param.UseProcessRuntime {
+		pluginUtils.ApplyProcessRuntime(&std.DeployInfo().BaseRuntime, std.DeployInfo().Process.Runtime)
 	}
 
 	std.InstanceData().Log().

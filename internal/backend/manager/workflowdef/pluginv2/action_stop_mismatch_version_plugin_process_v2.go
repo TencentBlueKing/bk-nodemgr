@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"time"
 
+	pluginUtils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/plugin/utils"
 	pluginV2Utils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/pluginv2/utils"
 	pluginStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/plugin"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/base"
@@ -227,17 +228,28 @@ func (act *actionStopMismatchVersionPluginProcessV2) buildStopProcessSpec(std *p
 	processSpec := deployInfo.Process.ToProcessSpec()
 	processSpec.AgentID = runningProcess.Info.AgentID
 	processSpec.Controller = pluginPkg.PluginController
+	runtime := deployInfo.BaseRuntime
+	hasRuntime := pluginUtils.ApplyProcessRuntime(&runtime, runningProcess.Runtime)
 	processSpec.Identity = runningProcess.Identity
-	if err := processSpec.Identity.Validate(); err != nil {
-		// Legacy process records may not have an identity; rebuild the config path from the running release.
+	identityErr := processSpec.Identity.Validate()
+	if identityErr != nil {
 		processSpec.Identity = deployInfo.Process.Identity
+	}
+	if hasRuntime {
+		processSpec.Identity.SetupPath = runtime.PluginHomeDir
+		processSpec.Identity.PidPath = tool.JoinPath(deployInfo.Process.Platform.OS, runtime.RunDir,
+			deployInfo.Process.PluginPkgName+".pid")
+		processSpec.Identity.LogPath = runtime.LogDir
+	}
+	if identityErr != nil || hasRuntime {
+		// Use the running release with recorded directories, or the legacy generated layout.
 		processSpec.Identity.ConfigPath = ""
 		for _, configTemplate := range pluginPkg.ConfigTemplates {
 			if !configTemplate.IsMainConfig {
 				continue
 			}
 			processSpec.Identity.ConfigPath = tool.JoinPath(deployInfo.Process.Platform.OS,
-				deployInfo.BaseRuntime.PluginHomeDir, configTemplate.FilePath, configTemplate.Name)
+				runtime.PluginHomeDir, configTemplate.FilePath, configTemplate.Name)
 
 			break
 		}

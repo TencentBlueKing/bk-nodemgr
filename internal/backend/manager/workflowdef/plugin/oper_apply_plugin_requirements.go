@@ -67,9 +67,12 @@ func (oper *operApplyPluginRequirements) ActionDefNames() []string {
 
 // DefaultParameters returns the operation defaults.
 func (oper *operApplyPluginRequirements) DefaultParameters() operation.Param {
+	param := oper.param
+	param.UseProcessRuntime = true
+
 	return operation.Param{
 		Timeout:     20 * time.Minute, // nolint: mnd
-		InitContent: conv.StructToMapIgnoreError(oper.param),
+		InitContent: conv.StructToMapIgnoreError(param),
 		RetryStartPoint: map[string]bool{
 			ActionNameFetchPluginProcess:             true,
 			ActionNameCheckPluginProcessAlive:        true,
