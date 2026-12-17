@@ -106,11 +106,13 @@ func (act *actionApplyProjectedPluginSubConfigs) Do(ctx *action.InstanceContext)
 			return fmt.Errorf("projection target workflow id is empty, source(%s)", token)
 		}
 		refs = append(refs, types.SubWorkflowRef{WorkflowID: workflowID, WorkflowDomain: types.WorkflowDomainPlugin})
-		if err := saveProjectionChildren(act.storageAction, &action.InstanceContext{Ctx: std.Context(), Data: ctx.Data}, act.Name(), refs); err != nil {
-			return err
+		saveErr := saveProjectionChildren(act.storageAction, &action.InstanceContext{Ctx: std.Context(), Data: ctx.Data}, act.Name(), refs)
+		waitErr := waitCompositionChild(act.storagePlugin, std, workflowID, act.Timeout())
+		if saveErr != nil {
+			return saveErr
 		}
-		if err := waitCompositionChild(act.storagePlugin, std, workflowID, act.Timeout()); err != nil {
-			return fmt.Errorf("failed to apply projection target for source(%s): %w", token, err)
+		if waitErr != nil {
+			return fmt.Errorf("failed to apply projection target for source(%s): %w", token, waitErr)
 		}
 	}
 

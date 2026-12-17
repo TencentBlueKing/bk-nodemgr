@@ -139,11 +139,14 @@ func (act *actionPrepareProjectionSources) Do(ctx *action.InstanceContext) error
 	if workflowID == "" {
 		return fmt.Errorf("projection source workflow id is empty")
 	}
-	if err := saveProjectionChildren(act.storageAction, &action.InstanceContext{Ctx: nCtx, Data: ctx.Data}, act.Name(), []types.SubWorkflowRef{
+	saveErr := saveProjectionChildren(act.storageAction, &action.InstanceContext{Ctx: nCtx, Data: ctx.Data}, act.Name(), []types.SubWorkflowRef{
 		{WorkflowID: workflowID, WorkflowDomain: types.WorkflowDomainPlugin},
-	}); err != nil {
-		return err
+	})
+	// A reference persistence failure must not leave the already launched child unobserved.
+	waitErr := waitPluginSubConfigChild(nCtx, act.storagePlugin, workflowID, act.Timeout())
+	if saveErr != nil {
+		return saveErr
 	}
 
-	return waitPluginSubConfigChild(nCtx, act.storagePlugin, workflowID, act.Timeout())
+	return waitErr
 }
