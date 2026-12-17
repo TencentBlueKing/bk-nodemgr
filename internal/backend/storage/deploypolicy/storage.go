@@ -23,7 +23,6 @@ package deploypolicy
 import (
 	"errors"
 	"fmt"
-	"sync"
 	"time"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/basestorage"
@@ -51,7 +50,7 @@ func NewStorage(client *mongo.Client, database string) (*Storage, error) {
 			Name:     StorageName,
 			Database: client.Database(database),
 		},
-		monitoredWorkflows: make(map[string]*types.DeployPolicyWorkflow),
+		workflowMonitorCursors: make(map[string]*workflowMonitorCursor),
 	}
 	err := basestorage.InitStorage(&s.Storage,
 		basestorage.WithStartFunc(s.initDao),
@@ -80,9 +79,9 @@ type Storage struct {
 	daoDeployPolicyWorkflow deploypolicyworkflow.IHandler
 	daoOperation            daoOperation.IHandler
 
-	// Key by workflow ID because multiple policy workflows can share one operation.
-	monitoredWorkflows      map[string]*types.DeployPolicyWorkflow
-	monitoredWorkflowsMutex sync.RWMutex
+	// Only the non-overlapping monitor scheduler task accesses these in-memory cursors.
+	workflowMonitorCursors map[string]*workflowMonitorCursor
+	workflowMonitorTenant  string
 }
 
 func (s *Storage) initDao() error {
