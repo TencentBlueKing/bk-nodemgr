@@ -387,6 +387,525 @@ paths:
           oauth2PublicClientEnabled: false
           oauth2PersonalClientEnabled: false
         descriptionEn:
+  /api/v3/topo/cloud_security_group_binding/list:
+    post:
+      operationId: Topo_CloudSecurityGroupBindingList
+      description: 查询接入点三通道安全组池绑定。
+      tags:
+        - Topo
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                title: 接入点安全组绑定列表。
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          title: CloudSecurityGroupBinding 描述一个接入点及其三通道安全组池绑定。
+                          properties:
+                            accesspoint:
+                              type: object
+                              properties:
+                                endpoints:
+                                  type: object
+                                  properties:
+                                    data:
+                                      type: array
+                                      items:
+                                        type: string
+                                    file:
+                                      type: array
+                                      items:
+                                        type: string
+                                    cluster:
+                                      type: array
+                                      items:
+                                        type: string
+                                  description: Endpoints describes the links real address.
+                                tenant_id:
+                                  type: string
+                                accesspoint_id:
+                                  type: integer
+                                  format: int64
+                                accesspoint_name:
+                                  type: string
+                                bk_networkarea_id:
+                                  type: integer
+                                  format: int64
+                                cloud_security_group_pool_binding:
+                                  type: object
+                                  title: CloudSecurityGroupPoolBinding 描述接入点各数据通道绑定的全局安全组池。
+                                  properties:
+                                    data:
+                                      type: string
+                                      title: data 通道池 ID，空表示该通道不启用云安全组管理。
+                                    file:
+                                      type: string
+                                      title: file 通道池 ID，空表示该通道不启用云安全组管理。
+                                    cluster:
+                                      type: string
+                                      title: cluster 通道池 ID，空表示该通道不启用云安全组管理。
+                              description: AccessPoint describes the access point informations.
+                            bk_networkarea_id:
+                              type: integer
+                              format: int64
+                            bk_networkunit_id:
+                              type: integer
+                              format: int64
+                            bk_networkarea_name:
+                              type: string
+                            bk_networkunit_name:
+                              type: string
+                      total:
+                        type: integer
+                        format: int64
+                  error:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      details:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            code:
+                              type: string
+                            message:
+                              type: string
+                      message:
+                        type: string
+                  message:
+                    type: string
+                  permission:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      actions:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                            name:
+                              type: string
+                            related_resource_types:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  type:
+                                    type: string
+                                  instances:
+                                    type: array
+                                    items:
+                                      type: object
+                                      properties:
+                                        id:
+                                          type: string
+                                        name:
+                                          type: string
+                                        type:
+                                          type: string
+                                        type_name:
+                                          type: string
+                                  system_id:
+                                    type: string
+                                  type_name:
+                                    type: string
+                                  system_name:
+                                    type: string
+                      apply_url:
+                        type: string
+                      system_name:
+                        type: string
+                  request_id:
+                    type: string
+          description: A successful response.
+        default:
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  details:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        '@type':
+                          type: string
+                      additionalProperties: {}
+                  message:
+                    type: string
+          description: An unexpected error response.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              title: 查询接入点安全组绑定，支持按区域、管控单元和接入点精确筛选。
+              properties:
+                page:
+                  type: object
+                  properties:
+                    limit:
+                      type: integer
+                      format: int32
+                    offset:
+                      type: integer
+                      format: int32
+                  description: Page describes the generaic conditions when paging query.
+                only_count:
+                  type: boolean
+                exact_include_conditions:
+                  type: object
+                  properties:
+                    accesspoint_id:
+                      type: integer
+                      format: int64
+                    bk_networkarea_id:
+                      type: integer
+                      format: int64
+                    bk_networkunit_id:
+                      type: integer
+                      format: int64
+        required: true
+        description: ''
+      x-bk-apigateway-resource:
+        isPublic: false
+        allowApplyPermission: false
+        matchSubpath: false
+        enableWebsocket: false
+        backend:
+          name: default
+          method: post
+          path: /api/v3/topo/cloud_security_group_binding/list
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs: []
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: true
+          resourcePermissionRequired: true
+          oauth2PublicClientEnabled: false
+          oauth2PersonalClientEnabled: false
+        descriptionEn:
+  /api/v3/topo/cloud_security_group_binding/update:
+    post:
+      operationId: Topo_CloudSecurityGroupBindingUpdate
+      description: 全量更新接入点三通道安全组池绑定。
+      tags:
+        - Topo
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                title: 接入点安全组绑定更新结果。
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  data:
+                    type: object
+                    properties:
+                      accesspoint_id:
+                        type: integer
+                        format: int64
+                  error:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      details:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            code:
+                              type: string
+                            message:
+                              type: string
+                      message:
+                        type: string
+                  message:
+                    type: string
+                  permission:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      actions:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                            name:
+                              type: string
+                            related_resource_types:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  type:
+                                    type: string
+                                  instances:
+                                    type: array
+                                    items:
+                                      type: object
+                                      properties:
+                                        id:
+                                          type: string
+                                        name:
+                                          type: string
+                                        type:
+                                          type: string
+                                        type_name:
+                                          type: string
+                                  system_id:
+                                    type: string
+                                  type_name:
+                                    type: string
+                                  system_name:
+                                    type: string
+                      apply_url:
+                        type: string
+                      system_name:
+                        type: string
+                  request_id:
+                    type: string
+          description: A successful response.
+        default:
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  details:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        '@type':
+                          type: string
+                      additionalProperties: {}
+                  message:
+                    type: string
+          description: An unexpected error response.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              title: 全量更新一个接入点的三通道绑定，空字符串表示解除对应通道绑定。
+              properties:
+                pool_binding:
+                  type: object
+                  title: CloudSecurityGroupPoolBinding 描述接入点各数据通道绑定的全局安全组池。
+                  properties:
+                    data:
+                      type: string
+                      title: data 通道池 ID，空表示该通道不启用云安全组管理。
+                    file:
+                      type: string
+                      title: file 通道池 ID，空表示该通道不启用云安全组管理。
+                    cluster:
+                      type: string
+                      title: cluster 通道池 ID，空表示该通道不启用云安全组管理。
+                accesspoint_id:
+                  type: integer
+                  format: int64
+        required: true
+        description: ''
+      x-bk-apigateway-resource:
+        isPublic: false
+        allowApplyPermission: false
+        matchSubpath: false
+        enableWebsocket: false
+        backend:
+          name: default
+          method: post
+          path: /api/v3/topo/cloud_security_group_binding/update
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs: []
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: true
+          resourcePermissionRequired: true
+          oauth2PublicClientEnabled: false
+          oauth2PersonalClientEnabled: false
+        descriptionEn:
+  /api/v3/topo/cloud_security_group_pool/list:
+    post:
+      operationId: Topo_CloudSecurityGroupPoolList
+      description: 查询当前用户可管理的全局安全组池列表。
+      tags:
+        - Topo
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                title: 全局安全组池列表的查询结果，不包含凭据。
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          title: 可供接入点绑定的全局安全组池的公开信息，不包含凭据。
+                          properties:
+                            vendor:
+                              type: string
+                            pool_id:
+                              type: string
+                            pool_name:
+                              type: string
+                            security_group_ids:
+                              type: array
+                              items:
+                                type: string
+                  error:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      details:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            code:
+                              type: string
+                            message:
+                              type: string
+                      message:
+                        type: string
+                  message:
+                    type: string
+                  permission:
+                    type: object
+                    properties:
+                      system:
+                        type: string
+                      actions:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                            name:
+                              type: string
+                            related_resource_types:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  type:
+                                    type: string
+                                  instances:
+                                    type: array
+                                    items:
+                                      type: object
+                                      properties:
+                                        id:
+                                          type: string
+                                        name:
+                                          type: string
+                                        type:
+                                          type: string
+                                        type_name:
+                                          type: string
+                                  system_id:
+                                    type: string
+                                  type_name:
+                                    type: string
+                                  system_name:
+                                    type: string
+                      apply_url:
+                        type: string
+                      system_name:
+                        type: string
+                  request_id:
+                    type: string
+          description: A successful response.
+        default:
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    type: integer
+                    format: int32
+                  details:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        '@type':
+                          type: string
+                      additionalProperties: {}
+                  message:
+                    type: string
+          description: An unexpected error response.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              title: 查询可绑定的全局安全组池列表，无需参数。
+        required: true
+        description: ''
+      x-bk-apigateway-resource:
+        isPublic: false
+        allowApplyPermission: false
+        matchSubpath: false
+        enableWebsocket: false
+        backend:
+          name: default
+          method: post
+          path: /api/v3/topo/cloud_security_group_pool/list
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs: []
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: true
+          resourcePermissionRequired: true
+          oauth2PublicClientEnabled: false
+          oauth2PersonalClientEnabled: false
+        descriptionEn:
   /api/v3/topo/constant/get:
     post:
       operationId: Topo_ConstantGet
