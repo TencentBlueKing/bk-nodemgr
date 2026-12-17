@@ -25,7 +25,6 @@ import (
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/deploypolicy-workflow"
-	daoOperation "github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/operation"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/gopool"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/scheduler"
@@ -130,7 +129,7 @@ func (s *Storage) monitorWorkflowStatus(nCtx contextx.IContext) error {
 	for _, workflow := range snapshot {
 		operationIDs = append(operationIDs, workflow.OperationID)
 	}
-	opers, _, err := s.daoOperation.List(nCtx, types.UnlimitedPage(), daoOperation.WithOperationID(operationIDs...))
+	opers, err := s.daoOperation.ListWithLatestInstBriefData(nCtx, operationIDs...)
 	if err != nil {
 		return fmt.Errorf("failed to query deploy policy workflow operations: %w", err)
 	}

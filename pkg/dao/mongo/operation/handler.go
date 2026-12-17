@@ -20,6 +20,7 @@
 package operation
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
@@ -30,7 +31,9 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/action"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/operation"
 
+	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
+	mongoOptions "go.mongodb.org/mongo-driver/mongo/options"
 )
 
 // IHandler operation handler interface.
@@ -41,6 +44,9 @@ type IHandler interface {
 
 	// List list operation by page and opts.
 	List(nCtx contextx.IContext, page types.Page, opts ...OptFn) ([]*operation.Operation, int64, error)
+
+	// ListWithLatestInstBriefData lists matching identities and latest instance summaries without counting.
+	ListWithLatestInstBriefData(nCtx contextx.IContext, operationIDs ...string) ([]*operation.Operation, error)
 
 	// ListOperationIDByParentOperationID lists operation IDs by parent operation ID.
 	ListOperationIDByParentOperationID(nCtx contextx.IContext, page types.Page, parentID ...string) (
@@ -122,6 +128,39 @@ func (h *handler) List(nCtx contextx.IContext, page types.Page, opts ...OptFn) (
 	}
 
 	return operations, num, nil
+}
+
+// ListWithLatestInstBriefData lists operation IDs and their latest instance summaries.
+// Empty input returns no records. Callers bound the ID batch; partial cursor results are never returned.
+func (h *handler) ListWithLatestInstBriefData(nCtx contextx.IContext, operationIDs ...string) ([]*operation.Operation, error) {
+	if len(operationIDs) == 0 {
+		return nil, nil
+	}
+	filter := WithOperationID(operationIDs...)(base.AliveFilter())
+	findOpt := mongoOptions.Find().SetProjection(bson.D{
+		{Key: "_id", Value: 0},
+		{Key: FieldKeyOperationID, Value: 1},
+		{Key: FieldKeyLatestInstBriefData, Value: 1},
+	})
+	cursor, err := h.dao.GetClient().Find(nCtx, filter, findOpt)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query operation instance summaries: %w", err)
+	}
+	defer func() { _ = cursor.Close(nCtx) }()
+
+	var tables []*base.TableBroker[*Operation]
+	if err := cursor.All(nCtx, &tables); err != nil {
+		return nil, fmt.Errorf("failed to read operation instance summaries: %w", err)
+	}
+	operations := make([]*operation.Operation, 0, len(tables))
+	for _, table := range tables {
+		if table == nil || table.Data == nil {
+			return nil, errors.New("operation instance summary document data is missing")
+		}
+		operations = append(operations, convertOperationFromDB(table.Data))
+	}
+
+	return operations, nil
 }
 
 // ListOperationIDByParentOperationID lists operation IDs by parent operation ID.
