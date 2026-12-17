@@ -127,6 +127,11 @@ func (act *actionPrepareProjectionSources) Do(ctx *action.InstanceContext) error
 			Type: types.PluginWorkflowTypeUpgrade, HostIDs: []int64{param.HostID}, BizIDs: bizIDs,
 			Operator: param.Operator, PluginDeployments: deployments,
 		})
+	case types.PluginSubConfigSourceApplyConfig:
+		workflowID, err = act.pluginManager.LaunchApplyPluginConfig(nCtx, types.ApplyPluginConfigParam{
+			Type: types.PluginWorkflowTypeApplyPluginConfig, HostIDs: []int64{param.HostID}, BizIDs: bizIDs,
+			Operator: param.Operator, PluginDeployments: deployments,
+		})
 	}
 	if err != nil {
 		return fmt.Errorf("failed to launch projection sources: %w", err)

@@ -131,6 +131,11 @@ func (act *actionPrepareSubConfigSource) launchSource(std *pluginUtils.PluginAct
 			Type: types.PluginWorkflowTypeUpgrade, HostIDs: []int64{info.Process.HostID}, BizIDs: []int64{info.Process.BizID},
 			Operator: std.Operator(), PluginDeployments: []*types.PluginDeployment{deploy},
 		})
+	case types.PluginSubConfigSourceApplyConfig:
+		return act.pluginManager.LaunchApplyPluginConfig(std.Context(), types.ApplyPluginConfigParam{
+			Type: types.PluginWorkflowTypeApplyPluginConfig, HostIDs: []int64{info.Process.HostID}, BizIDs: []int64{info.Process.BizID},
+			Operator: std.Operator(), PluginDeployments: []*types.PluginDeployment{deploy},
+		})
 	default:
 		return "", fmt.Errorf("unsupported source operation: %s", sourceOperation)
 	}
