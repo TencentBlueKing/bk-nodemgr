@@ -91,30 +91,19 @@ func (d *dao) scanWithLimit(
 		{Key: FieldKeyOperateTime, Value: 1},
 		{Key: FieldKeyFinishTime, Value: 1},
 	})
-	cursor, err := d.GetClient().Find(nCtx, filter, findOpt)
+	datas, err := d.List(nCtx, filter, findOpt)
 	if err != nil {
 		return nil, fmt.Errorf("failed to scan deploy policy workflows: %w", err)
-	}
-	defer func() {
-		// All closes the cursor; this also covers failures before All completes.
-		_ = cursor.Close(nCtx)
-	}()
-	var documents []*base.TableBroker[*Data]
-	if err := cursor.All(nCtx, &documents); err != nil {
-		return nil, fmt.Errorf("failed to decode workflow scan: %w", err)
-	}
-	if err := cursor.Err(); err != nil {
-		return nil, fmt.Errorf("failed to iterate workflow scan: %w", err)
 	}
 	if err := nCtx.Err(); err != nil {
 		return nil, fmt.Errorf("workflow scan context ended: %w", err)
 	}
-	workflows := make([]*types.DeployPolicyWorkflow, len(documents))
-	for i, document := range documents {
-		if document == nil || document.Data == nil {
+	workflows := make([]*types.DeployPolicyWorkflow, len(datas))
+	for i, data := range datas {
+		if data == nil {
 			return nil, errors.New("workflow scan document data is missing")
 		}
-		workflows[i] = convertWorkflowToTypes(document.Data)
+		workflows[i] = convertWorkflowToTypes(data)
 	}
 
 	return workflows, nil
