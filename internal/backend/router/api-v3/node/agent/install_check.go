@@ -21,6 +21,9 @@ package agent
 
 import (
 	"fmt"
+	"net"
+	"slices"
+	"strings"
 
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/auth"
 	authRouter "github.com/TencentBlueKing/bk-nodemgr/internal/backend/router/api-v3/auth"
@@ -108,6 +111,17 @@ func (h *handler) checkInstall(nCtx contextx.IContext, reqHosts []*protoBackend.
 	// check all request hosts.
 	results := make([]*types.NodeAgentInstallCheckResult, len(reqHosts))
 	for idx, host := range reqHosts {
+		if invalid := checker.invalidIPs(host.GetBkHostInneripList(), host.GetBkHostInneripV6List()); len(invalid) > 0 {
+			addresses := strings.Join(invalid, ", ")
+			results[idx] = &types.NodeAgentInstallCheckResult{
+				Status:    types.NodeAgentInstallCheckStatusInvalidIP,
+				MessageEn: "Invalid IP addresses: " + addresses,
+				MessageZh: "无效的 IP 地址：" + addresses,
+				Category:  types.InstallCheckCategoryError,
+			}
+			continue
+		}
+
 		reqHostID := host.GetBkHostId()
 
 		// check networkunit.
@@ -356,12 +370,25 @@ func newInstallChecker(storageHost topoStg.IStorageHost, domainNodeInstall topoS
 }
 
 type installChecker struct {
+	invalidIPSet           map[string]struct{}
 	networkUnitMap         map[int64]*types.NetworkUnit
 	hostMap                map[int64]*types.Host
 	networkUnitValidateMap map[int64]bool
 
 	storageHost       topoStg.IStorageHost
 	domainNodeInstall topoStg.IDomainNodeInstall
+}
+
+func (ic *installChecker) invalidIPs(ipLists ...[]string) []string {
+	var invalid []string
+	for _, ips := range ipLists {
+		for _, ip := range ips {
+			if _, ok := ic.invalidIPSet[ip]; ok {
+				invalid = append(invalid, ip)
+			}
+		}
+	}
+	return invalid
 }
 
 func (ic *installChecker) hasInnerIP(networkAreaID int64, innerIPList []string) (*types.Host, bool) {
@@ -426,6 +453,21 @@ func (ic *installChecker) validateNetworkUnit(networkUnitID int64) bool {
 
 func (ic *installChecker) init(
 	nCtx contextx.IContext, networkUnitIDList []int64, hostIDList []int64, innerIPList []string, innerIPV6List []string) error {
+
+	// Validate each distinct address before using it in a host query.
+	ic.invalidIPSet = make(map[string]struct{})
+	isInvalid := func(ip string) bool {
+		if net.ParseIP(ip) != nil {
+			return false
+		}
+		ic.invalidIPSet[ip] = struct{}{}
+		return true
+	}
+	innerIPList = slices.DeleteFunc(innerIPList, isInvalid)
+	innerIPV6List = slices.DeleteFunc(innerIPV6List, isInvalid)
+	if len(innerIPList) == 0 && len(innerIPV6List) == 0 {
+		return nil
+	}
 
 	// fetch networkunits.
 	networkUnitMap, err := ic.fetchNetworkUnits(nCtx, networkUnitIDList)

@@ -134,6 +134,9 @@ type NodeAgentInstallCheckParam struct {
 type NodeAgentInstallCheckStatus string
 
 const (
+	// NodeAgentInstallCheckStatusInvalidIP indicates malformed host IP addresses.
+	NodeAgentInstallCheckStatusInvalidIP NodeAgentInstallCheckStatus = "invalid_ip"
+
 	// NodeAgentInstallCheckStatusDuplicatedInnerIP indicates there is a duplicated inner IP.
 	NodeAgentInstallCheckStatusDuplicatedInnerIP NodeAgentInstallCheckStatus = "duplicated_inner_ip"
 

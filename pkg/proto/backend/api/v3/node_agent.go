@@ -493,13 +493,7 @@ func (x *NodeAgentInstallCheckReq_Host) Validate() error {
 		return errors.New("bk_host_innerip_list and bk_host_innerip_v6_list can not be both empty")
 	}
 
-	if err := validateIPList(x.GetBkHostInneripList(), "bk_host_innerip_list"); err != nil {
-		return err
-	}
-	if err := validateIPList(x.GetBkHostInneripV6List(), "bk_host_innerip_v6_list"); err != nil {
-		return err
-	}
-
+	
 	return nil
 }
 
