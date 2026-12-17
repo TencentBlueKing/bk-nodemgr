@@ -20,6 +20,7 @@ package deploypolicyworkflow
 
 // Field keys address fields inside the common document envelope.
 const (
+	FieldKeyTenantID       = "data.tenant_id"
 	FieldKeyWorkflowID     = "data.workflow_id"
 	FieldKeyOperationID    = "data.operation_id"
 	FieldKeyDeployPolicyID = "data.deploy_policy_id"

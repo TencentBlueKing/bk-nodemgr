@@ -20,14 +20,13 @@ package deploypolicy
 
 import (
 	"fmt"
-	"maps"
+	"slices"
+	"sort"
 	"time"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/deploypolicy-workflow"
-	daoOperation "github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/operation"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/gopool"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/scheduler"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/tenant"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
@@ -37,20 +36,22 @@ import (
 const (
 	recentMonitoredTime       = 5 * time.Minute
 	missingOperationGraceTime = time.Minute
+	// Bound both operation ID queries and writes within the scheduler's ten-second budget.
+	workflowMonitorPageSize    = 100
+	workflowMonitorPagesPerRun = 4
+	workflowMonitorPageTimeout = 2 * time.Second
 )
+
+// workflowMonitorCursor is owned by the monitor task; empty IDs start a new sweep.
+type workflowMonitorCursor struct {
+	runningID  string
+	recent     *types.DeployPolicyWorkflow
+	nextRecent bool
+}
 
 func (s *Storage) registerScheduler() error {
 	s.Scheduler = scheduler.NewScheduler()
 	err := s.Scheduler.RegisterTask(scheduler.NewTask(
-		"obtain monitored workflows",
-		5*time.Second,  // nolint: mnd
-		20*time.Second, // nolint: mnd
-		s.obtainMonitoredWorkflows,
-	))
-	if err != nil {
-		return fmt.Errorf("failed to register obtain monitored workflows task: %w", err)
-	}
-	err = s.Scheduler.RegisterTask(scheduler.NewTask(
 		"monitor workflow status",
 		time.Second,
 		10*time.Second, // nolint: mnd
@@ -63,108 +64,131 @@ func (s *Storage) registerScheduler() error {
 	return nil
 }
 
-func (s *Storage) obtainMonitoredWorkflows(nCtx contextx.IContext) error {
+func (s *Storage) monitorWorkflowStatus(nCtx contextx.IContext) error {
 	tenantIDs, err := tenant.ListEnabledTenantIDs(nCtx)
 	if err != nil {
 		return fmt.Errorf("failed to list enabled tenant IDs: %w", err)
 	}
-	type tenantResult struct {
-		running        []*types.DeployPolicyWorkflow
-		recentFinished []*types.DeployPolicyWorkflow
-	}
-	results := make([]tenantResult, len(tenantIDs))
-	gp := gopool.NewPool()
-	for i, tenantID := range tenantIDs {
-		slot := &results[i]
-		tenantCtx := contextx.From(nCtx, contextx.WithTenantID(tenantID))
-		gp.Go(func() error {
-			running, _, err := s.daoDeployPolicyWorkflow.List(tenantCtx, types.UnlimitedPage(),
-				deploypolicyworkflow.WithRunningOrMissingStatus())
-			if err != nil {
-				return fmt.Errorf("failed to query running deploy policy workflows: %w", err)
-			}
-			recentFinished, _, err := s.daoDeployPolicyWorkflow.List(tenantCtx, types.UnlimitedPage(),
-				deploypolicyworkflow.WithStatus(types.GetFinishedDeployPolicyWorkflowStatus()...),
-				deploypolicyworkflow.WithOperateTimeRange(types.RecentTimeRange(recentMonitoredTime)))
-			if err != nil {
-				return fmt.Errorf("failed to query recent finished deploy policy workflows: %w", err)
-			}
-			slot.running = running
-			slot.recentFinished = recentFinished
-
-			return nil
-		})
-	}
-	if err := gp.Wait(); err != nil {
-		logger.G.Sys().Ctx(nCtx).WithErr(err).Error("failed to obtain monitored deploy policy workflows")
-	}
-
-	s.monitoredWorkflowsMutex.Lock()
-	defer s.monitoredWorkflowsMutex.Unlock()
-	s.monitoredWorkflows = make(map[string]*types.DeployPolicyWorkflow)
-	for _, result := range results {
-		for _, workflow := range result.running {
-			s.monitoredWorkflows[workflow.WorkflowID] = workflow
+	sort.Strings(tenantIDs)
+	for tenantID := range s.workflowMonitorCursors {
+		if _, found := slices.BinarySearch(tenantIDs, tenantID); !found {
+			delete(s.workflowMonitorCursors, tenantID)
 		}
 	}
-	// Finished records take priority if a workflow completes between the two queries.
-	for _, result := range results {
-		for _, workflow := range result.recentFinished {
-			s.monitoredWorkflows[workflow.WorkflowID] = workflow
+	if len(tenantIDs) == 0 {
+		return nil
+	}
+
+	for range workflowMonitorPagesPerRun {
+		if err := nCtx.Err(); err != nil {
+			return err
+		}
+		// Rotate before doing I/O so a slow tenant cannot monopolize subsequent runs.
+		index := sort.SearchStrings(tenantIDs, s.workflowMonitorTenant)
+		if index < len(tenantIDs) && tenantIDs[index] == s.workflowMonitorTenant {
+			index++
+		}
+		tenantID := tenantIDs[index%len(tenantIDs)]
+		s.workflowMonitorTenant = tenantID
+		cursor := s.workflowMonitorCursors[tenantID]
+		if cursor == nil {
+			cursor = &workflowMonitorCursor{}
+			s.workflowMonitorCursors[tenantID] = cursor
+		}
+		recent := cursor.nextRecent
+		cursor.nextRecent = !recent
+		tenantCtx := contextx.From(nCtx, contextx.WithTenantID(tenantID))
+		if err := s.monitorWorkflowPage(tenantCtx, cursor, recent); err != nil {
+			logger.G.Sys().Ctx(tenantCtx).WithErr(err).With("recent", recent).
+				Error("failed to monitor deploy policy workflow page")
 		}
 	}
 
 	return nil
 }
 
-func (s *Storage) monitorWorkflowStatus(nCtx contextx.IContext) error {
-	s.monitoredWorkflowsMutex.RLock()
-	snapshot := make(map[string]*types.DeployPolicyWorkflow, len(s.monitoredWorkflows))
-	maps.Copy(snapshot, s.monitoredWorkflows)
-	s.monitoredWorkflowsMutex.RUnlock()
-	if len(snapshot) == 0 {
+func (s *Storage) monitorWorkflowPage(nCtx contextx.IContext, cursor *workflowMonitorCursor, recent bool) error {
+	nCtx, cancel := contextx.WithTimeout(nCtx, workflowMonitorPageTimeout)
+	defer cancel()
+
+	var workflows []*types.DeployPolicyWorkflow
+	var err error
+	if recent {
+		// Include recent running records too, reserving capacity for new tasks while older records rotate.
+		workflows, err = s.daoDeployPolicyWorkflow.ScanRecentWithLimit(nCtx, cursor.recent,
+			workflowMonitorPageSize, types.RecentTimeRange(recentMonitoredTime))
+	} else {
+		workflows, err = s.daoDeployPolicyWorkflow.ScanWithLimit(nCtx, cursor.runningID,
+			workflowMonitorPageSize, deploypolicyworkflow.WithRunningOrMissingStatus())
+	}
+	if err != nil {
+		return fmt.Errorf("failed to query deploy policy workflow page: %w", err)
+	}
+	if len(workflows) == 0 {
+		cursor.advance(nil, recent)
+
 		return nil
 	}
+	operations, err := s.listWorkflowPageOperations(nCtx, workflows)
+	if err != nil {
+		if err := nCtx.Err(); err != nil {
+			return err
+		}
+		// Retry this page on the next sweep, without treating a failed lookup as missing operations.
+		cursor.advance(workflows[len(workflows)-1], recent)
 
-	operationIDs := make([]string, 0, len(snapshot))
-	for _, workflow := range snapshot {
+		return err
+	}
+	for _, workflow := range workflows {
+		if err := nCtx.Err(); err != nil {
+			return err
+		}
+		// Failed writes retry on the next sweep; unattempted rows resume on the next visit.
+		cursor.advance(workflow, recent)
+		if _, err := s.refreshWorkflowResult(nCtx, workflow, operations[workflow.OperationID]); err != nil {
+			logger.G.Sys().Ctx(nCtx).WithErr(err).
+				With("workflow-id", workflow.WorkflowID, "operation-id", workflow.OperationID).
+				Error("failed to update deploy policy workflow result")
+		}
+	}
+
+	return nil
+}
+
+func (cursor *workflowMonitorCursor) advance(workflow *types.DeployPolicyWorkflow, recent bool) {
+	if recent {
+		cursor.recent = workflow
+
+		return
+	}
+	cursor.runningID = ""
+	if workflow != nil {
+		cursor.runningID = workflow.WorkflowID
+	}
+}
+
+func (s *Storage) listWorkflowPageOperations(nCtx contextx.IContext, workflows []*types.DeployPolicyWorkflow) (
+	map[string]*operation.Operation, error) {
+
+	seen := make(map[string]struct{}, len(workflows))
+	operationIDs := make([]string, 0, len(workflows))
+	for _, workflow := range workflows {
+		if _, ok := seen[workflow.OperationID]; ok {
+			continue
+		}
+		seen[workflow.OperationID] = struct{}{}
 		operationIDs = append(operationIDs, workflow.OperationID)
 	}
-	opers, _, err := s.daoOperation.List(nCtx, types.UnlimitedPage(), daoOperation.WithOperationID(operationIDs...))
+	opers, err := s.daoOperation.ListWithLatestInstBriefData(nCtx, operationIDs...)
 	if err != nil {
-		return fmt.Errorf("failed to query deploy policy workflow operations: %w", err)
+		return nil, fmt.Errorf("failed to query deploy policy workflow operations: %w", err)
 	}
 	operations := make(map[string]*operation.Operation, len(opers))
 	for _, oper := range opers {
 		operations[oper.OperationID] = oper
 	}
 
-	workflowsToDelete := make([]string, 0)
-	for workflowID, workflow := range snapshot {
-		finished, err := s.refreshWorkflowResult(nCtx, workflow, operations[workflow.OperationID])
-		if err != nil {
-			logger.G.Sys().Ctx(nCtx).WithErr(err).
-				With("workflow-id", workflowID, "operation-id", workflow.OperationID, "tenant-id", workflow.TenantID).
-				Error("failed to update deploy policy workflow result")
-
-			continue
-		}
-		if finished {
-			workflowsToDelete = append(workflowsToDelete, workflowID)
-		}
-	}
-	if len(workflowsToDelete) > 0 {
-		s.monitoredWorkflowsMutex.Lock()
-		for _, workflowID := range workflowsToDelete {
-			// Do not remove a newer snapshot installed by the refresh task.
-			if s.monitoredWorkflows[workflowID] == snapshot[workflowID] {
-				delete(s.monitoredWorkflows, workflowID)
-			}
-		}
-		s.monitoredWorkflowsMutex.Unlock()
-	}
-
-	return nil
+	return operations, nil
 }
 
 func (s *Storage) refreshWorkflowResult(nCtx contextx.IContext, workflow *types.DeployPolicyWorkflow,
