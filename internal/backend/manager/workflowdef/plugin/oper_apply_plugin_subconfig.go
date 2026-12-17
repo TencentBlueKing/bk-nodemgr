@@ -64,6 +64,7 @@ func (oper *operApplyPluginSubConfig) ActionDefNames() []string {
 		ActionNamePushPluginConfig,
 		ActionNameReloadProcess,
 		ActionNameUpdateProcess,
+		ActionNameUpdateProcessConfigRecord,
 	}
 }
 
@@ -83,6 +84,7 @@ func (oper *operApplyPluginSubConfig) DefaultParameters() operation.Param {
 			ActionNamePushPluginConfig:                   true,
 			ActionNameReloadProcess:                      true,
 			ActionNameUpdateProcess:                      true,
+			ActionNameUpdateProcessConfigRecord:          true,
 		},
 	}
 }

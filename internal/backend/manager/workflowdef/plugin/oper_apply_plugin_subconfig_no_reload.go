@@ -62,6 +62,7 @@ func (oper *operApplyPluginSubConfigNoReload) ActionDefNames() []string {
 		ActionNameEnsureAndUpdatePluginConfigDetails,
 		ActionNameRenderPluginConfig,
 		ActionNamePushPluginConfig,
+		ActionNameUpdateProcessConfigRecord,
 	}
 }
 
@@ -78,6 +79,7 @@ func (oper *operApplyPluginSubConfigNoReload) DefaultParameters() operation.Para
 			ActionNameEnsureAndUpdatePluginConfigDetails: true,
 			ActionNameRenderPluginConfig:                 true,
 			ActionNamePushPluginConfig:                   true,
+			ActionNameUpdateProcessConfigRecord:          true,
 		},
 	}
 }
