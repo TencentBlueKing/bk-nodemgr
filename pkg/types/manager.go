@@ -212,7 +212,7 @@ type ApplyPluginSubConfigParam struct {
 	PluginDeployments []*PluginDeployment
 }
 
-// PluginSubConfigSourceOperation selects the optional source operation before applying target configs.
+// PluginSubConfigSourceOperation selects the source preparation operation.
 type PluginSubConfigSourceOperation string
 
 const (
@@ -222,12 +222,15 @@ const (
 	PluginSubConfigSourceInstall PluginSubConfigSourceOperation = "install"
 	// PluginSubConfigSourceUpgrade upgrades the source plugin before applying target configs.
 	PluginSubConfigSourceUpgrade PluginSubConfigSourceOperation = "upgrade"
+	// PluginSubConfigSourceApplyConfig applies the source main config before applying target configs.
+	PluginSubConfigSourceApplyConfig PluginSubConfigSourceOperation = "apply_config"
 )
 
 // Validate checks the source operation.
 func (oper PluginSubConfigSourceOperation) Validate() error {
 	switch oper {
-	case PluginSubConfigSourceNone, PluginSubConfigSourceInstall, PluginSubConfigSourceUpgrade:
+	case PluginSubConfigSourceNone, PluginSubConfigSourceInstall, PluginSubConfigSourceUpgrade,
+		PluginSubConfigSourceApplyConfig:
 		return nil
 	default:
 		return fmt.Errorf("invalid plugin sub-config source operation: %s", oper)
@@ -252,7 +255,8 @@ type ComposeProjectedPluginSubConfigsParam struct {
 	Operator          string
 	DeployPolicyIDs   []int64
 	PluginDeployments []*PluginDeployment
-	SourceOperation   PluginSubConfigSourceOperation
+	// SourceOperation applies to all sources in the batch.
+	SourceOperation PluginSubConfigSourceOperation
 }
 
 // RemovePluginSubConfigParam define the param of LaunchRemovePluginSubConfig.

@@ -83,62 +83,96 @@ func (act *actionPrepareProjectionSources) DelayFn(attempt int) func() {
 	return action.DefaultBackoffDelayFn(act, attempt)
 }
 
-// Do launches a mature batch source workflow, then waits before any target is applied.
+// Do launches one batch source workflow, then waits before any target is applied.
 func (act *actionPrepareProjectionSources) Do(ctx *action.InstanceContext) error {
 	param, err := parseProjectionParam(ctx)
 	if err != nil {
 		return err
 	}
-	deployments := make([]*types.PluginDeployment, 0, len(param.SourceTokens))
-	bizIDs := make([]int64, 0, len(param.SourceTokens))
-	for _, token := range param.SourceTokens {
-		std, err := projectionSource(ctx, act.storagePlugin, param, token)
-		if err != nil {
-			return err
-		}
-		if param.SourceOperation == types.PluginSubConfigSourceNone {
-			continue
-		}
-		info := *std.DeployInfo()
-		info.ApplyPluginSubConfigOptions = types.PluginDeploymentApplyPluginSubConfigOptions{}
-		conf, err := act.storagePlugin.GetPluginDeploymentPluginConf(std.Context(), token)
-		if err != nil {
-			return fmt.Errorf("failed to get projection source config: %w", err)
-		}
-		deployments = append(deployments, types.NewPluginDeployment(&info, conf))
-		bizIDs = append(bizIDs, info.Process.BizID)
+	deployments, err := act.prepareSources(ctx, param)
+	if err != nil {
+		return err
 	}
 	if param.SourceOperation == types.PluginSubConfigSourceNone {
 		return nil
 	}
 	nCtx := contextx.From(ctx.Ctx, contextx.WithTenantID(param.TenantID), contextx.WithBKUsername(param.Operator))
+	workflowID, err := act.launchSources(nCtx, param, deployments)
+	if err != nil {
+		return fmt.Errorf("failed to launch projection sources(%s): %w", param.SourceOperation, err)
+	}
+	if workflowID == "" {
+		return fmt.Errorf("projection source workflow id is empty, operation(%s)", param.SourceOperation)
+	}
+	saveErr := saveProjectionChildren(act.storageAction, &action.InstanceContext{Ctx: nCtx, Data: ctx.Data}, act.Name(), []types.SubWorkflowRef{
+		{WorkflowID: workflowID, WorkflowDomain: types.WorkflowDomainPlugin},
+	})
+	// A reference persistence failure must not leave the already launched child unobserved.
+	waitErr := waitPluginSubConfigChild(nCtx, act.storagePlugin, workflowID, act.Timeout())
+	if saveErr != nil {
+		return saveErr
+	}
+
+	return waitErr
+}
+
+func (act *actionPrepareProjectionSources) prepareSources(ctx *action.InstanceContext,
+	param *OperParamComposeProjectedPluginSubConfigs,
+) ([]*types.PluginDeployment, error) {
+
+	deployments := make([]*types.PluginDeployment, 0, len(param.SourceTokens))
+	sources := make(map[string]bool, len(param.SourceTokens))
+	for _, token := range param.SourceTokens {
+		std, err := projectionSource(ctx, act.storagePlugin, param, token)
+		if err != nil {
+			return nil, err
+		}
+		if param.SourceOperation == types.PluginSubConfigSourceNone {
+			continue
+		}
+		pluginName := std.DeployInfo().Process.PluginName
+		if sources[pluginName] {
+			continue
+		}
+		sources[pluginName] = true
+		info := *std.DeployInfo()
+		info.ApplyPluginSubConfigOptions = types.PluginDeploymentApplyPluginSubConfigOptions{}
+		conf, err := act.storagePlugin.GetPluginDeploymentPluginConf(std.Context(), token)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get projection source config: %w", err)
+		}
+		deployments = append(deployments, types.NewPluginDeployment(&info, conf))
+	}
+
+	return deployments, nil
+}
+
+func (act *actionPrepareProjectionSources) launchSources(nCtx contextx.IContext,
+	param *OperParamComposeProjectedPluginSubConfigs, deployments []*types.PluginDeployment,
+) (string, error) {
+
+	bizIDs := make([]int64, 0, len(deployments))
+	for _, deploy := range deployments {
+		bizIDs = append(bizIDs, deploy.Info.Process.BizID)
+	}
 	bizIDs = conv.SliceUnique(bizIDs)
-	var workflowID string
 	switch param.SourceOperation {
-	case types.PluginSubConfigSourceNone:
-		return nil
 	case types.PluginSubConfigSourceInstall:
-		workflowID, err = act.pluginManager.LaunchInstallPlugin(nCtx, types.InstallPluginParam{
+		return act.pluginManager.LaunchInstallPlugin(nCtx, types.InstallPluginParam{
 			Type: types.PluginWorkflowTypeInstall, HostIDs: []int64{param.HostID}, BizIDs: bizIDs,
 			Operator: param.Operator, PluginDeployments: deployments,
 		})
 	case types.PluginSubConfigSourceUpgrade:
-		workflowID, err = act.pluginManager.LaunchUpgradePlugin(nCtx, types.UpgradePluginParam{
+		return act.pluginManager.LaunchUpgradePlugin(nCtx, types.UpgradePluginParam{
 			Type: types.PluginWorkflowTypeUpgrade, HostIDs: []int64{param.HostID}, BizIDs: bizIDs,
 			Operator: param.Operator, PluginDeployments: deployments,
 		})
+	case types.PluginSubConfigSourceApplyConfig:
+		return act.pluginManager.LaunchApplyPluginConfig(nCtx, types.ApplyPluginConfigParam{
+			Type: types.PluginWorkflowTypeApplyPluginConfig, HostIDs: []int64{param.HostID}, BizIDs: bizIDs,
+			Operator: param.Operator, PluginDeployments: deployments,
+		})
+	default:
+		return "", fmt.Errorf("unsupported source operation: %s", param.SourceOperation)
 	}
-	if err != nil {
-		return fmt.Errorf("failed to launch projection sources: %w", err)
-	}
-	if workflowID == "" {
-		return fmt.Errorf("projection source workflow id is empty")
-	}
-	if err := saveProjectionChildren(act.storageAction, &action.InstanceContext{Ctx: nCtx, Data: ctx.Data}, act.Name(), []types.SubWorkflowRef{
-		{WorkflowID: workflowID, WorkflowDomain: types.WorkflowDomainPlugin},
-	}); err != nil {
-		return err
-	}
-
-	return waitPluginSubConfigChild(nCtx, act.storagePlugin, workflowID, act.Timeout())
 }
