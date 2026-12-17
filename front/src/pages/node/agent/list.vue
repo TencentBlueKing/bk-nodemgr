@@ -381,9 +381,6 @@
           fixed="right"
         >
           <template #default="{ row }">
-            <Button theme="primary" text class="mr-[12px]" @click="openAgentProperties(row)">
-              {{ t('platform.nodeMan.agentProperties.view') }}
-            </Button>
             <!-- 重装按钮：有权限正常点击，无权限灰色+锁hover+点击申请权限 -->
             <Button
               v-if="hasAgentOperateAuth(row)"
@@ -419,6 +416,9 @@
               </Button>
               <template #content>
                 <Dropdown.DropdownMenu>
+                  <Dropdown.DropdownItem @click="openAgentProperties(row)">
+                    {{ t('platform.nodeMan.agentProperties.view') }}
+                  </Dropdown.DropdownItem>
                   <!-- 有权限的操作项：正常显示和交互 -->
                   <Dropdown.DropdownItem
                     v-for="item in operate"
@@ -459,9 +459,6 @@
     <agent-properties-sideslider
       v-model:is-show="isShowAgentProperties"
       :host="propertiesHost"
-      :business-name="propertiesBusinessName"
-      :network-area-name="propertiesHost ? getAreaLabel(propertiesHost.info) : ''"
-      :network-unit-name="propertiesHost ? getUnitLabel(propertiesHost.info) : ''"
       @updated="getAgentList"
     />
 
@@ -745,11 +742,6 @@ const selection = computed(() => tableData.value.filter((item: any) => item.chec
 const total = computed(() => pagination.count);
 // eslint-disable-next-line max-len
 const bizListMap = computed(() => new Map<number, string>(mainStore.businessList.map((item: any) => [item.bk_biz_id, item.bk_biz_name])));
-const propertiesBusinessName = computed(() => {
-  if (!propertiesHost.value) return '';
-  const { bk_biz_id: bizId } = propertiesHost.value.info;
-  return String(bizListMap.value.get(bizId) || bizId);
-});
 const networkAreaListMap = ref(new Map<number, string>([]));
 const networkUnitListMap = ref(new Map<number, string>([]));
 const unassignedAreaId = Number(window.PROJECT_CONFIG.UNASSIGNED_NETWORK_AREA_ID);
