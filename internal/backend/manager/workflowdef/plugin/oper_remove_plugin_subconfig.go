@@ -57,6 +57,7 @@ func (oper *operRemovePluginSubConfig) ActionDefNames() []string {
 		ActionNameVerifyPluginAvailability,
 		ActionNameCheckPluginProcessAlive,
 		ActionNameInjectPluginCustomDeployConfig,
+		ActionNameResolvePluginProcessRuntime,
 		ActionNameRemovePluginSubConfig,
 		ActionNameReloadProcess,
 		ActionNameDeleteProcessConfigRecord,
@@ -66,17 +67,15 @@ func (oper *operRemovePluginSubConfig) ActionDefNames() []string {
 
 // DefaultParameters returns the default parameters.
 func (oper *operRemovePluginSubConfig) DefaultParameters() operation.Param {
-	param := oper.param
-	param.UseProcessRuntime = true
-
 	return operation.Param{
 		Timeout:     10 * time.Minute, // nolint: mnd
-		InitContent: conv.StructToMapIgnoreError(param),
+		InitContent: conv.StructToMapIgnoreError(oper.param),
 		RetryStartPoint: map[string]bool{
 			ActionNameFetchPluginProcess:             true,
 			ActionNameVerifyPluginAvailability:       true,
 			ActionNameCheckPluginProcessAlive:        true,
 			ActionNameInjectPluginCustomDeployConfig: true,
+			ActionNameResolvePluginProcessRuntime:    true,
 			ActionNameRemovePluginSubConfig:          true,
 			ActionNameReloadProcess:                  true,
 			ActionNameDeleteProcessConfigRecord:      true,

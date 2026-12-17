@@ -24,11 +24,9 @@ import (
 	"strings"
 	"time"
 
-	pluginUtils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/plugin/utils"
 	pluginV2Utils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/pluginv2/utils"
 	pluginStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/plugin"
 	topoStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/topo"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/base"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/deployconstant"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/format/tool"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
@@ -46,7 +44,6 @@ const (
 func NewActionInjectPluginBaseRuntimeV2(capability *Capability) action.Definition {
 	return &actionInjectPluginBaseRuntimeV2{
 		daoPluginDeployment: capability.StoragePlugin,
-		daoProcessV2:        capability.StoragePlugin,
 		daoHost:             capability.StorageTopo,
 		daoDomainGse:        capability.StorageTopo,
 	}
@@ -59,7 +56,6 @@ type ActParamInjectPluginBaseRuntimeV2 struct {
 
 type actionInjectPluginBaseRuntimeV2 struct {
 	daoPluginDeployment pluginStg.IDaoPluginDeployment
-	daoProcessV2        pluginStg.IDaoProcessV2
 	daoHost             topoStg.IStorageHost
 	daoDomainGse        topoStg.IStorageDomainGse
 }
@@ -201,9 +197,6 @@ func (act *actionInjectPluginBaseRuntimeV2) Do(ctx *action.InstanceContext) (err
 	std.DeployInfo().InstallerRuntime.HTTPProxyAddress = pluginV2Constant.HTTPProxyAddress
 
 	act.injectBaseRuntime(std, pluginV2Constant, nodeConstant, nodeRole, customDeployConfig)
-	if err := act.injectProcessRuntime(std, param.UseProcessRuntime); err != nil {
-		return err
-	}
 
 	std.InstanceData().Log().
 		Zh("注入插件 V2 基础运行时成功, 当前部署配置为(%+v), Installer部署配置为(%+v)",
@@ -211,26 +204,6 @@ func (act *actionInjectPluginBaseRuntimeV2) Do(ctx *action.InstanceContext) (err
 		En("inject plugin base runtime successfully, current deploy config(%+v), Installer deploy config(%+v)",
 			std.DeployInfo().BaseRuntime, std.DeployInfo().InstallerRuntime).
 		Info()
-
-	return nil
-}
-
-func (act *actionInjectPluginBaseRuntimeV2) injectProcessRuntime(std *pluginV2Utils.PluginActionStandarder, useProcessRuntime bool) error {
-	if !useProcessRuntime {
-		return nil
-	}
-
-	info := std.DeployInfo()
-	process, err := act.daoProcessV2.GetProcessV2(std.Context(), info.Process.HostID, info.Process.PluginName)
-	if errors.Is(err, base.ErrRecordNoFound()) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("failed to get process v2 runtime: %w", err)
-	}
-
-	info.Process.Runtime = process.Runtime
-	pluginUtils.ApplyProcessRuntime(&info.BaseRuntime, process.Runtime)
 
 	return nil
 }

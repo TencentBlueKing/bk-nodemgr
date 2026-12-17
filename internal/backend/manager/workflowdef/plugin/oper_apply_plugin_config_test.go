@@ -22,40 +22,45 @@ import (
 	"slices"
 	"testing"
 
-	pluginUtils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/plugin/utils"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/operation"
 )
 
 func TestPluginOperationsSelectProcessRuntime(t *testing.T) {
 	tests := []struct {
-		oper              operation.Definition
-		useProcessRuntime bool
+		oper     operation.Definition
+		consumer string // Empty for install and upgrade, which use the generated layout.
 	}{
-		{NewOperApplyPluginConfig(OperParamApplyPluginConfig{}), true},
-		{NewOperApplyPluginSubConfig(OperParamApplyPluginSubConfig{}), true},
-		{NewOperApplyPluginSubConfigNoReload(OperParamApplyPluginSubConfigNoReload{}), true},
-		{NewOperRemovePluginSubConfig(OperParamRemovePluginSubConfig{}), true},
-		{NewOperRemovePluginSubConfigNoReload(OperParamRemovePluginSubConfigNoReload{}), true},
-		{NewOperApplyPluginRequirements(OperParamApplyPluginRequirements{}), true},
-		{NewOperUninstallPlugin(OperParamUninstallPlugin{}), true},
-		{NewOperInstallPlugin(OperParamInstallPlugin{}), false},
-		{NewOperInstallPluginNoStart(OperParamInstallPluginNoStart{}), false},
-		{NewOperUpgradePlugin(OperParamUpgradePlugin{}), false},
+		{NewOperApplyPluginConfig(OperParamApplyPluginConfig{}), ActionNameInjectMainConfigDetail},
+		{NewOperApplyPluginSubConfig(OperParamApplyPluginSubConfig{}), ActionNameRenderPluginDeployment},
+		{NewOperApplyPluginSubConfigNoReload(OperParamApplyPluginSubConfigNoReload{}), ActionNameRenderPluginDeployment},
+		{NewOperRemovePluginSubConfig(OperParamRemovePluginSubConfig{}), ActionNameRemovePluginSubConfig},
+		{NewOperRemovePluginSubConfigNoReload(OperParamRemovePluginSubConfigNoReload{}), ActionNameRemovePluginSubConfig},
+		{NewOperApplyPluginRequirements(OperParamApplyPluginRequirements{}), ActionNameCheckPluginRequirements},
+		{NewOperUninstallPlugin(OperParamUninstallPlugin{}), ActionNameTransferPluginPkgToNode},
+		{NewOperInstallPlugin(OperParamInstallPlugin{}), ""},
+		{NewOperInstallPluginNoStart(OperParamInstallPluginNoStart{}), ""},
+		{NewOperUpgradePlugin(OperParamUpgradePlugin{}), ""},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.oper.Name(), func(t *testing.T) {
-			var param pluginUtils.PluginActionStandardParam
-			if err := conv.MapToStruct(tt.oper.DefaultParameters().InitContent, &param); err != nil {
-				t.Fatalf("decode default parameters: %v", err)
+			actions := tt.oper.ActionDefNames()
+			resolveIndex := slices.Index(actions, ActionNameResolvePluginProcessRuntime)
+			if tt.consumer != "" {
+				injectIndex := slices.Index(actions, ActionNameInjectPluginCustomDeployConfig)
+				consumerIndex := slices.Index(actions, tt.consumer)
+				if injectIndex < 0 || resolveIndex <= injectIndex || consumerIndex <= resolveIndex {
+					t.Fatalf("expected Inject -> Resolve -> %s, got %v", tt.consumer, actions)
+				}
+				if !tt.oper.DefaultParameters().RetryStartPoint[ActionNameResolvePluginProcessRuntime] {
+					t.Fatal("Resolve must be a retry start point")
+				}
+			} else if resolveIndex >= 0 {
+				t.Fatal("install and upgrade must retain the generated layout without Resolve")
 			}
-			if param.UseProcessRuntime != tt.useProcessRuntime {
-				t.Fatalf("UseProcessRuntime = %v, want %v", param.UseProcessRuntime, tt.useProcessRuntime)
-			}
-			writesRuntime := slices.Contains(tt.oper.ActionDefNames(), ActionNameUpdateProcessWithRuntime)
-			if writesRuntime != !tt.useProcessRuntime {
-				t.Fatalf("writes Runtime = %v, want %v", writesRuntime, !tt.useProcessRuntime)
+			writesRuntime := slices.Contains(actions, ActionNameUpdateProcessWithRuntime)
+			if writesRuntime != (tt.consumer == "") {
+				t.Fatalf("writes Runtime = %v, want %v", writesRuntime, tt.consumer == "")
 			}
 		})
 	}

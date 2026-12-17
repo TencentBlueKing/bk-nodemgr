@@ -208,10 +208,6 @@ func (act *actionInjectPluginCustomDeployConfig) Do(ctx *action.InstanceContext)
 		GlobalCommonConstants: pluginConstant.GetGlobalCommonConstants(),
 	}
 
-	if param.UseProcessRuntime {
-		pluginUtils.ApplyProcessRuntime(&std.DeployInfo().BaseRuntime, std.DeployInfo().Process.Runtime)
-	}
-
 	std.InstanceData().Log().
 		Zh("注入插件自定义部署配置成功, 当前部署配置为(%+v), Installer部署配置为(%+v)", std.DeployInfo().BaseRuntime, std.DeployInfo().InstallerRuntime).
 		En("inject plugin custom deploy config successfully, current deploy config(%+v), Installer deploy config(%+v)", std.DeployInfo().BaseRuntime, std.DeployInfo().InstallerRuntime).

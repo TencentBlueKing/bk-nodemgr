@@ -110,6 +110,4 @@ type PluginActionStandardParam struct {
 	TenantID string `json:"tenant_id"`
 	Token    string `json:"token"`
 	Operator string `json:"operator"`
-	// UseProcessRuntime selects recorded directories for operations that do not redeploy the plugin.
-	UseProcessRuntime bool `json:"use_process_runtime"`
 }

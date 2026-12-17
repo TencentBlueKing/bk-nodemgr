@@ -57,6 +57,7 @@ func (oper *operUninstallPlugin) ActionDefNames() []string {
 		ActionNameCheckPluginProcessAlive,
 		ActionNameStopProcess,
 		ActionNameInjectPluginCustomDeployConfig,
+		ActionNameResolvePluginProcessRuntime,
 		ActionNameTransferPluginPkgToNode,
 		ActionNameUninstallPlugin,
 		ActionNameWaitPluginInstallerComplete,
@@ -67,17 +68,15 @@ func (oper *operUninstallPlugin) ActionDefNames() []string {
 
 // DefaultParameters returns the default parameters.
 func (oper *operUninstallPlugin) DefaultParameters() operation.Param {
-	param := oper.param
-	param.UseProcessRuntime = true
-
 	return operation.Param{
 		Timeout:     10 * time.Minute, // nolint: mnd
-		InitContent: conv.StructToMapIgnoreError(param),
+		InitContent: conv.StructToMapIgnoreError(oper.param),
 		RetryStartPoint: map[string]bool{
 			ActionNameFetchPluginProcess:             true,
 			ActionNameCheckPluginProcessAlive:        true,
 			ActionNameStopProcess:                    true,
 			ActionNameInjectPluginCustomDeployConfig: true,
+			ActionNameResolvePluginProcessRuntime:    true,
 			ActionNameTransferPluginPkgToNode:        true,
 			ActionNameUninstallPlugin:                true,
 			ActionNameWaitPluginInstallerComplete:    false,

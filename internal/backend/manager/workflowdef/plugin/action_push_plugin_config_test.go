@@ -64,17 +64,27 @@ func TestBuildPushFileTaskUsesProcessRuntime(t *testing.T) {
 	}
 }
 
-// configTargetDeploymentDAO only supports initialization. Other DAO calls are not expected.
+// configTargetDeploymentDAO supports initialization and Save; other DAO calls are not expected.
 // The nil embedded interface makes any unexpected call fail rather than silently succeed.
 type configTargetDeploymentDAO struct {
 	pluginStg.IDaoPluginDeployment
-	info *types.PluginDeploymentInfo
+	info    *types.PluginDeploymentInfo
+	saved   *types.PluginDeploymentInfo
+	saveErr error
 }
 
 func (dao *configTargetDeploymentDAO) GetPluginDeploymentInfo(
 	_ contextx.IContext, _ string) (*types.PluginDeploymentInfo, error) {
 
 	return dao.info, nil
+}
+
+func (dao *configTargetDeploymentDAO) UpdatePluginDeploymentInfo(
+	_ contextx.IContext, _ string, info *types.PluginDeploymentInfo) error {
+
+	dao.saved = info
+	dao.info = info
+	return dao.saveErr
 }
 
 func newConfigTargetStandarder(t *testing.T) *pluginUtils.PluginActionStandarder {
@@ -99,15 +109,18 @@ func newConfigTargetStandarder(t *testing.T) *pluginUtils.PluginActionStandarder
 		},
 	}
 	info.Process.Platform.OS = criteria.OSLinux
-	if !pluginUtils.ApplyProcessRuntime(&info.BaseRuntime, info.Process.Runtime) {
-		t.Fatal("complete recorded Runtime was not applied")
+	dao := &configTargetDeploymentDAO{info: info}
+	ctx := &action.InstanceContext{
+		Ctx:  contextx.Background(),
+		Data: &action.InstanceData{Content: map[string]any{"token": "deployment-1"}},
+	}
+	resolve := &actionResolvePluginProcessRuntime{daoPluginDeployment: dao}
+	if err := resolve.Do(ctx); err != nil {
+		t.Fatalf("resolve process runtime: %v", err)
 	}
 
-	std := pluginUtils.NewPluginActionStandarder(&configTargetDeploymentDAO{info: info})
-	if err := std.Initialize(&action.InstanceContext{
-		Ctx:  contextx.Background(),
-		Data: &action.InstanceData{},
-	}, pluginUtils.PluginActionStandardParam{Token: "deployment-1"}); err != nil {
+	std := pluginUtils.NewPluginActionStandarder(dao)
+	if err := std.Initialize(ctx, pluginUtils.PluginActionStandardParam{Token: "deployment-1"}); err != nil {
 		t.Fatalf("initialize standarder: %v", err)
 	}
 

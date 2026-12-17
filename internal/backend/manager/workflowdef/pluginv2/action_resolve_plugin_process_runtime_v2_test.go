@@ -22,7 +22,6 @@ import (
 	"reflect"
 	"testing"
 
-	pluginV2Utils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/pluginv2/utils"
 	pluginStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/plugin"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/base"
@@ -30,7 +29,7 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/action"
 )
 
-func TestInjectProcessRuntimeV2UsesRecordedSnapshot(t *testing.T) {
+func TestResolvePluginProcessRuntimeV2UsesRecordedSnapshot(t *testing.T) {
 	t.Parallel()
 
 	recorded := types.ProcessRuntime{
@@ -41,18 +40,15 @@ func TestInjectProcessRuntimeV2UsesRecordedSnapshot(t *testing.T) {
 	partial := recorded
 	partial.SubConfigDir = ""
 	for _, tc := range []struct {
-		name     string
-		runtime  *types.ProcessRuntime
-		use      bool
-		err      error
-		wantOld  bool
-		wantGets int
+		name    string
+		runtime *types.ProcessRuntime
+		err     error
+		wantOld bool
 	}{
-		{name: "complete snapshot", runtime: &recorded, use: true, wantOld: true, wantGets: 1},
-		{name: "nil snapshot", use: true, wantGets: 1},
-		{name: "partial snapshot", runtime: &partial, use: true, wantGets: 1},
-		{name: "redeploy keeps generated target", runtime: &recorded},
-		{name: "legacy record missing", use: true, err: base.ErrRecordNoFound(), wantGets: 1},
+		{name: "complete snapshot", runtime: &recorded, wantOld: true},
+		{name: "nil snapshot"},
+		{name: "partial snapshot", runtime: &partial},
+		{name: "legacy record missing", err: base.ErrRecordNoFound()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -65,19 +61,17 @@ func TestInjectProcessRuntimeV2UsesRecordedSnapshot(t *testing.T) {
 			info := &types.PluginDeploymentInfo{
 				Process: types.Process{TenantID: "tenant", HostID: 42, PluginName: "beat"}, BaseRuntime: generated,
 			}
-			std := pluginV2Utils.NewPluginActionStandarder(&stopMismatchDeploymentFake{info: info})
-			if err := std.Initialize(&action.InstanceContext{Ctx: contextx.Background()},
-				pluginV2Utils.PluginActionStandardParam{Token: "deployment"}); err != nil {
-				t.Fatal(err)
-			}
 			var snapshot *types.ProcessRuntime
 			if tc.runtime != nil {
 				copyOfRuntime := *tc.runtime
 				snapshot = &copyOfRuntime
 			}
-			dao := &injectRuntimeProcessV2Fake{t: t, process: &types.Process{Runtime: snapshot}, err: tc.err}
-			act := &actionInjectPluginBaseRuntimeV2{daoProcessV2: dao}
-			if err := act.injectProcessRuntime(std, tc.use); err != nil {
+			dao := &resolveRuntimeProcessV2Fake{t: t, process: &types.Process{Runtime: snapshot}, err: tc.err}
+			deployment := &resolveRuntimeDeploymentV2Fake{info: info}
+			act := &actionResolvePluginProcessRuntimeV2{daoPluginDeployment: deployment, daoProcessV2: dao}
+			if err := act.Do(&action.InstanceContext{
+				Ctx: contextx.Background(), Data: &action.InstanceData{Content: map[string]any{"token": "deployment"}},
+			}); err != nil {
 				t.Fatal(err)
 			}
 			want := generated
@@ -89,14 +83,11 @@ func TestInjectProcessRuntimeV2UsesRecordedSnapshot(t *testing.T) {
 			if !reflect.DeepEqual(info.BaseRuntime, want) {
 				t.Errorf("prepared runtime = %+v, want %+v", info.BaseRuntime, want)
 			}
-			if dao.gets != tc.wantGets {
-				t.Errorf("GetProcessV2 calls = %d, want %d", dao.gets, tc.wantGets)
+			if dao.gets != 1 || deployment.saves != 1 {
+				t.Errorf("process reads = %d, deployment saves = %d, want one each", dao.gets, deployment.saves)
 			}
-			if tc.use && tc.err == nil && !reflect.DeepEqual(info.Process.Runtime, tc.runtime) {
-				t.Errorf("deployment process did not retain queried runtime: %+v", info.Process.Runtime)
-			}
-			if (!tc.use || tc.err != nil) && info.Process.Runtime != nil {
-				t.Error("unused or missing process changed target runtime")
+			if !reflect.DeepEqual(info.Process.Runtime, tc.runtime) {
+				t.Errorf("deployment process runtime = %+v, want %+v", info.Process.Runtime, tc.runtime)
 			}
 			if !reflect.DeepEqual(snapshot, tc.runtime) {
 				t.Errorf("recorded snapshot changed: %+v", snapshot)
@@ -105,8 +96,25 @@ func TestInjectProcessRuntimeV2UsesRecordedSnapshot(t *testing.T) {
 	}
 }
 
-// Unused methods intentionally panic through the nil embedded interface.
-type injectRuntimeProcessV2Fake struct {
+// Unused methods intentionally panic through the nil embedded interfaces.
+type resolveRuntimeDeploymentV2Fake struct {
+	pluginStg.IDaoPluginDeployment
+	info  *types.PluginDeploymentInfo
+	saves int
+}
+
+func (f *resolveRuntimeDeploymentV2Fake) GetPluginDeploymentInfo(_ contextx.IContext, _ string) (*types.PluginDeploymentInfo, error) {
+	return f.info, nil
+}
+
+func (f *resolveRuntimeDeploymentV2Fake) UpdatePluginDeploymentInfo(_ contextx.IContext, _ string, info *types.PluginDeploymentInfo) error {
+	f.info = info
+	f.saves++
+
+	return nil
+}
+
+type resolveRuntimeProcessV2Fake struct {
 	pluginStg.IDaoProcessV2
 	t       *testing.T
 	process *types.Process
@@ -114,7 +122,7 @@ type injectRuntimeProcessV2Fake struct {
 	gets    int
 }
 
-func (f *injectRuntimeProcessV2Fake) GetProcessV2(nCtx contextx.IContext, hostID int64, pluginName string) (*types.Process, error) {
+func (f *resolveRuntimeProcessV2Fake) GetProcessV2(nCtx contextx.IContext, hostID int64, pluginName string) (*types.Process, error) {
 	f.t.Helper()
 	f.gets++
 	if nCtx.TenantID() != "tenant" || hostID != 42 || pluginName != "beat" {

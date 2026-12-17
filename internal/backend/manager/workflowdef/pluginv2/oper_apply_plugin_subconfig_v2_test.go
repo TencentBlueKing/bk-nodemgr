@@ -22,15 +22,15 @@ import (
 	"slices"
 	"testing"
 
-	pluginV2Utils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/pluginv2/utils"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/operation"
 )
 
 func TestPluginV2OperationsSelectProcessRuntime(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
-		oper              operation.Definition
-		useProcessRuntime bool
+		oper    operation.Definition
+		resolve bool
 	}{
 		{NewOperApplyPluginSubConfigV2(OperParamApplyPluginSubConfigV2{}), true},
 		{NewOperStopPluginV2(OperParamStopPluginV2{}), true},
@@ -40,16 +40,27 @@ func TestPluginV2OperationsSelectProcessRuntime(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.oper.Name(), func(t *testing.T) {
-			var param pluginV2Utils.PluginActionStandardParam
-			if err := conv.MapToStruct(tt.oper.DefaultParameters().InitContent, &param); err != nil {
-				t.Fatalf("decode default parameters: %v", err)
+			t.Parallel()
+			actions := tt.oper.ActionDefNames()
+			inject := slices.Index(actions, ActionNameInjectPluginBaseRuntimeV2)
+			resolve := slices.Index(actions, ActionNameResolvePluginProcessRuntimeV2)
+			if inject < 0 {
+				t.Fatal("operation does not generate the target runtime")
 			}
-			if param.UseProcessRuntime != tt.useProcessRuntime {
-				t.Fatalf("UseProcessRuntime = %v, want %v", param.UseProcessRuntime, tt.useProcessRuntime)
+			if tt.resolve {
+				fetch := slices.Index(actions, ActionNameFetchPluginProcessV2)
+				if resolve != inject+1 || fetch <= resolve {
+					t.Fatalf("expected Inject -> Resolve -> Fetch, got %v", actions)
+				}
+				if !tt.oper.DefaultParameters().RetryStartPoint[ActionNameResolvePluginProcessRuntimeV2] {
+					t.Error("runtime resolution is not a retry start point")
+				}
+			} else if resolve >= 0 {
+				t.Fatal("ensure must retain the generated target runtime")
 			}
-			writesRuntime := slices.Contains(tt.oper.ActionDefNames(), ActionNameUpdateProcessWithRuntimeV2)
-			if writesRuntime != !tt.useProcessRuntime {
-				t.Fatalf("writes Runtime = %v, want %v", writesRuntime, !tt.useProcessRuntime)
+			writesRuntime := slices.Contains(actions, ActionNameUpdateProcessWithRuntimeV2)
+			if writesRuntime != !tt.resolve {
+				t.Fatalf("writes Runtime = %v, want %v", writesRuntime, !tt.resolve)
 			}
 		})
 	}
