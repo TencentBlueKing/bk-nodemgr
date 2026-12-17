@@ -103,6 +103,20 @@ flowchart LR
 - 顶层 `iamV3.system.id`、`iamV4.system.id`：已注册的 IAM system ID，默认 `bk_nodemgr`，不从 `global.appCode` 推导，须与对应运行时 `backend.config.iamV3.systemID`、`backend.config.iamV4.systemID` 保持一致。`iamV3.provider.host`、`iamV4.provider.host` 为空时，使用 `global.bkApiUrlTmpl` 生成 `bk-nodemgr` 网关地址；原生 overrides 仍优先。
 - `iamV3.provider.path`、`iamV4.provider.path` 未设置或为空时，分别取 `backend.config.iamV3.callbackPath`、`backend.config.iamV4.callbackPath`，默认是 `/api/v3/iam/v3/resource`、`/api/v3/iam/v4/resource`。显式 `provider.path` 优先；`callbackPath` 不改变 Backend 固定路由，自定义外部路径需配置相应网关映射。在原生 overrides 中修改 `callbackPath` 时，须同时覆盖对应的 `provider.path`，因为 environment 映射已在 overrides 加载前完成。
 
+### apigwSync
+
+顶层 `apigwSync` 映射到 backend release 的 Chart 原生配置，默认 `enabled: false`。启用后由 Chart 的 post-install/post-upgrade Job 同步网关，不新增独立 release。
+
+填写示例见 [`environments/example/env.yaml`](environments/example/env.yaml) 的 `apigwSync`。应用凭证默认复用 `global.appCode`、`global.appSecret`；开启 KMS 时仍由 Chart 的 KMS 集成解析凭证。管理 API 地址默认复用 `global.bkApiUrlTmpl`，仅将 `{gateway_name}` 替换为 `{api_name}`，保留其余路径（包括 stage）。不要提交真实凭证。
+
+普通环境只需配置 `enabled`、`mcp.enabled` 和 `config.stages`：示例 stage 为 `prod`，回源地址使用 example 的 Backend Service 域名和 `basicServer` 端口 `28102`。修改 release、namespace 或端口时，须同步调整回源地址；API Gateway 无法访问集群 Service 时，改用其可达的地址。回源地址只包含协议、域名或 IP 和可选端口，不包含路径。启用前核对实际配置，默认不发布 stage，MCP 同步默认关闭。
+
+网关名 `bk-nodemgr` 和默认不发布参数由模板提供，无需重复填写环境变量。只有管理 API 地址规则与全局模板不同、使用独立同步应用或需要其他高级参数时，才显式配置 `apigwSync.extraEnvVars`；也可通过 `overrides/backend.yaml` 覆盖。显式列表（包括空列表）不会与自动生成的环境变量合并。
+
+`extraEnvVars` 和 `config.stages` 均按列表整体覆盖。自定义 `extraEnvVars` 时应显式保留 `NO_PUB: "true"`，且不要设置 `RELEASE_STAGES`，除非确实需要发布；当前同步脚本只要收到非空 `RELEASE_STAGES` 就会执行对应 stage 的发布。关闭发布不代表只读：同步仍会更新网关配置、资源、文档和授权，并删除不在资源定义中的旧资源。
+
+完整字段及默认值见 `../../helm/bk-nodemgr/values.yaml` 的 `apigwSync`。`overrides/backend.yaml` 中的原生配置仍优先于 environment 映射。
+
 ### application
 
 - `application.config.front.*`：前端页面使用的 BlueKing URL。
