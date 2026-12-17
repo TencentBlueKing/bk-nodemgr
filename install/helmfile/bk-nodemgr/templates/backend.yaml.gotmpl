@@ -138,6 +138,16 @@ iamV4:
 {{ toYaml $iamV4 | nindent 2 }}
 
 {{- $apigwSync := deepCopy (dig "apigwSync" dict .Values) }}
+{{- if not (hasKey $apigwSync "extraEnvVars") }}
+{{- $extraEnvVars := list
+  (dict "name" "BK_APIGW_NAME" "value" "bk-nodemgr")
+  (dict "name" "BK_APP_CODE" "value" (dig "global" "appCode" "" .Values))
+  (dict "name" "BK_APP_SECRET" "value" (dig "global" "appSecret" "" .Values))
+  (dict "name" "BK_API_URL_TMPL" "value" (replace "{gateway_name}" "{api_name}" $bkAPITmpl))
+  (dict "name" "NO_PUB" "value" "true")
+  (dict "name" "ENABLE_SYNC_MCP_SERVERS" "value" "false") }}
+{{- $_ := set $apigwSync "extraEnvVars" $extraEnvVars }}
+{{- end }}
 apigwSync:
 {{ toYaml $apigwSync | nindent 2 }}
 
