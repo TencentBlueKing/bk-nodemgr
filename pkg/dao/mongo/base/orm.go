@@ -800,7 +800,7 @@ func appendGroupByResultValue(dataPoints map[any]int64, key any, total int64) er
 	return nil
 }
 
-// List this is a common operation for mongo db.
+// List returns matching documents, or an error without partial results if reading or decoding fails.
 func (orm *Orm[P, T]) List(nCtx contextx.IContext, filter bson.D, findOpt *mongoOptions.FindOptions, field ...string) (dataPoints []P, err error) {
 	// record metric.
 	metric := orm.metric().start(daomongo.MetricOperationFind, len(filter))
@@ -862,15 +862,18 @@ func (orm *Orm[P, T]) List(nCtx contextx.IContext, filter bson.D, findOpt *mongo
 		return nil, err
 	}
 
+	defer func() { _ = cursor.Close(nCtx) }()
+
 	dataPoints = make([]P, 0)
 	for cursor.Next(nCtx) {
 		document := &TableBroker[P]{}
 		if err := cursor.Decode(document); err != nil {
-			logger.G.Sys().Ctx(nCtx).WithErr(err).With("table", orm.dao.GetTableName()).Info("failed to list, failed to decode document")
-
-			continue
+			return nil, fmt.Errorf("failed to decode listed document: %w", err)
 		}
 		dataPoints = append(dataPoints, document.Data)
+	}
+	if err := cursor.Err(); err != nil {
+		return nil, fmt.Errorf("failed to read listed documents: %w", err)
 	}
 
 	return dataPoints, nil
