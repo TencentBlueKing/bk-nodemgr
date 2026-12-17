@@ -116,8 +116,7 @@ func (act *actionCleanUnboundFiles) Do(ctx *action.InstanceContext) error {
 		return fmt.Errorf("check tenant id failed: %w", err)
 	}
 
-	var errs []error
-	for _, category := range []types.UploadCategory{
+	categories := []types.UploadCategory{
 		types.UploadCategoryOriginAgent,
 		types.UploadCategoryOriginServer,
 		types.UploadCategoryOriginProxy,
@@ -127,25 +126,52 @@ func (act *actionCleanUnboundFiles) Do(ctx *action.InstanceContext) error {
 		types.UploadCategoryOriginPluginV2,
 		types.UploadCategoryOriginExternalPluginV2,
 		types.UploadCategoryOriginPluginV3,
-	} {
+	}
+	releaseTypes := []types.ReleaseType{
+		types.ReleaseTypeAgent,
+		types.ReleaseTypeProxy,
+		types.ReleaseTypePlugin,
+	}
+
+	data := std.InstanceData()
+	data.Log().
+		Zh("开始清理租户 %s 的无绑定文件制品，范围包括 %d 类上传文件、%d 类安装包和导出文件",
+			nCtx.TenantID(), len(categories), len(releaseTypes)).
+		En("Starting cleanup of unbound files for tenant %s across %d upload categories, %d release types and exported files",
+			nCtx.TenantID(), len(categories), len(releaseTypes)).
+		Info()
+
+	var errs []error
+	for _, category := range categories {
 		if err := act.handler.CleanupUpload(nCtx, category); err != nil {
+			data.Log().
+				Zh("上传文件清理失败，类别为 %s", category).
+				En("Failed to clean uploaded files in category %s", category).
+				Warn()
 			errs = append(errs, err)
 		}
 	}
 
-	for _, releaseType := range []types.ReleaseType{
-		types.ReleaseTypeAgent,
-		types.ReleaseTypeProxy,
-		types.ReleaseTypePlugin,
-	} {
+	for _, releaseType := range releaseTypes {
 		if err := act.handler.CleanupRelease(nCtx, releaseType); err != nil {
+			data.Log().
+				Zh("安装包清理失败，类型为 %s", releaseType).
+				En("Failed to clean release packages of type %s", releaseType).
+				Warn()
 			errs = append(errs, err)
 		}
 	}
 
 	if err := act.handler.CleanupExport(nCtx); err != nil {
+		data.Log().Zh("导出文件清理失败").En("Failed to clean exported files").Warn()
 		errs = append(errs, err)
 	}
+
+	total := len(categories) + len(releaseTypes) + 1 // Exports use a single file group.
+	data.Log().
+		Zh("共处理 %d 个文件组，清理成功 %d 组，失败 %d 组", total, total-len(errs), len(errs)).
+		En("Processed %d file groups. Cleanup succeeded for %d and failed for %d", total, total-len(errs), len(errs)).
+		Info()
 
 	return errors.Join(errs...)
 }
