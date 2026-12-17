@@ -3000,3 +3000,75 @@ func (c *cli) transferPluginRequirement(nCtx contextx.IContext, req *protoFile.P
 
 	return resp, nil
 }
+
+func (c *cli) cleanupUpload(nCtx contextx.IContext, req *protoFile.CleanupUploadReq) (*protoFile.CleanupUploadResp, error) {
+	header, err := c.getCommonHeader(nCtx, nCtx.TenantID())
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate file service headers: %w", err)
+	}
+
+	resp := new(protoFile.CleanupUploadResp)
+	if err := c.client.Post().
+		SubResourcef("/cleanup/upload").
+		WithContext(nCtx).
+		WithHeaders(header).
+		Body(req).
+		Do().
+		Into(resp); err != nil {
+		return nil, fmt.Errorf("failed to post cleanup upload: %w", err)
+	}
+	if code := resp.GetCode(); code != CodeOK {
+		return nil, fmt.Errorf("cleanup upload failed: code(%d), message(%s), request-id(%s)",
+			code, resp.GetMessage(), resp.GetRequestId())
+	}
+
+	return resp, nil
+}
+
+func (c *cli) cleanupRelease(nCtx contextx.IContext, req *protoFile.CleanupReleaseReq) (*protoFile.CleanupReleaseResp, error) {
+	header, err := c.getCommonHeader(nCtx, nCtx.TenantID())
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate file service headers: %w", err)
+	}
+
+	resp := new(protoFile.CleanupReleaseResp)
+	if err := c.client.Post().
+		SubResourcef("/cleanup/release").
+		WithContext(nCtx).
+		WithHeaders(header).
+		Body(req).
+		Do().
+		Into(resp); err != nil {
+		return nil, fmt.Errorf("failed to post cleanup release: %w", err)
+	}
+	if code := resp.GetCode(); code != CodeOK {
+		return nil, fmt.Errorf("cleanup release failed: code(%d), message(%s), request-id(%s)",
+			code, resp.GetMessage(), resp.GetRequestId())
+	}
+
+	return resp, nil
+}
+
+func (c *cli) cleanupExport(nCtx contextx.IContext, req *protoFile.CleanupExportReq) (*protoFile.CleanupExportResp, error) {
+	header, err := c.getCommonHeader(nCtx, nCtx.TenantID())
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate file service headers: %w", err)
+	}
+
+	resp := new(protoFile.CleanupExportResp)
+	if err := c.client.Post().
+		SubResourcef("/cleanup/export").
+		WithContext(nCtx).
+		WithHeaders(header).
+		Body(req).
+		Do().
+		Into(resp); err != nil {
+		return nil, fmt.Errorf("failed to post cleanup export: %w", err)
+	}
+	if code := resp.GetCode(); code != CodeOK {
+		return nil, fmt.Errorf("cleanup export failed: code(%d), message(%s), request-id(%s)",
+			code, resp.GetMessage(), resp.GetRequestId())
+	}
+
+	return resp, nil
+}

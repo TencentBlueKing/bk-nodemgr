@@ -23,6 +23,7 @@ import (
 )
 
 // IHandler is interface for file handler.
+// nolint: interfacebloat
 type IHandler interface {
 	IPkgUploadHandler
 	IPkgPublishHandler
@@ -34,6 +35,7 @@ type IHandler interface {
 	ITransfer
 	ISharedReleaseSyncHandler
 	IPluginRequirementHandler
+	ICleanupHandler
 }
 
 type handler struct {
