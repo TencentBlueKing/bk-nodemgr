@@ -32,7 +32,7 @@
     <div class="mt-[24px] mb-[14px] flex justify-between">
       <div class="flex gap-[12px]">
         <Button
-          v-if="['install_agent', 'install_proxy'].includes(currentData.type) && route.query.active !== 'plugin'"
+          v-if="canCopyInstall"
           :disabled="!hasSelection"
           :loading="copyInstallLoading"
           @click="handleCopyInstall"
@@ -414,6 +414,7 @@ import AgentSetup from '@/pages/node/agent/setup.vue';
 import InstallProxy from '@/pages/topo/install-proxy/install-proxy.vue';
 import { useMainStore } from '@/stores/main';
 import { useNodeManageStore } from '@/stores/node-manage';
+import { usePluginOperationStore } from '@/stores/plugin-operation';
 
 interface FilterOption {
   list: { text: string; value: string }[];
@@ -1074,11 +1075,11 @@ const selectedKeys = ref<Set<string>>(new Set());
 
 // --- 跨页全选核心状态 ---
 const isCrossPageSelection = ref(false); // 是否开启跨页全选模式
-const excludedIds = ref<Set<number>>(new Set()); // 全选模式下，用户手动"取消勾选"的 ID 集合
+const excludedIds = ref<Set<string>>(new Set()); // 全选模式下，用户手动"取消勾选"的 ID 集合
 
 // 行是否选中：始终由集合推导，行对象上的 checked 只是派生值
 const isRowChecked = (row: any): boolean => (isCrossPageSelection.value
-  ? !excludedIds.value.has(row.bk_host_id)
+  ? !excludedIds.value.has(rowIdentity(row))
   : selectedKeys.value.has(rowIdentity(row)));
 
 // 把集合状态写回行对象（复制等组件按行读取 checked）
@@ -1110,8 +1111,8 @@ const handleRowCheck = (checked: boolean, row: any) => {
   if (checked) selectedKeys.value.add(rowIdentity(row));
   else selectedKeys.value.delete(rowIdentity(row));
   if (isCrossPageSelection.value) {
-    if (!checked) excludedIds.value.add(row.bk_host_id);
-    else excludedIds.value.delete(row.bk_host_id);
+    if (!checked) excludedIds.value.add(rowIdentity(row));
+    else excludedIds.value.delete(rowIdentity(row));
   }
   row.checked = checked;
 };
@@ -1402,6 +1403,7 @@ const fetchAllOperations = async (): Promise<any[]> => {
       const deployInfo = route.query.active !== 'plugin' ? item.node_deployment_info : item.plugin_deployment_info;
       all.push({
         bk_host_id: deployInfo?.bk_host_id,
+        plugin_name: deployInfo?.plugin_name,
         state: briefData?.life_cycle?.state,
         operation_id: item.operation_id,
         // 复制用字段（与表格行一致：逗号拼接字符串）
@@ -1430,6 +1432,9 @@ const clearCrossPageAllOperations = () => {
   crossPageAllOperations.value = [];
 };
 
+const canCopyInstall = computed(() => (route.query.active === 'plugin'
+  ? currentData.value.type === 'install_plugin'
+  : ['install_agent', 'install_proxy'].includes(currentData.value.type)));
 const copyInstallLoading = ref(false);
 const showCopyProxyInstall = ref(false);
 const proxyInstallPrefill = ref<HistoricalInstallPrefill | null>(null);
@@ -1441,10 +1446,31 @@ const handleCopyInstall = async () => {
   try {
     const operationIds: string[] = isCrossPageSelection.value
       ? (await loadCrossPageAllOperations())
-        .filter(item => !excludedIds.value.has(item.bk_host_id))
+        .filter(item => !excludedIds.value.has(rowIdentity(item)))
         .map(item => item.operation_id)
       : selection.value.map(item => item.operation_id);
     if (!operationIds.length) return;
+    if (route.query.active === 'plugin') {
+      const prefill = await PluginWorkflowService.PluginWorkflowOperationInstallParamsGet({
+        workflow_id: String(route.params.taskId),
+        operation_ids: operationIds,
+      });
+      if (prefill.unavailable_operation_ids.length) {
+        Message({ theme: 'warning', message: t('pluginHistoryInstall.unavailable', { count: prefill.unavailable_operation_ids.length }) });
+      }
+      if (!prefill.items.length) return;
+      const pluginNames = new Set(prefill.items.map(item => item.plugin_name));
+      if (pluginNames.size !== 1 || !prefill.items[0].plugin_name) {
+        Message({ theme: 'warning', message: t('pluginHistoryInstall.onePlugin') });
+        return;
+      }
+      usePluginOperationStore().saveInstallPrefill(prefill);
+      await router.push({
+        name: 'pluginOperate',
+        query: { operationType: 'install', pluginName: prefill.items[0].plugin_name, fromHistory: '1' },
+      });
+      return;
+    }
     const prefill = await NodeWorkflowService.NodeWorkflowOperationInstallParamsGet({
       workflow_id: String(route.params.taskId),
       operation_ids: operationIds,
@@ -1470,7 +1496,7 @@ const fetchAllOperationsForCopy = async (): Promise<any[]> => {
   const all = await loadCrossPageAllOperations();
   return all.map((item: any) => ({
     ...item,
-    checked: isCrossPageSelection.value ? !excludedIds.value.has(item.bk_host_id) : true,
+    checked: isCrossPageSelection.value ? !excludedIds.value.has(rowIdentity(item)) : true,
   }));
 };
 
@@ -1479,7 +1505,7 @@ const fetchAllOperationsForCopy = async (): Promise<any[]> => {
 const getCrossPageOperationIds = async (states: string[]): Promise<string[]> => {
   const allOps = await fetchAllOperations();
   return allOps
-    .filter(item => states.includes(item.state) && !excludedIds.value.has(item.bk_host_id))
+    .filter(item => states.includes(item.state) && !excludedIds.value.has(rowIdentity(item)))
     .map(item => item.operation_id);
 };
 
