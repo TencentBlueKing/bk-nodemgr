@@ -117,7 +117,7 @@ externalMongodb:
 {{- range $configName := list "backend" "userManager" "notice" "infoServer" "adminServer" "basicServer" "mongodb" "file" "iamV3" }}
 {{- $current := deepCopy (dig $configName dict $config) }}
 {{- if and $gatewayEnabled (not (hasKey $current "traceSampleRate")) }}
-{{- $_ := set $current "traceSampleRate" 1 }}
+{{- $_ := set $current "traceSampleRate" (ternary 0 1 (eq $configName "mongodb")) }}
 {{- end }}
 {{- $_ := set $config $configName $current }}
 {{- end }}
