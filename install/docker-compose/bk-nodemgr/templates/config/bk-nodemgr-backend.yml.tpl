@@ -166,6 +166,15 @@ gseDeployConfs:
       v2RunDir: ""
       v2DataDir: ""
       v3DataDir: ""
+  - generation: 2
+    osType: "aix"
+    baseWorkDir: "/tmp/bknm/"
+    baseDeployDir: "/usr/local/"
+    manualScriptPath: "/bk-nodemgr/script/manual/aix/install.ksh"
+    pluginCustom:
+      v2RunDir: ""
+      v2DataDir: ""
+      v3DataDir: ""
 
 # cryptoType: symmetric crypto suite for sensitive data, CLASSIC(AES-GCM) or SHANGMI(SM4-GCM, GM).
 # Only one suite is enabled globally; after switching, previously stored temporary

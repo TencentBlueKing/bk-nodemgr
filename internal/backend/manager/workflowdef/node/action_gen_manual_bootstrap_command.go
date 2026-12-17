@@ -21,6 +21,8 @@ package node
 import (
 	"errors"
 	"fmt"
+	"net/url"
+	"strings"
 	"time"
 
 	nodeUtils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/node/utils"
@@ -171,20 +173,19 @@ func (act *actionGenManualBootstrapCommand) generateInstallCMD(std *nodeUtils.No
 		return fmt.Errorf("failed to normalize os type: %w", err)
 	}
 
+	scriptURL := callbackSvrAddress +
+		"/api/v3/callback/workflow/node_install/get_manual_script/" +
+		string(osType) + "/" +
+		url.PathEscape(std.InstanceData().OperationInstanceID) + "?action=" + ActionNameGenManualBootstrapCommand
+
 	var installCmd string
 	switch osType {
 	case criteria.OSLinux, criteria.OSDarwin:
-		installCmd = "/bin/bash -c \"$(curl -fsSL " + callbackSvrAddress +
-			"/api/v3/callback/workflow/node_install/get_manual_script/" +
-			std.DeployInfo().Host.Static.OSType + "/" +
-			std.InstanceData().OperationInstanceID + "?action=" + ActionNameGenManualBootstrapCommand + ")\""
-
+		installCmd = buildBashManualBootstrapCMD(scriptURL)
+	case criteria.OSAix:
+		installCmd = buildAIXManualBootstrapCMD(scriptURL)
 	case criteria.OSWindows:
-		installCmd = "powershell -ExecutionPolicy Bypass -Command \"& {Invoke-WebRequest -Uri '" + callbackSvrAddress +
-			"/api/v3/callback/workflow/node_install/get_manual_script/" +
-			std.DeployInfo().Host.Static.OSType + "/" +
-			std.InstanceData().OperationInstanceID + "?action=" + ActionNameGenManualBootstrapCommand + "' -OutFile install.bat; .\\install.bat}\""
-
+		installCmd = buildWindowsManualBootstrapCMD(scriptURL)
 	default:
 		return fmt.Errorf("unsupported os type: %s", std.DeployInfo().Host.Dynamic.NodeOsType)
 	}
@@ -269,4 +270,25 @@ func (act *actionGenManualBootstrapCommand) selectServiceEndpoints(std *nodeUtil
 	}
 
 	return callbackSvrEndpoints, downloadSvrEndpoints, nil
+}
+
+func buildBashManualBootstrapCMD(scriptURL string) string {
+	return `/bin/bash -c "$(curl -fsSL -- ` + manualBootstrapUnixQuote(scriptURL) + `)"`
+}
+
+func buildWindowsManualBootstrapCMD(scriptURL string) string {
+	return "powershell -ExecutionPolicy Bypass -Command \"& {Invoke-WebRequest -Uri " +
+		manualBootstrapPowerShellQuote(scriptURL) + " -OutFile install.bat; .\\install.bat}\""
+}
+
+func buildAIXManualBootstrapCMD(scriptURL string) string {
+	return `/bin/ksh -c "$(perl -MLWP::Simple -e 'print(get(shift)||die)' -- ` + manualBootstrapUnixQuote(scriptURL) + `)"`
+}
+
+func manualBootstrapUnixQuote(value string) string {
+	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
+}
+
+func manualBootstrapPowerShellQuote(value string) string {
+	return "'" + strings.ReplaceAll(value, "'", "''") + "'"
 }

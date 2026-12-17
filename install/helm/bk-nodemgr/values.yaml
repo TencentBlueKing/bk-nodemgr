@@ -2121,6 +2121,34 @@ backend:
           # All V3 plugins use this absolute path as-is. Set it to the existing V2 data directory
           # to reuse data during migration, or leave it empty to keep <pluginHome>/data.
           v3DataDir: ""
+      - # defines the gse deploy related settings.
+        generation: 2
+        osType: "aix"
+        baseWorkDir: "/tmp/bknm/"
+        baseDeployDir: "/usr/local/"
+        manualScriptPath: "/bk-nodemgr/script/manual/aix/install.ksh"
+        custom:
+          logDir: ""
+          extraConfigDir: ""
+          dataIPC: ""
+          pluginIPC: ""
+          zoneID: "default"
+          cityID: "default"
+        pluginCustom:
+          logDir: ""
+          hostIDPath: ""
+          # hostIDPushMode decides who pushes the host id file to the host: cmdb (default) or self.
+          # cmdb asks CMDB to push it; self makes Node Manager generate and push it through GSE,
+          # carrying only the fields Node Manager can decide itself. Empty means cmdb.
+          hostIDPushMode: ""
+          commonConstants: {}
+          # Empty v2RunDir/v2DataDir keep the shared plugin v2 defaults (<baseDeployDir>/<env>/plugins/run|data) used by
+          # the compatibility install; non-empty paths are used as-is.
+          v2RunDir: ""
+          v2DataDir: ""
+          # All V3 plugins use this absolute path as-is. Set it to the existing V2 data directory
+          # to reuse data during migration, or leave it empty to keep <pluginHome>/data.
+          v3DataDir: ""
 
     # defines the access settings.
     access:
