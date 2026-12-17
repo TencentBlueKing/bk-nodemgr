@@ -230,6 +230,7 @@ func (mgr *Manager) registerDefSyncData() error {
 		syncdata.NewActionCorrectRunningProcessV2Status(syncdataCap),
 		syncdata.NewActionGenOperCleanOrphanProcess(syncdataCap),
 		syncdata.NewActionCleanOrphanProcess(syncdataCap),
+		syncdata.NewActionCleanUnboundFiles(syncdataCap),
 	); err != nil {
 		return err
 	}

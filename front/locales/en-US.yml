@@ -496,6 +496,7 @@ schedulerWorkflow:
     ensure_default_plugin: Ensure Default Plugins
     sync_shared_releases: Sync Shared Releases
     clean_orphan_process: Clean Orphan Processes
+    clean_unbound_files: Clean Unbound Files
   interval: Schedule interval
   scheduleStatus: Schedule status
   enabled: Enabled

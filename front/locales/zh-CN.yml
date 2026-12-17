@@ -496,6 +496,7 @@ schedulerWorkflow:
     ensure_default_plugin: 补齐默认插件
     sync_shared_releases: 同步共享制品
     clean_orphan_process: 清理孤立进程
+    clean_unbound_files: 清理无绑定文件制品
   interval: 调度间隔
   scheduleStatus: 调度状态
   enabled: 已启用
