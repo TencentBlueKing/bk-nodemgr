@@ -170,8 +170,28 @@ func (act *actionGenOperExecuteDeployPolicy) Do(ctx *action.InstanceContext) err
 		return err
 	}
 
+	workflowIDs := make(map[int64]string, len(deployPolicies))
+	needRollback := true
+	defer func() {
+		if !needRollback {
+			return
+		}
+		if err := trigCtl.InactivateTrigger(nCtx); err != nil {
+			logger.G.Sys().Ctx(nCtx).WithErr(err).With("trigger-id", trigCtl.GetTriggerID()).
+				Error("failed to inactivate trigger after launch failure")
+		}
+		for _, workflowID := range workflowIDs {
+			if err := act.daoDeployPolicyWorkflow.UpdateDeployPolicyWorkflowStatus(
+				nCtx, workflowID, types.DeployPolicyWorkflowStatusFailed); err != nil {
+				logger.G.Sys().Ctx(nCtx).WithErr(err).
+					With("workflow-id", workflowID, "trigger-id", trigCtl.GetTriggerID()).
+					Error("failed to mark deploy policy workflow as failed after launch failure")
+			}
+		}
+	}()
+
 	for dsuID, policyIDs := range dsuGroup {
-		if err = act.executeOper(std, trigCtl, policyIDs...); err != nil {
+		if err = act.executeOper(std, trigCtl, workflowIDs, policyIDs...); err != nil {
 			logger.G.Sys().Ctx(nCtx).WithErr(err).With("dsu-id", dsuID, "policy-ids", policyIDs).
 				Error("failed to execute deploy policy")
 
@@ -182,6 +202,7 @@ func (act *actionGenOperExecuteDeployPolicy) Do(ctx *action.InstanceContext) err
 	if err := trigCtl.ActivateTrigger(nCtx); err != nil {
 		return fmt.Errorf("failed to activate execute deploy policy trigger: %w", err)
 	}
+	needRollback = false
 
 	logger.G.Sys().Ctx(nCtx).With("action", act.Name(), "tenant-id", std.TenantID(),
 		"total-policies", total, "dsu-count", len(dsuGroup)).
@@ -191,7 +212,7 @@ func (act *actionGenOperExecuteDeployPolicy) Do(ctx *action.InstanceContext) err
 }
 
 func (act *actionGenOperExecuteDeployPolicy) executeOper(std *deployPolicyUtils.DeployPolicyActionStandarder, trigCtl workflow.ITriggerCtl,
-	policyIDs ...int64) error {
+	workflowIDs map[int64]string, policyIDs ...int64) error {
 
 	operationDef := NewOperExecuteDeployPolicy(OperParamExecuteDeployPolicy{
 		TenantID:        std.TenantID(),
@@ -215,7 +236,7 @@ func (act *actionGenOperExecuteDeployPolicy) executeOper(std *deployPolicyUtils.
 	execution := dpmgr.ExecutionParam{
 		OperationID: operCtl.GetOperationID(),
 		TriggerID:   trigCtl.GetTriggerID(),
-		WorkflowIDs: make(map[int64]string, len(policyIDs)),
+		WorkflowIDs: workflowIDs,
 	}
 	if err := ensurePolicyWorkflows(std.Context(), act.daoDeployPolicyWorkflow, execution, std.Operator(), policyIDs); err != nil {
 		return err

@@ -43,6 +43,8 @@ type IDaoDeployPolicyWorkflow interface {
 	// EnsureDeployPolicyWorkflow preserves the first record for an operation and policy.
 	EnsureDeployPolicyWorkflow(nCtx contextx.IContext, operationID, triggerID string,
 		policyID int64, operator string) (*types.DeployPolicyWorkflow, error)
+	// UpdateDeployPolicyWorkflowStatus updates the status and finish time of a tenant-scoped workflow.
+	UpdateDeployPolicyWorkflowStatus(nCtx contextx.IContext, workflowID string, status types.DeployPolicyWorkflowStatus) error
 	// GetDeployPolicyWorkflow gets one tenant-scoped workflow by its stable ID.
 	GetDeployPolicyWorkflow(nCtx contextx.IContext, workflowID string) (*types.DeployPolicyWorkflow, error)
 	// RecordDeployPolicyWorkflowChild records child workflow associations without duplicates.

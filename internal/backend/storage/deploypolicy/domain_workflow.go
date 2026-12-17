@@ -185,6 +185,10 @@ func (s *Storage) refreshWorkflowResult(nCtx contextx.IContext, workflow *types.
 		}
 	} else {
 		status, finishTime = calWorkflowStatusAndTime(oper)
+		if status == types.DeployPolicyWorkflowStatusRunning {
+			// An unfinished operation must not overwrite launch-failure cleanup, even from an older snapshot.
+			return workflow.Status != "" && workflow.Status != types.DeployPolicyWorkflowStatusRunning, nil
+		}
 	}
 	if workflow.Status == status && workflow.FinishTime.Equal(finishTime) {
 		return status != types.DeployPolicyWorkflowStatusRunning, nil
@@ -225,12 +229,6 @@ func (s *Storage) updateDeployPolicyWorkflowResult(nCtx contextx.IContext, workf
 	updateCtx, cancel := contextx.WithTimeout(contextx.From(nCtx, contextx.WithTenantID(workflow.TenantID)),
 		30*time.Second) // nolint: mnd
 	defer cancel()
-	if err := s.daoDeployPolicyWorkflow.UpdateStatus(updateCtx, workflow.WorkflowID, status); err != nil {
-		return fmt.Errorf("failed to update deploy policy workflow status: %w", err)
-	}
-	if err := s.daoDeployPolicyWorkflow.UpdateFinishTime(updateCtx, workflow.WorkflowID, finishTime); err != nil {
-		return fmt.Errorf("failed to update deploy policy workflow finish time: %w", err)
-	}
 
-	return nil
+	return s.updateDeployPolicyWorkflowStatus(updateCtx, workflow.WorkflowID, status, finishTime)
 }

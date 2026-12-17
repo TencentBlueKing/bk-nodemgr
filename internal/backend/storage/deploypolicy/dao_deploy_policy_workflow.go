@@ -85,6 +85,19 @@ func (s *Storage) createDeployPolicyWorkflow(nCtx contextx.IContext, operationID
 	return workflow, nil
 }
 
+func (s *Storage) updateDeployPolicyWorkflowStatus(nCtx contextx.IContext, workflowID string,
+	status types.DeployPolicyWorkflowStatus, finishTime time.Time) error {
+
+	if err := s.daoDeployPolicyWorkflow.UpdateStatus(nCtx, workflowID, status); err != nil {
+		return fmt.Errorf("failed to update deploy policy workflow status: %w", err)
+	}
+	if err := s.daoDeployPolicyWorkflow.UpdateFinishTime(nCtx, workflowID, finishTime); err != nil {
+		return fmt.Errorf("failed to update deploy policy workflow finish time: %w", err)
+	}
+
+	return nil
+}
+
 func (s *Storage) getDeployPolicyWorkflow(nCtx contextx.IContext, workflowID string) (*types.DeployPolicyWorkflow, error) {
 	if workflowID == "" {
 		return nil, base.ErrInvalidParam(errors.New("workflow id is empty"))
