@@ -24,6 +24,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"time"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/basestorage"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
@@ -118,6 +119,7 @@ const (
 	metricDiscoverEnabledPoliciesBySpecifyPlugin = "discover_enabled_policies_by_specify_plugin"
 	metricRefreshExecuteInfo                     = "refresh_execute_info"
 	metricEnsureDeployPolicyWorkflow             = "ensure_deploy_policy_workflow"
+	metricUpdateDeployPolicyWorkflowStatus       = "update_deploy_policy_workflow_status"
 	metricGetDeployPolicyWorkflow                = "get_deploy_policy_workflow"
 	metricRecordDeployPolicyWorkflowChild        = "record_deploy_policy_workflow_child"
 	metricListDeployPolicyWorkflows              = "list_deploy_policy_workflows"
@@ -278,6 +280,24 @@ func (s *Storage) EnsureDeployPolicyWorkflow(nCtx contextx.IContext, operationID
 	})
 
 	return workflow, err
+}
+
+// UpdateDeployPolicyWorkflowStatus updates the status and finish time of a tenant-scoped workflow.
+func (s *Storage) UpdateDeployPolicyWorkflowStatus(nCtx contextx.IContext, workflowID string,
+	status types.DeployPolicyWorkflowStatus) error {
+
+	if nCtx == nil {
+		return base.ErrInvalidContext()
+	}
+
+	return s.WrapFn(nCtx, metricUpdateDeployPolicyWorkflowStatus, func(ctx contextx.IContext) error {
+		var finishTime time.Time // Running workflows have no finish time.
+		if status != types.DeployPolicyWorkflowStatusRunning {
+			finishTime = time.Now()
+		}
+
+		return s.updateDeployPolicyWorkflowStatus(ctx, workflowID, status, finishTime)
+	})
 }
 
 // GetDeployPolicyWorkflow gets one tenant-scoped workflow by its stable ID.

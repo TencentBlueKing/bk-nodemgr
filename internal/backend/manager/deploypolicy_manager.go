@@ -84,6 +84,26 @@ func (mgr *Manager) launchExecuteDeployPolicy(
 	if err != nil {
 		return "", nil, err
 	}
+	workflowIDs := make(map[int64]string, len(param.DeployPolicyIDs))
+	needRollback := true
+	defer func() {
+		if !needRollback {
+			return
+		}
+		if err := triggerCtl.InactivateTrigger(nCtx); err != nil {
+			logger.G.Biz(nCtx).WithErr(err).With("trigger-id", triggerCtl.GetTriggerID()).
+				Error("failed to inactivate trigger after launch failure")
+		}
+		for _, workflowID := range workflowIDs {
+			if err := mgr.conf.StorageDeployPolicy.UpdateDeployPolicyWorkflowStatus(
+				nCtx, workflowID, types.DeployPolicyWorkflowStatusFailed); err != nil {
+				logger.G.Biz(nCtx).WithErr(err).
+					With("workflow-id", workflowID, "trigger-id", triggerCtl.GetTriggerID()).
+					Error("failed to mark deploy policy workflow as failed after launch failure")
+			}
+		}
+	}()
+
 	operationDef := deploypolicy.NewOperExecuteDeployPolicy(deploypolicy.OperParamExecuteDeployPolicy{
 		TenantID:        nCtx.TenantID(),
 		Operator:        param.Operator,
@@ -93,7 +113,6 @@ func (mgr *Manager) launchExecuteDeployPolicy(
 	if err != nil {
 		return "", nil, err
 	}
-	workflowIDs := make(map[int64]string, len(param.DeployPolicyIDs))
 	for _, policyID := range param.DeployPolicyIDs {
 		workflow, err := mgr.conf.StorageDeployPolicy.EnsureDeployPolicyWorkflow(nCtx,
 			operCtl.GetOperationID(), triggerCtl.GetTriggerID(), policyID, param.Operator)
@@ -106,6 +125,7 @@ func (mgr *Manager) launchExecuteDeployPolicy(
 	if err = triggerCtl.ActivateTrigger(nCtx); err != nil {
 		return "", nil, err
 	}
+	needRollback = false
 
 	logger.G.Biz(nCtx).
 		With("trigger-id", triggerCtl.GetTriggerID(), "operation-id", operCtl.GetOperationID()).
