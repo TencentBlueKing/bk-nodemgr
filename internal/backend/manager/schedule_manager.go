@@ -55,6 +55,7 @@ const (
 	scheduledWorkflowEnsureDefaultPlugin            = "ensure_default_plugin"
 	scheduledWorkflowSyncSharedReleases             = "sync_shared_releases"
 	scheduledWorkflowCleanOrphanProcess             = "clean_orphan_process"
+	scheduledWorkflowCleanUnboundFiles              = "clean_unbound_files"
 )
 
 const (
@@ -81,6 +82,7 @@ func (mgr *Manager) getInitScheduledWorkflowFuncs() map[string]initScheduledWork
 		scheduledWorkflowEnsureDefaultPlugin:            mgr.initSWEnsureDefaultPlugin,
 		scheduledWorkflowSyncSharedReleases:             mgr.initSWSyncSharedReleases,
 		scheduledWorkflowCleanOrphanProcess:             mgr.initSWCleanOrphanProcess,
+		scheduledWorkflowCleanUnboundFiles:              mgr.initSWCleanUnboundFiles,
 	}
 }
 
@@ -101,6 +103,7 @@ func (mgr *Manager) getSyncScheduledWorkflowFuncs() map[string]syncScheduledWork
 		scheduledWorkflowEnsureDefaultPlugin:            mgr.syncSWEnsureDefaultPlugin,
 		scheduledWorkflowSyncSharedReleases:             mgr.syncSWSyncSharedReleases,
 		scheduledWorkflowCleanOrphanProcess:             mgr.syncSWCleanOrphanProcess,
+		scheduledWorkflowCleanUnboundFiles:              mgr.syncSWCleanUnboundFiles,
 	}
 }
 
@@ -674,6 +677,21 @@ func (mgr *Manager) syncSWCleanOrphanProcess(nCtx contextx.IContext, sw *types.S
 	}
 
 	return mgr.syncScheduledWorkflow(nCtx, sw, schedule.NewOperCleanOrphanProcess(schedule.OperParamCleanOrphanProcess{
+		ScheduleActionStandardParam: standardParam,
+	}))
+}
+
+func (mgr *Manager) initSWCleanUnboundFiles(nCtx contextx.IContext) error {
+	return mgr.initScheduledWorkflow(nCtx, scheduledWorkflowCleanUnboundFiles, scheduler.Weekly)
+}
+
+func (mgr *Manager) syncSWCleanUnboundFiles(nCtx contextx.IContext, sw *types.ScheduledWorkflow) error {
+	standardParam, err := buildScheduleActionStandardParam(nCtx, sw)
+	if err != nil {
+		return fmt.Errorf("failed to sync scheduled workflow clean unbound files: %w", err)
+	}
+
+	return mgr.syncScheduledWorkflow(nCtx, sw, schedule.NewOperCleanUnboundFiles(schedule.OperParamCleanUnboundFiles{
 		ScheduleActionStandardParam: standardParam,
 	}))
 }

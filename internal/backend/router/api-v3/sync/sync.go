@@ -76,6 +76,8 @@ func Load(rg *gin.RouterGroup, capability *options.Capability) {
 	h.rg.POST("/release/shared", restserver.Handler(h.SyncSharedReleases))
 
 	h.rg.POST("/process/clean_orphan", restserver.Handler(h.CleanOrphanProcess))
+
+	h.rg.POST("/file/clean_unbound", restserver.Handler(h.CleanUnboundFiles))
 }
 
 func (h *handler) checkSyncManagePermission(rCtx restserver.IContext) error {

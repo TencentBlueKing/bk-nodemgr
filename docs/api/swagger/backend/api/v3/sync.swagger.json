@@ -118,6 +118,39 @@
         ]
       }
     },
+    "/api/v3/sync/file/clean_unbound": {
+      "post": {
+        "summary": "异步清理当前租户超过两个月且无数据库绑定的上传文件、安装包和导出文件。",
+        "operationId": "Sync_CleanUnboundFiles",
+        "responses": {
+          "200": {
+            "description": "A successful response.",
+            "schema": {
+              "$ref": "#/definitions/v3CleanUnboundFilesResp"
+            }
+          },
+          "default": {
+            "description": "An unexpected error response.",
+            "schema": {
+              "$ref": "#/definitions/rpcStatus"
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v3CleanUnboundFilesReq"
+            }
+          }
+        ],
+        "tags": [
+          "Sync"
+        ]
+      }
+    },
     "/api/v3/sync/gse/agent/correct_agent_id": {
       "post": {
         "summary": "发起校正指定主机 Agent ID 的任务。",
@@ -817,6 +850,44 @@
       "properties": {
         "trigger_id": {
           "type": "string"
+        }
+      }
+    },
+    "v3CleanUnboundFilesReq": {
+      "type": "object",
+      "title": "请求为当前租户发起一次文件制品清理，无需指定租户或文件组。"
+    },
+    "v3CleanUnboundFilesResp": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "message": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "error": {
+          "$ref": "#/definitions/v3Error"
+        },
+        "permission": {
+          "$ref": "#/definitions/v3Permission"
+        },
+        "data": {
+          "$ref": "#/definitions/v3CleanUnboundFilesRespData"
+        }
+      },
+      "title": "清理任务的提交结果。"
+    },
+    "v3CleanUnboundFilesRespData": {
+      "type": "object",
+      "properties": {
+        "trigger_id": {
+          "type": "string",
+          "title": "本次清理任务的触发器 ID。"
         }
       }
     },
