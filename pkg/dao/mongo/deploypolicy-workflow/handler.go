@@ -27,7 +27,9 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/base"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
+	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
+	mongoOptions "go.mongodb.org/mongo-driver/mongo/options"
 )
 
 // IHandler provides tenant-scoped deploy policy workflow persistence.
@@ -35,6 +37,7 @@ type IHandler interface {
 	Create(nCtx contextx.IContext, workflow *types.DeployPolicyWorkflow) error
 	Get(nCtx contextx.IContext, opts ...OptFn) (*types.DeployPolicyWorkflow, error)
 	List(nCtx contextx.IContext, page types.Page, opts ...OptFn) ([]*types.DeployPolicyWorkflow, int64, error)
+	ScanWithLimit(nCtx contextx.IContext, afterWorkflowID string, limit int64, opts ...OptFn) ([]*types.DeployPolicyWorkflow, error)
 	UpdateResult(nCtx contextx.IContext, workflowID string, status types.DeployPolicyWorkflowStatus, finishTime time.Time) error
 	Count(nCtx contextx.IContext, opts ...OptFn) (int64, error)
 	UpdateStatus(nCtx contextx.IContext, workflowID string, status types.DeployPolicyWorkflowStatus) error
@@ -134,6 +137,42 @@ func (h *Handler) List(nCtx contextx.IContext, page types.Page, opts ...OptFn) (
 	}
 
 	return workflows, total, nil
+}
+
+// ScanWithLimit scans at most limit workflows in ascending workflow ID order after afterWorkflowID.
+// An empty afterWorkflowID starts the scan. The limit must be positive.
+func (h *Handler) ScanWithLimit(
+	nCtx contextx.IContext, afterWorkflowID string, limit int64, opts ...OptFn,
+) ([]*types.DeployPolicyWorkflow, error) {
+
+	if limit <= 0 {
+		return nil, base.ErrInvalidParam(errors.New("scan limit must be positive"))
+	}
+	d, err := h.tenantDao(nCtx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve workflow tenant: %w", err)
+	}
+	filter := base.AliveFilter()
+	for _, opt := range opts {
+		filter = opt(filter)
+	}
+	if afterWorkflowID != "" {
+		filter = bson.D{{Key: "$and", Value: bson.A{
+			filter,
+			bson.D{{Key: FieldKeyWorkflowID, Value: bson.M{"$gt": afterWorkflowID}}},
+		}}}
+	}
+	findOpt := mongoOptions.Find().SetLimit(limit).SetSort(bson.D{{Key: FieldKeyWorkflowID, Value: 1}})
+	datas, err := d.List(nCtx, filter, findOpt)
+	if err != nil {
+		return nil, fmt.Errorf("failed to scan deploy policy workflows: %w", err)
+	}
+	workflows := make([]*types.DeployPolicyWorkflow, len(datas))
+	for i, data := range datas {
+		workflows[i] = convertWorkflowToTypes(data)
+	}
+
+	return workflows, nil
 }
 
 // Count counts tenant-scoped workflows matching the options.

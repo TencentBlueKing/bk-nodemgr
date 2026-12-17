@@ -37,6 +37,7 @@ import (
 const (
 	recentMonitoredTime       = 5 * time.Minute
 	missingOperationGraceTime = time.Minute
+	workflowMonitorPageSize   = 100
 	// Limit the number of operation IDs in each monitor query condition.
 	workflowOperationBatchSize = 100
 )
@@ -80,12 +81,12 @@ func (s *Storage) obtainMonitoredWorkflows(nCtx contextx.IContext) error {
 		slot := &results[i]
 		tenantCtx := contextx.From(nCtx, contextx.WithTenantID(tenantID))
 		gp.Go(func() error {
-			running, _, err := s.daoDeployPolicyWorkflow.List(tenantCtx, types.UnlimitedPage(),
+			running, err := s.scanMonitoredWorkflows(tenantCtx,
 				deploypolicyworkflow.WithRunningOrMissingStatus())
 			if err != nil {
 				return fmt.Errorf("failed to query running deploy policy workflows: %w", err)
 			}
-			recentFinished, _, err := s.daoDeployPolicyWorkflow.List(tenantCtx, types.UnlimitedPage(),
+			recentFinished, err := s.scanMonitoredWorkflows(tenantCtx,
 				deploypolicyworkflow.WithStatus(types.GetFinishedDeployPolicyWorkflowStatus()...),
 				deploypolicyworkflow.WithOperateTimeRange(types.RecentTimeRange(recentMonitoredTime)))
 			if err != nil {
@@ -117,6 +118,24 @@ func (s *Storage) obtainMonitoredWorkflows(nCtx contextx.IContext) error {
 	}
 
 	return nil
+}
+
+func (s *Storage) scanMonitoredWorkflows(nCtx contextx.IContext,
+	opts ...deploypolicyworkflow.OptFn) ([]*types.DeployPolicyWorkflow, error) {
+
+	workflows := make([]*types.DeployPolicyWorkflow, 0)
+	afterWorkflowID := "" // Start each acquisition from the beginning; no cursor survives this call.
+	for {
+		page, err := s.daoDeployPolicyWorkflow.ScanWithLimit(nCtx, afterWorkflowID, workflowMonitorPageSize, opts...)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan monitored workflows: %w", err)
+		}
+		workflows = append(workflows, page...)
+		if len(page) < workflowMonitorPageSize {
+			return workflows, nil
+		}
+		afterWorkflowID = page[len(page)-1].WorkflowID
+	}
 }
 
 func (s *Storage) monitorWorkflowStatus(nCtx contextx.IContext) error {
