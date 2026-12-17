@@ -182,6 +182,11 @@ func TestModuleIDsWithoutTemplateIDs(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, []int64{103, 104}, ids)
 	})
+	t.Run("no service template or module filters", func(t *testing.T) {
+		ids, err := h.getModuleIDsByServiceTemplateIDs(ctx, 2, nil, nil)
+		require.NoError(t, err)
+		require.Equal(t, []int64{}, ids)
+	})
 	t.Run("sets only", func(t *testing.T) {
 		modules := []*ModuleInfo{
 			{BKModuleID: 101, BKSetID: 201},

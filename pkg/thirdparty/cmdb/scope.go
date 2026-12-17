@@ -747,6 +747,10 @@ func (h *Handler) getModuleIDsByServiceTemplateIDs(
 ) ([]int64, error) {
 
 	if len(serviceTemplateIDs) == 0 {
+		if len(moduleIDs) == 0 {
+			return []int64{}, nil
+		}
+
 		return conv.SliceUnique(moduleIDs), nil
 	}
 
