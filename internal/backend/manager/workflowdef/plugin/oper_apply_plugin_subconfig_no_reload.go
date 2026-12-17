@@ -68,12 +68,9 @@ func (oper *operApplyPluginSubConfigNoReload) ActionDefNames() []string {
 
 // DefaultParameters returns the default parameters.
 func (oper *operApplyPluginSubConfigNoReload) DefaultParameters() operation.Param {
-	content := conv.StructToMapIgnoreError(oper.param)
-	content["defer_process_config_update"] = true
-
 	return operation.Param{
 		Timeout:     10 * time.Minute, // nolint: mnd
-		InitContent: content,
+		InitContent: conv.StructToMapIgnoreError(oper.param),
 		RetryStartPoint: map[string]bool{
 			ActionNameFetchPluginProcess:                 true,
 			ActionNameVerifyPluginAvailability:           true,

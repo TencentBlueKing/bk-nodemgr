@@ -43,21 +43,17 @@ const (
 func NewActionRenderPluginConfig(capability *Capability) action.Definition {
 	return &actionRenderPluginConfig{
 		daoPluginDeployment: capability.StoragePlugin,
-		daoProcessConfig:    capability.StoragePlugin,
 	}
 }
 
 // ActParamRenderPluginConfig ...
 type ActParamRenderPluginConfig struct {
 	pluginUtils.PluginActionStandardParam `json:",inline"`
-	// DeferProcessConfigUpdate keeps the applied records until the config operation completes.
-	DeferProcessConfigUpdate bool `json:"defer_process_config_update"`
 }
 
 // actionRenderPluginConfig ...
 type actionRenderPluginConfig struct {
 	daoPluginDeployment pluginStg.IDaoPluginDeployment
-	daoProcessConfig    pluginStg.IDaoProcessConfig
 }
 
 // Name returns the name of the action.
@@ -134,12 +130,6 @@ func (act *actionRenderPluginConfig) Do(ctx *action.InstanceContext) (err error)
 
 	if err := act.daoPluginDeployment.UpdatePluginDeploymentPluginConf(std.Context(), std.Token(), pluginConf); err != nil {
 		return fmt.Errorf("failed to update plugin deployment plugin conf: %w", err)
-	}
-
-	if !param.DeferProcessConfigUpdate {
-		if err := upsertPluginProcessConfigRecords(std, act.daoProcessConfig, pluginConf); err != nil {
-			return err
-		}
 	}
 
 	std.InstanceData().Log().

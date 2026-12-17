@@ -73,6 +73,7 @@ func (oper *operUpgradePlugin) ActionDefNames() []string {
 		ActionNameApplyPluginRequirements,
 		ActionNameStartProcess,
 		ActionNameUpdateProcessWithRuntime,
+		ActionNameUpdateProcessConfigRecord,
 	}
 }
 
@@ -102,6 +103,7 @@ func (oper *operUpgradePlugin) DefaultParameters() operation.Param {
 			ActionNameApplyPluginRequirements:               true,
 			ActionNameStartProcess:                          true,
 			ActionNameUpdateProcessWithRuntime:              true,
+			ActionNameUpdateProcessConfigRecord:             true,
 		},
 	}
 }

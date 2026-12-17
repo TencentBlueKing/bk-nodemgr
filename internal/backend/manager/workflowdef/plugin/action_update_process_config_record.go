@@ -117,21 +117,6 @@ func (act *actionUpdateProcessConfigRecord) Do(ctx *action.InstanceContext) (err
 		return errors.New("plugin deployment plugin conf is nil")
 	}
 
-	if err := upsertPluginProcessConfigRecords(std, act.daoProcessConfig, pluginConf); err != nil {
-		return err
-	}
-
-	std.InstanceData().Log().
-		Zh("更新进程配置记录成功").
-		En("updated process config records successfully").
-		Info()
-
-	return nil
-}
-
-func upsertPluginProcessConfigRecords(std *pluginUtils.PluginActionStandarder,
-	daoProcessConfig pluginStg.IDaoProcessConfig, pluginConf *types.PluginDeploymentPluginConf) error {
-
 	configs := conv.SliceToSlice(pluginConf.ConfigFilesDetail, func(detail *types.PluginConfigDetail) *types.ProcessConfig {
 		return &types.ProcessConfig{
 			Name:                detail.Name,
@@ -147,9 +132,14 @@ func upsertPluginProcessConfigRecords(std *pluginUtils.PluginActionStandarder,
 		}
 	})
 
-	if err := daoProcessConfig.UpsertProcessConfigs(std.Context(), configs...); err != nil {
+	if err := act.daoProcessConfig.UpsertProcessConfigs(std.Context(), configs...); err != nil {
 		return fmt.Errorf("failed to upsert process configs: %w", err)
 	}
+
+	std.InstanceData().Log().
+		Zh("更新进程配置记录成功").
+		En("updated process config records successfully").
+		Info()
 
 	return nil
 }

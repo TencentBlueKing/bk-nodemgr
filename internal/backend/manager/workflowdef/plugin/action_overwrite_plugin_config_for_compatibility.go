@@ -27,8 +27,6 @@ import (
 	pluginUtils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/plugin/utils"
 	pluginStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/plugin"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/crypter"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/action"
 )
 
@@ -43,7 +41,6 @@ var pluginConfigCompatibilityOverwriteRegex = regexp.MustCompile(`(?im)^([ \t]*[
 func NewActionOverwritePluginConfigForCompatibility(capability *Capability) action.Definition {
 	return &actionOverwritePluginConfigForCompatibility{
 		daoPluginDeployment: capability.StoragePlugin,
-		daoProcessConfig:    capability.StoragePlugin,
 	}
 }
 
@@ -54,7 +51,6 @@ type ActParamOverwritePluginConfigForCompatibility struct {
 
 type actionOverwritePluginConfigForCompatibility struct {
 	daoPluginDeployment pluginStg.IDaoPluginDeployment
-	daoProcessConfig    pluginStg.IDaoProcessConfig
 }
 
 // Name returns the name of the action.
@@ -140,25 +136,6 @@ func (act *actionOverwritePluginConfigForCompatibility) Do(ctx *action.InstanceC
 
 	if err := act.daoPluginDeployment.UpdatePluginDeploymentPluginConf(std.Context(), std.Token(), pluginConf); err != nil {
 		return fmt.Errorf("failed to update plugin deployment plugin conf: %w", err)
-	}
-
-	configs := make([]*types.ProcessConfig, 0, len(pluginConf.ConfigFilesDetail))
-	for _, detail := range pluginConf.ConfigFilesDetail {
-		configs = append(configs, &types.ProcessConfig{
-			Name:                detail.Name,
-			TemplateName:        detail.TemplateName,
-			ProcessName:         std.DeployInfo().Process.PluginName,
-			HostID:              std.DeployInfo().Process.HostID,
-			Set:                 pluginConf.Set,
-			IsMainConfig:        detail.IsMainConfig,
-			Content:             detail.Content,
-			MD5:                 crypter.MD5Sum(detail.Content),
-			FilePath:            detail.FilePath,
-			CustomConfigContext: pluginConf.CustomConfigContext,
-		})
-	}
-	if err = act.daoProcessConfig.UpsertProcessConfigs(std.Context(), configs...); err != nil {
-		return fmt.Errorf("failed to upsert process configs: %w", err)
 	}
 
 	std.InstanceData().Log().

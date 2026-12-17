@@ -63,6 +63,7 @@ func (oper *operMigrateProcessFromPluginV2) ActionDefNames() []string {
 		ActionNameStopPluginV2Process,
 		ActionNameRestartProcess,
 		ActionNameUpdateProcess,
+		ActionNameUpdateProcessConfigRecord,
 	}
 }
 
@@ -82,6 +83,7 @@ func (oper *operMigrateProcessFromPluginV2) DefaultParameters() operation.Param 
 			ActionNameStopPluginV2Process:                true,
 			ActionNameRestartProcess:                     true,
 			ActionNameUpdateProcess:                      true,
+			ActionNameUpdateProcessConfigRecord:          true,
 		},
 	}
 }
