@@ -21,9 +21,9 @@ package deploypolicy
 import (
 	"fmt"
 	"maps"
-	"slices"
 	"time"
 
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/batchexecutor"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/deploypolicy-workflow"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
@@ -132,15 +132,16 @@ func (s *Storage) monitorWorkflowStatus(nCtx contextx.IContext) error {
 	for _, workflow := range snapshot {
 		operationIDs = append(operationIDs, workflow.OperationID)
 	}
-	operations := make(map[string]*operation.Operation, len(operationIDs))
-	for batch := range slices.Chunk(operationIDs, workflowOperationBatchSize) {
-		opers, err := s.daoOperation.ListWithLatestInstBriefData(nCtx, batch...)
-		if err != nil {
-			return fmt.Errorf("failed to query deploy policy workflow operations: %w", err)
-		}
-		for _, oper := range opers {
-			operations[oper.OperationID] = oper
-		}
+	result, err := batchexecutor.Collect(nCtx, operationIDs,
+		func(nCtx contextx.IContext, batch []string) ([]*operation.Operation, error) {
+			return s.daoOperation.ListWithLatestInstBriefData(nCtx, batch...)
+		}, batchexecutor.WithBatchSize(workflowOperationBatchSize))
+	if err != nil {
+		return fmt.Errorf("failed to query deploy policy workflow operations: %w", err)
+	}
+	operations := make(map[string]*operation.Operation, len(result.Items))
+	for _, oper := range result.Items {
+		operations[oper.OperationID] = oper
 	}
 
 	workflowsToDelete := make([]string, 0)
