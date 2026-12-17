@@ -298,8 +298,7 @@ func (act *actionInstallProxyBySSH) buildSSHOnlyProxyInstallScript(std *nodeUtil
 		std.DeployInfo().InstallerRuntime.Firewall)
 
 	if !std.DeployInfo().InstallOptions.ReRegister && std.DeployInfo().Host.Dynamic.AgentID != "" {
-		installParams.AdditionArgs = append(installParams.AdditionArgs,
-			fmt.Sprintf("--agent_id %s", std.DeployInfo().Host.Dynamic.AgentID))
+		installParams.AgentID = string(std.DeployInfo().Host.Dynamic.AgentID)
 	}
 
 	// SYNC: relay/handler.executeProxyInstallCommand adds the workspace; wire content remains script-write and launch only.
