@@ -58,7 +58,11 @@ func TestNodeInstallParamsFirewallArgs(t *testing.T) {
 		FirewallRemoteIPs: "10.0.0.0/24,fd00::/8",
 	}
 
-	for _, args := range [][]string{params.buildArgs(), params.buildDownloadBeforeCallbackArgs(), params.buildServerFirstArgs()} {
+	for _, args := range [][]string{
+		params.buildArgs(windowsRawValue, windowsDoubleQuotedValue),
+		params.buildDownloadBeforeCallbackArgs(windowsRawValue, windowsDoubleQuotedValue),
+		params.buildServerFirstArgs(windowsRawValue, windowsDoubleQuotedValue),
+	} {
 		joined := strings.Join(args, " ")
 		require.Contains(t, joined, `--firewall_features="gse,nodemgr"`)
 		require.Contains(t, joined, `--firewall_remote_ips="10.0.0.0/24,fd00::/8"`)
@@ -66,7 +70,11 @@ func TestNodeInstallParamsFirewallArgs(t *testing.T) {
 
 	params.FirewallFeatures = ""
 	params.FirewallRemoteIPs = ""
-	for _, args := range [][]string{params.buildArgs(), params.buildDownloadBeforeCallbackArgs(), params.buildServerFirstArgs()} {
+	for _, args := range [][]string{
+		params.buildArgs(windowsRawValue, windowsDoubleQuotedValue),
+		params.buildDownloadBeforeCallbackArgs(windowsRawValue, windowsDoubleQuotedValue),
+		params.buildServerFirstArgs(windowsRawValue, windowsDoubleQuotedValue),
+	} {
 		require.NotContains(t, strings.Join(args, " "), "firewall")
 	}
 }
@@ -88,7 +96,7 @@ func TestNodeOfflineInstallParamsFirewallArgs(t *testing.T) {
 		FirewallRemoteIPs: "10.0.0.0/24",
 	}
 
-	joined := strings.Join(params.buildArgs(), " ")
+	joined := strings.Join(params.buildArgs(windowsRawValue, windowsDoubleQuotedValue), " ")
 	require.Contains(t, joined, `--firewall_features="gse"`)
 	require.Contains(t, joined, `--firewall_remote_ips="10.0.0.0/24"`)
 }
@@ -132,7 +140,11 @@ func TestNodeLifecycleParamsFirewallArgs(t *testing.T) {
 		FirewallRemoteIPs: "10.0.0.0/24",
 	}
 
-	for _, args := range [][]string{upgrade.buildArgs(), reconfig.buildArgs(), uninstall.buildArgs()} {
+	for _, args := range [][]string{
+		upgrade.buildArgs(windowsRawValue, windowsDoubleQuotedValue),
+		reconfig.buildArgs(windowsRawValue, windowsDoubleQuotedValue),
+		uninstall.buildArgs(windowsRawValue, windowsDoubleQuotedValue),
+	} {
 		joined := strings.Join(args, " ")
 		require.Contains(t, joined, `--firewall_features="gse"`)
 		require.Contains(t, joined, `--firewall_remote_ips="10.0.0.0/24"`)
