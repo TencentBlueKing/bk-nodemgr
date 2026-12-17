@@ -1498,22 +1498,21 @@ const syncSudoState = (row: any) => {
 };
 
 const handleChangeOsType = (val: string, row: any, rowIndex: number) => {
-  if (val === 'linux') {
-    row.login_port = window.PROJECT_CONFIG.UNIX_SSH_PORT_DEFAULT;
-    row.login_user = 'root';
-    // Linux 无 WMI 安装方式，若之前选了 WMI 则重置为 SSH
-    if (row.install_method === 'wmi') {
-      row.install_method = 'ssh';
-    }
-    handleFieldBlur(rowIndex, 'login_port', window.PROJECT_CONFIG.UNIX_SSH_PORT_DEFAULT);
-    handleFieldBlur(rowIndex, 'login_user', 'root');
-  }
   if (val === 'windows') {
     const port = getDefaultPort('windows', row.install_method);
     row.login_port = port;
     row.login_user = 'administrator';
     handleFieldBlur(rowIndex, 'login_port', port);
     handleFieldBlur(rowIndex, 'login_user', 'administrator');
+  } else if (val) {
+    row.login_port = window.PROJECT_CONFIG.UNIX_SSH_PORT_DEFAULT;
+    row.login_user = 'root';
+    // Non-Windows Unix OSes do not support WMI; reset to SSH if previously WMI.
+    if (row.install_method === 'wmi') {
+      row.install_method = 'ssh';
+    }
+    handleFieldBlur(rowIndex, 'login_port', window.PROJECT_CONFIG.UNIX_SSH_PORT_DEFAULT);
+    handleFieldBlur(rowIndex, 'login_user', 'root');
   }
   syncSudoState(row);
 };
@@ -1545,8 +1544,8 @@ const handleBatchEdit = (field: string, value: any) => {
 
   tableData.value?.forEach((item: any, index: number) => {
     if (field === 'bk_networkunit_id' && Number(item.bk_networkarea_id) === unassignedAreaId) return;
-    // Linux 不支持 WMI：批量选择 WMI 时跳过非 Windows 行
-    if (field === 'install_method' && value === 'wmi' && item.os_type === 'linux') {
+    // Only Windows supports WMI: skip non-Windows rows when batch-selecting WMI.
+    if (field === 'install_method' && value === 'wmi' && item.os_type !== 'windows') {
       return;
     }
 
@@ -1574,17 +1573,20 @@ const handleBatchEdit = (field: string, value: any) => {
     }
 
     if (field === 'os_type') {
-      if (value === 'linux') {
-        item.login_port = window.PROJECT_CONFIG.UNIX_SSH_PORT_DEFAULT;
-        item.login_user = 'root';
-        handleFieldBlur(index, 'login_port', window.PROJECT_CONFIG.UNIX_SSH_PORT_DEFAULT);
-        handleFieldBlur(index, 'login_user', 'root');
-      } else if (value === 'windows') {
+      if (value === 'windows') {
         const port = getDefaultPort('windows', item.install_method);
         item.login_port = port;
         item.login_user = 'administrator';
         handleFieldBlur(index, 'login_port', port);
         handleFieldBlur(index, 'login_user', 'administrator');
+      } else if (value) {
+        item.login_port = window.PROJECT_CONFIG.UNIX_SSH_PORT_DEFAULT;
+        item.login_user = 'root';
+        if (item.install_method === 'wmi') {
+          item.install_method = 'ssh';
+        }
+        handleFieldBlur(index, 'login_port', window.PROJECT_CONFIG.UNIX_SSH_PORT_DEFAULT);
+        handleFieldBlur(index, 'login_user', 'root');
       }
     }
 

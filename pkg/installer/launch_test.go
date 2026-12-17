@@ -38,12 +38,12 @@ func TestRenderLaunchScriptOutput(t *testing.T) {
 	}{
 		{
 			name: "unix", workDir: "/workspace", scriptName: "install.sh", render: RenderUnixLaunchScript,
-			want: `mkdir -p -- '/workspace' && cd -- '/workspace' && ` +
+			want: `mkdir -p '/workspace' && cd '/workspace' && ` +
 				`printf '%s\n' 'installer --token $TOKEN' > './install.sh' && sh './install.sh'`,
 		},
 		{
 			name: "unix with space", workDir: "/work dir", scriptName: "install.sh", render: RenderUnixLaunchScript,
-			want: `mkdir -p -- '/work dir' && cd -- '/work dir' && ` +
+			want: `mkdir -p '/work dir' && cd '/work dir' && ` +
 				`printf '%s\n' 'installer --token $TOKEN' > './install.sh' && sh './install.sh'`,
 		},
 		{
@@ -188,7 +188,7 @@ func TestUnixWorkspaceCommandOutput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `mkdir -p -- '/workspace' && cd -- '/workspace' && printf '%s\n' 'installer --token $TOKEN' > './install.sh' && sh './install.sh'`
+	want := `mkdir -p '/workspace' && cd '/workspace' && printf '%s\n' 'installer --token $TOKEN' > './install.sh' && sh './install.sh'`
 	if command != want {
 		t.Errorf("command = %q, want %q", command, want)
 	}
@@ -204,32 +204,32 @@ func TestUnixWorkspaceCommandNeutralizesShellMetacharacters(t *testing.T) {
 		{
 			name:    "command substitution",
 			workDir: "/tmp/$(id)",
-			want:    `mkdir -p -- '/tmp/$(id)' && cd -- '/tmp/$(id)' && echo "ok"`,
+			want:    `mkdir -p '/tmp/$(id)' && cd '/tmp/$(id)' && echo "ok"`,
 		},
 		{
 			name:    "backtick substitution",
 			workDir: "/tmp/`id`",
-			want:    "mkdir -p -- '/tmp/`id`' && cd -- '/tmp/`id`' && echo \"ok\"",
+			want:    "mkdir -p '/tmp/`id`' && cd '/tmp/`id`' && echo \"ok\"",
 		},
 		{
 			name:    "variable expansion",
 			workDir: "/tmp/$TOKEN",
-			want:    `mkdir -p -- '/tmp/$TOKEN' && cd -- '/tmp/$TOKEN' && echo "ok"`,
+			want:    `mkdir -p '/tmp/$TOKEN' && cd '/tmp/$TOKEN' && echo "ok"`,
 		},
 		{
 			name:    "single quote escape",
 			workDir: "/tmp/it's",
-			want:    `mkdir -p -- '/tmp/it'\''s' && cd -- '/tmp/it'\''s' && echo "ok"`,
+			want:    `mkdir -p '/tmp/it'\''s' && cd '/tmp/it'\''s' && echo "ok"`,
 		},
 		{
 			name:    "backslash and double quote",
 			workDir: `foo\" ; id #`,
-			want:    `mkdir -p -- 'foo\" ; id #' && cd -- 'foo\" ; id #' && echo "ok"`,
+			want:    `mkdir -p 'foo\" ; id #' && cd 'foo\" ; id #' && echo "ok"`,
 		},
 		{
 			name:    "leading hyphen",
 			workDir: "-rf",
-			want:    `mkdir -p -- '-rf' && cd -- '-rf' && echo "ok"`,
+			want:    `mkdir -p './-rf' && cd './-rf' && echo "ok"`,
 		},
 	}
 	for _, tt := range tests {
@@ -321,9 +321,9 @@ func TestInstallerTransportCommandOutput(t *testing.T) {
 		},
 		{
 			name: "unix executable", path: "/work/installer", render: UnixMakeExecutableCommand,
-			want: "chmod +x -- '/work/installer'",
+			want: "chmod +x '/work/installer'",
 		},
-		{name: "unix directory", path: "/work/config", render: UnixEnsureDirectoryCommand, want: "mkdir -p -- '/work/config'"},
+		{name: "unix directory", path: "/work/config", render: UnixEnsureDirectoryCommand, want: "mkdir -p '/work/config'"},
 		{name: "wmi directory", path: `C:\work dir`, render: WindowsEnsureDirectoryCommand, want: `mkdir C:\work dir`},
 		{name: "wmi batch", path: `C:\work dir\install.bat`, render: WindowsBatchCommand, want: `C:\work dir\install.bat`},
 	}

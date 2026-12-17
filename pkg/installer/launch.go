@@ -64,9 +64,9 @@ func UnixWorkspaceCommand(workDir, command string) (string, error) {
 		return "", errors.New("installer work dir is empty")
 	}
 
-	quotedWorkDir := unixShellSingleQuote(workDir)
+	quotedWorkDir := unixShellSingleQuote(unixSafePath(workDir))
 
-	return fmt.Sprintf("mkdir -p -- %s && cd -- %s && %s", quotedWorkDir, quotedWorkDir, command), nil
+	return fmt.Sprintf("mkdir -p %s && cd %s && %s", quotedWorkDir, quotedWorkDir, command), nil
 }
 
 // RenderWindowsLaunchScript renders an installer batch script and wraps its workspace, write, and launch commands.

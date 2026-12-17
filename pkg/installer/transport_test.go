@@ -19,6 +19,10 @@
 package installer
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -32,23 +36,23 @@ func TestUnixMakeExecutableCommand(t *testing.T) {
 	}{
 		{
 			name: "ordinary path", path: "/work/installer",
-			want: "chmod +x -- '/work/installer'",
+			want: "chmod +x '/work/installer'",
 		},
 		{
 			name: "space", path: "/work dir/installer",
-			want: "chmod +x -- '/work dir/installer'",
+			want: "chmod +x '/work dir/installer'",
 		},
 		{
 			name: "single quote", path: "/work/it's/installer",
-			want: `chmod +x -- '/work/it'\''s/installer'`,
+			want: `chmod +x '/work/it'\''s/installer'`,
 		},
 		{
 			name: "shell metacharacters", path: "/work/$(id);`id`&$TOKEN/installer",
-			want: "chmod +x -- '/work/$(id);`id`&$TOKEN/installer'",
+			want: "chmod +x '/work/$(id);`id`&$TOKEN/installer'",
 		},
 		{
 			name: "option-like path", path: "-R",
-			want: "chmod +x -- '-R'",
+			want: "chmod +x './-R'",
 		},
 	}
 	for _, tt := range tests {
@@ -68,23 +72,23 @@ func TestUnixEnsureDirectoryCommand(t *testing.T) {
 	}{
 		{
 			name: "ordinary path", path: "/work/config",
-			want: "mkdir -p -- '/work/config'",
+			want: "mkdir -p '/work/config'",
 		},
 		{
 			name: "space", path: "/work dir/config",
-			want: "mkdir -p -- '/work dir/config'",
+			want: "mkdir -p '/work dir/config'",
 		},
 		{
 			name: "single quote", path: "/work/it's/config",
-			want: `mkdir -p -- '/work/it'\''s/config'`,
+			want: `mkdir -p '/work/it'\''s/config'`,
 		},
 		{
 			name: "shell metacharacters", path: "/work/$(id);`id`&$TOKEN/config",
-			want: "mkdir -p -- '/work/$(id);`id`&$TOKEN/config'",
+			want: "mkdir -p '/work/$(id);`id`&$TOKEN/config'",
 		},
 		{
 			name: "option-like path", path: "--help",
-			want: "mkdir -p -- '--help'",
+			want: "mkdir -p './--help'",
 		},
 	}
 	for _, tt := range tests {
@@ -94,4 +98,24 @@ func TestUnixEnsureDirectoryCommand(t *testing.T) {
 			require.Equal(t, tt.want, command)
 		})
 	}
+}
+
+func TestUnixMakeExecutableCommandExecutesUnderPOSIXShell(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX shell execution test only runs on Unix")
+	}
+
+	dir := t.TempDir()
+	installerPath := filepath.Join(dir, "installer_aix_ppc64")
+	require.NoError(t, os.WriteFile(installerPath, []byte("#!/bin/sh\n"), 0o600))
+
+	command, err := UnixMakeExecutableCommand(installerPath)
+	require.NoError(t, err)
+
+	output, err := exec.Command("sh", "-c", command).CombinedOutput()
+	require.NoError(t, err, "output: %s", string(output))
+
+	info, err := os.Stat(installerPath)
+	require.NoError(t, err)
+	require.NotZero(t, info.Mode()&0o100)
 }
