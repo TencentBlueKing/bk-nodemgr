@@ -409,6 +409,7 @@ func (x *AgentInstallCheckInfo) Validate() error {
 		return errors.New("biz_id must be equal or greater than 0")
 	}
 
+	// Only check that at least one IP list is non-empty. IP format validation is per-host precheck business logic.
 	if len(x.GetBkHostInneripList()) == 0 && len(x.GetBkHostInneripV6List()) == 0 {
 		return errors.New("bk_host_innerip_list and bk_host_innerip_v6_list can not be both empty")
 	}
