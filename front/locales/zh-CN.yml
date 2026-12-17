@@ -43,8 +43,8 @@ platform:
       assignUnitDisabledRowAssigned: 该主机已分配管控单元
       assignUnitDisabledMultiArea: 选中主机中包含不同管控区域的主机，请选择同一区域的进行操作
     agentProperties:
-      title: Agent 属性
-      view: 属性
+      title: 编辑 Agent 信息
+      view: 编辑 Agent 信息
       outerIpv4: 外网IPv4
       outerIpv6: 外网IPv6
       credentialStatus: 凭据状态
@@ -702,7 +702,7 @@ topoManager:
       proxyStatus: Proxy 状态
       action: 操作
       Reassembly: 重装
-      edit: 编辑
+      edit: 编辑 Proxy 信息
     dropdown:
       reinstall: 重装
       upgrade: 升级
@@ -723,7 +723,7 @@ topoManager:
     title:
       create: 新建管控单元
       edit: 编辑管控单元
-      updateProxyInfo: 修改Proxy信息
+      updateProxyInfo: 编辑 Proxy 信息
     form:
       workUnitType: 管控单元类型
       notDirect: 非直连

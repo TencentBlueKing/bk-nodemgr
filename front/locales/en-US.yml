@@ -43,8 +43,8 @@ platform:
       assignUnitDisabledRowAssigned: This host is already assigned to a network unit
       assignUnitDisabledMultiArea: Selected hosts belong to different network areas. Please select hosts from the same area
     agentProperties:
-      title: Agent Properties
-      view: Properties
+      title: Edit Agent Info
+      view: Edit Agent Info
       outerIpv4: Public IPv4
       outerIpv6: Public IPv6
       credentialStatus: Credential Status
@@ -702,7 +702,7 @@ topoManager:
       proxyStatus: Proxy Status
       action: Action
       Reassembly: Reinstall
-      edit: Edit
+      edit: Edit Proxy Info
     dropdown:
       reinstall: Reinstall
       upgrade: Upgrade/Rollback
@@ -723,7 +723,7 @@ topoManager:
     title:
       create: Create Network Unit
       edit: Edit Network Unit
-      updateProxyInfo: Update Proxy Info
+      updateProxyInfo: Edit Proxy Info
     form:
       workUnitType: Network Unit Type
       notDirect: Non-direct

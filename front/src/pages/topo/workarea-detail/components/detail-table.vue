@@ -255,7 +255,7 @@
           field="action"
           fixed="right"
           show-overflow="tooltip"
-          :width="95">
+          :width="160">
           <template #default="{ row }">
             <div class="flex">
               <!-- 编辑按钮：有权限正常，无权限置灰+hover带锁+点击申请 -->

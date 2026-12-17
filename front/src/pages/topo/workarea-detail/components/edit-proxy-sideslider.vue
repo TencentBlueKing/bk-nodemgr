@@ -8,12 +8,6 @@
   >
     <template #default>
       <Form ref="formRef" :model="formData" :rules="rules" class="m-[24px]" :label-width="90" form-type="vertical">
-        <Form.FormItem :label="$t('topoManager.installProxy.table.ipv4')" property="bk_host_innerip" required>
-          <Input v-model="formData.bk_host_innerip" disabled />
-        </Form.FormItem>
-        <Form.FormItem :label="$t('topoManager.installProxy.table.ipv6')" property="bk_host_innerip_v6">
-          <Input v-model="formData.bk_host_innerip_v6" disabled />
-        </Form.FormItem>
         <Form.FormItem property="export_ip" required>
           <template #label>
             <Popover
@@ -314,12 +308,6 @@ const emit = defineEmits('update');
 const proxyTags = ['cluster_tunnel', 'data_tunnel', 'dedicated_installer', 'file_tunnel'];
 const { t } = useI18n();
 const rules: ValidationRules = {
-  bk_host_innerip: [
-    { validator: VALIDATE_REGEX.IPV4, message: t('validate.ipv4') },
-  ],
-  bk_host_innerip_v6: [
-    { validator: VALIDATE_REGEX.IPV6, message: t('validate.ipv6') },
-  ],
   os_type: [{ validator: (val: string) => val, message: t('validate.os') }],
   login_ip: [
     { validator: VALIDATE_REGEX.IPV4, message: t('validate.loginIp') },
@@ -334,8 +322,6 @@ const rules: ValidationRules = {
 const initData = {
   bk_host_id: '',
   login_ip: '',
-  bk_host_innerip: '',
-  bk_host_innerip_v6: '',
   login_port: '',
   login_user: '',
   operate_user: '',
