@@ -34,6 +34,8 @@
               <dd>{{ formatEnabled(config.iam?.v3_enabled) }}</dd>
               <dt>{{ t('platform.systemConfig.iamV4') }}</dt>
               <dd>{{ formatEnabled(config.iam?.v4_enabled) }}</dd>
+              <dt>{{ t('platform.systemConfig.cloudSecurityGroup') }}</dt>
+              <dd>{{ formatEnabled(config.cloud_security_group?.enabled) }}</dd>
             </dl>
           </section>
           <section class="config-section">

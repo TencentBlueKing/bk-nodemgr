@@ -218,6 +218,11 @@ const navList = [
             icon: 'nodeman-icon nc-manual',
             title: i18n.global.t('route.globalSettings'),
           },
+          {
+            routeName: 'cloudSecurityGroup',
+            icon: 'nodeman-icon nc-setting',
+            title: i18n.global.t('route.cloudSecurityGroup'),
+          },
         ],
       },
     ],

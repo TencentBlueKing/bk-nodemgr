@@ -147,6 +147,7 @@ export const PLATFORM_ROUTE_RESOURCE_MAP: Record<string, string> = {
   schedulerWorkflow: 'scheduler_workflow',
   schedulerDetail: 'scheduler_workflow',
   globalSettings: 'global_settings',
+  cloudSecurityGroup: 'cloud_security_group',
 };
 
 /**

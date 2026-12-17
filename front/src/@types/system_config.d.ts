@@ -7,6 +7,7 @@ export interface SystemConfig {
   iam: SystemConfigIAM;
   node_event_data_id: SystemConfigNodeEventDataID;
   default_direct_network_unit: SystemConfigDefaultDirectNetworkUnit;
+  cloud_security_group: SystemConfigCloudSecurityGroup;
   gse_deploy_configs: SystemConfigGSEDeployConfig[];
 }
 
@@ -32,6 +33,11 @@ export interface SystemConfigNodeEventDataID {
 export interface SystemConfigDefaultDirectNetworkUnit {
   enabled: boolean;
   name: string;
+}
+
+// 云安全组授权与定期巡检开关。
+export interface SystemConfigCloudSecurityGroup {
+  enabled: boolean;
 }
 
 // 按 GSE

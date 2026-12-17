@@ -31,6 +31,7 @@ import CertBintoolMng from '@/pages/pkg/cert-bintool-manage/list.vue';
 import PkgManager from '@/pages/pkg/index.vue';
 import PluginPackageMng from '@/pages/pkg/plugin-package-manage.vue';
 import OperationRecords from '@/pages/pkg/record.vue';
+import CloudSecurityGroup from '@/pages/platform/cloud-security-group.vue';
 import GlobalSettings from '@/pages/platform/global-settings.vue';
 import SchedulerDetail from '@/pages/platform/scheduler-detail.vue';
 import SchedulerWorkflow from '@/pages/platform/scheduler-workflow.vue';
@@ -408,6 +409,16 @@ const routes = setupLayouts([
             component: GlobalSettings,
             meta: {
               title: i18n.global.t('route.globalSettings'),
+              back: false,
+              mainMenu: 'platformManager',
+            },
+          },
+          {
+            name: 'cloudSecurityGroup',
+            path: 'cloud-security-group',
+            component: CloudSecurityGroup,
+            meta: {
+              title: i18n.global.t('route.cloudSecurityGroup'),
               back: false,
               mainMenu: 'platformManager',
             },
