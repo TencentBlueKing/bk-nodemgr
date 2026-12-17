@@ -28,7 +28,7 @@ import (
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/basestorage"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
-	daoNodeDeployment "github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/node-deployment"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/host"
 	daoOperation "github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/operation"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/plugin"
 	plugindeployment "github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/plugin-deployment"
@@ -178,7 +178,7 @@ type Storage struct {
 	daoProcessV2        daoProcessV2.IHandler
 	daoProcessV2Config  daoProcessV2Config.IHandler
 	daoOperation        daoOperation.IHandler
-	daoNodeDeployment   daoNodeDeployment.IHandler
+	daoHost             host.IHandler
 
 	monitoredWorkflows      map[string]*types.PluginWorkflow
 	monitoredWorkflowsMutex sync.RWMutex
@@ -193,7 +193,7 @@ func (s *Storage) initDao() error {
 	s.daoProcessV2 = daoProcessV2.New(s.Database)
 	s.daoProcessV2Config = daoProcessV2Config.New(s.Database)
 	s.daoOperation = daoOperation.New(s.Database)
-	s.daoNodeDeployment = daoNodeDeployment.New(s.Database)
+	s.daoHost = host.New(s.Database)
 
 	return nil
 }
@@ -485,8 +485,8 @@ func (s *Storage) check() error {
 		return errors.New("dao operation is nil")
 	}
 
-	if s.daoNodeDeployment == nil {
-		return errors.New("dao node deployment is nil")
+	if s.daoHost == nil {
+		return errors.New("dao host is nil")
 	}
 
 	return nil

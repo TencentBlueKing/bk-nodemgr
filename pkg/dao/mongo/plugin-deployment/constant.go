@@ -57,4 +57,19 @@ const (
 
 	// FieldKeyPluginVersion the plugin version field key.
 	FieldKeyPluginVersion = "data.info.install_options.version"
+
+	// FieldKeySnapshotInnerIPList the snapshot inner IP list field key.
+	FieldKeySnapshotInnerIPList = "data.info.snapshot.inner_ip_list"
+
+	// FieldKeySnapshotInnerIPV6List the snapshot inner IPv6 list field key.
+	FieldKeySnapshotInnerIPV6List = "data.info.snapshot.inner_ipv6_list"
+
+	// FieldKeySnapshotBizID the snapshot business ID field key.
+	FieldKeySnapshotBizID = "data.info.snapshot.biz_id"
+
+	// FieldKeySnapshotNetworkAreaID the snapshot network area ID field key.
+	FieldKeySnapshotNetworkAreaID = "data.info.snapshot.networkarea_id"
+
+	// FieldKeySnapshotNetworkUnitID the snapshot network unit ID field key.
+	FieldKeySnapshotNetworkUnitID = "data.info.snapshot.networkunit_id"
 )

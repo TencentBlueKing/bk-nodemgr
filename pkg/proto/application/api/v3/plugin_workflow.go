@@ -353,9 +353,12 @@ func convertPluginWorkOperConditionsFromTypes(condition *types.ApplicationPlugin
 
 	if condition.ExactInclude != nil {
 		exactCond = &PluginWorkflowOperationExactConditions{
-			BkHostId:      condition.ExactInclude.HostID,
-			PluginName:    condition.ExactExclude.PluginName,
-			PluginVersion: condition.ExactInclude.PluginVersion,
+			BkHostId:        condition.ExactInclude.HostID,
+			BkBizId:         condition.ExactInclude.BizID,
+			BkNetworkareaId: condition.ExactInclude.NetworkAreaID,
+			BkNetworkunitId: condition.ExactInclude.NetworkUnitID,
+			PluginName:      condition.ExactInclude.PluginName,
+			PluginVersion:   condition.ExactInclude.PluginVersion,
 			State: conv.SliceToSlice(condition.ExactInclude.State, func(s operation.State) string {
 				return string(s)
 			}),
@@ -384,6 +387,9 @@ func convertPluginWorkflowOperationConditionsToTypes(exactCond *PluginWorkflowOp
 	if exactCond != nil {
 		condition.ExactInclude = &types.ApplicationPluginOperationListExactFields{
 			HostID:        exactCond.GetBkHostId(),
+			BizID:         exactCond.GetBkBizId(),
+			NetworkAreaID: exactCond.GetBkNetworkareaId(),
+			NetworkUnitID: exactCond.GetBkNetworkunitId(),
 			HostInnerIP:   exactCond.GetBkHostInnerip(),
 			HostInnerIPV6: exactCond.GetBkHostInneripV6(),
 			PluginName:    exactCond.GetPluginName(),

@@ -25,7 +25,9 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/basestorage"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	plugindeployment "github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/plugin-deployment"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
+	"go.mongodb.org/mongo-driver/mongo"
 )
 
 // createPluginDeployment plugin deployment.
@@ -37,10 +39,38 @@ func (s *Storage) createPluginDeployment(nCtx contextx.IContext, pluginDeploymen
 	if pluginDeployment == nil {
 		return errors.New("plugin deployment is nil")
 	}
+	if err := s.fillPluginDeploymentSnapshot(nCtx, pluginDeployment); err != nil {
+		logger.G.Biz(nCtx).WithErr(err).Warn("failed to fill plugin deployment snapshot")
+	}
 
 	if err := s.daoPluginDeployment.Create(nCtx, pluginDeployment); err != nil {
 		return err
 	}
+
+	return nil
+}
+
+func (s *Storage) fillPluginDeploymentSnapshot(nCtx contextx.IContext, deployment *types.PluginDeployment) error {
+	if deployment.Info == nil {
+		return errors.New("plugin deployment info is nil")
+	}
+	if deployment.Info.Snapshot != nil {
+		return nil
+	}
+
+	hostID := deployment.Info.Process.HostID
+	hostData, err := s.daoHost.Get(nCtx, hostID)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("failed to get host for plugin deployment snapshot: %w", err)
+	}
+	if hostData == nil {
+		return nil
+	}
+
+	deployment.Info.Snapshot = types.NewPluginDeploymentSnapshot(hostData)
 
 	return nil
 }
@@ -196,6 +226,11 @@ func convertPluginDeploymentConditionToOptions(conditions ...*types.PluginDeploy
 			opts = append(opts,
 				plugindeployment.WithToken(condition.ExactInclude.Token...),
 				plugindeployment.WithHostID(condition.ExactInclude.HostID...),
+				plugindeployment.WithSnapshotInnerIP(condition.ExactInclude.InnerIP...),
+				plugindeployment.WithSnapshotInnerIPV6(condition.ExactInclude.InnerIPv6...),
+				plugindeployment.WithSnapshotBizID(condition.ExactInclude.BizID...),
+				plugindeployment.WithSnapshotNetworkAreaID(condition.ExactInclude.NetworkAreaID...),
+				plugindeployment.WithSnapshotNetworkUnitID(condition.ExactInclude.NetworkUnitID...),
 				plugindeployment.WithPluginName(condition.ExactInclude.PluginName...),
 				plugindeployment.WithPluginVersion(condition.ExactInclude.PluginVersion...),
 			)

@@ -44,3 +44,28 @@ func WithPluginName(names ...string) OptFn {
 func WithPluginVersion(versions ...string) OptFn {
 	return base.WithValues(FieldKeyPluginVersion, versions...)
 }
+
+// WithSnapshotInnerIP filters by snapshot inner IP.
+func WithSnapshotInnerIP(ips ...string) OptFn {
+	return base.WithValues(FieldKeySnapshotInnerIPList, ips...)
+}
+
+// WithSnapshotInnerIPV6 filters by snapshot inner IPv6.
+func WithSnapshotInnerIPV6(ips ...string) OptFn {
+	return base.WithValues(FieldKeySnapshotInnerIPV6List, ips...)
+}
+
+// WithSnapshotBizID filters by snapshot business ID.
+func WithSnapshotBizID(ids ...int64) OptFn {
+	return base.WithValues(FieldKeySnapshotBizID, ids...)
+}
+
+// WithSnapshotNetworkAreaID filters by snapshot network area ID.
+func WithSnapshotNetworkAreaID(ids ...int64) OptFn {
+	return base.WithValues(FieldKeySnapshotNetworkAreaID, ids...)
+}
+
+// WithSnapshotNetworkUnitID filters by snapshot network unit ID.
+func WithSnapshotNetworkUnitID(ids ...int64) OptFn {
+	return base.WithValues(FieldKeySnapshotNetworkUnitID, ids...)
+}

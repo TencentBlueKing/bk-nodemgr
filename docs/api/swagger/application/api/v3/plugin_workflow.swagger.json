@@ -914,6 +914,20 @@
           "items": {
             "type": "string"
           }
+        },
+        "bk_networkarea_id": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "bk_networkunit_id": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "int64"
+          }
         }
       },
       "description": "PluginWorkflowOperationExactConditions describes the exact conditions of\nplugin workflow operation list request."

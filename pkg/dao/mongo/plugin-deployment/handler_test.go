@@ -106,6 +106,67 @@ func TestPluginDeploymentProcessLastSyncAt(t *testing.T) {
 	}
 }
 
+func TestPluginDeploymentSnapshotRoundTrip(t *testing.T) {
+	expected := &types.PluginDeploymentSnapshot{
+		HostID:        1,
+		BizID:         2,
+		InnerIPList:   []string{"127.0.0.1"},
+		InnerIPV6List: []string{"::1"},
+		NetworkAreaID: 3,
+		NetworkUnitID: 4,
+	}
+	stored, err := convertPluginDeploymentInfoFromTypes(&types.PluginDeploymentInfo{Snapshot: expected})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := bson.Marshal(stored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded Info
+	if err := bson.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := convertPluginDeploymentInfoToTypes(&decoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(expected, restored.Snapshot) {
+		t.Fatalf("Snapshot = %+v, want %+v", restored.Snapshot, expected)
+	}
+}
+
+func TestPluginDeploymentSnapshotNilRoundTrip(t *testing.T) {
+	stored, err := convertPluginDeploymentInfoFromTypes(&types.PluginDeploymentInfo{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := bson.Marshal(stored)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var raw bson.M
+	if err := bson.Unmarshal(encoded, &raw); err != nil {
+		t.Fatal(err)
+	}
+	if _, exists := raw["snapshot"]; exists {
+		t.Fatal("nil snapshot must be omitted from BSON")
+	}
+
+	var decoded Info
+	if err := bson.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := convertPluginDeploymentInfoToTypes(&decoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if restored.Snapshot != nil {
+		t.Fatalf("Snapshot = %+v, want nil", restored.Snapshot)
+	}
+}
+
 // TestPluginDeploymentApplyPluginSubConfigOptions verifies target options survive BSON persistence.
 func TestPluginDeploymentApplyPluginSubConfigOptions(t *testing.T) {
 	for _, mapping := range []struct {
