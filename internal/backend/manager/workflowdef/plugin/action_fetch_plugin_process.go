@@ -20,6 +20,7 @@ package plugin
 
 import (
 	"errors"
+	"fmt"
 	"time"
 
 	pluginUtils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/plugin/utils"
@@ -140,6 +141,9 @@ func (act *actionFetchPluginProcess) Do(ctx *action.InstanceContext) (err error)
 			deployInfo.Process.PluginName, deployInfo.Process.HostID).
 		Info()
 
+	if err := pluginUtils.ApplyProcessRuntimeToIdentity(process); err != nil {
+		return fmt.Errorf("failed to prepare process identity: %w", err)
+	}
 	deployInfo.Process = *process
 
 	std.InstanceData().Log().

@@ -57,6 +57,7 @@ func (oper *operRemovePluginSubConfigNoReload) ActionDefNames() []string {
 		ActionNameFetchPluginProcess,
 		ActionNameVerifyPluginAvailability,
 		ActionNameInjectPluginCustomDeployConfig,
+		ActionNameResolvePluginProcessRuntime,
 		ActionNameRemovePluginSubConfig,
 		ActionNameDeleteProcessConfigRecord,
 	}
@@ -71,6 +72,7 @@ func (oper *operRemovePluginSubConfigNoReload) DefaultParameters() operation.Par
 			ActionNameFetchPluginProcess:             true,
 			ActionNameVerifyPluginAvailability:       true,
 			ActionNameInjectPluginCustomDeployConfig: true,
+			ActionNameResolvePluginProcessRuntime:    true,
 			ActionNameRemovePluginSubConfig:          true,
 			ActionNameDeleteProcessConfigRecord:      true,
 		},
