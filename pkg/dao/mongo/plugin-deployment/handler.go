@@ -1046,6 +1046,7 @@ func convertPluginConfigDetailsFromTypes(details ...*types.PluginConfigDetail) [
 
 		configDetails = append(configDetails, configDetail{
 			Name:         detail.Name,
+			FileName:     detail.FileName,
 			TemplateName: detail.TemplateName,
 			Content:      detail.Content,
 			IsMainConfig: detail.IsMainConfig,
@@ -1061,6 +1062,7 @@ func convertPluginConfigDetailsToTypes(details ...configDetail) []*types.PluginC
 	for _, detail := range details {
 		configDetails = append(configDetails, &types.PluginConfigDetail{
 			Name:         detail.Name,
+			FileName:     detail.FileName,
 			TemplateName: detail.TemplateName,
 			Content:      detail.Content,
 			IsMainConfig: detail.IsMainConfig,

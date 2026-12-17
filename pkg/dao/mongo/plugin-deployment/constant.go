@@ -40,6 +40,9 @@ const (
 	// FieldKeyPluginConfConfigFilesDetail the plugin_config.config_files_detail field key.
 	FieldKeyPluginConfConfigFilesDetail = "data.plugin_config.config_files_detail"
 
+	// FieldKeyPluginConfConfigFilesDetailFileName the config detail file name field key.
+	FieldKeyPluginConfConfigFilesDetailFileName = "data.plugin_config.config_files_detail.file_name"
+
 	// FieldKeyPluginConfRemoveAllConfigs the plugin_config.remove_all_configs field key.
 	FieldKeyPluginConfRemoveAllConfigs = "data.plugin_config.remove_all_configs"
 
