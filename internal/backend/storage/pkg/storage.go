@@ -317,11 +317,7 @@ func (s *Storage) updatePackageWorkflowResult(
 	)
 	defer cancel()
 
-	if err := s.daoPackageWorkflow.UpdateResult(updateCtx, workflow.WorkflowID, status, finishTime); err != nil {
-		return fmt.Errorf("failed to update package workflow result: %w", err)
-	}
-
-	return nil
+	return s.updatePackageWorkflowStatus(updateCtx, workflow.WorkflowID, status, finishTime)
 }
 
 func calPackageWorkflowStatusAndTime(opers []*operation.Operation) (types.PackageWorkflowStatus, time.Time, bool) {
@@ -418,10 +414,15 @@ func (s *Storage) GetPackageWorkflow(nCtx contextx.IContext, workflowID string) 
 	return workflow, err
 }
 
-// UpdatePackageWorkflowStatus updates the status of a package workflow.
+// UpdatePackageWorkflowStatus updates the status and finish time of a package workflow.
 func (s *Storage) UpdatePackageWorkflowStatus(nCtx contextx.IContext, workflowID string, status types.PackageWorkflowStatus) error {
 	return s.WrapFn(nCtx, metricOperationUpdatePackageWorkflowStatus, func(ctx contextx.IContext) error {
-		return s.updatePackageWorkflowStatus(ctx, workflowID, status)
+		var finishTime time.Time // Running workflows have no finish time.
+		if status != types.PackageWorkflowStatusRunning {
+			finishTime = time.Now()
+		}
+
+		return s.updatePackageWorkflowStatus(ctx, workflowID, status, finishTime)
 	})
 }
 
