@@ -138,6 +138,7 @@ const { t, locale } = useI18n();
 const BkSchemaForm = getOrCreateForm();
 
 const props = defineProps({
+  requireLoaded: { type: Boolean, default: false },
   /** 插件名称 */
   pluginName: {
     type: String,
@@ -363,10 +364,10 @@ function applyConfigToItem(item: FormItem, configVars: any[]): void {
     item.empty = true;
   }
 
+  const defaults = extractDefaults(item.schema);
+  initialFormValues.value[item.platform] = { ...defaults };
   if (!formValues.value[item.platform]) {
-    const defaults = extractDefaults(item.schema);
     formValues.value[item.platform] = { ...defaults };
-    initialFormValues.value[item.platform] = { ...defaults };
   }
 }
 
@@ -374,6 +375,7 @@ function applyConfigToItem(item: FormItem, configVars: any[]): void {
 async function loadAllSchemas() {
   // 清空旧数据
   formItems.length = 0;
+  if (props.requireLoaded) formRefMap.value.clear();
 
   if (!props.pluginName || props.platformVersions.length === 0) {
     return;
@@ -405,18 +407,25 @@ async function loadAllSchemas() {
       os_type: item.osType,
       cpu_arch: item.cpuArch,
     }));
-    const res = await PackageService.GetConfigVariablesReleasePlugin({
+    const versionGroups = props.requireLoaded
+      ? [...new Set(formItems.map(item => item.version))]
+      : [formItems[0].version];
+    const responses = await Promise.all(versionGroups.map(version => PackageService.GetConfigVariablesReleasePlugin({
       generation: PACKAGE_GENERATION,
       name: props.pluginName,
-      platforms,
-      version: formItems[0].version,
-    });
+      platforms: props.requireLoaded
+        ? formItems.filter(item => item.version === version)
+          .map(item => ({ os_type: item.osType, cpu_arch: item.cpuArch }))
+        : platforms,
+      version,
+    })));
+    const configVariables = responses.map(response => response?.config_variables || {});
 
     // 从返回的 Record<string, ConfigVariablesList> 中按平台 key 提取
-    const configVariablesMap = res?.config_variables || {};
     for (const item of formItems) {
       const key = platformToKey(item.platform);
-      const configList = configVariablesMap[key];
+      const responseIndex = props.requireLoaded ? versionGroups.indexOf(item.version) : 0;
+      const configList = configVariables[responseIndex][key];
       const configVars = configList?.items || [];
       applyConfigToItem(item, configVars);
       item.loaded = true;
@@ -436,6 +445,8 @@ async function loadAllSchemas() {
 }
 
 const validate = async (): Promise<boolean> => {
+  if (props.requireLoaded && (loadingAll.value || !formItems.length
+    || formItems.some(item => !item.loaded || item.error))) return false;
   let allValid = true;
   for (const [index, formEl] of formRefMap.value.entries()) {
     if (formEl?.validateForm) {

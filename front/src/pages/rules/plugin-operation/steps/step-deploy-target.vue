@@ -115,9 +115,7 @@
 </template>
 
 <script lang="ts" setup>
-import { Button, Form, Input, Select } from 'bkui-vue';
-
-
+import { Button, Form, Input, Message, Select } from 'bkui-vue';
 import { DownShape } from 'bkui-vue/lib/icon';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -125,13 +123,14 @@ import { useRoute } from 'vue-router';
 
 import { Table, TableColumn } from '@blueking/table';
 
+import type { HistoricalPluginPlatform } from '../install-prefill';
+
 import { PackageService } from '@/api/modules/pkg';
 import { PluginAPIService } from '@/api/modules/plugin';
 import { PACKAGE_GENERATION } from '@/common/const';
 import ChooseVersionDialog from '@/components/choose-version-dialog.vue';
 import IpSelector from '@/components/IpSelector';
-import { fetchHostDetails } from '@/services/ip-selector';
-import { setBizId, setType } from '@/services/ip-selector';
+import { fetchHostDetails, setBizId, setType } from '@/services/ip-selector';
 import * as IpSelectorService from '@/services/ip-selector';
 import { useMainStore } from '@/stores/main';
 
@@ -150,6 +149,7 @@ const { t } = useI18n();
 const props = defineProps<{
   initialPluginName?: string;
   operationType?: string;
+  historicalPlatforms?: Record<string, HistoricalPluginPlatform>;
 }>();
 
 const formData = defineModel<{
@@ -329,6 +329,8 @@ const hostDetailLoading = ref(false);
 
 const handleIpSelectorChange = async (value: any) => {
   const hosts = value?.hostList || [];
+  const previousHosts = new Map(formData.value.selectedHosts
+    .map((host: any) => [host.host_id || host.bk_host_id, host]));
   // IP 选择器库回传的 host 可能丢失 bk_networkunit_id：优先回退到 info / 上一次已选值，
   // 最终以 -1 表示未分配（不能用 0 兜底，否则会被预览当成有效单元 ID 显示成 [0]）
   const prevUnitMap = new Map<number, any>(
@@ -347,8 +349,9 @@ const handleIpSelectorChange = async (value: any) => {
       bk_host_innerip: h.ip || h.bk_host_innerip || '',
       bk_host_innerip_v6: h.ipv6 || h.bk_host_innerip_v6 || '',
       bk_host_name: h.hostName || h.host_name || h.bk_host_name || '',
-      os_type: h.osType || h.os_type || h.osName || h.os_name || '',
-      cpu_arch: h.cpuArch || h.cpu_arch || '',
+      os_type: h.osType || h.os_type || (props.historicalPlatforms ? previousHosts.get(hostId)?.os_type : '')
+        || h.osName || h.os_name || '',
+      cpu_arch: h.cpuArch || h.cpu_arch || (props.historicalPlatforms ? previousHosts.get(hostId)?.cpu_arch : '') || '',
       ip: h.ip || h.bk_host_innerip || '',
       ipv6: h.ipv6 || h.bk_host_innerip_v6 || '',
       host_name: h.hostName || h.host_name || h.bk_host_name || '',
@@ -412,7 +415,7 @@ const handleIpSelectorChange = async (value: any) => {
 
 // ---------- 高级选项 & 版本选择 ----------
 // 升级操作默认展开高级选项
-const showAdvanced = ref(props.operationType === 'upgrade');
+const showAdvanced = ref(props.operationType === 'upgrade' || !!props.historicalPlatforms);
 
 // 从路由 query 中解析预填数据（重装/升级传入的 host_id 列表）
 const prefillHosts = computed(() => {
@@ -521,6 +524,16 @@ const loadSystemArch = async () => {
     });
   }
 
+  if (props.historicalPlatforms) {
+    for (const platform of selectedPlatforms.value) {
+      if (!systemData.value.some(item => item.os === platform)) systemData.value.push({ os: platform, version: '' });
+    }
+    systemData.value = systemData.value.map((sys) => {
+      const version = props.historicalPlatforms?.[sys.os]?.version || '';
+      return { ...sys, version: availableVersionsMap.get(sys.os)?.has(version) ? version : '' };
+    });
+  }
+
   // 自动设置第一个有默认版本的作为 selectedVersion
   const firstDefault = systemData.value.find(s => s.version);
   if (firstDefault && !formData.value.selectedVersion) {
@@ -594,6 +607,12 @@ const handleConfirmVersion = (data: any[]) => {
 // ---------- 校验 ----------
 const validate = async () => {
   try {
+    if (props.historicalPlatforms && (hostDetailLoading.value || !systemLoaded.value
+      || formData.value.selectedHosts.some((host: any) => !host.os_type || !host.cpu_arch
+        || !systemData.value.some(item => item.os === `${host.os_type}_${host.cpu_arch}` && item.version)))) {
+      Message({ theme: 'warning', message: t('pluginHistoryInstall.versionRequired') });
+      return false;
+    }
     const result = await formRef.value?.validate().catch(() => false);
     return !!result;
   } catch {

@@ -34,8 +34,20 @@
       </div>
     </div>
 
+    <div v-if="isHistoricalInstall" class="mx-[24px] mt-[16px] p-[12px] bg-[#F0F8FF] text-[12px]">
+      {{ $t('pluginHistoryInstall.notice') }}
+      <p v-if="prefillError">{{ prefillError }}</p>
+      <p>{{ $t('pluginHistoryInstall.review') }}</p>
+      <Checkbox v-if="prefillNeedsReview" v-model="historicalReviewed">
+        {{ $t('pluginHistoryInstall.confirmReview') }}
+      </Checkbox>
+    </div>
     <!-- 步骤内容 -->
-    <div class="step-content px-[24px] pt-[16px] pb-[20px] overflow-auto" :style="{ height: contentHeight }">
+    <div
+      v-if="prefillReady"
+      class="step-content px-[24px] pt-[16px] pb-[20px] overflow-auto"
+      :style="{ height: contentHeight }"
+    >
       <!-- 步骤1: 部署目标 -->
       <StepDeployTarget
         v-show="currentStep === 0"
@@ -43,6 +55,7 @@
         v-model:formData="formData"
         :initial-plugin-name="currentPluginName"
         :operation-type="operationType"
+        :historical-platforms="historicalPlatforms"
       />
 
       <!-- 步骤2: 参数配置 -->
@@ -52,6 +65,13 @@
         v-model:formValues="formData.paramConfig"
         :plugin-name="formData.pluginName || ''"
         :platform-versions="deployTargetRef?.systemData || []"
+        :require-loaded="isHistoricalInstall"
+      />
+
+      <HistoricalSpecEditor
+        v-if="isHistoricalInstall && currentStep === 1"
+        v-model="historicalSpecs"
+        :platforms="(deployTargetRef?.systemData || []).map(item => item.os)"
       />
 
       <!-- 步骤3: 执行预览 -->
@@ -59,6 +79,7 @@
         v-show="currentStep === lastStepIndex"
         :form-data="formData"
         :operation-type="operationType"
+        :platform-versions="isHistoricalInstall ? deployTargetRef?.systemData : undefined"
       />
     </div>
 
@@ -109,21 +130,25 @@
 </template>
 
 <script lang="ts" setup>
-import { Button, Message } from 'bkui-vue';
+import { Button, Checkbox, Message } from 'bkui-vue';
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
-import { PluginAPIService } from '@/api/modules/plugin';
-import type { PluginInstallReqInstallInfo, PluginUpgradeReqUpgradeInfo } from '@/@types/plugin';
-
+import HistoricalSpecEditor from './historical-spec-editor.vue';
+import type { HistoricalPluginPlatform, PluginInstallSpec } from './install-prefill';
+import { pluginInstallSpecPayload, preparePluginInstallPrefill, validPluginInstallSpecs } from './install-prefill';
 import StepDeployTarget from './steps/step-deploy-target.vue';
 import StepExecPreview from './steps/step-exec-preview.vue';
 import StepParamConfig from './steps/step-param-config.vue';
 
-import useAuthLock from '@/composables/use-auth-lock';
+import type { PluginUpgradeReqUpgradeInfo } from '@/@types/plugin';
+import { PluginAPIService } from '@/api/modules/plugin';
 import { scrollToFirstErrorByClassNames } from '@/common/util';
+import useAuthLock from '@/composables/use-auth-lock';
+import { setBizId } from '@/services/ip-selector';
 import { useMainStore } from '@/stores/main';
+import { usePluginOperationStore } from '@/stores/plugin-operation';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -141,6 +166,42 @@ const formData = reactive({
   selectedHosts: [] as any[],
   selectedVersion: '',
   paramConfig: {} as Record<string, any>,
+});
+
+const isHistoricalInstall = route.query.fromHistory === '1' && operationType.value === 'install';
+const prefillReady = ref(!isHistoricalInstall);
+const prefillError = ref('');
+const prefillNeedsReview = ref(false);
+const historicalReviewed = ref(false);
+const historicalPlatforms = ref<Record<string, HistoricalPluginPlatform>>();
+const historicalSpecs = ref<Record<string, PluginInstallSpec | null>>({});
+
+onMounted(async () => {
+  if (!isHistoricalInstall) return;
+  const prefill = usePluginOperationStore().consumeInstallPrefill();
+  if (!prefill?.items.length || prefill.type !== 'install_plugin'
+    || prefill.items.some(item => item.plugin_name !== currentPluginName.value)) {
+    prefillError.value = t('pluginHistoryInstall.expired');
+    return;
+  }
+  try {
+    setBizId(mainStore.selectedBusinessId);
+    const prepared = await preparePluginInstallPrefill(prefill.items);
+    if (prepared.unavailableHostIds.length || prepared.hosts.length === 0) {
+      prefillError.value = t('pluginHistoryInstall.hostUnavailable');
+      return;
+    }
+    formData.selectedHosts = prepared.hosts;
+    historicalPlatforms.value = prepared.platforms;
+    for (const [platform, values] of Object.entries(prepared.platforms)) {
+      formData.paramConfig[platform] = values.config;
+      historicalSpecs.value[platform] = values.spec;
+    }
+    prefillNeedsReview.value = Object.values(prepared.platforms).some(item => item.needsReview);
+    prefillReady.value = true;
+  } catch {
+    prefillError.value = t('pluginHistoryInstall.loadFailed');
+  }
 });
 
 // ===== plugin_operate 权限控制（提交按钮）：按预览列表选中主机所属业务判断 =====
@@ -220,6 +281,7 @@ const handleStepClick = (index: number) => {
 };
 
 const handleNext = async () => {
+  if (!prefillReady.value) return;
   if (currentStep.value === 0) {
     // 校验第一步（部署目标）
     const valid = await deployTargetRef.value?.validate();
@@ -227,6 +289,14 @@ const handleNext = async () => {
       scrollToFirstErrorByClassNames();
       return;
     }
+  }
+  if (currentStep.value === 1 && isHistoricalInstall && !validPluginInstallSpecs(historicalSpecs.value)) {
+    Message({ theme: 'warning', message: t('pluginHistoryInstall.invalidSpec') });
+    return;
+  }
+  if (currentStep.value === 1 && isHistoricalInstall && prefillNeedsReview.value && !historicalReviewed.value) {
+    Message({ theme: 'warning', message: t('pluginHistoryInstall.confirmReview') });
+    return;
   }
   if (currentStep.value === 1 && !isSimpleOperation.value) {
     // 校验第二步（参数配置），启动/重启/停止跳过此步骤
@@ -253,6 +323,13 @@ const handlePrev = () => {
 
 const handleSubmit = async () => {
   try {
+    if (!prefillReady.value || (prefillNeedsReview.value && !historicalReviewed.value)) return;
+    if (isHistoricalInstall && (!await deployTargetRef.value?.validate()
+      || !await paramConfigRef.value?.validate())) return;
+    if (isHistoricalInstall && !validPluginInstallSpecs(historicalSpecs.value)) {
+      Message({ theme: 'warning', message: t('pluginHistoryInstall.invalidSpec') });
+      return;
+    }
     const hosts = formData.selectedHosts;
     if (!formData.pluginName?.trim()) {
       Message({ theme: 'warning', message: t('platform.nodeMan.pluginOperation.form.pluginNameRequired') });
@@ -296,16 +373,18 @@ const handleSubmit = async () => {
     const buildBasePluginInfo = (host: any) => {
       const hostOsType = host.os_type || '';
       const hostCpuArch = host.cpu_arch || '';
-      const matchedPlatform = getMatchedPlatform(hostOsType, hostCpuArch);
+      const matchedPlatform = isHistoricalInstall ? `${hostOsType}_${hostCpuArch}` : getMatchedPlatform(hostOsType, hostCpuArch);
       return {
         bk_host_id: host.bk_host_id || host.host_id,
         plugin_name: pluginName,
-        version: versionMap[matchedPlatform] || formData.selectedVersion || '',
+        version: versionMap[matchedPlatform] || (isHistoricalInstall ? '' : formData.selectedVersion) || '',
         custom_config_context: paramConfig[matchedPlatform] || {},
+        ...(isHistoricalInstall && historicalSpecs.value[matchedPlatform]
+          ? { custom_spec: pluginInstallSpecPayload(historicalSpecs.value[matchedPlatform]!) } : {}),
       };
     };
 
-    const installPayload: PluginInstallReqInstallInfo[] = hosts.map(host => buildBasePluginInfo(host));
+    const installPayload = hosts.map(host => buildBasePluginInfo(host));
     const upgradePayload: PluginUpgradeReqUpgradeInfo[] = hosts.map(host => buildBasePluginInfo(host));
 
     let res: { workflow_id: string };
@@ -356,6 +435,10 @@ const handleSubmit = async () => {
 };
 
 const handleBack = () => {
+  if (isHistoricalInstall) {
+    router.back();
+    return;
+  }
   if (operationType.value) {
     // 从插件列表页跳转来的，返回插件列表
     router.push({ name: 'plugin' });
