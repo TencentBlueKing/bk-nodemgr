@@ -1,7 +1,7 @@
 {
   "name": "release-version-alignment",
-  "version": "2.1.0",
-  "description": "Fast path for bk-nodemgr complete release preparation and release version alignment checks",
+  "version": "2.2.0",
+  "description": "Fast path for bk-nodemgr release preparation, existing release PR maintenance and version alignment checks",
   "dependencies": {
     "repo_constraints": [
       "install/AGENTS.md",
@@ -16,7 +16,9 @@
           "install/helm/bk-nodemgr/Chart.yaml",
           "install/helm/bk-nodemgr/values.yaml",
           "support-files/changelog/en/<version>_<date>.md",
-          "support-files/changelog/zh/<version>_<date>.md"
+          "support-files/changelog/zh/<version>_<date>.md",
+          "support-files/changelog/en/overview/<base_version>.md",
+          "support-files/changelog/zh/overview/<base_version>.md"
         ],
         "target_fields": {
           "apigw/definition.yaml": ["release.version", "release.comment"],
@@ -51,6 +53,7 @@
   "scope": {
     "allowed_operations": [
       "complete release version preparation",
+      "existing complete release PR refresh after rebase or target branch sync, excluding Git-only requests",
       "version alignment check",
       "minimal PR creation for missing alignment",
       "release readiness confirmation"
@@ -94,6 +97,16 @@
       "changelog: complete release has both support-files/changelog/en and support-files/changelog/zh target version files",
       "gateway resource sync: gateway-visible backend swagger changes require apigw/resources.yaml in the same version window"
     ],
+    "release_completeness": {
+      "scope": "complete release PR",
+      "baseline": "pin previous release tag and old/new base commits; verify alignment against the new base and content against the full release window",
+      "checks": [
+        "refresh stale bilingual details, including changed or reverted claims",
+        "evaluate both overview locales via bk-nodemgr-version-overview; change only when warranted",
+        "verify actual gateway-visible resources and release settings, including changes inherited from the new base",
+        "reconcile PR scope, validation evidence and risks via bk-nodemgr-create-github-pr; require explicit authorization per remote action"
+      ]
+    },
     "changelog_generation": {
       "skill": "bk-nodemgr-changelog-doc",
       "paths": [
@@ -118,6 +131,8 @@
     "install/AGENTS.md",
     ".github/workflows/pr-title-lint.yml",
     ".github/labeler.yml",
+    "bk-nodemgr-changelog-doc/SKILL.md",
+    "bk-nodemgr-version-overview/SKILL.md",
     "bk-nodemgr-create-github-pr/SKILL.md"
   ]
 }
