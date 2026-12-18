@@ -2,12 +2,12 @@
 name: release-version-alignment
 metadata:
   internal: true
-description: Use when the user wants to start or prepare a bk-nodemgr version release, or verify/fix release version alignment for an existing version. Trigger on new-version language such as "prepare release", "next release", "准备新版本", "准备 alpha.N", and on alignment language such as "补 helm", "version not aligned", "missing chart update", "check if ready to tag". Do not use for unrelated Helm config changes, CI/CD failures, tag rewrite/movement, rollback, or broad release-process explanation.
+description: Use when preparing a bk-nodemgr release (准备新版本, 准备 alpha.N), checking or fixing alignment (补 helm, missing chart update, ready to tag), or refreshing an existing release PR. Includes rebase 到最新分支, 同步 master and 发布前复核 when the active task is a complete release PR. Not for ordinary PR rebases, explicit Git-only requests, unrelated Helm changes, CI/CD failures, tag surgery, rollback or general release explanations.
 ---
 
 # Release Version Alignment
 
-Use this skill when preparing a new bk-nodemgr version release or verifying that release-alignment files match the target version.
+For a complete bk-nodemgr release, verify both version alignment and release content against the current release window.
 
 This skill handles two scenarios:
 
@@ -24,6 +24,11 @@ This skill handles two scenarios:
 - `开始准备下一个版本`
 - `发布新版本`
 - `准备一个新版本 release PR`
+
+**Existing complete release PR (same primary scope):**
+
+- `rebase 到最新分支`, `同步最新 master 到发布分支`, `更新这个版本的发布内容`, `发版前再核对一下范围`
+- Use the active task and PR evidence; the user need not repeat the release context. Ordinary PR rebases and explicit Git-only requests (`只 rebase，不改内容`) skip release maintenance. Do not claim release readiness after Git-only work.
 
 **Secondary scenario:**
 
@@ -57,8 +62,8 @@ Do not use this skill for tag surgery, CI/CD debugging, unrelated Helm configura
    - `Chart.yaml`: `version`, `appVersion`
    - `install/helm/bk-nodemgr/values.yaml`: `image.tag`, `apiManagerImage.tag`; for complete release PRs, `apigwSync.config.release.version` and `apigwSync.config.release.comment`
    - for complete release PRs, `apigw/definition.yaml`: `release.version`, `release.comment`
-   - `support-files/changelog/{en,zh}/`: add the target version file only
-   - for complete release PRs, `support-files/changelog/{en,zh}/overview/<base_version>.md`: conditional incremental update (or initialization from all `<base_version>` detail logs when absent) via `bk-nodemgr-version-overview`; leave untouched when no new overview-worthy highlights exist
+   - `support-files/changelog/{en,zh}/`: add or refresh only the target version's detail files
+   - for complete release PRs, `support-files/changelog/{en,zh}/overview/<base_version>.md`: initialize or update both locales via `bk-nodemgr-version-overview` only as needed (Step 7)
 
 4. **Separate API Gateway release metadata from API Gateway resource sync.**
    For complete release PRs, always align `apigw/definition.yaml release.version/comment` and `apigwSync.config.release.version/comment` to the target system version without the leading `v`. For example, target `v3.0.1-alpha.65` means all four API Gateway metadata values are `3.0.1-alpha.65`. `apigw/resources.yaml` remains conditional and changes only when gateway-visible API resources changed.
@@ -78,9 +83,18 @@ Do not use this skill for tag surgery, CI/CD debugging, unrelated Helm configura
 9. **Do not turn this into tag surgery.**
    If the request shifts to tag timing, remote tag movement, or release landing uncertainty, read `references/tag-workflow.md` and treat it as a different task.
 
+10. **Reconcile release content whenever the baseline changes.**
+    An unchanged patch or passing verifier does not prove that release notes cover the new base. Reassess every release surface, but edit only stale content. For a check-only request, report gaps without editing.
+
 ## Workflow
 
 ### Step 1 - Determine target version and mode
+
+**Existing complete release PR: keep its target version, not the next bump.**
+
+1. Before syncing, pin the previous release tag and its commit, the old base A used to prepare the PR, and the fresh upstream target B by SHA. If already rebased, recover A from prior PR evidence or history. If A is unavailable, review the full window and report that the delta is unknown.
+2. Respect Steps 2–3 before changing the branch. Inspect additions, changes and reversions between A and B. Check their net effect against the full window from the previous tag to the refreshed release candidate, including conflict resolutions.
+3. Recheck Helm and API Gateway release settings. Apply Steps 6–8 to the refreshed candidate, including existing notes and inherited Swagger changes. Use Step 9 to update the same PR.
 
 **Scenario A: User requests a new version release**
 
@@ -130,7 +144,7 @@ Conditional version overview files (base version `<base_version>`, stripping `-.
 
 - `support-files/changelog/en/overview/<base_version>.md`
 - `support-files/changelog/zh/overview/<base_version>.md`
-- Update both locales together via `bk-nodemgr-version-overview` when the release introduces overview-worthy highlights or changes existing overview statements (or initialize from all `<base_version>` detail changelogs when absent); leave untouched when no new highlights exist.
+- Update both locales together via `bk-nodemgr-version-overview` when the release introduces overview-worthy highlights or changes existing overview statements (or initialize from all `<base_version>` detail changelogs when absent); otherwise leave both untouched.
 
 Conditional API Gateway files:
 
@@ -211,7 +225,9 @@ Run the bundled verifier when the working tree represents the intended release-a
 bash .agents/skills/release-version-alignment/scripts/verify-alignment.sh <target-version> master
 ```
 
-The verifier checks:
+For a refreshed PR, replace `master` with the pinned new base SHA (B). Rerun after the last change. The script inspects the release diff against that base, not all upstream changes since the previous release. Check the full window separately for content coverage (Step 7) and actual resource mappings (Step 8), even if another endpoint already changed `apigw/resources.yaml`.
+
+Verification checklist:
 
 1. **File scope check**
 
@@ -239,7 +255,7 @@ The verifier checks:
    support-files/changelog/zh/<target-version>_*.md
    ```
 
-   If base-version overview files (`support-files/changelog/{en,zh}/overview/<base_version>.md`) are touched, both `en` and `zh` must be updated together. Leaving both unchanged is valid when the release adds no new overview-worthy highlights.
+   If base-version overview files (`support-files/changelog/{en,zh}/overview/<base_version>.md`) are touched, both `en` and `zh` must be updated together. Leave both unchanged when no highlights or existing claims need updating.
 
    `release.md` is historical and is not the default changelog target for this skill.
 
@@ -265,6 +281,8 @@ If any check fails:
 Do not over-expand verification into unrelated Helm template analysis unless edited files themselves show a real problem.
 
 ### Step 7 - Handle changelog and base-version overview
+
+For a complete release PR with both detail files already present, use `bk-nodemgr-changelog-doc` to compare them with the final release window, even when Step 6 passes. Add missing user-visible changes and correct or remove claims invalidated by changes or reversions. Preserve accurate entries and prior releases. Wait for user confirmation of bilingual edits before evaluating the overview. Internal renames alone need no release note.
 
 If Step 6 Check 4 fails because target-version changelog files are missing for a complete release PR:
 
@@ -293,7 +311,7 @@ Once the localized detail changelogs for `{TARGET_VERSION}` exist (whether gener
      load_skills=["bk-nodemgr-version-overview"],
      run_in_background=false,
      description="Evaluate and update base version overview",
-     prompt="Using the bk-nodemgr-version-overview skill, evaluate {TARGET_VERSION}'s zh/en detail changelogs against support-files/changelog/{zh,en}/overview/{BASE_VERSION}.md. Initialize from all {BASE_VERSION} detail changelogs if the overview does not exist yet, incrementally update in place if new overview-worthy highlights exist, or leave the overview untouched if none exist."
+     prompt="Using the bk-nodemgr-version-overview skill, evaluate {TARGET_VERSION}'s zh/en detail changelogs against support-files/changelog/{zh,en}/overview/{BASE_VERSION}.md. Initialize from all {BASE_VERSION} detail changelogs if the overview does not exist yet, update both locales for new highlights or changed or withdrawn claims, otherwise leave the overview untouched."
    )
    ```
 
@@ -333,9 +351,13 @@ Important:
 - Users may need to adjust descriptions, permissions, or routing policies.
 - If no gateway-visible swagger changes were detected, skip only `apigw/resources.yaml` edits.
 
-### Step 9 - Create the PR
+### Step 9 - Create or update the PR
 
-Before creating the PR, read:
+Use `bk-nodemgr-create-github-pr` for the current template and authorization gates. A rebase does not authorize a push, force-push or PR edit. Confirm each remote action separately and verify the result by reading it back.
+
+**Existing PR:** Read the current body and draft corrections to stale summary, release range, verification baseline, results and risks. Do not carry forward old test results as current. Preserve the existing PR and issue relationship; skip the creation instructions below. Report pending remote changes separately from completed local work.
+
+**New PR:** Before creating the PR, read:
 
 - `.github/workflows/pr-title-lint.yml`
 - `.github/labeler.yml`
@@ -370,6 +392,11 @@ refs #1234
 Keep the body short unless the user asks for more detail.
 
 ## Output Expectations
+
+For a complete release PR, report two independent results. Do not declare the PR ready until both pass:
+
+- **Version alignment:** Step 6 passes against the intended base.
+- **Release completeness:** bilingual details, overview, gateway resources and PR description match the final release window. Report the pinned revisions, any unresolved gaps and why assessed files stayed unchanged.
 
 Report at least:
 
@@ -412,4 +439,5 @@ Read these as needed:
 - `.github/labeler.yml` - auto-label expectations for `install/**/*`
 - `references/tag-workflow.md` - tag timing, landing order, and tag-move caution
 - `bk-nodemgr-version-overview/SKILL.md` - base-version overview initialization and incremental update workflow
-- `bk-nodemgr-create-github-pr/SKILL.md` - broader PR workflow when the fast path no longer fits
+- `bk-nodemgr-changelog-doc/SKILL.md` - bilingual release details and release-window evidence
+- `bk-nodemgr-create-github-pr/SKILL.md` - PR creation, updates and remote action approvals
