@@ -328,14 +328,8 @@ func (s *Storage) updateNodeWorkflowResult(
 	)
 	defer cancel()
 
-	err := s.daoNodeWorkflow.UpdateStatus(updateCtx, nodeWorkflow.WorkflowID, status)
-	if err != nil {
-		return fmt.Errorf("update node workflow status failed: %w", err)
-	}
-
-	err = s.daoNodeWorkflow.UpdateFinishTime(updateCtx, nodeWorkflow.WorkflowID, finishTime)
-	if err != nil {
-		return fmt.Errorf("update node workflow finish time failed: %w", err)
+	if err := s.daoNodeWorkflow.UpdateResult(updateCtx, nodeWorkflow.WorkflowID, status, finishTime); err != nil {
+		return fmt.Errorf("failed to update node workflow result: %w", err)
 	}
 
 	return nil
