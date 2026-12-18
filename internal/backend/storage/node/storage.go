@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/basestorage"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/batchexecutor"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	daoNodeDeployment "github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/node-deployment"
 	daoNodeOpsHistory "github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/node-ops-history"
@@ -48,6 +49,8 @@ const StorageName = "node"
 const (
 	recentMonitoredTime       = 5 * time.Minute
 	missingOperationGraceTime = 1 * time.Minute
+	// Limit the number of trigger IDs in each monitor operation query condition.
+	workflowOperationBatchSize = 100
 
 	metricOperationGetNodeDeploymentNodeConf = "get_node_deployment_node_conf"
 	metricOperationGetNodeDeploymentInfo     = "get_node_deployment_info"
@@ -240,16 +243,21 @@ func (s *Storage) monitorWorkflowStatus(nCtx contextx.IContext) error {
 	s.monitoredWorkflowsMutex.RUnlock()
 
 	// Phase 2: work with snapshot, no lock held
-	operations, _, err := s.daoOperation.List(nCtx,
-		types.UnlimitedPage(),
-		daoOperation.WithTriggerID(conv.MapKeyToSlice(snapshot)...))
+	result, err := batchexecutor.Collect(nCtx, conv.MapKeyToSlice(snapshot),
+		func(nCtx contextx.IContext, batch []string) ([]*operation.Operation, error) {
+			opers, _, err := s.daoOperation.List(nCtx,
+				types.UnlimitedPage(),
+				daoOperation.WithTriggerID(batch...))
+
+			return opers, err
+		}, batchexecutor.WithBatchSize(workflowOperationBatchSize))
 	if err != nil {
 		return fmt.Errorf("query operations failed: %w", err)
 	}
 
 	unfinishedTriggerMap := make(map[string]struct{})
 	triggerOpers := make(map[string][]*operation.Operation)
-	for _, oper := range operations {
+	for _, oper := range result.Items {
 		triggerOpers[oper.TriggerID] = append(triggerOpers[oper.TriggerID], oper)
 		if oper.LatestInstBriefData == nil || !operation.CheckStateFinished(oper.LatestInstBriefData.Lifecycle.State) {
 			unfinishedTriggerMap[oper.TriggerID] = struct{}{}
