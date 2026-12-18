@@ -102,16 +102,16 @@ func (s *Storage) updatePackageWorkflowStatus(nCtx contextx.IContext, workflowID
 		return fmt.Errorf("invalid workflow status: %w", err)
 	}
 
-	if err := s.daoPackageWorkflow.UpdateStatus(nCtx, workflowID, status); err != nil {
-		return fmt.Errorf("failed to update package workflow status: %w", err)
-	}
-
 	if status == types.PackageWorkflowStatusRunning {
+		if err := s.daoPackageWorkflow.UpdateStatus(nCtx, workflowID, status); err != nil {
+			return fmt.Errorf("failed to update package workflow status: %w", err)
+		}
+
 		return nil
 	}
 
-	if err := s.daoPackageWorkflow.UpdateFinishTime(nCtx, workflowID, time.Now()); err != nil {
-		return fmt.Errorf("failed to update package workflow finish time: %w", err)
+	if err := s.daoPackageWorkflow.UpdateResult(nCtx, workflowID, status, time.Now()); err != nil {
+		return fmt.Errorf("failed to update package workflow result: %w", err)
 	}
 
 	return nil
