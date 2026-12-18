@@ -20,6 +20,7 @@ package pluginworkflow
 
 import (
 	"errors"
+	"fmt"
 	"sync"
 	"time"
 
@@ -47,6 +48,9 @@ type IHandler interface {
 
 	// Create creates a new plugin workflow.
 	Create(nCtx contextx.IContext, workflow *types.PluginWorkflow) error
+
+	// UpdateResult atomically updates the status and finish time of a plugin workflow.
+	UpdateResult(nCtx contextx.IContext, workflowID string, status types.PluginWorkflowStatus, finishTime time.Time) error
 
 	// UpdateStatus updates the status of a plugin workflow.
 	UpdateStatus(nCtx contextx.IContext, workflowID string, status types.PluginWorkflowStatus) error
@@ -220,6 +224,36 @@ func (h *Handler) GetStatus(nCtx contextx.IContext, workflowID string) (types.Pl
 	}
 
 	return types.PluginWorkflowStatus(data.Status), nil
+}
+
+// UpdateResult atomically updates the status and finish time of a plugin workflow.
+// A zero finishTime clears the finish time for a running operation.
+func (h *Handler) UpdateResult(
+	nCtx contextx.IContext, workflowID string, status types.PluginWorkflowStatus, finishTime time.Time,
+) error {
+
+	if nCtx == nil {
+		return base.ErrInvalidContext()
+	}
+	if err := nCtx.CheckTenantID(); err != nil {
+		return err
+	}
+	if workflowID == "" {
+		return base.ErrInvalidParam(errors.New("workflow id is empty"))
+	}
+	if err := status.Validate(); err != nil {
+		return base.ErrInvalidParam(err)
+	}
+
+	updates := []*base.DocumentFieldUpdate{{
+		Filter: WithWorkflowID(workflowID)(base.AliveFilter()),
+		Fields: map[string]any{FieldKeyStatus: string(status), FieldKeyFinishTime: finishTime},
+	}}
+	if err := h.tenantDao(nCtx.TenantID()).UpdateOneFieldBulk(nCtx, updates); err != nil {
+		return fmt.Errorf("failed to update plugin workflow result: %w", err)
+	}
+
+	return nil
 }
 
 // UpdateStatus updates the status of a plugin workflow.
