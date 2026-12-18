@@ -317,12 +317,8 @@ func (s *Storage) updatePackageWorkflowResult(
 	)
 	defer cancel()
 
-	if err := s.daoPackageWorkflow.UpdateStatus(updateCtx, workflow.WorkflowID, status); err != nil {
-		return fmt.Errorf("update package workflow status failed: %w", err)
-	}
-
-	if err := s.daoPackageWorkflow.UpdateFinishTime(updateCtx, workflow.WorkflowID, finishTime); err != nil {
-		return fmt.Errorf("update package workflow finish time failed: %w", err)
+	if err := s.daoPackageWorkflow.UpdateResult(updateCtx, workflow.WorkflowID, status, finishTime); err != nil {
+		return fmt.Errorf("failed to update package workflow result: %w", err)
 	}
 
 	return nil

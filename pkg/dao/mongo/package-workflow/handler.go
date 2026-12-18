@@ -49,6 +49,9 @@ type IHandler interface {
 	// Create creates a new package workflow.
 	Create(nCtx contextx.IContext, workflow *types.PackageWorkflow) error
 
+	// UpdateResult atomically updates the status and finish time of a package workflow.
+	UpdateResult(nCtx contextx.IContext, workflowID string, status types.PackageWorkflowStatus, finishTime time.Time) error
+
 	// UpdateStatus updates the status of a package workflow.
 	UpdateStatus(nCtx contextx.IContext, workflowID string, status types.PackageWorkflowStatus) error
 
@@ -203,6 +206,36 @@ func (h *Handler) GetStatus(nCtx contextx.IContext, workflowID string) (types.Pa
 	}
 
 	return types.PackageWorkflowStatus(data.Status), nil
+}
+
+// UpdateResult atomically updates the status and finish time of a package workflow.
+// A zero finishTime clears the finish time for a running operation.
+func (h *Handler) UpdateResult(
+	nCtx contextx.IContext, workflowID string, status types.PackageWorkflowStatus, finishTime time.Time,
+) error {
+
+	if nCtx == nil {
+		return base.ErrInvalidContext()
+	}
+	if err := nCtx.CheckTenantID(); err != nil {
+		return err
+	}
+	if workflowID == "" {
+		return base.ErrInvalidParam(errors.New("workflow id is empty"))
+	}
+	if err := status.Validate(); err != nil {
+		return base.ErrInvalidParam(err)
+	}
+
+	updates := []*base.DocumentFieldUpdate{{
+		Filter: WithWorkflowID(workflowID)(base.AliveFilter()),
+		Fields: map[string]any{FieldKeyStatus: string(status), FieldKeyFinishTime: finishTime},
+	}}
+	if err := h.tenantDao(nCtx.TenantID()).UpdateOneFieldBulk(nCtx, updates); err != nil {
+		return fmt.Errorf("failed to update package workflow result: %w", err)
+	}
+
+	return nil
 }
 
 // UpdateStatus updates the status of a package workflow.
