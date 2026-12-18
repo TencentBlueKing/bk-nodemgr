@@ -49,15 +49,19 @@ func (d *dao) GetClient() *mongo.Collection { return d.client }
 // GetTableName returns the tenant collection name.
 func (d *dao) GetTableName() string { return d.tableName }
 
-// GetIndexes adds operation and policy idempotency to the ORM's workflow identity index.
+// GetIndexes enforces operation and policy idempotency and indexes both branches of the recent workflow query.
 func (d *dao) GetIndexes() []mongo.IndexModel {
-	return []mongo.IndexModel{{
-		Keys: bson.D{
-			{Key: FieldKeyOperationID, Value: 1},
-			{Key: FieldKeyDeployPolicyID, Value: 1},
+	return []mongo.IndexModel{
+		{
+			Keys: bson.D{
+				{Key: FieldKeyOperationID, Value: 1},
+				{Key: FieldKeyDeployPolicyID, Value: 1},
+			},
+			Options: mongoOptions.Index().SetUnique(true),
 		},
-		Options: mongoOptions.Index().SetUnique(true),
-	}}
+		{Keys: bson.D{{Key: FieldKeyOperateTime, Value: 1}}},
+		{Keys: bson.D{{Key: base.FieldKeyUpdatedAt, Value: 1}}},
+	}
 }
 
 func (d *dao) recordChild(nCtx contextx.IContext, workflowID string, child Child) error {
