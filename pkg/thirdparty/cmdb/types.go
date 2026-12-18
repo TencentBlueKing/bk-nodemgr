@@ -38,6 +38,9 @@ const (
 
 	// CCHostIDBatchSize describe the batch size when use host id as param.
 	CCHostIDBatchSize = 500
+
+	// CCModuleIDBatchSize limits the number of module IDs per batch query.
+	CCModuleIDBatchSize = 500
 )
 
 type ccField string
@@ -67,6 +70,8 @@ const (
 	ccFieldBKHostName         ccField = "bk_host_name"
 	ccFieldBKCloudID          ccField = "bk_cloud_id"
 	ccFieldBKAddressing       ccField = "bk_addressing"
+	ccFieldBKModuleID         ccField = "bk_module_id"
+	ccFieldServiceTemplateID  ccField = "service_template_id"
 	ccFieldBKSetID            ccField = "bk_set_id"
 	ccFieldSetTemplateID      ccField = "set_template_id"
 	ccFieldBKSetName          ccField = "bk_set_name"
