@@ -1,6 +1,6 @@
 # Package 与 Agent 约束
 
-本文保留 Node Manager 维护 Agent Package 时需要的输入约束。下面是资源结构示例，不是已交付的项目 Package；示例 code 不代表已注册的线上资源。构建与部署方式见[集成方案](integration.md)，MCP 等依赖见[依赖资源与引用](resources.md)。
+项目 [清单](../../../../aidev/bkai.yaml) 引用 [节点管理-助手](../../../../aidev/agents/nodemgr.yaml)。以下示例省略部分内容。构建与部署方式见[集成方案](integration.md)，MCP 等依赖见[依赖资源与引用](resources.md)。
 
 ## 最小资源组织
 
@@ -35,6 +35,7 @@ metadata:
   name: 节点管理-助手
   description: 协助理解节点管理信息
 spec:
+  generate_type: '{{ BKAI_GENERATE_TYPE | default("global") }}'
   prompt:
     type: inline
     content: |
@@ -83,7 +84,7 @@ code 是创建、更新和关联的稳定标识，不是展示名称，全部使
 
 `public` 不免除入口鉴权、租户隔离和依赖授权；`custom` 的人员名单通过平台管理。使用范围修改会影响已有发布版本，不依赖本次 `--publish`，同步前应明确变更影响；设置失败或回读不一致时停止。
 
-如需全租户资源，`spec.generate_type: global` 仅允许调用方空间为 `system-bkaidev`；平台还要求多租户模式及 `system` 租户，创建后不能切换全租户范围。Agent 兼容 `metadata.generate_type` 且优先于 spec，不能用资源内空间字段绕过调用方校验；不要从“模块统一交付”推断应创建全租户资源。
+平台应用资源在多租户下使用 `generate_type: global`，仅允许 `system-bkaidev` 空间，创建后不能切换全租户范围。单租户下平台的对应范围为 `public`。由于 `bkai-init 0.1.7` 在请求前就拒绝 `global` 配合 `bkaidev`，Job 在单租户下通过 `--var BKAI_GENERATE_TYPE=public` 适配同一份清单。不要另设优先级更高的 `metadata.generate_type` 覆盖它。资源可见性与 `user_scope` 是不同设置。
 
 ## 对话指令与来源引用
 

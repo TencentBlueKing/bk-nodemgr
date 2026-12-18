@@ -1,20 +1,30 @@
 # Node Manager 集成方案
 
-Node Manager 以独立同步镜像交付 Agent Package，在部署流程中调用平台提供的 `bkai-init`。本文描述接入职责和集成边界；以下 AIDEV 镜像名为建议名称，不表示仓库已提供对应 Dockerfile、Make target 或 Helm values。
+Node Manager 以独立同步镜像交付 Agent Package，在部署流程中调用平台提供的 `bkai-init`。当前只同步 `ai-nodemgr`（节点管理-助手），默认不创建 Job、不发布 Agent。
 
 ## 镜像与资源交付
 
 沿用现有 APIGW 的“平台工具 + 项目资源 + 部署任务”分工，不将同步逻辑放入 Backend，也不自行实现资源客户端。
 
-| 环节     | APIGW 当前项目入口                                                                                   | AIDEV 接入方式                                                               |
-| -------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| 基础镜像 | [Dockerfile](../../../../install/images/bk-nodemgr-apigw-sync/Dockerfile) 使用 `apigw-manager:4.2.4` | 使用平台提供、内置 `bkai-init==0.1.6` 的基础镜像，固定并核对实际工具版本     |
-| 项目输入 | `apigw/` 的资源、定义及接口文档                                                                      | Node Manager 自行维护的 `bkai.yaml`、Agent 配置和实际使用的依赖文件          |
-| 派生镜像 | `bk-nodemgr-apigw-sync` 打包同步输入、脚本和 `adminclient`                                           | 独立镜像，建议命名为 `bk-nodemgr-aidev-sync`，将 Package 放入 `/app/package` |
-| 构建入口 | 根 [Makefile](../../../../Makefile) 的 `docker-prepare-apigw-sync` / `docker-build-apigw-sync`       | 按同样的组装与构建职责纳入项目构建，不依赖开发者运行上游 Demo                |
-| 部署任务 | [APIGW Job](../../../../install/helm/bk-nodemgr/templates/apigw-sync-job.yaml) 在安装、升级后执行    | 独立 AIDEV Job，运行时注入配置后调用 `bkai-init`                             |
+| 环节     | APIGW 当前项目入口                                                                                   | AIDEV 接入方式                                                                                                   |
+| -------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 基础镜像 | [Dockerfile](../../../../install/images/bk-nodemgr-apigw-sync/Dockerfile) 使用 `apigw-manager:4.2.4` | [Dockerfile](../../../../install/images/bk-nodemgr-aidev-sync/Dockerfile) 使用内置 `bkai-init==0.1.7` 的基础镜像 |
+| 项目输入 | `apigw/` 的资源、定义及接口文档                                                                      | [aidev/](../../../../aidev/) 的 `bkai.yaml`、Agent 配置和实际使用的依赖文件                                      |
+| 派生镜像 | `bk-nodemgr-apigw-sync` 打包同步输入、脚本和 `adminclient`                                           | `bk-nodemgr-aidev-sync` 将 Package 放入 `/app/package`，同时携带 `adminclient`                                   |
+| 构建入口 | 根 [Makefile](../../../../Makefile) 的 `docker-prepare-apigw-sync` / `docker-build-apigw-sync`       | `docker-prepare-aidev-sync` / `docker-build-aidev-sync`                                                          |
+| 部署任务 | [APIGW Job](../../../../install/helm/bk-nodemgr/templates/apigw-sync-job.yaml) 在安装、升级后执行    | 独立 AIDEV Job，运行时注入配置后调用 `bkai-init`                                                                 |
 
-派生镜像只加入项目资源和必要启动适配。平台基础镜像已含目标版本时，不重复安装 Python 包，不复制工具源码；基础镜像地址由平台提供，不使用 Demo 的本地镜像名作为部署地址。初始化工具版本、Node Manager 模块镜像版本、Package 版本、Skill 版本和 Agent 发布版本分别管理。
+在仓库根目录构建镜像，并分别离线校验单、多租户清单：
+
+```bash
+make docker-build-aidev-sync VERSION=local
+docker run --rm --network none bk-nodemgr-aidev-sync:local \
+  validate -f /app/package/bkai.yaml --space bkaidev --var BKAI_GENERATE_TYPE=public
+docker run --rm --network none -e BKPAAS_MULTI_TENANT_MODE=true bk-nodemgr-aidev-sync:local \
+  validate -f /app/package/bkai.yaml --space system-bkaidev
+```
+
+部署前将镜像推送到目标仓库，按 [Chart 配置](../../../../install/helm/bk-nodemgr/CONFIGURATION.md#aidev-智能体同步) 指定 `aidevSync.image`。镜像 tag 与工具版本、Package 版本、Agent 发布版本分别管理。
 
 资源目录只包含实际需要交付的内容。内联 Prompt 不要求独立角色；没有 Skill、知识库或子智能体需求时，不为复制完整 Demo 创建这些资源。目录与最小清单见[Package 约束](agent-package.md)，构建期与运行期的区别见[Demo 机制](demo.md)。
 
@@ -26,11 +36,9 @@ Node Manager 以独立同步镜像交付 Agent Package，在部署流程中调�
 | 网关地址、目标租户、完整空间 ID、执行用户、部署变量、资源排除和发布参数 | 部署任务运行配置             | 配置变化不要求重建资源镜像，须重新执行相应任务 |
 | 应用密钥及其它真实凭据                                                  | 部署现有凭据注入机制         | 不进入资源文件、镜像、Git 或日志               |
 
-项目 APIGW/IAM 通过 [Chart helper](../../../../install/helm/bk-nodemgr/templates/_helpers.tpl) 的 `bkappResolveScript` 和 `bk-nodemgr-adminclient bkapp` 解析应用身份，支持现有明文来源及 KMS 路径。AIDEV 应沿用该凭据管理边界，而不是另建一套密钥配置。
+[AIDEV Job](../../../../install/helm/bk-nodemgr/templates/aidev-sync-job.yaml) 通过 [Chart helper](../../../../install/helm/bk-nodemgr/templates/_helpers.tpl) 的 `bkappResolveScript` 调用 `adminclient bkapp` 解析 `aidev-sync` 凭据。未开启 KMS 时仅从 `aidevSync.extraEnvVars` 取 `BK_APP_CODE`、`BK_APP_SECRET`；开启时由 `adminclient` 解析全局信封。[同步脚本](../../../../install/images/bk-nodemgr-aidev-sync/support-files/bin/sync-aidev.sh)将凭据转为 `BKAI_APP_CODE` / `BKAI_APP_SECRET`。无需启用 APIGW Job 或 Backend 工作负载。
 
-接入适配需要将解析结果传给 `BKAI_APP_CODE` / `BKAI_APP_SECRET`。`bkai-init` 的应用变量名不同于 APIGW 的 `BK_APP_CODE` / `BK_APP_SECRET`，不能假设直接注入原变量就会生效。现有 helper 的消费方与配置生成条件只覆盖已有同步任务，不能仅添加 Job 就视为已支持 AIDEV 凭据解析。
-
-多租户时向工具传入应用实际租户与目标完整空间 ID。不要照搬 APIGW Job 的租户推导逻辑，也不要将默认 `system`、`bkaidev` 当作目标环境配置。执行者和追加管理员使用实际 `bk_username`；身份转换及 CLI 参数见[运行参数](execution.md#连接与运行参数)。
+多租户显式传应用实际租户和完整空间 ID，不从空间前缀推断租户。生产 Job 传 `BKPAAS_ADMIN_USERNAME`，由 BK User 解析真实执行身份，不设置 `BKAI_USERNAME`。详见[运行参数](execution.md#连接与运行参数)。
 
 ## 与 APIGW/MCP 的依赖关系
 
@@ -49,7 +57,7 @@ Node Manager 以独立同步镜像交付 Agent Package，在部署流程中调�
 
 ## 部署任务与发布
 
-AIDEV Job 参考 APIGW 的 `post-install` / `post-upgrade` 生命周期，并在所需 APIGW/MCP 步骤成功后执行。现有 APIGW hook weight 为 `5`；AIDEV 的执行顺序应显式表达依赖，不与其无序并发，也不因 APIGW 任务被关闭而假定依赖已就绪。
+`aidevSync.enabled=true` 时，AIDEV Job 在 `post-install` / `post-upgrade` 阶段执行，hook weight 为 `15`，晚于同一 release 中已启用的 APIGW（`5`）和 IAM（`10`）任务。当前 Package 不依赖 MCP；以后增加 MCP 引用时，仍须提前完成发布和主动授权。
 
 Helm 对 hook Job 等待的是 Job 完成，不是外部平台异步处理完成，见 [Helm hooks](https://helm.sh/docs/topics/charts_hooks/)。`bkai-init` 提交 Agent 发布或知识库导入后即可继续，因此需区分部署任务退出和平台业务完成。
 

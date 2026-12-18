@@ -1,10 +1,10 @@
 # 运行参数与执行
 
-本文用于维护 Node Manager 同步任务的工具调用。目标版本为 `bkai-init==0.1.6`，由平台基础镜像提供；不要求开发者安装 Python 包或运行上游 Demo。项目配置与凭据的接入边界见[集成方案](integration.md)。
+本文用于维护 Node Manager 同步任务的工具调用。目标版本为 `bkai-init==0.1.7`，由平台基础镜像提供；不要求开发者安装 Python 包或运行上游 Demo。项目配置与凭据的接入边界见[集成方案](integration.md)。
 
 ## 连接与运行参数
 
-以下是工具参数，不是已实现的 Node Manager Helm values。
+以下为工具参数，项目 Job 支持的配置见 [Chart 配置](../../../../install/helm/bk-nodemgr/CONFIGURATION.md#aidev-智能体同步)。
 
 | 配置                                      | 接入要求                                                                                                                              |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -14,8 +14,9 @@
 | `BKPAAS_MULTI_TENANT_MODE`                | 默认 `false`，多租户显式设 `true`                                                                                                     |
 | `BKAI_TENANT_ID` / `--tenant-id`          | 多租户下传应用实际租户，写入 `X-Bk-Tenant-Id`；未设默认 `system`，不自动推断，单租户忽略                                              |
 | `BKAI_SPACE_ID` / `--space`               | 显式传完整目标 ID；默认 `bkaidev`，不拼接租户前缀。命令行优先且不接受空值；未传命令行参数时读取环境变量，空值回退默认空间             |
-| `BKAI_USERNAME` / `--username`            | 显式值必须是实际 `bk_username`，原样透传。未传时默认 `bk_admin`，仅多租户下查询转换                                                   |
-| `BK_USER_BASE_URL` / `--bk-user-base-url` | 仅多租户且未提供执行用户名时需要，可由模板推导；默认用户查询失败或结果不唯一时停止，应用需有相应 lookup 权限                          |
+| `BKAI_USERNAME` / `--username`            | 显式值必须是实际 `bk_username`，原样透传。生产 Job 不设置，避免把登录名当作用户标识                                                   |
+| `BKPAAS_ADMIN_USERNAME`                   | 未显式提供执行用户时使用的环境管理员登录名，留空回退为 `bk_admin`                                                                     |
+| `BK_USER_BASE_URL` / `--bk-user-base-url` | 单、多租户下未提供执行用户名时均需要，可由模板推导；应用须有虚拟用户 lookup 权限，查询失败或结果不唯一时停止                          |
 | `BKAI_ACCESS_TOKEN` / `--access-token`    | 可选，通常无需配置；兼容 `ACCESS_TOKEN`，不能替代应用、空间或 MCP 授权                                                                |
 | `-f`                                      | Package 清单路径，镜像机制示例为 `/app/package/bkai.yaml`                                                                             |
 | `--resource` / `--exclude-resource`       | 可重复，格式为 `agent/code`、`collection/code`、`skill/code` 或 `knowledgebase/code`；排除优先于选择。`show` 不支持排除参数           |
@@ -26,7 +27,7 @@
 
 ## 校验、预览与写入
 
-以下命令在具备目标工具版本及完整 Package 的环境中执行，用于说明部署任务应调用的 CLI。先通过部署凭据机制注入应用身份、地址、租户及执行用户；示例不设置密钥。
+以下命令在同步镜像内执行。先注入应用身份、网关模板和管理员登录名。多租户设置 `BKPAAS_MULTI_TENANT_MODE=true`、实际 `BKAI_TENANT_ID` 和 `BKAI_SPACE_ID=system-bkaidev`；单租户指定实际空间，并在下面每条命令后追加 `--var BKAI_GENERATE_TYPE=public`。
 
 ```bash
 : "${BKAI_SPACE_ID:?请设置完整目标空间 ID}"

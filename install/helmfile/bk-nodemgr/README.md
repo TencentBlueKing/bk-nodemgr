@@ -117,6 +117,12 @@ flowchart LR
 
 完整字段及默认值见 `../../helm/bk-nodemgr/values.yaml` 的 `apigwSync`。`overrides/backend.yaml` 中的原生配置仍优先于 environment 映射。
 
+### aidevSync
+
+顶层 `aidevSync` 仅传给 backend release，默认关闭。`bkApiUrlTmpl` 未填写时，取 `global.bkApiUrlTmpl` 并把 `{gateway_name}` 转为 `{api_name}`。`global.tenantMode` 决定单、多租户模式，不推导应用租户或空间。设置 `aidevSync.bkAdminUsername` 为部署平台生成的管理员登录名，不传 `BKAI_USERNAME`。
+
+启用前确认已推送独立同步镜像，并核对[凭据、空间与覆盖范围](../../helm/bk-nodemgr/CONFIGURATION.md#aidev-智能体同步)。未启用 KMS 时，在 `aidevSync.extraEnvVars` 中独立配置 `BK_APP_CODE` 和 `BK_APP_SECRET`，不读取 `apigwSync.extraEnvVars` 或 `global.appSecret`。启用 KMS 时使用全局信封。
+
 ### application
 
 - `application.config.front.*`：前端页面使用的 BlueKing URL。
@@ -268,7 +274,7 @@ cd install/helmfile/bk-nodemgr
 导出时仅对以下一级配置块进行精简：
 
 - 当前[主 Chart 的外部依赖子 Chart](../../helm/bk-nodemgr/Chart.yaml)（如 Alloy、Redis 和 `opentelemetryGateway`）。
-- 同步与初始化组件：`iamV3`、`iamV4`、`apigwSync`、`initPackages`。
+- 同步与初始化组件：`iamV3`、`iamV4`、`apigwSync`、`aidevSync`、`initPackages`。
 - 可选集成：`kms`、`bkLogConfig`、`serviceMonitor`。
 - 内部服务：`application`、`backend`、`file`、`backend_extra_worker`。
 

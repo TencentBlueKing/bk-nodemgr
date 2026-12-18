@@ -151,6 +151,13 @@ iamV4:
 apigwSync:
 {{ toYaml $apigwSync | nindent 2 }}
 
+{{- $aidevSync := deepCopy (dig "aidevSync" dict .Values) }}
+{{- if not (dig "bkApiUrlTmpl" "" $aidevSync) }}
+{{- $_ := set $aidevSync "bkApiUrlTmpl" (replace "{gateway_name}" "{api_name}" $bkAPITmpl) }}
+{{- end }}
+aidevSync:
+{{ toYaml $aidevSync | nindent 2 }}
+
 file:
   enabled: false
 

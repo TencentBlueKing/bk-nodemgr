@@ -54,9 +54,7 @@ func (conf *AdminClientDatabase) LoadFromFile(path string) error {
 	return nil
 }
 
-// bk app credential environment variable names: the ops job layer (e.g. the
-// apigw-sync job) injects the plaintext apigw-sync credential through these
-// variables, the same deployment-layer channel as the KMS private key env.
+// The APIGW and AIDEV sync Jobs each inject their own plaintext bk app credentials.
 const (
 	bkAppCodeEnvName   = "BK_APP_CODE"
 	bkAppSecretEnvName = "BK_APP_SECRET"
@@ -74,9 +72,8 @@ type AdminClientBKApp struct {
 	IAMV3 APIGatewayClient `yaml:"iamV3"`
 	IAMV4 APIGatewayClient `yaml:"iamV4"`
 
-	// Default is the apigw-sync credential, populated by LoadFromFile: decrypted
-	// from the kms global envelope when kms is enabled, read from the
-	// BK_APP_CODE/BK_APP_SECRET env (injected by the ops job layer) otherwise.
+	// Default holds the calling sync Job's credential, resolved from the KMS global
+	// envelope when enabled or from BK_APP_CODE/BK_APP_SECRET otherwise.
 	Default APIGatewayClient `yaml:"-"`
 }
 
@@ -92,7 +89,6 @@ func (conf *AdminClientBKApp) LoadFromFile(path string) error {
 		return conf.KMS.ParseAdminClientBKApp(conf)
 	}
 
-	// load plaintext apigw-sync credential from the env.
 	conf.Default.AppCode = os.Getenv(bkAppCodeEnvName)
 	conf.Default.AppSecret = os.Getenv(bkAppSecretEnvName)
 

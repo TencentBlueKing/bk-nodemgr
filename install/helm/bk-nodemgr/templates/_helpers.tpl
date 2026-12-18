@@ -389,13 +389,13 @@ Params: dict "root" . "module" (backend|application|file) "moduleValues" <module
 {{/*
 Whether the backend configmap is rendered: the backend config holds not only the
 backend workload's settings but also the named bk app credential sources consumed
-by the sync jobs (iamv3/iamv4/apigw-sync via bk-nodemgr.bkapp* helpers), so the
+by the sync jobs (iamv3/iamv4/apigw-sync/aidev-sync via bk-nodemgr.bkapp* helpers), so the
 configmap renders when backend is enabled OR any sync job is enabled, even when
 the backend workload itself is not deployed. New consumers of the backend config
 must extend this condition.
 */}}
 {{- define "bk-nodemgr.backendConfigRequired" -}}
-{{- if or .Values.backend.enabled .Values.apigwSync.enabled .Values.iamV3.enabled .Values.iamV4.enabled -}}true{{- end -}}
+{{- if or .Values.backend.enabled .Values.apigwSync.enabled .Values.aidevSync.enabled .Values.iamV3.enabled .Values.iamV4.enabled -}}true{{- end -}}
 {{- end -}}
 
 {{/*
@@ -412,14 +412,12 @@ via bk-nodemgr-adminclient bkapp. The credential source is resolved by
 adminclient: the kms global envelope when kms.enabled, plaintext sources
 otherwise (the iamV3/iamV4 sections of the mounted backend config for the iam
 jobs; the BK_APP_CODE/BK_APP_SECRET env injected via extraEnvVars for
-apigw-sync). The command line is identical in both modes, so jobs never branch
-on kms.enabled. Requires bk-nodemgr.bkappVolumeMounts (+ bkappKMSEnv) on the
-pod; the pod's own retry (job backoffLimit / initContainer restart) covers
-first-install timing where the ESO-synced kms secret is not ready yet.
+apigw-sync and aidev-sync, each from its own Job). The command line is identical
+in both modes. Requires bk-nodemgr.bkappVolumeMounts (+ bkappKMSEnv) on the pod.
 Note: assignments must stay un-exported so `set -e` still aborts the script
 when adminclient fails; pass "exportBKApp" true to additionally export them as
 BK_APP_CODE/BK_APP_SECRET for a child process.
-Params: dict "root" . "name" <credential name: iamv3|iamv4|apigw-sync>
+Params: dict "root" . "name" <credential name: iamv3|iamv4|apigw-sync|aidev-sync>
         "binPath" <dir of bk-nodemgr-adminclient> (default: common.binPath;
         images not based on bk-nodemgr-server, e.g. apigw-sync, override this)
         "exportBKApp" <bool> (default false)
@@ -456,7 +454,7 @@ only when kms.enabled (least privilege).
 */}}
 {{- define "bk-nodemgr.bkappVolumeMounts" -}}
 {{- if ne (include "bk-nodemgr.backendConfigRequired" .) "true" }}
-{{- fail "bkapp resolution requires the backend configmap: enable backend or one of the sync jobs (apigwSync/iamV3/iamV4)" }}
+{{- fail "bkapp resolution requires the backend configmap: enable backend or one of the sync jobs (apigwSync/aidevSync/iamV3/iamV4)" }}
 {{- end }}
 - name: {{ template "bk-nodemgr.fullname" . }}-backend-config
   mountPath: {{ include "bk-nodemgr.bkappConfigDir" . }}
@@ -474,7 +472,7 @@ Volumes backing bk-nodemgr.bkappVolumeMounts.
 */}}
 {{- define "bk-nodemgr.bkappVolumes" -}}
 {{- if ne (include "bk-nodemgr.backendConfigRequired" .) "true" }}
-{{- fail "bkapp resolution requires the backend configmap: enable backend or one of the sync jobs (apigwSync/iamV3/iamV4)" }}
+{{- fail "bkapp resolution requires the backend configmap: enable backend or one of the sync jobs (apigwSync/aidevSync/iamV3/iamV4)" }}
 {{- end }}
 - name: {{ template "bk-nodemgr.fullname" . }}-backend-config
   configMap:
