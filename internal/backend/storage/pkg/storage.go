@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/basestorage"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/batchexecutor"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	daoOperation "github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/operation"
 	packagedeployment "github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/package-deployment"
@@ -47,6 +48,8 @@ const (
 
 	packageWorkflowRecentMonitoredTime       = 5 * time.Minute
 	packageWorkflowMissingOperationGraceTime = 1 * time.Minute
+	// Limit the number of trigger IDs in each monitor operation query condition.
+	packageWorkflowOperationBatchSize = 100
 
 	metricOperationCreatePackageWorkflow       = "create_package_workflow"
 	metricOperationGetPackageWorkflow          = "get_package_workflow"
@@ -227,15 +230,20 @@ func (s *Storage) monitorPackageWorkflowStatus(nCtx contextx.IContext) error {
 	s.monitoredPackageWorkflowsMutex.RUnlock()
 
 	// Phase 2: work with snapshot, no lock held
-	operations, _, err := s.daoOperation.List(nCtx,
-		types.UnlimitedPage(),
-		daoOperation.WithTriggerID(conv.MapKeyToSlice(snapshot)...))
+	result, err := batchexecutor.Collect(nCtx, conv.MapKeyToSlice(snapshot),
+		func(nCtx contextx.IContext, batch []string) ([]*operation.Operation, error) {
+			opers, _, err := s.daoOperation.List(nCtx,
+				types.UnlimitedPage(),
+				daoOperation.WithTriggerID(batch...))
+
+			return opers, err
+		}, batchexecutor.WithBatchSize(packageWorkflowOperationBatchSize))
 	if err != nil {
 		return fmt.Errorf("query operations failed: %w", err)
 	}
 	unfinishedTriggerMap := make(map[string]struct{})
 	triggerOpers := make(map[string][]*operation.Operation)
-	for _, oper := range operations {
+	for _, oper := range result.Items {
 		triggerOpers[oper.TriggerID] = append(triggerOpers[oper.TriggerID], oper)
 		if oper.LatestInstBriefData == nil || oper.LatestInstBriefData.Lifecycle == nil ||
 			!operation.CheckStateFinished(oper.LatestInstBriefData.Lifecycle.State) {
