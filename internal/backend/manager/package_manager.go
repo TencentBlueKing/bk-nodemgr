@@ -51,17 +51,7 @@ func (mgr *Manager) LaunchPackageImportPluginV3Pkg(nCtx contextx.IContext, param
 			return
 		}
 
-		if err := triggerCtl.InactivateTrigger(nCtx); err != nil {
-			logger.G.Biz(nCtx).WithErr(err).
-				With("trigger-id", triggerCtl.GetTriggerID()).
-				Error("failed to inactivate trigger after launch failure")
-		}
-
-		if err := mgr.conf.StoragePackage.UpdatePackageWorkflowStatus(nCtx, workflowID, types.PackageWorkflowStatusFailed); err != nil {
-			logger.G.Biz(nCtx).WithErr(err).
-				With("workflow-id", workflowID, "trigger-id", triggerCtl.GetTriggerID()).
-				Error("failed to mark package workflow as failed after launch failure")
-		}
+		mgr.rollbackPackageWorkflowLaunch(nCtx, triggerCtl, workflowID)
 	}()
 
 	gp := gopool.NewPool()
@@ -147,6 +137,15 @@ func (mgr *Manager) LaunchPackageImportPluginV2Pkg(nCtx contextx.IContext, param
 		return "", err
 	}
 
+	needRollback := true
+	defer func() {
+		if !needRollback {
+			return
+		}
+
+		mgr.rollbackPackageWorkflowLaunch(nCtx, triggerCtl, workflowID)
+	}()
+
 	gp := gopool.NewPool()
 	for _, pkgDeploy := range param.PackageDeployments {
 		deploy := pkgDeploy
@@ -163,6 +162,8 @@ func (mgr *Manager) LaunchPackageImportPluginV2Pkg(nCtx contextx.IContext, param
 	if err = triggerCtl.ActivateTrigger(nCtx); err != nil {
 		return "", err
 	}
+
+	needRollback = false
 
 	return workflowID, nil
 }
@@ -228,6 +229,15 @@ func (mgr *Manager) LaunchPackageImportExternalPluginV2Pkg(nCtx contextx.IContex
 		return "", err
 	}
 
+	needRollback := true
+	defer func() {
+		if !needRollback {
+			return
+		}
+
+		mgr.rollbackPackageWorkflowLaunch(nCtx, triggerCtl, workflowID)
+	}()
+
 	gp := gopool.NewPool()
 	for _, pkgDeploy := range param.PackageDeployments {
 		deploy := pkgDeploy
@@ -244,6 +254,8 @@ func (mgr *Manager) LaunchPackageImportExternalPluginV2Pkg(nCtx contextx.IContex
 	if err = triggerCtl.ActivateTrigger(nCtx); err != nil {
 		return "", err
 	}
+
+	needRollback = false
 
 	return workflowID, nil
 }
@@ -309,6 +321,15 @@ func (mgr *Manager) LaunchPackageExportPlugin(nCtx contextx.IContext, param type
 		return "", err
 	}
 
+	needRollback := true
+	defer func() {
+		if !needRollback {
+			return
+		}
+
+		mgr.rollbackPackageWorkflowLaunch(nCtx, triggerCtl, workflowID)
+	}()
+
 	gp := gopool.NewPool()
 	for _, pkgDeploy := range param.PackageDeployments {
 		deploy := pkgDeploy
@@ -325,6 +346,8 @@ func (mgr *Manager) LaunchPackageExportPlugin(nCtx contextx.IContext, param type
 	if err = triggerCtl.ActivateTrigger(nCtx); err != nil {
 		return "", err
 	}
+
+	needRollback = false
 
 	return workflowID, nil
 }
@@ -368,4 +391,18 @@ func (mgr *Manager) getPackageExportPlugin(nCtx contextx.IContext, deploy *types
 		Token:    deploy.Token,
 		Operator: operator,
 	})
+}
+
+func (mgr *Manager) rollbackPackageWorkflowLaunch(nCtx contextx.IContext, triggerCtl workflow.ITriggerCtl, workflowID string) {
+	if err := triggerCtl.InactivateTrigger(nCtx); err != nil {
+		logger.G.Biz(nCtx).WithErr(err).
+			With("trigger-id", triggerCtl.GetTriggerID()).
+			Error("failed to inactivate trigger after launch failure")
+	}
+
+	if err := mgr.conf.StoragePackage.UpdatePackageWorkflowStatus(nCtx, workflowID, types.PackageWorkflowStatusFailed); err != nil {
+		logger.G.Biz(nCtx).WithErr(err).
+			With("workflow-id", workflowID, "trigger-id", triggerCtl.GetTriggerID()).
+			Error("failed to mark package workflow as failed after launch failure")
+	}
 }

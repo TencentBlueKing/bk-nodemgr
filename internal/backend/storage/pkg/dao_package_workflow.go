@@ -89,7 +89,9 @@ func (s *Storage) getPackageExportWorkflowByTriggerID(nCtx contextx.IContext, tr
 	return workflows[0], nil
 }
 
-func (s *Storage) updatePackageWorkflowStatus(nCtx contextx.IContext, workflowID string, status types.PackageWorkflowStatus) error {
+func (s *Storage) updatePackageWorkflowStatus(
+	nCtx contextx.IContext, workflowID string, status types.PackageWorkflowStatus, finishTime time.Time) error {
+
 	if nCtx == nil {
 		return basestorage.ErrNilContent()
 	}
@@ -110,7 +112,7 @@ func (s *Storage) updatePackageWorkflowStatus(nCtx contextx.IContext, workflowID
 		return nil
 	}
 
-	if err := s.daoPackageWorkflow.UpdateResult(nCtx, workflowID, status, time.Now()); err != nil {
+	if err := s.daoPackageWorkflow.UpdateResult(nCtx, workflowID, status, finishTime); err != nil {
 		return fmt.Errorf("failed to update package workflow result: %w", err)
 	}
 
