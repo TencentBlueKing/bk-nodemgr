@@ -400,14 +400,8 @@ func (s *Storage) updatePluginWorkflowResult(
 	)
 	defer cancel()
 
-	err := s.daoPluginWorkflow.UpdateStatus(updateCtx, pluginWorkflow.WorkflowID, status)
-	if err != nil {
-		return fmt.Errorf("update plugin workflow status failed: %w", err)
-	}
-
-	err = s.daoPluginWorkflow.UpdateFinishTime(updateCtx, pluginWorkflow.WorkflowID, finishTime)
-	if err != nil {
-		return fmt.Errorf("update plugin workflow finish time failed: %w", err)
+	if err := s.daoPluginWorkflow.UpdateResult(updateCtx, pluginWorkflow.WorkflowID, status, finishTime); err != nil {
+		return fmt.Errorf("failed to update plugin workflow result: %w", err)
 	}
 
 	return nil
@@ -747,6 +741,7 @@ func (s *Storage) DistinctPlugin(nCtx contextx.IContext, request types.PluginDis
 	err := s.WrapFn(nCtx, metricOperationDistinctPlugin, func(nCtx contextx.IContext) error {
 		var err error
 		result, err = s.distinctPlugin(nCtx, request, conditions...)
+
 		return err
 	})
 
