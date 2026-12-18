@@ -30,7 +30,7 @@ Node Manager 采用同一分工：平台负责工具，项目负责 Package，�
 | `validate` / `plan`            | 校验本地输入、预览同步动作；不写入平台             | 集成调试和升级前核对，不代表后续写入或发布必然成功         |
 | `sync --confirm` 与发布参数    | 将资源写入目标平台，发布是独立选择                 | 由部署任务明确传参；不继承 Demo Make 的隐式默认值          |
 
-下面仅展示派生镜像的核心结构，不是仓库现有 Dockerfile。`BKAI_INIT_IMAGE` 须由构建流程传入平台提供的完整地址；该镜像需已含目标 `bkai-init 0.1.6`，并支持 `/app` 工作目录及示例 UID/GID。实际用户与入口以平台镜像契约为准。
+下面展示上游 Demo 的派生镜像结构，`BKAI_INIT_IMAGE` 为平台提供的 `bkai-init 0.1.7` 基础镜像地址。项目 [Dockerfile](../../../../install/images/bk-nodemgr-aidev-sync/Dockerfile) 还包含解析应用凭据的 `adminclient`，由 Helm Job 显式调用[同步脚本](../../../../install/images/bk-nodemgr-aidev-sync/support-files/bin/sync-aidev.sh)，不把写入操作作为镜像默认命令。
 
 ```dockerfile
 ARG BKAI_INIT_IMAGE

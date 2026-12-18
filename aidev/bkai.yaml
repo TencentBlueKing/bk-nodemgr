@@ -1,0 +1,7 @@
+apiVersion: bkai.tencent.com/v1
+kind: AgentPackage
+metadata:
+  name: bk-nodemgr
+  version: "1.0.0"
+resources:
+  - agents/nodemgr.yaml

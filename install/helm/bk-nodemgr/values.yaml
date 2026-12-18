@@ -2613,6 +2613,34 @@ file:
         traceServiceName: "file"
         traceSampleRate: 0
 
+## Nodemgr AIDEV Agent Package sync (post-install and post-upgrade).
+aidevSync:
+  enabled: false
+  image:
+    registry: "hub.bktencent.com"
+    repository: "blueking/bk-nodemgr-aidev-sync"
+    tag: "" # Defaults to image.tag, not the bkai-init version.
+    pullPolicy: IfNotPresent
+    pullSecrets: []
+  ttlSecondsAfterFinished: 600
+  # Gateway template for both bk-aidev and bk-user, e.g. https://example.com/api/{api_name}/{stage}.
+  bkApiUrlTmpl: ""
+  # Administrator login name for BK User lookup. Empty defaults to bk_admin.
+  bkAdminUsername: ""
+  # Required in multiple tenant mode: the application's actual tenant, not the space prefix.
+  tenantId: ""
+  # Full target ID: bkaidev in single tenant mode, system-bkaidev for global resources in multiple.
+  space: ""
+  # Only these two credential entries are consumed. KMS uses the global envelope instead.
+  extraEnvVars:
+    - name: BK_APP_CODE
+      value: "bk-nodemgr"
+    - name: BK_APP_SECRET
+      value: ""
+  # Submit a regular Agent release after sync. Otherwise update only the draft.
+  publish: false
+  excludeResources: [] # e.g. [agent/ai-nodemgr] for a manually maintained Agent
+
 ## Nodemgr apigw-sync
 apigwSync:
   enabled: false

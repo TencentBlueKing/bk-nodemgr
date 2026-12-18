@@ -173,6 +173,38 @@ apigwSync:
 
 **升级注意：** 默认 `stages` 不再携带 MCP 清单。此前仅设置 `ENABLE_SYNC_MCP_SERVERS=true`、依赖 Chart 默认清单的部署，应迁移为 `apigwSync.mcp.enabled=true`；新开关会启用内置 MCP。若需保持停用状态或其他自定义策略，请在对应 stage 显式保留完整定义。已有显式 MCP 定义保持原样，不会被新开关改写。Chart 与同步镜像需配套升级，旧镜像不支持专用 MCP 同步文件。
 
+## AIDEV 智能体同步
+
+`aidevSync.enabled` 默认关闭。启用后，安装和升级均会在 APIGW、IAM 同步 Job 之后执行 `sync --confirm`，更新 `ai-nodemgr`（节点管理-助手）的草稿。**即使不发布，也会重建 Agent 关联**。启用前先用同一镜像、空间和参数执行 `plan`；如需保留平台手工维护的 Agent，关闭同步或设置 `excludeResources: [agent/ai-nodemgr]`。
+
+```yaml
+# Multiple tenant example: replace tenantId with the actual app tenant.
+backend:
+  config:
+    tenantMode: multiple
+aidevSync:
+  enabled: true
+  bkApiUrlTmpl: https://example.com/api/{api_name}/{stage}
+  bkAdminUsername: "" # Set to the deployment administrator's login name.
+  tenantId: system
+  space: system-bkaidev
+  publish: false
+  # Omit extraEnvVars when KMS is enabled.
+  extraEnvVars:
+    - name: BK_APP_CODE
+      value: bk-nodemgr
+    - name: BK_APP_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: bk-nodemgr-aidev
+          key: app-secret
+```
+
+- 先将 `bk-nodemgr-aidev-sync` 推送到 `aidevSync.image` 指定的仓库。未指定 tag 时使用 `image.tag`。构建与离线校验见[集成方案](../../../docs/thirdparty/bk-aidev/v1/integration.md)。
+- 应用需有目标空间权限和 BK User 虚拟用户查询权限。非 KMS 环境在 `aidevSync.extraEnvVars` 中独立配置 `BK_APP_CODE`、`BK_APP_SECRET`，只读取这两项。上例要求同命名空间已存在对应 Secret；如之前仅配置了 `apigwSync.extraEnvVars`，需在此显式配置，不会自动回退。KMS 环境使用全局信封。`bkAdminUsername` 填环境管理员登录名，留空回退到 `bk_admin`，单、多租户均经 BK User 解析。
+- 单租户使用 `tenantMode: single`，填实际 `space`（如 `bkaidev`），省略 `tenantId`。多租户必须显式填写应用实际租户和 `system-bkaidev`，不根据空间推断租户。
+- `publish: true` 提交常规发布，不等待平台后台完成。失败后 Job 不自动重试，重跑前先核对已写入状态；Helm 回滚不会撤销平台写入。
+
 ## IAM V4 模型同步
 
 `iamV4.option.allowActionReplace` 默认为 `false`。设为 `true` 后，同步 Job 在 Action 资源绑定冲突时自动复用 `replace_action`，以 `cascade: ["role"]` 清理角色中的旧 Action 成员，再删除重建 Action，后续角色同步恢复模板中声明的成员。自定义角色中未在模板声明的成员不会自动恢复；不级联清理 RBAC/ABAC 授权。日志输出旧/新绑定及替换风险；IAM 拒绝删除时立即停止，不自动扩大级联范围或回滚。已有授权不会自动迁移，启用前需确认目标租户和受影响权限。此行为需要使用包含角色级联清理逻辑的工具镜像。

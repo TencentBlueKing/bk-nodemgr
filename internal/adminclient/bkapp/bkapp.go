@@ -37,6 +37,7 @@ const serviceBackend = "backend"
 
 // bkapp credential names.
 const (
+	credAIDEVSync = "aidev-sync"
 	credAPIGWSync = "apigw-sync"
 	credIAMV3     = "iamv3"
 	credIAMV4     = "iamv4"
@@ -53,14 +54,20 @@ type bkAppCredential struct {
 	plaintextSource string
 }
 
-// nolint: gochecknoglobals
-var bkAppCredentials = map[string]bkAppCredential{
-	credAPIGWSync: {
+// Each sync Job injects its own BK_APP_CODE and BK_APP_SECRET in plaintext mode.
+func syncJobCredential() bkAppCredential {
+	return bkAppCredential{
 		pick: func(conf *config.AdminClientBKApp) (string, string) {
 			return conf.Default.AppCode, conf.Default.AppSecret
 		},
 		plaintextSource: "the BK_APP_CODE/BK_APP_SECRET env",
-	},
+	}
+}
+
+// nolint: gochecknoglobals
+var bkAppCredentials = map[string]bkAppCredential{
+	credAIDEVSync: syncJobCredential(),
+	credAPIGWSync: syncJobCredential(),
 	credIAMV3: {
 		pick: func(conf *config.AdminClientBKApp) (string, string) {
 			return conf.IAMV3.AppCode, conf.IAMV3.AppSecret
