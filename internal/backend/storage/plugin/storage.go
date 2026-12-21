@@ -23,7 +23,8 @@ package plugin
 import (
 	"errors"
 	"fmt"
-	"sync"
+	"slices"
+	"sort"
 	"time"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/basestorage"
@@ -39,8 +40,6 @@ import (
 	daoProcessV2 "github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/process-v2"
 	daoProcessV2Config "github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/process-v2-config"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/gopool"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/scheduler"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/tenant"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
@@ -52,10 +51,11 @@ const (
 	// StorageName the name of storage.
 	StorageName = "plugin"
 
-	schedulerTaskObtainMonitoredWorkflows = "obtain_monitored_plugin_workflows"
-	schedulerTaskMonitorWorkflowStatus    = "monitor_plugin_workflow_status"
-	recentMonitoredTime                   = 5 * time.Minute
-	missingOperationGraceTime             = 1 * time.Minute
+	schedulerTaskMonitorWorkflowStatus = "monitor_plugin_workflow_status"
+	recentMonitoredTime                = 5 * time.Minute
+	missingOperationGraceTime          = 1 * time.Minute
+	workflowMonitorPageSize            = 100
+	workflowMonitorPagesPerRun         = 4
 	// Limit the number of trigger IDs in each monitor operation query condition.
 	workflowOperationBatchSize = 100
 
@@ -144,8 +144,7 @@ func NewStorage(client *mongo.Client, database string) (*Storage, error) {
 			Name:     StorageName,
 			Database: client.Database(database),
 		},
-		monitoredWorkflows:      make(map[string]*types.PluginWorkflow),
-		monitoredWorkflowsMutex: sync.RWMutex{},
+		workflowMonitorCursors: make(map[string]*workflowMonitorCursor),
 	}
 	err := basestorage.InitStorage(&s.Storage,
 		basestorage.WithStartFunc(s.initDao),
@@ -183,8 +182,8 @@ type Storage struct {
 	daoOperation        daoOperation.IHandler
 	daoHost             host.IHandler
 
-	monitoredWorkflows      map[string]*types.PluginWorkflow
-	monitoredWorkflowsMutex sync.RWMutex
+	workflowMonitorCursors map[string]*workflowMonitorCursor
+	workflowMonitorTenant  string
 }
 
 func (s *Storage) initDao() error {
@@ -204,18 +203,6 @@ func (s *Storage) initDao() error {
 func (s *Storage) registerScheduler() error {
 	s.Scheduler = scheduler.NewScheduler()
 	err := s.Scheduler.RegisterTask(scheduler.NewTask(
-		schedulerTaskObtainMonitoredWorkflows,
-		5*time.Second,  // nolint: mnd
-		20*time.Second, // nolint: mnd
-		s.obtainMonitoredWorkflows,
-	))
-	if err != nil {
-		logger.G.Sys().WithErr(err).Error("failed to register obtain monitored plugin workflows task")
-
-		return fmt.Errorf("register obtain monitored plugin workflows task failed: %w", err)
-	}
-
-	err = s.Scheduler.RegisterTask(scheduler.NewTask(
 		schedulerTaskMonitorWorkflowStatus,
 		1*time.Second,  // nolint: mnd
 		10*time.Second, // nolint: mnd
@@ -230,203 +217,245 @@ func (s *Storage) registerScheduler() error {
 	return nil
 }
 
-// obtainMonitoredWorkflows Obtain a list of workflows that need to be listened to.
-func (s *Storage) obtainMonitoredWorkflows(nCtx contextx.IContext) error {
+type workflowMonitorCursor struct {
+	runningID     string
+	runningBefore time.Time
+	recentID      string
+	recentRange   types.TimeRange
+	nextRecent    bool
+}
+
+func (s *Storage) monitorWorkflowStatus(nCtx contextx.IContext) error {
 	tenantIDs, err := tenant.ListEnabledTenantIDs(nCtx)
 	if err != nil {
 		return fmt.Errorf("failed to list enabled tenant IDs: %w", err)
 	}
-
-	type tenantResult struct {
-		running        []*types.PluginWorkflow
-		recentFinished []*types.PluginWorkflow
+	sort.Strings(tenantIDs)
+	for tenantID := range s.workflowMonitorCursors {
+		if _, found := slices.BinarySearch(tenantIDs, tenantID); !found {
+			delete(s.workflowMonitorCursors, tenantID)
+		}
 	}
-	results := make([]tenantResult, len(tenantIDs))
+	if len(tenantIDs) == 0 {
+		return nil
+	}
 
-	gp := gopool.NewPool()
-	for i, tenantID := range tenantIDs {
-		slot := &results[i]
+	for range workflowMonitorPagesPerRun {
+		if err := nCtx.Err(); err != nil {
+			return err
+		}
+		index := sort.SearchStrings(tenantIDs, s.workflowMonitorTenant)
+		if index < len(tenantIDs) && tenantIDs[index] == s.workflowMonitorTenant {
+			index++
+		}
+		tenantID := tenantIDs[index%len(tenantIDs)]
+		s.workflowMonitorTenant = tenantID
+		cursor := s.workflowMonitorCursors[tenantID]
+		if cursor == nil {
+			cursor = &workflowMonitorCursor{}
+			s.workflowMonitorCursors[tenantID] = cursor
+		}
+		recent := cursor.nextRecent
+		cursor.nextRecent = !recent
 		tenantCtx := contextx.From(nCtx, contextx.WithTenantID(tenantID))
-		fn := func() error {
-			runningWorkflows, _, err := s.daoPluginWorkflow.List(
-				tenantCtx,
-				types.UnlimitedPage(),
-				pluginworkflow.WithStatus(types.PluginWorkflowStatusRunning))
-			if err != nil {
-				return fmt.Errorf("query running workflows failed: %w", err)
+		if err := s.monitorWorkflowPage(tenantCtx, cursor, recent); err != nil {
+			logger.G.Sys().Ctx(tenantCtx).WithErr(err).With("recent", recent).
+				Error("failed to monitor plugin workflow page")
+		}
+	}
+
+	return nCtx.Err()
+}
+
+func (s *Storage) monitorWorkflowPage(nCtx contextx.IContext, cursor *workflowMonitorCursor, recent bool) error {
+	workflows, err := s.scanWorkflowMonitorPage(nCtx, cursor, recent)
+	if err != nil {
+		return fmt.Errorf("failed to query plugin workflow page: %w", err)
+	}
+	if len(workflows) == 0 {
+		cursor.complete(recent, time.Now())
+
+		return nil
+	}
+	operations, err := s.listWorkflowPageOperations(nCtx, workflows)
+	if err != nil {
+		if !recent {
+			cursor.advance(workflows[len(workflows)-1].WorkflowID, false)
+		}
+
+		return err
+	}
+	for _, workflow := range workflows {
+		if err := nCtx.Err(); err != nil {
+			return err
+		}
+		if !recent {
+			cursor.advance(workflow.WorkflowID, false)
+		}
+		if _, err := s.refreshPluginWorkflowResult(nCtx, workflow, operations[workflow.TriggerID]); err != nil {
+			if recent {
+				return fmt.Errorf("failed to update recent plugin workflow %s result: %w", workflow.WorkflowID, err)
 			}
+			logger.G.Sys().Ctx(nCtx).WithErr(err).With("workflow-id", workflow.WorkflowID,
+				"trigger-id", workflow.TriggerID).Error("failed to update plugin workflow result")
 
-			recentFinishedWorkflows, _, err := s.daoPluginWorkflow.List(
-				tenantCtx,
-				types.UnlimitedPage(),
-				pluginworkflow.WithStatus(types.GetFinishedPluginWorkflowStatus()...),
-				pluginworkflow.WithOperateTimeRange(types.RecentTimeRange(recentMonitoredTime)),
-			)
-			if err != nil {
-				return fmt.Errorf("query recent finished plugin workflows failed: %w", err)
-			}
-
-			slot.running = runningWorkflows
-			slot.recentFinished = recentFinishedWorkflows
-
-			return nil
+			continue
 		}
-
-		gp.Go(fn)
-	}
-
-	if err := gp.Wait(); err != nil {
-		logger.G.Sys().WithErr(err).Error("failed to obtain monitored workflows")
-	}
-
-	s.monitoredWorkflowsMutex.Lock()
-
-	s.monitoredWorkflows = make(map[string]*types.PluginWorkflow)
-	for i := range results {
-		for _, workflow := range results[i].running {
-			s.monitoredWorkflows[workflow.TriggerID] = workflow
+		if recent {
+			cursor.advance(workflow.WorkflowID, true)
 		}
 	}
-
-	// recentFinished has higher priority and overwrites running entries
-	for i := range results {
-		for _, workflow := range results[i].recentFinished {
-			s.monitoredWorkflows[workflow.TriggerID] = workflow
-		}
-	}
-
-	s.monitoredWorkflowsMutex.Unlock()
 
 	return nil
 }
 
-// nolint: gocognit
-func (s *Storage) monitorWorkflowStatus(nCtx contextx.IContext) error {
-	// Phase 1: RLock → deep copy snapshot → RUnlock
-	s.monitoredWorkflowsMutex.RLock()
-	if len(s.monitoredWorkflows) == 0 {
-		s.monitoredWorkflowsMutex.RUnlock()
-		return nil
-	}
-	snapshot := make(map[string]*types.PluginWorkflow, len(s.monitoredWorkflows))
-	for k, v := range s.monitoredWorkflows {
-		snapshot[k] = v
-	}
-	s.monitoredWorkflowsMutex.RUnlock()
+func (s *Storage) scanWorkflowMonitorPage(nCtx contextx.IContext, cursor *workflowMonitorCursor,
+	recent bool) ([]*types.PluginWorkflow, error) {
 
-	// Phase 2: work with snapshot, no lock held
-	result, err := batchexecutor.Collect(nCtx, conv.MapKeyToSlice(snapshot),
+	if recent {
+		if cursor.recentRange.EndTime.IsZero() {
+			cursor.recentRange = types.RecentTimeRange(recentMonitoredTime)
+		}
+
+		return s.daoPluginWorkflow.ScanWithLimit(nCtx, cursor.recentID, workflowMonitorPageSize,
+			pluginworkflow.WithOperateOrUpdateTimeRange(cursor.recentRange))
+	}
+	if cursor.runningBefore.IsZero() {
+		cursor.runningBefore = time.Now()
+	}
+
+	return s.daoPluginWorkflow.ScanWithLimit(nCtx, cursor.runningID, workflowMonitorPageSize,
+		pluginworkflow.WithStatus(types.PluginWorkflowStatusRunning),
+		pluginworkflow.WithOperateTimeAtOrBefore(cursor.runningBefore))
+}
+
+func (cursor *workflowMonitorCursor) advance(workflowID string, recent bool) {
+	if recent {
+		cursor.recentID = workflowID
+
+		return
+	}
+	cursor.runningID = workflowID
+}
+
+func (cursor *workflowMonitorCursor) complete(recent bool, now time.Time) {
+	if !recent {
+		cursor.runningID = ""
+		cursor.runningBefore = time.Time{}
+
+		return
+	}
+	start := now.Add(-recentMonitoredTime)
+	if cursor.recentRange.EndTime.Before(start) {
+		start = cursor.recentRange.EndTime
+	}
+	cursor.recentID = ""
+	cursor.recentRange = types.TimeRange{StartTime: start, EndTime: now}
+}
+
+func (s *Storage) listWorkflowPageOperations(nCtx contextx.IContext,
+	workflows []*types.PluginWorkflow) (map[string][]*operation.Operation, error) {
+
+	triggerIDs := make([]string, 0, len(workflows))
+	seen := make(map[string]struct{}, len(workflows))
+	for _, workflow := range workflows {
+		if workflow.TriggerID == "" {
+			continue
+		}
+		if _, ok := seen[workflow.TriggerID]; ok {
+			continue
+		}
+		seen[workflow.TriggerID] = struct{}{}
+		triggerIDs = append(triggerIDs, workflow.TriggerID)
+	}
+	if len(triggerIDs) == 0 {
+		return map[string][]*operation.Operation{}, nil
+	}
+	result, err := batchexecutor.Collect(nCtx, triggerIDs,
 		func(nCtx contextx.IContext, batch []string) ([]*operation.Operation, error) {
 			return s.daoOperation.ListWithLatestInstBriefDataByTriggerID(nCtx, batch...)
 		}, batchexecutor.WithBatchSize(workflowOperationBatchSize))
 	if err != nil {
-		return fmt.Errorf("query operations failed: %w", err)
+		return nil, fmt.Errorf("failed to query plugin workflow operations: %w", err)
 	}
-
-	unfinishedTriggerMap := make(map[string]struct{})
-	triggerOpers := make(map[string][]*operation.Operation)
+	operations := make(map[string][]*operation.Operation, len(triggerIDs))
 	for _, oper := range result.Items {
-		triggerOpers[oper.TriggerID] = append(triggerOpers[oper.TriggerID], oper)
-		if oper.LatestInstBriefData == nil || oper.LatestInstBriefData.Lifecycle == nil ||
-			!operation.CheckStateFinished(oper.LatestInstBriefData.Lifecycle.State) {
-
-			unfinishedTriggerMap[oper.TriggerID] = struct{}{}
-		}
+		operations[oper.TriggerID] = append(operations[oper.TriggerID], oper)
 	}
 
-	triggersToDelete := make([]string, 0)
-	for triggerID, pluginWorkflow := range snapshot {
-		opers, hasOperations := triggerOpers[triggerID]
-		if !hasOperations || len(opers) == 0 {
-			// If the workflow is already in a finished state, its operations may have been cleaned
-			// up by a scheduled purge job. Do not overwrite a legitimate terminal status.
-			if pluginWorkflow.Status != types.PluginWorkflowStatusRunning {
-				triggersToDelete = append(triggersToDelete, triggerID)
-				continue
-			}
-
-			if !pluginWorkflow.OperateTime.IsZero() && time.Since(pluginWorkflow.OperateTime) < missingOperationGraceTime {
-				continue
-			}
-
-			if err := s.updatePluginWorkflowResult(nCtx, pluginWorkflow, types.PluginWorkflowStatusFailed, time.Now()); err != nil {
-				logger.G.Sys().WithErr(err).
-					With("trigger-id", triggerID, "workflow-id", pluginWorkflow.WorkflowID).
-					Error("failed to fallback update plugin workflow status when operation is missing")
-
-				continue
-			}
-
-			logger.G.Sys().With("trigger-id", triggerID, "workflow-id", pluginWorkflow.WorkflowID).
-				Warn("plugin workflow has no operation after grace time, fallback status to failed")
-
-			triggersToDelete = append(triggersToDelete, triggerID)
-
-			continue
-		}
-
-		if _, unfinished := unfinishedTriggerMap[triggerID]; unfinished {
-			continue
-		}
-		status, finishTime, zeroEndTime := calWorkflowStatusAndTime(opers)
-		if zeroEndTime {
-			logger.G.Sys().With("trigger-id", triggerID).
-				Warn("all operation instances have zero end time, using current time as fallback")
-		}
-
-		if err := s.updatePluginWorkflowResult(nCtx, pluginWorkflow, status, finishTime); err != nil {
-			logger.G.Sys().WithErr(err).
-				With("trigger-id", triggerID, "workflow-id", pluginWorkflow.WorkflowID).
-				Error("failed to update plugin workflow status and finish time")
-
-			continue
-		}
-
-		triggersToDelete = append(triggersToDelete, triggerID)
-	}
-
-	// Phase 3: Lock → batch delete → Unlock (only if needed)
-	if len(triggersToDelete) > 0 {
-		s.monitoredWorkflowsMutex.Lock()
-		for _, triggerID := range triggersToDelete {
-			delete(s.monitoredWorkflows, triggerID)
-		}
-		s.monitoredWorkflowsMutex.Unlock()
-	}
-
-	return nil
+	return operations, nil
 }
 
-func (s *Storage) updatePluginWorkflowResult(
-	nCtx contextx.IContext, pluginWorkflow *types.PluginWorkflow, status types.PluginWorkflowStatus, finishTime time.Time) error {
+func (s *Storage) refreshPluginWorkflowResult(nCtx contextx.IContext, workflow *types.PluginWorkflow,
+	opers []*operation.Operation) (bool, error) {
 
-	updateCtx, cancel := contextx.WithTimeout(
-		contextx.From(nCtx, contextx.WithTenantID(pluginWorkflow.TenantID)),
-		30*time.Second, // nolint: mnd
-	)
+	status := types.PluginWorkflowStatusRunning
+	var finishTime time.Time
+	if len(opers) == 0 {
+		if workflow.Status != types.PluginWorkflowStatusRunning {
+			return true, nil
+		}
+		if workflow.OperateTime.IsZero() || time.Since(workflow.OperateTime) >= missingOperationGraceTime {
+			status = types.PluginWorkflowStatusFailed
+			finishTime = time.Now()
+			logger.G.Sys().Ctx(nCtx).With("workflow-id", workflow.WorkflowID, "trigger-id", workflow.TriggerID).
+				Warn("plugin workflow has no operation after grace time, fallback status to failed")
+		}
+	} else {
+		status, finishTime = calWorkflowStatusAndTime(opers)
+		if status == types.PluginWorkflowStatusRunning {
+			return false, nil
+		}
+	}
+	if len(opers) > 0 && finishTime.IsZero() {
+		finishTime = workflow.FinishTime
+		if workflow.Status != status || finishTime.IsZero() {
+			finishTime = time.Now()
+			logger.G.Sys().Ctx(nCtx).With("workflow-id", workflow.WorkflowID, "trigger-id", workflow.TriggerID).
+				Warn("all operation instances have zero end time, using current time as fallback")
+		}
+	}
+	if workflow.Status == status && workflow.FinishTime.Equal(finishTime) {
+		return status != types.PluginWorkflowStatusRunning, nil
+	}
+	if err := s.updatePluginWorkflowResult(nCtx, workflow, status, finishTime); err != nil {
+		return false, fmt.Errorf("failed to update plugin workflow result: %w", err)
+	}
+
+	return status != types.PluginWorkflowStatusRunning, nil
+}
+
+func (s *Storage) updatePluginWorkflowResult(nCtx contextx.IContext, workflow *types.PluginWorkflow,
+	status types.PluginWorkflowStatus, finishTime time.Time) error {
+
+	tenantID := nCtx.TenantID()
+	if workflow.TenantID != "" {
+		tenantID = workflow.TenantID
+	}
+	updateCtx, cancel := contextx.WithTimeout(contextx.From(nCtx, contextx.WithTenantID(tenantID)), 30*time.Second) // nolint: mnd
 	defer cancel()
-
-	if err := s.daoPluginWorkflow.UpdateResult(updateCtx, pluginWorkflow.WorkflowID, status, finishTime); err != nil {
+	if err := s.daoPluginWorkflow.UpdateResult(updateCtx, workflow.WorkflowID, status, finishTime); err != nil {
 		return fmt.Errorf("failed to update plugin workflow result: %w", err)
 	}
 
 	return nil
 }
 
-func calWorkflowStatusAndTime(opers []*operation.Operation) (types.PluginWorkflowStatus, time.Time, bool) {
+func calWorkflowStatusAndTime(opers []*operation.Operation) (types.PluginWorkflowStatus, time.Time) {
 	successCount := 0
 	failedCount := 0
 	var latestEndTime time.Time
-
 	for _, oper := range opers {
-		if oper.LatestInstBriefData == nil || oper.LatestInstBriefData.Lifecycle == nil {
-			continue
+		if oper == nil || oper.LatestInstBriefData == nil || oper.LatestInstBriefData.Lifecycle == nil {
+			return types.PluginWorkflowStatusRunning, time.Time{}
 		}
 		lc := oper.LatestInstBriefData.Lifecycle
+		if !operation.CheckStateFinished(lc.State) {
+			return types.PluginWorkflowStatusRunning, time.Time{}
+		}
 		if lc.EndedAt.After(latestEndTime) {
 			latestEndTime = lc.EndedAt
 		}
-
 		switch lc.State {
 		case operation.StateSuccess:
 			successCount++
@@ -435,20 +464,14 @@ func calWorkflowStatusAndTime(opers []*operation.Operation) (types.PluginWorkflo
 		default:
 		}
 	}
-
-	zeroEndTime := latestEndTime.IsZero()
-	if zeroEndTime {
-		latestEndTime = time.Now()
-	}
-
 	total := len(opers)
 	switch {
 	case successCount == total:
-		return types.PluginWorkflowStatusSuccess, latestEndTime, zeroEndTime
+		return types.PluginWorkflowStatusSuccess, latestEndTime
 	case failedCount == total:
-		return types.PluginWorkflowStatusFailed, latestEndTime, zeroEndTime
+		return types.PluginWorkflowStatusFailed, latestEndTime
 	default:
-		return types.PluginWorkflowStatusPartialFailed, latestEndTime, zeroEndTime
+		return types.PluginWorkflowStatusPartialFailed, latestEndTime
 	}
 }
 

@@ -29,7 +29,9 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 
+	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
+	mongoOptions "go.mongodb.org/mongo-driver/mongo/options"
 )
 
 // IHandler plugin workflow Handler interface.
@@ -45,6 +47,7 @@ type IHandler interface {
 
 	// List lists plugin workflow by page and opts.
 	List(nCtx contextx.IContext, page types.Page, opts ...OptFn) ([]*types.PluginWorkflow, int64, error)
+	ScanWithLimit(nCtx contextx.IContext, afterWorkflowID string, limit int64, opts ...OptFn) ([]*types.PluginWorkflow, error)
 
 	// Create creates a new plugin workflow.
 	Create(nCtx contextx.IContext, workflow *types.PluginWorkflow) error
@@ -157,6 +160,43 @@ func (h *Handler) List(nCtx contextx.IContext, page types.Page, opts ...OptFn) (
 	}
 
 	return workflows, num, nil
+}
+
+// ScanWithLimit scans at most limit workflows in ascending workflow ID order after afterWorkflowID.
+func (h *Handler) ScanWithLimit(
+	nCtx contextx.IContext, afterWorkflowID string, limit int64, opts ...OptFn,
+) ([]*types.PluginWorkflow, error) {
+
+	if nCtx == nil {
+		return nil, base.ErrInvalidContext()
+	}
+	if limit <= 0 {
+		return nil, base.ErrInvalidParam(errors.New("scan limit must be positive"))
+	}
+	if err := nCtx.CheckTenantID(); err != nil {
+		return nil, err
+	}
+	filter := base.AliveFilter()
+	for _, opt := range opts {
+		filter = opt(filter)
+	}
+	if afterWorkflowID != "" {
+		filter = bson.D{{Key: "$and", Value: bson.A{
+			filter,
+			bson.D{{Key: FieldKeyWorkflowID, Value: bson.M{"$gt": afterWorkflowID}}},
+		}}}
+	}
+	datas, err := h.tenantDao(nCtx.TenantID()).List(nCtx, filter,
+		mongoOptions.Find().SetLimit(limit).SetSort(bson.D{{Key: FieldKeyWorkflowID, Value: 1}}))
+	if err != nil {
+		return nil, fmt.Errorf("failed to scan plugin workflows: %w", err)
+	}
+	workflows := make([]*types.PluginWorkflow, len(datas))
+	for i, data := range datas {
+		workflows[i] = convertPluginWorkflowToTypes(data)
+	}
+
+	return workflows, nil
 }
 
 // Create creates a new plugin workflow.
