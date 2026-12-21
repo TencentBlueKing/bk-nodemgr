@@ -22,8 +22,8 @@ package node
 import (
 	"errors"
 	"fmt"
-	"maps"
-	"sync"
+	"slices"
+	"sort"
 	"time"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/basestorage"
@@ -34,8 +34,6 @@ import (
 	daoNodeWorkflow "github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/node-workflow"
 	daoOperation "github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/operation"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/gopool"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/scheduler"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/tenant"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
@@ -47,9 +45,10 @@ import (
 const StorageName = "node"
 
 const (
-	recentMonitoredTime       = 5 * time.Minute
-	missingOperationGraceTime = 1 * time.Minute
-	// Limit the number of trigger IDs in each monitor operation query condition.
+	recentMonitoredTime        = 5 * time.Minute
+	missingOperationGraceTime  = 1 * time.Minute
+	workflowMonitorPageSize    = 100
+	workflowMonitorPagesPerRun = 4
 	workflowOperationBatchSize = 100
 
 	metricOperationGetNodeDeploymentNodeConf = "get_node_deployment_node_conf"
@@ -77,27 +76,19 @@ func NewStorage(client *mongo.Client, database string) (*Storage, error) {
 	if client == nil {
 		return nil, errors.New("mongo client is nil")
 	}
-
 	s := &Storage{
 		Storage: basestorage.Storage{
 			Name:     StorageName,
 			Database: client.Database(database),
 		},
-		monitoredWorkflows:      make(map[string]*types.NodeWorkflow),
-		monitoredWorkflowsMutex: sync.RWMutex{},
+		workflowMonitorCursors: make(map[string]*workflowMonitorCursor),
 	}
-
-	err := basestorage.InitStorage(&s.Storage,
-		basestorage.WithStartFunc(s.initDao),
-		basestorage.WithCheckFunc(s.check))
-	if err != nil {
+	if err := basestorage.InitStorage(&s.Storage, basestorage.WithStartFunc(s.initDao), basestorage.WithCheckFunc(s.check)); err != nil {
 		logger.G.Sys().WithErr(err).Error("failed to new storage")
 
 		return nil, err
 	}
-
-	err = s.registerScheduler()
-	if err != nil {
+	if err := s.registerScheduler(); err != nil {
 		logger.G.Sys().WithErr(err).Error("failed to register scheduler")
 
 		return nil, fmt.Errorf("register scheduler failed: %w", err)
@@ -109,16 +100,20 @@ func NewStorage(client *mongo.Client, database string) (*Storage, error) {
 // Storage provides a node workflow storage handler.
 type Storage struct {
 	basestorage.Storage
+	daoNodeDeployment      daoNodeDeployment.IHandler
+	daoNodeWorkflow        daoNodeWorkflow.IHandler
+	daoNodeOpsHistory      daoNodeOpsHistory.IHandler
+	daoOperation           daoOperation.IHandler
+	workflowMonitorCursors map[string]*workflowMonitorCursor
+	workflowMonitorTenant  string
+}
 
-	// dao
-	daoNodeDeployment daoNodeDeployment.IHandler
-	daoNodeWorkflow   daoNodeWorkflow.IHandler
-	daoNodeOpsHistory daoNodeOpsHistory.IHandler
-	daoOperation      daoOperation.IHandler
-
-	// key is triggerID, value is the workflow that needs to be monitored.
-	monitoredWorkflows      map[string]*types.NodeWorkflow
-	monitoredWorkflowsMutex sync.RWMutex
+type workflowMonitorCursor struct {
+	runningID     string
+	runningBefore time.Time
+	recentID      string
+	recentRange   types.TimeRange
+	nextRecent    bool
 }
 
 func (s *Storage) initDao() error {
@@ -132,25 +127,12 @@ func (s *Storage) initDao() error {
 
 func (s *Storage) registerScheduler() error {
 	s.Scheduler = scheduler.NewScheduler()
-	err := s.Scheduler.RegisterTask(scheduler.NewTask(
-		"obtain monitored workflows",
-		5*time.Second,  // nolint: mnd
-		20*time.Second, // nolint: mnd
-		s.obtainMonitoredWorkflows,
-	))
-	if err != nil {
-		logger.G.Sys().WithErr(err).Error("failed to register obtain monitored workflows task")
-
-		return fmt.Errorf("register obtain monitored workflows task failed: %w", err)
-	}
-
-	err = s.Scheduler.RegisterTask(scheduler.NewTask(
+	if err := s.Scheduler.RegisterTask(scheduler.NewTask(
 		"monitor workflow status",
-		1*time.Second,  // nolint: mnd
+		time.Second,
 		10*time.Second, // nolint: mnd
 		s.monitorWorkflowStatus,
-	))
-	if err != nil {
+	)); err != nil {
 		logger.G.Sys().WithErr(err).Error("failed to register monitor workflow status task")
 
 		return fmt.Errorf("register monitor workflow status task failed: %w", err)
@@ -159,181 +141,210 @@ func (s *Storage) registerScheduler() error {
 	return nil
 }
 
-// obtainMonitoredWorkflows Obtain a list of workflows that need to be listened to.
-func (s *Storage) obtainMonitoredWorkflows(nCtx contextx.IContext) error {
+func (s *Storage) monitorWorkflowStatus(nCtx contextx.IContext) error {
 	tenantIDs, err := tenant.ListEnabledTenantIDs(nCtx)
 	if err != nil {
-		logger.G.Sys().WithErr(err).Error("failed to list enabled tenant IDs")
+		return fmt.Errorf("failed to list enabled tenant IDs: %w", err)
+	}
+	sort.Strings(tenantIDs)
+	for tenantID := range s.workflowMonitorCursors {
+		if _, found := slices.BinarySearch(tenantIDs, tenantID); !found {
+			delete(s.workflowMonitorCursors, tenantID)
+		}
+	}
+	if len(tenantIDs) == 0 {
+		return nil
+	}
+	for range workflowMonitorPagesPerRun {
+		if err := nCtx.Err(); err != nil {
+			return err
+		}
+		index := sort.SearchStrings(tenantIDs, s.workflowMonitorTenant)
+		if index < len(tenantIDs) && tenantIDs[index] == s.workflowMonitorTenant {
+			index++
+		}
+		tenantID := tenantIDs[index%len(tenantIDs)]
+		s.workflowMonitorTenant = tenantID
+		cursor := s.workflowMonitorCursors[tenantID]
+		if cursor == nil {
+			cursor = &workflowMonitorCursor{}
+			s.workflowMonitorCursors[tenantID] = cursor
+		}
+		recent := cursor.nextRecent
+		cursor.nextRecent = !recent
+		tenantCtx := contextx.From(nCtx, contextx.WithTenantID(tenantID))
+		if err := s.monitorWorkflowPage(tenantCtx, cursor, recent); err != nil {
+			logger.G.Sys().WithErr(err).With("tenant-id", tenantID, "recent", recent).Error("failed to monitor node workflow page")
+		}
+	}
+
+	return nCtx.Err()
+}
+
+func (s *Storage) monitorWorkflowPage(nCtx contextx.IContext, cursor *workflowMonitorCursor, recent bool) error {
+	workflows, err := s.scanWorkflowMonitorPage(nCtx, cursor, recent)
+	if err != nil {
+		return fmt.Errorf("failed to query node workflow page: %w", err)
+	}
+	if len(workflows) == 0 {
+		cursor.complete(recent, time.Now())
+
+		return nil
+	}
+	operations, err := s.listWorkflowPageOperations(nCtx, workflows)
+	if err != nil {
+		if !recent {
+			cursor.advance(workflows[len(workflows)-1].WorkflowID, false)
+		}
+
 		return err
 	}
-
-	type tenantResult struct {
-		running        []*types.NodeWorkflow
-		recentFinished []*types.NodeWorkflow
-	}
-	results := make([]tenantResult, len(tenantIDs))
-
-	gp := gopool.NewPool()
-	for i, tenantID := range tenantIDs {
-		slot := &results[i]
-		tenantCtx := contextx.From(nCtx, contextx.WithTenantID(tenantID))
-		fn := func() error {
-			runningWorkflows, _, err := s.daoNodeWorkflow.List(
-				tenantCtx,
-				types.UnlimitedPage(),
-				daoNodeWorkflow.WithStatus(types.NodeWorkflowStatusRunning))
-			if err != nil {
-				return fmt.Errorf("query running workflows failed: %w", err)
+	for _, workflow := range workflows {
+		if err := nCtx.Err(); err != nil {
+			return err
+		}
+		if !recent {
+			cursor.advance(workflow.WorkflowID, false)
+		}
+		if err := s.refreshNodeWorkflowResult(nCtx, workflow, operations[workflow.TriggerID]); err != nil {
+			if recent {
+				return fmt.Errorf("failed to update recent node workflow %s result: %w", workflow.WorkflowID, err)
 			}
+			logger.G.Sys().WithErr(err).
+				With("workflow-id", workflow.WorkflowID, "trigger-id", workflow.TriggerID).
+				Error("failed to update node workflow result")
 
-			recentFinishedWorkflows, _, err := s.daoNodeWorkflow.List(
-				tenantCtx,
-				types.UnlimitedPage(),
-				daoNodeWorkflow.WithStatus(types.GetFinishedNodeWorkflowStatus()...),
-				daoNodeWorkflow.WithOperateTimeRange(types.RecentTimeRange(recentMonitoredTime)),
-			)
-			if err != nil {
-				return fmt.Errorf("query recent finished workflows failed: %w", err)
-			}
-
-			slot.running = runningWorkflows
-			slot.recentFinished = recentFinishedWorkflows
-
-			return nil
+			continue
 		}
-
-		gp.Go(fn)
-	}
-
-	if err := gp.Wait(); err != nil {
-		logger.G.Sys().WithErr(err).Error("failed to obtain monitored workflows")
-	}
-
-	s.monitoredWorkflowsMutex.Lock()
-
-	s.monitoredWorkflows = make(map[string]*types.NodeWorkflow)
-	for i := range results {
-		for _, workflow := range results[i].running {
-			s.monitoredWorkflows[workflow.TriggerID] = workflow
+		if recent {
+			cursor.advance(workflow.WorkflowID, true)
 		}
 	}
-
-	// recentFinished has higher priority and overwrites running entries
-	for i := range results {
-		for _, workflow := range results[i].recentFinished {
-			s.monitoredWorkflows[workflow.TriggerID] = workflow
-		}
-	}
-
-	s.monitoredWorkflowsMutex.Unlock()
 
 	return nil
 }
 
-// nolint: gocognit
-func (s *Storage) monitorWorkflowStatus(nCtx contextx.IContext) error {
-	// Phase 1: RLock → deep copy snapshot → RUnlock
-	s.monitoredWorkflowsMutex.RLock()
-	if len(s.monitoredWorkflows) == 0 {
-		s.monitoredWorkflowsMutex.RUnlock()
+func (s *Storage) scanWorkflowMonitorPage(nCtx contextx.IContext, cursor *workflowMonitorCursor, recent bool) ([]*types.NodeWorkflow, error) {
+	if recent {
+		if cursor.recentRange.EndTime.IsZero() {
+			cursor.recentRange = types.RecentTimeRange(recentMonitoredTime)
+		}
+
+		return s.daoNodeWorkflow.ScanWithLimit(
+			nCtx, cursor.recentID, workflowMonitorPageSize, daoNodeWorkflow.WithOperateOrUpdateTimeRange(cursor.recentRange),
+		)
+	}
+	if cursor.runningBefore.IsZero() {
+		cursor.runningBefore = time.Now()
+	}
+
+	return s.daoNodeWorkflow.ScanWithLimit(
+		nCtx, cursor.runningID, workflowMonitorPageSize,
+		daoNodeWorkflow.WithStatus(types.NodeWorkflowStatusRunning),
+		daoNodeWorkflow.WithOperateTimeAtOrBefore(cursor.runningBefore),
+	)
+}
+
+func (cursor *workflowMonitorCursor) advance(workflowID string, recent bool) {
+	if recent {
+		cursor.recentID = workflowID
+
+		return
+	}
+	cursor.runningID = workflowID
+}
+
+func (cursor *workflowMonitorCursor) complete(recent bool, now time.Time) {
+	if !recent {
+		cursor.runningID = ""
+		cursor.runningBefore = time.Time{}
+
+		return
+	}
+	start := now.Add(-recentMonitoredTime)
+	if cursor.recentRange.EndTime.Before(start) {
+		start = cursor.recentRange.EndTime
+	}
+	cursor.recentID = ""
+	cursor.recentRange = types.TimeRange{StartTime: start, EndTime: now}
+}
+
+func (s *Storage) listWorkflowPageOperations(nCtx contextx.IContext, workflows []*types.NodeWorkflow) (map[string][]*operation.Operation, error) {
+	triggerIDs := make([]string, 0, len(workflows))
+	seen := make(map[string]struct{}, len(workflows))
+	for _, workflow := range workflows {
+		if workflow.TriggerID == "" {
+			continue
+		}
+		if _, found := seen[workflow.TriggerID]; found {
+			continue
+		}
+		seen[workflow.TriggerID] = struct{}{}
+		triggerIDs = append(triggerIDs, workflow.TriggerID)
+	}
+	if len(triggerIDs) == 0 {
+		return map[string][]*operation.Operation{}, nil
+	}
+	result, err := batchexecutor.Collect(nCtx, triggerIDs, func(nCtx contextx.IContext, batch []string) ([]*operation.Operation, error) {
+		return s.daoOperation.ListWithLatestInstBriefDataByTriggerID(nCtx, batch...)
+	}, batchexecutor.WithBatchSize(workflowOperationBatchSize))
+	if err != nil {
+		return nil, fmt.Errorf("failed to query node workflow operations: %w", err)
+	}
+	operations := make(map[string][]*operation.Operation, len(triggerIDs))
+	for _, oper := range result.Items {
+		operations[oper.TriggerID] = append(operations[oper.TriggerID], oper)
+	}
+
+	return operations, nil
+}
+
+func (s *Storage) refreshNodeWorkflowResult(nCtx contextx.IContext, workflow *types.NodeWorkflow, opers []*operation.Operation) error {
+	status := types.NodeWorkflowStatusRunning
+	var finishTime time.Time
+	if len(opers) == 0 {
+		if workflow.Status != types.NodeWorkflowStatusRunning {
+			return nil
+		}
+		if workflow.OperateTime.IsZero() || time.Since(workflow.OperateTime) >= missingOperationGraceTime {
+			status = types.NodeWorkflowStatusFailed
+			finishTime = time.Now()
+			logger.G.Sys().With("workflow-id", workflow.WorkflowID, "trigger-id", workflow.TriggerID).
+				Warn("node workflow has no operation after grace time, fallback status to failed")
+		}
+	} else {
+		for _, oper := range opers {
+			if operationUnfinished(oper) {
+				return nil
+			}
+		}
+		status, finishTime, _ = calWorkflowStatusAndTime(opers)
+	}
+	if status != types.NodeWorkflowStatusRunning && finishTime.IsZero() && workflow.Status == status && !workflow.FinishTime.IsZero() {
+		finishTime = workflow.FinishTime
+	}
+	if status != types.NodeWorkflowStatusRunning && finishTime.IsZero() {
+		finishTime = time.Now()
+		logger.G.Sys().With("workflow-id", workflow.WorkflowID, "trigger-id", workflow.TriggerID).
+			Warn("operation instances have zero end time, using current time as fallback")
+	}
+	if workflow.Status == status && workflow.FinishTime.Equal(finishTime) {
 		return nil
 	}
-	snapshot := make(map[string]*types.NodeWorkflow, len(s.monitoredWorkflows))
-	maps.Copy(snapshot, s.monitoredWorkflows)
-	s.monitoredWorkflowsMutex.RUnlock()
 
-	// Phase 2: work with snapshot, no lock held
-	result, err := batchexecutor.Collect(nCtx, conv.MapKeyToSlice(snapshot),
-		func(nCtx contextx.IContext, batch []string) ([]*operation.Operation, error) {
-			opers, err := s.daoOperation.ListWithLatestInstBriefDataByTriggerID(nCtx, batch...)
-
-			return opers, err
-		}, batchexecutor.WithBatchSize(workflowOperationBatchSize))
-	if err != nil {
-		return fmt.Errorf("query operations failed: %w", err)
-	}
-
-	unfinishedTriggerMap := make(map[string]struct{})
-	triggerOpers := make(map[string][]*operation.Operation)
-	for _, oper := range result.Items {
-		triggerOpers[oper.TriggerID] = append(triggerOpers[oper.TriggerID], oper)
-		if operationUnfinished(oper) {
-			unfinishedTriggerMap[oper.TriggerID] = struct{}{}
-		}
-	}
-
-	triggersToDelete := make([]string, 0)
-	for triggerID, nodeWorkflow := range snapshot {
-		opers, hasOperations := triggerOpers[triggerID]
-		if !hasOperations || len(opers) == 0 {
-			// If the workflow is already in a finished state, its operations may have been cleaned
-			// up by a scheduled purge job. Do not overwrite a legitimate terminal status.
-			if nodeWorkflow.Status != types.NodeWorkflowStatusRunning {
-				triggersToDelete = append(triggersToDelete, triggerID)
-				continue
-			}
-
-			if !nodeWorkflow.OperateTime.IsZero() && time.Since(nodeWorkflow.OperateTime) < missingOperationGraceTime {
-				continue
-			}
-
-			if err := s.updateNodeWorkflowResult(nCtx, nodeWorkflow, types.NodeWorkflowStatusFailed, time.Now()); err != nil {
-				logger.G.Sys().WithErr(err).
-					With("trigger-id", triggerID, "workflow-id", nodeWorkflow.WorkflowID).
-					Error("failed to fallback update node workflow status when operation is missing")
-
-				continue
-			}
-
-			logger.G.Sys().With("trigger-id", triggerID, "workflow-id", nodeWorkflow.WorkflowID).
-				Warn("workflow has no operation after grace time, fallback status to failed")
-
-			triggersToDelete = append(triggersToDelete, triggerID)
-
-			continue
-		}
-
-		if _, unfinished := unfinishedTriggerMap[triggerID]; unfinished {
-			continue
-		}
-		status, finishTime, zeroEndTime := calWorkflowStatusAndTime(opers)
-		if zeroEndTime {
-			logger.G.Sys().With("trigger-id", triggerID).
-				Warn("all operation instances have zero end time, using current time as fallback")
-		}
-
-		if err := s.updateNodeWorkflowResult(nCtx, nodeWorkflow, status, finishTime); err != nil {
-			logger.G.Sys().WithErr(err).
-				With("trigger-id", triggerID, "workflow-id", nodeWorkflow.WorkflowID).
-				Error("failed to update node workflow status and finish time")
-
-			continue
-		}
-
-		triggersToDelete = append(triggersToDelete, triggerID)
-	}
-
-	// Phase 3: Lock → batch delete → Unlock (only if needed)
-	if len(triggersToDelete) > 0 {
-		s.monitoredWorkflowsMutex.Lock()
-		for _, triggerID := range triggersToDelete {
-			delete(s.monitoredWorkflows, triggerID)
-		}
-		s.monitoredWorkflowsMutex.Unlock()
-	}
-
-	return nil
+	return s.updateNodeWorkflowResult(nCtx, workflow, status, finishTime)
 }
 
 func (s *Storage) updateNodeWorkflowResult(
-	nCtx contextx.IContext, nodeWorkflow *types.NodeWorkflow, status types.NodeWorkflowStatus, finishTime time.Time) error {
+	nCtx contextx.IContext, nodeWorkflow *types.NodeWorkflow, status types.NodeWorkflowStatus, finishTime time.Time,
+) error {
 
-	updateCtx, cancel := contextx.WithTimeout(
-		contextx.From(nCtx, contextx.WithTenantID(nodeWorkflow.TenantID)),
-		30*time.Second, // nolint: mnd
-	)
+	updateCtx := nCtx
+	if nodeWorkflow.TenantID != "" {
+		updateCtx = contextx.From(nCtx, contextx.WithTenantID(nodeWorkflow.TenantID))
+	}
+	updateCtx, cancel := contextx.WithTimeout(updateCtx, 30*time.Second) // nolint: mnd
 	defer cancel()
-
 	if err := s.daoNodeWorkflow.UpdateResult(updateCtx, nodeWorkflow.WorkflowID, status, finishTime); err != nil {
 		return fmt.Errorf("failed to update node workflow result: %w", err)
 	}
@@ -342,7 +353,7 @@ func (s *Storage) updateNodeWorkflowResult(
 }
 
 func operationUnfinished(oper *operation.Operation) bool {
-	if oper.LatestInstBriefData == nil || oper.LatestInstBriefData.Lifecycle == nil {
+	if oper == nil || oper.LatestInstBriefData == nil || oper.LatestInstBriefData.Lifecycle == nil {
 		return true
 	}
 
@@ -350,10 +361,8 @@ func operationUnfinished(oper *operation.Operation) bool {
 }
 
 func calWorkflowStatusAndTime(opers []*operation.Operation) (types.NodeWorkflowStatus, time.Time, bool) {
-	successCount := 0
-	failedCount := 0
+	successCount, failedCount := 0, 0
 	var latestEndTime time.Time
-
 	for _, oper := range opers {
 		if oper.LatestInstBriefData == nil || oper.LatestInstBriefData.Lifecycle == nil {
 			continue
@@ -362,7 +371,6 @@ func calWorkflowStatusAndTime(opers []*operation.Operation) (types.NodeWorkflowS
 		if lc.EndedAt.After(latestEndTime) {
 			latestEndTime = lc.EndedAt
 		}
-
 		switch lc.State {
 		case operation.StateSuccess:
 			successCount++
@@ -371,12 +379,7 @@ func calWorkflowStatusAndTime(opers []*operation.Operation) (types.NodeWorkflowS
 		default:
 		}
 	}
-
 	zeroEndTime := latestEndTime.IsZero()
-	if zeroEndTime {
-		latestEndTime = time.Now()
-	}
-
 	total := len(opers)
 	switch {
 	case successCount == total:
