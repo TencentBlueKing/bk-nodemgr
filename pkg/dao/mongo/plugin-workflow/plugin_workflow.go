@@ -61,6 +61,8 @@ func (d *dao) GetIndexes() []mongo.IndexModel {
 		{
 			Keys: bson.D{{Key: FieldKeyDeployPolicyIDs, Value: 1}},
 		},
+		{Keys: bson.D{{Key: FieldKeyOperateTime, Value: 1}}},
+		{Keys: bson.D{{Key: base.FieldKeyUpdatedAt, Value: 1}}},
 	}
 
 	return indexes

@@ -19,8 +19,8 @@
 package plugin
 
 import (
+	"context"
 	"errors"
-	"sync"
 	"testing"
 	"time"
 
@@ -47,6 +47,9 @@ func (s *monitorOperationStub) ListWithLatestInstBriefDataByTriggerID(
 type monitorWorkflowStub struct {
 	pluginworkflow.IHandler
 	updates []workflowUpdate
+	page    []*types.PluginWorkflow
+	err     error
+	ctx     contextx.IContext
 }
 
 type workflowUpdate struct {
@@ -55,22 +58,26 @@ type workflowUpdate struct {
 	finishTime time.Time
 }
 
+func (s *monitorWorkflowStub) ScanWithLimit(
+	_ contextx.IContext, _ string, _ int64, _ ...pluginworkflow.OptFn,
+) ([]*types.PluginWorkflow, error) {
+	return s.page, s.err
+}
+
 func (s *monitorWorkflowStub) UpdateResult(
-	_ contextx.IContext, workflowID string, status types.PluginWorkflowStatus, finishTime time.Time,
+	ctx contextx.IContext, workflowID string, status types.PluginWorkflowStatus, finishTime time.Time,
 ) error {
+	s.ctx = ctx
 	s.updates = append(s.updates, workflowUpdate{workflowID: workflowID, status: status, finishTime: finishTime})
 	return nil
 }
 
-func newMonitorStorage(
-	operations []*operation.Operation, queryErr error, workflows map[string]*types.PluginWorkflow,
-) (*Storage, *monitorWorkflowStub) {
-	workflowDAO := &monitorWorkflowStub{}
+func newMonitorStorage(operations []*operation.Operation, queryErr error,
+	workflows []*types.PluginWorkflow) (*Storage, *monitorWorkflowStub) {
+	workflowDAO := &monitorWorkflowStub{page: workflows}
 	return &Storage{
-		daoOperation:            &monitorOperationStub{operations: operations, err: queryErr},
-		daoPluginWorkflow:       workflowDAO,
-		monitoredWorkflows:      workflows,
-		monitoredWorkflowsMutex: sync.RWMutex{},
+		daoOperation:      &monitorOperationStub{operations: operations, err: queryErr},
+		daoPluginWorkflow: workflowDAO,
 	}, workflowDAO
 }
 
@@ -83,104 +90,69 @@ func finishedOperation(triggerID string, state operation.State, endedAt time.Tim
 	}
 }
 
-func TestMonitorWorkflowStatusKeepsWorkflowWhenAnyOperationIsUnfinished(t *testing.T) {
-	workflows := map[string]*types.PluginWorkflow{
-		"trigger": {WorkflowID: "workflow", TriggerID: "trigger", Status: types.PluginWorkflowStatusRunning},
-	}
-	for _, unfinished := range []*operation.Operation{
+func TestMonitorWorkflowPageKeepsUnfinishedOperation(t *testing.T) {
+	s, workflowDAO := newMonitorStorage([]*operation.Operation{
+		finishedOperation("trigger", operation.StateSuccess, time.Now()),
 		{TriggerID: "trigger"},
-		{TriggerID: "trigger", LatestInstBriefData: &operation.InstanceBriefData{}},
-		finishedOperation("trigger", operation.StateRunning, time.Time{}),
-	} {
-		s, workflowDAO := newMonitorStorage([]*operation.Operation{
-			finishedOperation("trigger", operation.StateSuccess, time.Now()), unfinished,
-		}, nil, workflows)
+	}, nil, []*types.PluginWorkflow{{WorkflowID: "workflow", TriggerID: "trigger", Status: types.PluginWorkflowStatusRunning}})
 
-		require.NoError(t, s.monitorWorkflowStatus(contextx.Background()))
-		require.Empty(t, workflowDAO.updates)
-		require.Contains(t, s.monitoredWorkflows, "trigger")
-	}
+	require.NoError(t, s.monitorWorkflowPage(contextx.Background(), &workflowMonitorCursor{}, false))
+	require.Empty(t, workflowDAO.updates)
 }
 
-func TestMonitorWorkflowStatusAggregatesFinishedOperations(t *testing.T) {
-	firstEnd := time.Now().Add(-time.Minute)
+func TestMonitorWorkflowPageAggregatesAllOperations(t *testing.T) {
 	latestEnd := time.Now()
-	tests := []struct {
-		name       string
-		operations []*operation.Operation
-		status     types.PluginWorkflowStatus
-	}{
-		{
-			name: "success",
-			operations: []*operation.Operation{
-				finishedOperation("trigger", operation.StateSuccess, firstEnd),
-				finishedOperation("trigger", operation.StateSuccess, latestEnd),
-			},
-			status: types.PluginWorkflowStatusSuccess,
-		},
-		{
-			name: "failed",
-			operations: []*operation.Operation{
-				finishedOperation("trigger", operation.StateFailed, firstEnd),
-				finishedOperation("trigger", operation.StateTimeout, latestEnd),
-			},
-			status: types.PluginWorkflowStatusFailed,
-		},
-		{
-			name: "partial failed",
-			operations: []*operation.Operation{
-				finishedOperation("trigger", operation.StateSuccess, firstEnd),
-				finishedOperation("trigger", operation.StateFailed, latestEnd),
-			},
-			status: types.PluginWorkflowStatusPartialFailed,
-		},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			s, workflowDAO := newMonitorStorage(test.operations, nil, map[string]*types.PluginWorkflow{
-				"trigger": {WorkflowID: "workflow", TriggerID: "trigger", Status: types.PluginWorkflowStatusRunning},
-			})
+	s, workflowDAO := newMonitorStorage([]*operation.Operation{
+		finishedOperation("trigger", operation.StateSuccess, latestEnd.Add(-time.Minute)),
+		finishedOperation("trigger", operation.StateFailed, latestEnd),
+	}, nil, []*types.PluginWorkflow{{WorkflowID: "workflow", TriggerID: "trigger", Status: types.PluginWorkflowStatusRunning}})
 
-			require.NoError(t, s.monitorWorkflowStatus(contextx.Background()))
-			require.Len(t, workflowDAO.updates, 1)
-			require.Equal(t, test.status, workflowDAO.updates[0].status)
-			require.Equal(t, latestEnd, workflowDAO.updates[0].finishTime)
-			require.NotContains(t, s.monitoredWorkflows, "trigger")
-		})
-	}
-}
-
-func TestMonitorWorkflowStatusQueryErrorKeepsWorkflowAndSkipsFallback(t *testing.T) {
-	for _, queryErr := range []error{errors.New("decode failed"), errors.New("getMore failed")} {
-		s, workflowDAO := newMonitorStorage(nil, queryErr, map[string]*types.PluginWorkflow{
-			"trigger": {
-				WorkflowID: "workflow", TriggerID: "trigger", Status: types.PluginWorkflowStatusRunning,
-				OperateTime: time.Now().Add(-2 * time.Minute),
-			},
-		})
-
-		require.Error(t, s.monitorWorkflowStatus(contextx.Background()))
-		require.Empty(t, workflowDAO.updates)
-		require.Contains(t, s.monitoredWorkflows, "trigger")
-	}
-}
-
-func TestMonitorWorkflowStatusEmptyResultUsesMissingOperationFallback(t *testing.T) {
-	s, workflowDAO := newMonitorStorage(nil, nil, map[string]*types.PluginWorkflow{
-		"trigger": {
-			WorkflowID: "workflow", TriggerID: "trigger", Status: types.PluginWorkflowStatusRunning,
-			OperateTime: time.Now().Add(-2 * time.Minute),
-		},
-		"finished-trigger": {
-			WorkflowID: "finished-workflow", TriggerID: "finished-trigger", Status: types.PluginWorkflowStatusSuccess,
-		},
-	})
-
-	require.NoError(t, s.monitorWorkflowStatus(contextx.Background()))
+	require.NoError(t, s.monitorWorkflowPage(contextx.Background(), &workflowMonitorCursor{}, false))
 	require.Len(t, workflowDAO.updates, 1)
-	require.Equal(t, "workflow", workflowDAO.updates[0].workflowID)
+	require.Equal(t, types.PluginWorkflowStatusPartialFailed, workflowDAO.updates[0].status)
+	require.Equal(t, latestEnd, workflowDAO.updates[0].finishTime)
+}
+
+func TestMonitorWorkflowPageQueryFailureAdvancesRunningOnly(t *testing.T) {
+	s, workflowDAO := newMonitorStorage(nil, errors.New("query failed"), []*types.PluginWorkflow{
+		{WorkflowID: "workflow", TriggerID: "trigger", Status: types.PluginWorkflowStatusRunning},
+	})
+	cursor := &workflowMonitorCursor{recentID: "before"}
+	require.Error(t, s.monitorWorkflowPage(contextx.Background(), cursor, false))
+	require.Equal(t, "workflow", cursor.runningID)
+	require.Empty(t, workflowDAO.updates)
+
+	require.Error(t, s.monitorWorkflowPage(contextx.Background(), cursor, true))
+	require.Equal(t, "before", cursor.recentID)
+	require.Empty(t, workflowDAO.updates)
+}
+
+func TestMonitorWorkflowPageMissingOperationGraceAndTerminalPreservation(t *testing.T) {
+	workflows := []*types.PluginWorkflow{
+		{WorkflowID: "running", TriggerID: "missing", Status: types.PluginWorkflowStatusRunning,
+			OperateTime: time.Now().Add(-2 * time.Minute)},
+		{WorkflowID: "finished", TriggerID: "finished-trigger", Status: types.PluginWorkflowStatusSuccess},
+	}
+	s, workflowDAO := newMonitorStorage(nil, nil, workflows)
+	require.NoError(t, s.monitorWorkflowPage(contextx.Background(), &workflowMonitorCursor{}, false))
+	require.Len(t, workflowDAO.updates, 1)
+	require.Equal(t, "running", workflowDAO.updates[0].workflowID)
 	require.Equal(t, types.PluginWorkflowStatusFailed, workflowDAO.updates[0].status)
+}
+
+func TestMonitorWorkflowPageStableZeroEndTimeAndTenantIsolation(t *testing.T) {
+	workflow := &types.PluginWorkflow{TenantID: "tenant-b", WorkflowID: "workflow", TriggerID: "trigger",
+		Status: types.PluginWorkflowStatusSuccess, FinishTime: time.Unix(10, 0)}
+	s, workflowDAO := newMonitorStorage([]*operation.Operation{
+		finishedOperation("trigger", operation.StateSuccess, time.Time{}),
+	}, nil, []*types.PluginWorkflow{workflow})
+	tenantCtx := contextx.New(context.Background(), contextx.WithTenantID("tenant-a"))
+	require.NoError(t, s.monitorWorkflowPage(tenantCtx, &workflowMonitorCursor{}, true))
+	require.Empty(t, workflowDAO.updates)
+
+	workflow.Status = types.PluginWorkflowStatusRunning
+	require.NoError(t, s.monitorWorkflowPage(tenantCtx, &workflowMonitorCursor{}, false))
+	require.Len(t, workflowDAO.updates, 1)
+	require.Equal(t, "tenant-b", workflowDAO.ctx.TenantID())
 	require.False(t, workflowDAO.updates[0].finishTime.IsZero())
-	require.NotContains(t, s.monitoredWorkflows, "trigger")
-	require.NotContains(t, s.monitoredWorkflows, "finished-trigger")
 }
