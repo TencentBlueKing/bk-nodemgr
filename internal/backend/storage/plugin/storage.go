@@ -317,11 +317,7 @@ func (s *Storage) monitorWorkflowStatus(nCtx contextx.IContext) error {
 	// Phase 2: work with snapshot, no lock held
 	result, err := batchexecutor.Collect(nCtx, conv.MapKeyToSlice(snapshot),
 		func(nCtx contextx.IContext, batch []string) ([]*operation.Operation, error) {
-			opers, _, err := s.daoOperation.List(nCtx,
-				types.UnlimitedPage(),
-				daoOperation.WithTriggerID(batch...))
-
-			return opers, err
+			return s.daoOperation.ListWithLatestInstBriefDataByTriggerID(nCtx, batch...)
 		}, batchexecutor.WithBatchSize(workflowOperationBatchSize))
 	if err != nil {
 		return fmt.Errorf("query operations failed: %w", err)
@@ -331,7 +327,9 @@ func (s *Storage) monitorWorkflowStatus(nCtx contextx.IContext) error {
 	triggerOpers := make(map[string][]*operation.Operation)
 	for _, oper := range result.Items {
 		triggerOpers[oper.TriggerID] = append(triggerOpers[oper.TriggerID], oper)
-		if oper.LatestInstBriefData == nil || !operation.CheckStateFinished(oper.LatestInstBriefData.Lifecycle.State) {
+		if oper.LatestInstBriefData == nil || oper.LatestInstBriefData.Lifecycle == nil ||
+			!operation.CheckStateFinished(oper.LatestInstBriefData.Lifecycle.State) {
+
 			unfinishedTriggerMap[oper.TriggerID] = struct{}{}
 		}
 	}
