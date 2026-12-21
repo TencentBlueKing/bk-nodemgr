@@ -29,7 +29,9 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 
+	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
+	mongoOptions "go.mongodb.org/mongo-driver/mongo/options"
 )
 
 // IHandler defines package workflow DAO operations.
@@ -46,6 +48,9 @@ type IHandler interface {
 	// List lists package workflow by page and opts.
 	List(nCtx contextx.IContext, page types.Page, opts ...OptFn) ([]*types.PackageWorkflow, int64, error)
 
+	// ScanWithLimit scans at most limit workflows in ascending workflow ID order after afterWorkflowID.
+	ScanWithLimit(nCtx contextx.IContext, afterWorkflowID string, limit int64, opts ...OptFn) ([]*types.PackageWorkflow, error)
+
 	// Create creates a new package workflow.
 	Create(nCtx contextx.IContext, workflow *types.PackageWorkflow) error
 
@@ -57,6 +62,47 @@ type IHandler interface {
 
 	// UpdateFinishTime updates the finish time of a package workflow.
 	UpdateFinishTime(nCtx contextx.IContext, workflowID string, finishTime time.Time) error
+}
+
+// ScanWithLimit scans at most limit workflows in ascending workflow ID order after afterWorkflowID.
+func (h *Handler) ScanWithLimit(
+	nCtx contextx.IContext, afterWorkflowID string, limit int64, opts ...OptFn,
+) (
+	[]*types.PackageWorkflow, error,
+) {
+
+	if nCtx == nil {
+		return nil, base.ErrInvalidContext()
+	}
+	if limit <= 0 {
+		return nil, base.ErrInvalidParam(errors.New("scan limit must be positive"))
+	}
+	if err := nCtx.CheckTenantID(); err != nil {
+		return nil, err
+	}
+
+	filter := base.AliveFilter()
+	for _, opt := range opts {
+		filter = opt(filter)
+	}
+	if afterWorkflowID != "" {
+		filter = bson.D{{Key: "$and", Value: bson.A{
+			filter,
+			bson.D{{Key: FieldKeyWorkflowID, Value: bson.M{"$gt": afterWorkflowID}}},
+		}}}
+	}
+	datas, err := h.tenantDao(nCtx.TenantID()).List(nCtx, filter,
+		mongoOptions.Find().SetLimit(limit).SetSort(bson.D{{Key: FieldKeyWorkflowID, Value: 1}}))
+	if err != nil {
+		return nil, fmt.Errorf("failed to scan package workflows: %w", err)
+	}
+
+	workflows := make([]*types.PackageWorkflow, len(datas))
+	for idx, data := range datas {
+		workflows[idx] = convertPackageWorkflowToTypes(data)
+	}
+
+	return workflows, nil
 }
 
 // Handler operates package workflow tables.

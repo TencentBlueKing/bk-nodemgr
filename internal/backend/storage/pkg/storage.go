@@ -21,8 +21,8 @@ package pkg
 import (
 	"errors"
 	"fmt"
-	"maps"
-	"sync"
+	"slices"
+	"sort"
 	"time"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/basestorage"
@@ -33,8 +33,6 @@ import (
 	packageexport "github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/package-export"
 	packageworkflow "github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/package-workflow"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/gopool"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/scheduler"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/tenant"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
@@ -48,6 +46,8 @@ const (
 
 	packageWorkflowRecentMonitoredTime       = 5 * time.Minute
 	packageWorkflowMissingOperationGraceTime = 1 * time.Minute
+	packageWorkflowMonitorPageSize           = 100
+	packageWorkflowMonitorPagesPerRun        = 4
 	// Limit the number of trigger IDs in each monitor operation query condition.
 	packageWorkflowOperationBatchSize = 100
 
@@ -67,6 +67,15 @@ const (
 	metricOperationUpdatePackageExport = "update_package_export"
 	metricOperationDeletePackageExport = "delete_package_export"
 )
+
+// packageWorkflowMonitorCursor keeps a fixed scan boundary until that sweep completes.
+type packageWorkflowMonitorCursor struct {
+	runningID     string
+	runningBefore time.Time
+	recentID      string
+	recentRange   types.TimeRange
+	nextRecent    bool
+}
 
 // NewStorage creates a new package storage.
 func NewStorage(client *mongo.Client, database string) (IStorage, error) {
@@ -101,9 +110,8 @@ type Storage struct {
 	daoPackageExport     packageexport.IHandler
 	daoOperation         daoOperation.IHandler
 
-	// key is triggerID, value is the package workflow that needs to be monitored.
-	monitoredPackageWorkflows      map[string]*types.PackageWorkflow
-	monitoredPackageWorkflowsMutex sync.RWMutex
+	packageWorkflowMonitorCursors map[string]*packageWorkflowMonitorCursor
+	packageWorkflowMonitorTenant  string
 }
 
 func (s *Storage) initDao() error {
@@ -111,7 +119,7 @@ func (s *Storage) initDao() error {
 	s.daoPackageDeployment = packagedeployment.New(s.Database)
 	s.daoPackageExport = packageexport.New(s.Database)
 	s.daoOperation = daoOperation.New(s.Database)
-	s.monitoredPackageWorkflows = make(map[string]*types.PackageWorkflow)
+	s.packageWorkflowMonitorCursors = make(map[string]*packageWorkflowMonitorCursor)
 
 	if err := s.registerPackageWorkflowScheduler(); err != nil {
 		logger.G.Sys().WithErr(err).Error("failed to register package workflow scheduler")
@@ -128,15 +136,6 @@ func (s *Storage) registerPackageWorkflowScheduler() error {
 	}
 
 	if err := s.Scheduler.RegisterTask(scheduler.NewTask(
-		"obtain_monitored_package_workflows",
-		5*time.Second,  // nolint:mnd
-		20*time.Second, // nolint:mnd
-		s.obtainMonitoredPackageWorkflows,
-	)); err != nil {
-		return fmt.Errorf("register obtain monitored package workflows task failed: %w", err)
-	}
-
-	if err := s.Scheduler.RegisterTask(scheduler.NewTask(
 		"monitor_package_workflow_status",
 		1*time.Second,  // nolint:mnd
 		10*time.Second, // nolint:mnd
@@ -148,179 +147,229 @@ func (s *Storage) registerPackageWorkflowScheduler() error {
 	return nil
 }
 
-// obtainMonitoredPackageWorkflows obtains the list of package workflows that need to be monitored.
-func (s *Storage) obtainMonitoredPackageWorkflows(nCtx contextx.IContext) error {
+func (s *Storage) monitorPackageWorkflowStatus(nCtx contextx.IContext) error {
 	tenantIDs, err := tenant.ListEnabledTenantIDs(nCtx)
 	if err != nil {
 		return fmt.Errorf("failed to list enabled tenant IDs: %w", err)
 	}
-
-	type tenantResult struct {
-		running        []*types.PackageWorkflow
-		recentFinished []*types.PackageWorkflow
+	if s.packageWorkflowMonitorCursors == nil {
+		s.packageWorkflowMonitorCursors = make(map[string]*packageWorkflowMonitorCursor)
 	}
-	results := make([]tenantResult, len(tenantIDs))
+	sort.Strings(tenantIDs)
+	for tenantID := range s.packageWorkflowMonitorCursors {
+		if _, found := slices.BinarySearch(tenantIDs, tenantID); !found {
+			delete(s.packageWorkflowMonitorCursors, tenantID)
+		}
+	}
+	if len(tenantIDs) == 0 {
+		return nil
+	}
 
-	gp := gopool.NewPool()
-	for i, tenantID := range tenantIDs {
-		slot := &results[i]
+	for range packageWorkflowMonitorPagesPerRun {
+		if err := nCtx.Err(); err != nil {
+			return err
+		}
+		index := sort.SearchStrings(tenantIDs, s.packageWorkflowMonitorTenant)
+		if index < len(tenantIDs) && tenantIDs[index] == s.packageWorkflowMonitorTenant {
+			index++
+		}
+		tenantID := tenantIDs[index%len(tenantIDs)]
+		s.packageWorkflowMonitorTenant = tenantID
+		cursor := s.packageWorkflowMonitorCursors[tenantID]
+		if cursor == nil {
+			cursor = &packageWorkflowMonitorCursor{}
+			s.packageWorkflowMonitorCursors[tenantID] = cursor
+		}
+		recent := cursor.nextRecent
+		cursor.nextRecent = !recent
 		tenantCtx := contextx.From(nCtx, contextx.WithTenantID(tenantID))
-		fn := func() error {
-			runningWorkflows, _, err := s.daoPackageWorkflow.List(
-				tenantCtx,
-				types.UnlimitedPage(),
-				packageworkflow.WithStatus(types.PackageWorkflowStatusRunning))
-			if err != nil {
-				return fmt.Errorf("query running workflows failed: %w", err)
+		if err := s.monitorPackageWorkflowPage(tenantCtx, cursor, recent); err != nil {
+			logger.G.Sys().Ctx(tenantCtx).WithErr(err).With("recent", recent).
+				Error("failed to monitor package workflow page")
+		}
+	}
+
+	return nCtx.Err()
+}
+
+func (s *Storage) monitorPackageWorkflowPage(nCtx contextx.IContext, cursor *packageWorkflowMonitorCursor, recent bool) error {
+	workflows, err := s.scanPackageWorkflowMonitorPage(nCtx, cursor, recent)
+	if err != nil {
+		return fmt.Errorf("failed to query package workflow page: %w", err)
+	}
+	if len(workflows) == 0 {
+		cursor.complete(recent, time.Now())
+
+		return nil
+	}
+	operations, err := s.listPackageWorkflowPageOperations(nCtx, workflows)
+	if err != nil {
+		if !recent {
+			cursor.advance(workflows[len(workflows)-1].WorkflowID, false)
+		}
+
+		return err
+	}
+	for _, workflow := range workflows {
+		if err := nCtx.Err(); err != nil {
+			return err
+		}
+		if !recent {
+			cursor.advance(workflow.WorkflowID, false)
+		}
+		if err := s.refreshPackageWorkflowResult(nCtx, workflow, operations[workflow.TriggerID]); err != nil {
+			if recent {
+				return fmt.Errorf("failed to update recent package workflow %s result: %w", workflow.WorkflowID, err)
 			}
+			logger.G.Sys().Ctx(nCtx).WithErr(err).
+				With("workflow-id", workflow.WorkflowID, "trigger-id", workflow.TriggerID).
+				Error("failed to update package workflow result")
 
-			recentFinishedWorkflows, _, err := s.daoPackageWorkflow.List(
-				tenantCtx,
-				types.UnlimitedPage(),
-				packageworkflow.WithStatus(types.GetFinishedPackageWorkflowStatus()...),
-				packageworkflow.WithOperateTimeRange(types.RecentTimeRange(packageWorkflowRecentMonitoredTime)),
-			)
-			if err != nil {
-				return fmt.Errorf("query recent finished workflows failed: %w", err)
-			}
-
-			slot.running = runningWorkflows
-			slot.recentFinished = recentFinishedWorkflows
-
-			return nil
+			continue
 		}
-
-		gp.Go(fn)
-	}
-
-	if err := gp.Wait(); err != nil {
-		logger.G.Sys().WithErr(err).Error("failed to obtain monitored workflows")
-	}
-
-	s.monitoredPackageWorkflowsMutex.Lock()
-	s.monitoredPackageWorkflows = make(map[string]*types.PackageWorkflow)
-	for i := range results {
-		for _, workflow := range results[i].running {
-			s.monitoredPackageWorkflows[workflow.TriggerID] = workflow
+		if recent {
+			cursor.advance(workflow.WorkflowID, true)
 		}
 	}
-
-	// recentFinished has higher priority and overwrites running entries
-	for i := range results {
-		for _, workflow := range results[i].recentFinished {
-			s.monitoredPackageWorkflows[workflow.TriggerID] = workflow
-		}
-	}
-
-	s.monitoredPackageWorkflowsMutex.Unlock()
 
 	return nil
 }
 
-// nolint: gocognit
-func (s *Storage) monitorPackageWorkflowStatus(nCtx contextx.IContext) error {
-	// Phase 1: RLock -> deep copy snapshot -> RUnlock
-	s.monitoredPackageWorkflowsMutex.RLock()
-	if len(s.monitoredPackageWorkflows) == 0 {
-		s.monitoredPackageWorkflowsMutex.RUnlock()
-		return nil
+func (s *Storage) scanPackageWorkflowMonitorPage(
+	nCtx contextx.IContext, cursor *packageWorkflowMonitorCursor, recent bool,
+) (
+	[]*types.PackageWorkflow, error,
+) {
+
+	if recent {
+		if cursor.recentRange.EndTime.IsZero() {
+			cursor.recentRange = types.RecentTimeRange(packageWorkflowRecentMonitoredTime)
+		}
+
+		return s.daoPackageWorkflow.ScanWithLimit(nCtx, cursor.recentID, packageWorkflowMonitorPageSize,
+			packageworkflow.WithOperateOrUpdateTimeRange(cursor.recentRange))
 	}
-	snapshot := make(map[string]*types.PackageWorkflow, len(s.monitoredPackageWorkflows))
-	maps.Copy(snapshot, s.monitoredPackageWorkflows)
-	s.monitoredPackageWorkflowsMutex.RUnlock()
+	if cursor.runningBefore.IsZero() {
+		cursor.runningBefore = time.Now()
+	}
 
-	// Phase 2: work with snapshot, no lock held
-	result, err := batchexecutor.Collect(nCtx, conv.MapKeyToSlice(snapshot),
+	return s.daoPackageWorkflow.ScanWithLimit(nCtx, cursor.runningID, packageWorkflowMonitorPageSize,
+		packageworkflow.WithStatus(types.PackageWorkflowStatusRunning),
+		packageworkflow.WithOperateTimeAtOrBefore(cursor.runningBefore))
+}
+
+func (cursor *packageWorkflowMonitorCursor) advance(workflowID string, recent bool) {
+	if recent {
+		cursor.recentID = workflowID
+
+		return
+	}
+	cursor.runningID = workflowID
+}
+
+func (cursor *packageWorkflowMonitorCursor) complete(recent bool, now time.Time) {
+	if !recent {
+		cursor.runningID = ""
+		cursor.runningBefore = time.Time{}
+
+		return
+	}
+	start := now.Add(-packageWorkflowRecentMonitoredTime)
+	if cursor.recentRange.EndTime.Before(start) {
+		start = cursor.recentRange.EndTime
+	}
+	cursor.recentID = ""
+	cursor.recentRange = types.TimeRange{StartTime: start, EndTime: now}
+}
+
+func (s *Storage) listPackageWorkflowPageOperations(nCtx contextx.IContext, workflows []*types.PackageWorkflow) (
+	map[string][]*operation.Operation, error,
+) {
+
+	triggerIDs := make([]string, 0, len(workflows))
+	seen := make(map[string]struct{}, len(workflows))
+	for _, workflow := range workflows {
+		if workflow.TriggerID == "" {
+			continue
+		}
+		if _, found := seen[workflow.TriggerID]; found {
+			continue
+		}
+		seen[workflow.TriggerID] = struct{}{}
+		triggerIDs = append(triggerIDs, workflow.TriggerID)
+	}
+	if len(triggerIDs) == 0 {
+		return map[string][]*operation.Operation{}, nil
+	}
+	result, err := batchexecutor.Collect(nCtx, triggerIDs,
 		func(nCtx contextx.IContext, batch []string) ([]*operation.Operation, error) {
-			opers, err := s.daoOperation.ListWithLatestInstBriefDataByTriggerID(nCtx, batch...)
-
-			return opers, err
+			return s.daoOperation.ListWithLatestInstBriefDataByTriggerID(nCtx, batch...)
 		}, batchexecutor.WithBatchSize(packageWorkflowOperationBatchSize))
 	if err != nil {
-		return fmt.Errorf("query operations failed: %w", err)
+		return nil, fmt.Errorf("failed to query package workflow operations: %w", err)
 	}
-	unfinishedTriggerMap := make(map[string]struct{})
-	triggerOpers := make(map[string][]*operation.Operation)
+	operations := make(map[string][]*operation.Operation, len(triggerIDs))
 	for _, oper := range result.Items {
-		triggerOpers[oper.TriggerID] = append(triggerOpers[oper.TriggerID], oper)
+		operations[oper.TriggerID] = append(operations[oper.TriggerID], oper)
+	}
+
+	return operations, nil
+}
+
+func (s *Storage) refreshPackageWorkflowResult(nCtx contextx.IContext, workflow *types.PackageWorkflow,
+	opers []*operation.Operation,
+) error {
+
+	if len(opers) == 0 {
+		return s.refreshPackageWorkflowWithoutOperations(nCtx, workflow)
+	}
+	for _, oper := range opers {
 		if oper.LatestInstBriefData == nil || oper.LatestInstBriefData.Lifecycle == nil ||
 			!operation.CheckStateFinished(oper.LatestInstBriefData.Lifecycle.State) {
 
-			unfinishedTriggerMap[oper.TriggerID] = struct{}{}
+			return nil
 		}
 	}
-
-	triggersToDelete := make([]string, 0)
-	for triggerID, packageWorkflow := range snapshot {
-		opers, hasOperations := triggerOpers[triggerID]
-		if !hasOperations || len(opers) == 0 {
-			// If the workflow is already in a finished state, its operations may have been cleaned
-			// up by a scheduled purge job. Do not overwrite a legitimate terminal status.
-			if packageWorkflow.Status != types.PackageWorkflowStatusRunning {
-				triggersToDelete = append(triggersToDelete, triggerID)
-				continue
-			}
-
-			if !packageWorkflow.OperateTime.IsZero() && time.Since(packageWorkflow.OperateTime) < packageWorkflowMissingOperationGraceTime {
-				continue
-			}
-
-			if err := s.updatePackageWorkflowResult(nCtx, packageWorkflow, types.PackageWorkflowStatusFailed, time.Now()); err != nil {
-				logger.G.Sys().WithErr(err).
-					With("trigger-id", triggerID, "workflow-id", packageWorkflow.WorkflowID).
-					Error("failed to fallback update package workflow status when operation is missing")
-
-				continue
-			}
-
-			logger.G.Sys().With("trigger-id", triggerID, "workflow-id", packageWorkflow.WorkflowID).
-				Warn("workflow has no operation after grace time, fallback status to failed")
-
-			triggersToDelete = append(triggersToDelete, triggerID)
-
-			continue
-		}
-
-		if _, unfinished := unfinishedTriggerMap[triggerID]; unfinished {
-			continue
-		}
-		status, finishTime, zeroEndTime := calPackageWorkflowStatusAndTime(opers)
-		if zeroEndTime {
-			logger.G.Sys().With("trigger-id", triggerID).
-				Warn("all operation instances have zero end time, using current time as fallback")
-		}
-
-		if err := s.updatePackageWorkflowResult(nCtx, packageWorkflow, status, finishTime); err != nil {
-			logger.G.Sys().WithErr(err).
-				With("trigger-id", triggerID, "workflow-id", packageWorkflow.WorkflowID).
-				Error("failed to update package workflow status and finish time")
-
-			continue
-		}
-
-		triggersToDelete = append(triggersToDelete, triggerID)
+	status, finishTime, zeroEndTime := calPackageWorkflowStatusAndTime(opers)
+	if zeroEndTime && workflow.Status == status && !workflow.FinishTime.IsZero() {
+		finishTime = workflow.FinishTime
+	} else if zeroEndTime {
+		finishTime = time.Now()
+		logger.G.Sys().Ctx(nCtx).With("trigger-id", workflow.TriggerID).
+			Warn("all operation instances have zero end time, using current time as fallback")
+	}
+	if workflow.Status == status && workflow.FinishTime.Equal(finishTime) {
+		return nil
 	}
 
-	// Phase 3: Lock -> batch delete -> Unlock (only if needed)
-	if len(triggersToDelete) > 0 {
-		s.monitoredPackageWorkflowsMutex.Lock()
-		for _, triggerID := range triggersToDelete {
-			delete(s.monitoredPackageWorkflows, triggerID)
-		}
-		s.monitoredPackageWorkflowsMutex.Unlock()
-	}
-
-	return nil
+	return s.updatePackageWorkflowResult(nCtx, workflow, status, finishTime)
 }
 
-func (s *Storage) updatePackageWorkflowResult(
-	nCtx contextx.IContext, workflow *types.PackageWorkflow, status types.PackageWorkflowStatus, finishTime time.Time,
+func (s *Storage) refreshPackageWorkflowWithoutOperations(
+	nCtx contextx.IContext, workflow *types.PackageWorkflow,
 ) error {
 
-	updateCtx, cancel := contextx.WithTimeout(
-		contextx.From(nCtx, contextx.WithTenantID(workflow.TenantID)),
-		30*time.Second, // nolint:mnd
-	)
+	if workflow.Status != types.PackageWorkflowStatusRunning {
+		return nil
+	}
+	if !workflow.OperateTime.IsZero() && time.Since(workflow.OperateTime) < packageWorkflowMissingOperationGraceTime {
+		return nil
+	}
+	logger.G.Sys().Ctx(nCtx).With("workflow-id", workflow.WorkflowID, "trigger-id", workflow.TriggerID).
+		Warn("package workflow has no operation after grace time, fallback status to failed")
+
+	return s.updatePackageWorkflowResult(nCtx, workflow, types.PackageWorkflowStatusFailed, time.Now())
+}
+
+func (s *Storage) updatePackageWorkflowResult(nCtx contextx.IContext, workflow *types.PackageWorkflow,
+	status types.PackageWorkflowStatus, finishTime time.Time,
+) error {
+
+	tenantID := workflow.TenantID
+	if tenantID == "" {
+		tenantID = nCtx.TenantID()
+	}
+	updateCtx, cancel := contextx.WithTimeout(contextx.From(nCtx, contextx.WithTenantID(tenantID)), 30*time.Second) // nolint:mnd
 	defer cancel()
 
 	return s.updatePackageWorkflowStatus(updateCtx, workflow.WorkflowID, status, finishTime)
@@ -330,7 +379,6 @@ func calPackageWorkflowStatusAndTime(opers []*operation.Operation) (types.Packag
 	successCount := 0
 	failedCount := 0
 	var latestEndTime time.Time
-
 	for _, oper := range opers {
 		if oper.LatestInstBriefData == nil || oper.LatestInstBriefData.Lifecycle == nil {
 			continue
@@ -344,15 +392,13 @@ func calPackageWorkflowStatusAndTime(opers []*operation.Operation) (types.Packag
 			successCount++
 		case operation.StateFailed, operation.StateTimeout:
 			failedCount++
-		default:
+		case operation.StateInit, operation.StateLaunched, operation.StateRunning, operation.StateTerminated:
 		}
 	}
-
 	zeroEndTime := latestEndTime.IsZero()
 	if zeroEndTime {
 		latestEndTime = time.Now()
 	}
-
 	total := len(opers)
 	switch {
 	case successCount == total:
