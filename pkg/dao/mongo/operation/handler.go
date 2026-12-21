@@ -48,6 +48,9 @@ type IHandler interface {
 	// ListWithLatestInstBriefData lists matching identities and latest instance summaries without counting.
 	ListWithLatestInstBriefData(nCtx contextx.IContext, operationIDs ...string) ([]*operation.Operation, error)
 
+	// ListWithLatestInstBriefDataByTriggerID lists operation summaries for the given triggers without counting.
+	ListWithLatestInstBriefDataByTriggerID(nCtx contextx.IContext, triggerIDs ...string) ([]*operation.Operation, error)
+
 	// ListOperationIDByParentOperationID lists operation IDs by parent operation ID.
 	ListOperationIDByParentOperationID(nCtx contextx.IContext, page types.Page, parentID ...string) (
 		[]string, error)
@@ -145,6 +148,34 @@ func (h *handler) ListWithLatestInstBriefData(nCtx contextx.IContext, operationI
 	datas, err := h.dao.List(nCtx, filter, findOpt)
 	if err != nil {
 		return nil, fmt.Errorf("failed to query operation instance summaries: %w", err)
+	}
+	operations := make([]*operation.Operation, 0, len(datas))
+	for _, data := range datas {
+		if data == nil {
+			return nil, errors.New("operation instance summary document data is missing")
+		}
+		operations = append(operations, convertOperationFromDB(data))
+	}
+
+	return operations, nil
+}
+
+// ListWithLatestInstBriefDataByTriggerID lists trigger IDs, operation IDs, and their latest instance summaries.
+// Empty input returns no records. Callers bound the ID batch; partial cursor results are never returned.
+func (h *handler) ListWithLatestInstBriefDataByTriggerID(nCtx contextx.IContext, triggerIDs ...string) ([]*operation.Operation, error) {
+	if len(triggerIDs) == 0 {
+		return nil, nil
+	}
+	filter := WithTriggerID(triggerIDs...)(base.AliveFilter())
+	findOpt := mongoOptions.Find().SetProjection(bson.D{
+		{Key: "_id", Value: 0},
+		{Key: FieldKeyTriggerID, Value: 1},
+		{Key: FieldKeyOperationID, Value: 1},
+		{Key: FieldKeyLatestInstBriefData, Value: 1},
+	})
+	datas, err := h.dao.List(nCtx, filter, findOpt)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query operation instance summaries by trigger id: %w", err)
 	}
 	operations := make([]*operation.Operation, 0, len(datas))
 	for _, data := range datas {
