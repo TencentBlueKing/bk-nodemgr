@@ -232,9 +232,7 @@ func (s *Storage) monitorPackageWorkflowStatus(nCtx contextx.IContext) error {
 	// Phase 2: work with snapshot, no lock held
 	result, err := batchexecutor.Collect(nCtx, conv.MapKeyToSlice(snapshot),
 		func(nCtx contextx.IContext, batch []string) ([]*operation.Operation, error) {
-			opers, _, err := s.daoOperation.List(nCtx,
-				types.UnlimitedPage(),
-				daoOperation.WithTriggerID(batch...))
+			opers, err := s.daoOperation.ListWithLatestInstBriefDataByTriggerID(nCtx, batch...)
 
 			return opers, err
 		}, batchexecutor.WithBatchSize(packageWorkflowOperationBatchSize))
