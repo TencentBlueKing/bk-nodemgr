@@ -105,7 +105,11 @@ func (act *actionApplyComposedPluginSubConfig) Do(ctx *action.InstanceContext) e
 		return err
 	}
 
-	workflowID, err := act.launchTarget(std)
+	target, err := prepareSubConfigTarget(act.storagePlugin, std)
+	if err != nil {
+		return err
+	}
+	workflowID, err := act.pluginManager.LaunchApplyPluginSubConfig(std.Context(), target)
 	if err != nil {
 		return err
 	}
@@ -113,21 +117,23 @@ func (act *actionApplyComposedPluginSubConfig) Do(ctx *action.InstanceContext) e
 	return saveAndWaitCompositionChild(act, act.storagePlugin, act.storageAction, std, workflowID)
 }
 
-func (act *actionApplyComposedPluginSubConfig) launchTarget(std *pluginUtils.PluginActionStandarder) (string, error) {
+func prepareSubConfigTarget(storagePlugin pluginStg.IStorage,
+	std *pluginUtils.PluginActionStandarder) (types.ApplyPluginSubConfigParam, error) {
+
 	info := std.DeployInfo()
 	options := info.ApplyPluginSubConfigOptions
-	source, err := act.storagePlugin.GetProcess(std.Context(), info.Process.HostID, info.Process.PluginName)
+	source, err := storagePlugin.GetProcess(std.Context(), info.Process.HostID, info.Process.PluginName)
 	if err != nil {
-		return "", fmt.Errorf("failed to get current source process: %w", err)
+		return types.ApplyPluginSubConfigParam{}, fmt.Errorf("failed to get current source process: %w", err)
 	}
 	if source == nil || source.TenantID != std.Context().TenantID() || source.HostID != info.Process.HostID ||
 		source.PluginName != info.Process.PluginName {
 
-		return "", fmt.Errorf("source process identity mismatch")
+		return types.ApplyPluginSubConfigParam{}, fmt.Errorf("source process identity mismatch")
 	}
 	customContext, err := composedCustomContext(options, source)
 	if err != nil {
-		return "", err
+		return types.ApplyPluginSubConfigParam{}, err
 	}
 	deploy := types.NewPluginDeployment(&types.PluginDeploymentInfo{
 		Process:      types.Process{TenantID: source.TenantID, HostID: source.HostID, BizID: source.BizID, PluginName: options.PluginName},
@@ -136,10 +142,10 @@ func (act *actionApplyComposedPluginSubConfig) launchTarget(std *pluginUtils.Plu
 		Set: options.Set, ConfigFilesDetail: options.ConfigFilesDetail, CustomConfigContext: customContext,
 	})
 
-	return act.pluginManager.LaunchApplyPluginSubConfig(std.Context(), types.ApplyPluginSubConfigParam{
+	return types.ApplyPluginSubConfigParam{
 		Type: types.PluginWorkflowTypeApplyPluginSubConfig, HostIDs: []int64{source.HostID}, BizIDs: []int64{source.BizID},
 		Operator: std.Operator(), PluginDeployments: []*types.PluginDeployment{deploy},
-	})
+	}, nil
 }
 
 func composedCustomContext(options types.PluginDeploymentApplyPluginSubConfigOptions, source *types.Process) (map[string]any, error) {
