@@ -40,7 +40,7 @@ func saveAndWaitCompositionChild(act action.Definition, storagePlugin pluginStg.
 	}
 	saveErr := saveCompositionChild(storageAction, std, act.Name(), workflowID)
 	// A reference persistence failure must not leave the already launched child unobserved.
-	waitErr := waitCompositionChild(storagePlugin, std, workflowID, act.Timeout())
+	_, waitErr := waitPluginSubConfigChild(std.Context(), storagePlugin, workflowID, act.Timeout())
 	if saveErr != nil {
 		return saveErr
 	}
@@ -65,21 +65,7 @@ func saveCompositionChild(storageAction workflow.IStorageActionInstance, std *pl
 	return nil
 }
 
-func waitCompositionChild(storagePlugin pluginStg.IStorage, std *pluginUtils.PluginActionStandarder,
-	workflowID string, timeout time.Duration) error {
-
-	return waitPluginSubConfigChild(std.Context(), storagePlugin, workflowID, timeout)
-}
-
 func waitPluginSubConfigChild(nCtx contextx.IContext, storagePlugin pluginStg.IStorage,
-	workflowID string, timeout time.Duration) error {
-
-	_, err := waitPluginSubConfigChildStatus(nCtx, storagePlugin, workflowID, timeout)
-
-	return err
-}
-
-func waitPluginSubConfigChildStatus(nCtx contextx.IContext, storagePlugin pluginStg.IStorage,
 	workflowID string, timeout time.Duration) (types.PluginWorkflowStatus, error) {
 
 	var status types.PluginWorkflowStatus

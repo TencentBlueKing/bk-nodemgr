@@ -143,7 +143,7 @@ func (act *actionPrepareProjectionSources) Do(ctx *action.InstanceContext) error
 		{WorkflowID: workflowID, WorkflowDomain: types.WorkflowDomainPlugin},
 	})
 	// A reference persistence failure must not leave the already launched child unobserved.
-	waitErr := waitPluginSubConfigChild(nCtx, act.storagePlugin, workflowID, act.Timeout())
+	_, waitErr := waitPluginSubConfigChild(nCtx, act.storagePlugin, workflowID, act.Timeout())
 	if saveErr != nil {
 		return saveErr
 	}

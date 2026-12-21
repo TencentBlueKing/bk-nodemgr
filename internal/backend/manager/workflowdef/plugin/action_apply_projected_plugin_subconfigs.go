@@ -122,7 +122,7 @@ func (act *actionApplyProjectedPluginSubConfigs) Do(ctx *action.InstanceContext)
 		refs = append(refs, types.SubWorkflowRef{WorkflowID: workflowID, WorkflowDomain: types.WorkflowDomainPlugin})
 		saveErr := saveProjectionChildren(act.storageAction, &action.InstanceContext{Ctx: std.Context(), Data: ctx.Data}, act.Name(), refs)
 		// Even if saving the reference failed, only a confirmed terminal state permits the next launch.
-		status, waitErr := waitPluginSubConfigChildStatus(std.Context(), act.storagePlugin, workflowID, act.Timeout())
+		status, waitErr := waitPluginSubConfigChild(std.Context(), act.storagePlugin, workflowID, act.Timeout())
 		if err := errors.Join(saveErr, waitErr); err != nil {
 			failures = append(failures, fmt.Errorf("failed to apply projection target for source(%s), workflow(%s): %w", token, workflowID, err))
 		}
