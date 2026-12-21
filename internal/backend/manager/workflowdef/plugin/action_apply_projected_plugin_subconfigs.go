@@ -25,7 +25,6 @@ import (
 
 	managerIface "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/iface"
 	pluginStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/plugin"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/action"
@@ -105,16 +104,16 @@ func (act *actionApplyProjectedPluginSubConfigs) Do(ctx *action.InstanceContext)
 			failures = append(failures, fmt.Errorf("failed to load projection source(%s): %w", token, err))
 			continue
 		}
-		launcher := &projectionTargetLauncher{IPluginManager: act.pluginManager}
-		target := actionApplyComposedPluginSubConfig{storagePlugin: act.storagePlugin, pluginManager: launcher}
-		workflowID, err := target.launchTarget(std)
+		target, err := prepareSubConfigTarget(act.storagePlugin, std)
 		if err != nil {
-			failures = append(failures, fmt.Errorf("failed to launch projection target for source(%s): %w", token, err))
-			if launcher.attempted {
-				break
-			}
-
+			failures = append(failures, fmt.Errorf("failed to prepare projection target for source(%s): %w", token, err))
 			continue
+		}
+		workflowID, err := act.pluginManager.LaunchApplyPluginSubConfig(std.Context(), target)
+		if err != nil {
+			// A launch error does not rule out a running child.
+			failures = append(failures, fmt.Errorf("failed to launch projection target for source(%s): %w", token, err))
+			break
 		}
 		if workflowID == "" {
 			failures = append(failures, fmt.Errorf("projection target workflow id is empty, source(%s)", token))
@@ -133,19 +132,4 @@ func (act *actionApplyProjectedPluginSubConfigs) Do(ctx *action.InstanceContext)
 	}
 
 	return errors.Join(failures...)
-}
-
-// launchTarget also validates source bindings. Only errors before the manager call rule out a running child.
-type projectionTargetLauncher struct {
-	managerIface.IPluginManager
-	attempted bool
-}
-
-func (launcher *projectionTargetLauncher) LaunchApplyPluginSubConfig(
-	nCtx contextx.IContext, param types.ApplyPluginSubConfigParam,
-) (string, error) {
-
-	launcher.attempted = true
-
-	return launcher.IPluginManager.LaunchApplyPluginSubConfig(nCtx, param)
 }
