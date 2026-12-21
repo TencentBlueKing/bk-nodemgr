@@ -143,7 +143,7 @@ func (act *actionRenderPluginConfig) renderPluginConf(std *pluginUtils.PluginAct
 		En("plugin template type is(%s)", pluginConf.TemplateRenderer).
 		Info()
 
-	err := RenderPluginConfig(std.Context(), pluginConf)
+	err := renderPluginConfig(std.Context(), pluginConf)
 	completed := len(pluginConf.ConfigFilesDetail)
 	var renderErr *pluginConfigRenderError
 	if err != nil {

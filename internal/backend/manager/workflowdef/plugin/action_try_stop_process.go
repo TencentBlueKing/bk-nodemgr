@@ -297,7 +297,7 @@ func (act *actTryStopProcess) buildStopProcessSpec(std *pluginUtils.PluginAction
 		LogDir:        conv.NonEmptyOr(customDeployConfig.PluginRuntime.LogDir, pluginConstant.LogDir),
 	}
 
-	return BuildPluginProcessSpec(process, host, pluginPkg, runtime), nil
+	return buildPluginProcessSpec(process, host, pluginPkg, runtime), nil
 }
 
 // resolveReleasePluginWithFallback resolves a plugin release by running version, then optional target version,

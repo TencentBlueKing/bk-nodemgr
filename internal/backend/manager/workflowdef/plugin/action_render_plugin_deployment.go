@@ -165,7 +165,7 @@ func (act *actionRenderPluginDeployment) Do(ctx *action.InstanceContext) (err er
 		return err
 	}
 
-	processSpec := BuildPluginProcessSpec(std.DeployInfo().Process, host, pluginPkg, std.DeployInfo().BaseRuntime)
+	processSpec := buildPluginProcessSpec(std.DeployInfo().Process, host, pluginPkg, std.DeployInfo().BaseRuntime)
 	std.DeployInfo().Process.Identity = processSpec.Identity
 	std.DeployInfo().Process.Controller = processSpec.Controller
 	std.DeployInfo().Process.Resource = processSpec.Resource

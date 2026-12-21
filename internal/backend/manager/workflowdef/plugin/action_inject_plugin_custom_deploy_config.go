@@ -134,7 +134,7 @@ func (act *actionInjectPluginCustomDeployConfig) Do(ctx *action.InstanceContext)
 		return fmt.Errorf("failed to get host by ID: %w", err)
 	}
 
-	if err := PreparePluginRuntime(std.Context(), act.daoDomainGse, host, std.DeployInfo()); err != nil {
+	if err := preparePluginRuntime(std.Context(), act.daoDomainGse, host, std.DeployInfo()); err != nil {
 		return err
 	}
 
@@ -146,8 +146,8 @@ func (act *actionInjectPluginCustomDeployConfig) Do(ctx *action.InstanceContext)
 	return nil
 }
 
-// PreparePluginRuntime fills plugin deployment paths and installer defaults without persistence or logging.
-func PreparePluginRuntime(nCtx contextx.IContext, daoDomainGse topoStg.IStorageDomainGse,
+// preparePluginRuntime fills plugin deployment paths and installer defaults without persistence or logging.
+func preparePluginRuntime(nCtx contextx.IContext, daoDomainGse topoStg.IStorageDomainGse,
 	host *types.Host, info *types.PluginDeploymentInfo) error {
 
 	nodeConstant, err := deployconstant.GetNodeDeployConf(host.Dynamic.NodeGeneration, host.Dynamic.NodeOsType)

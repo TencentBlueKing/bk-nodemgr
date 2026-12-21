@@ -31,7 +31,6 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/criteria"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/winpath"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/action"
 )
 
@@ -137,18 +136,9 @@ func (act *actionEnsureAndUpdatePluginConfigDetails) Do(ctx *action.InstanceCont
 		return err
 	}
 
-	pluginRelease, err := act.source.Release(std.Context(), types.ReleasePluginKey{
-		Generation: std.DeployInfo().Process.Generation,
-		Platform:   std.DeployInfo().Process.Platform,
-		Version:    std.DeployInfo().Process.Info.Version,
-		Name:       std.DeployInfo().Process.PluginPkgName,
-	})
+	pluginRelease, err := getPluginConfigRelease(std.Context(), act.source, &std.DeployInfo().Process)
 	if err != nil {
 		return err
-	}
-	if !pluginRelease.Enabled {
-		return fmt.Errorf("plugin release is not enabled, plugin-name(%s), version(%s)",
-			std.DeployInfo().Process.PluginName, std.DeployInfo().Process.Info.Version)
 	}
 
 	pluginConf, err := act.source.PluginConf(std.Context(), std.Token())
@@ -156,7 +146,7 @@ func (act *actionEnsureAndUpdatePluginConfigDetails) Do(ctx *action.InstanceCont
 		return err
 	}
 
-	if err := PreparePluginConfig(std.Context(), act.source, std.DeployInfo(), hostInfo, pluginRelease, pluginConf); err != nil {
+	if err := preparePluginConfig(std.Context(), act.source, std.DeployInfo(), hostInfo, pluginRelease, pluginConf); err != nil {
 		var unmatched *pluginConfigTemplateNotFoundError
 		if errors.As(err, &unmatched) {
 			std.InstanceData().Log().Zh("未匹配到模板, template-name(%s), plugin-name(%s)", unmatched.templateName, pluginRelease.Name).

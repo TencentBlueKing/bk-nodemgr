@@ -24,14 +24,81 @@ import (
 
 	pluginUtils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/plugin/utils"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/plugin/utils/configcontext"
+	topoStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/topo"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/renderer"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/criteria"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
 
-// PreparePluginConfig fills template details and system context in memory without persisting them.
-// Callers must verify that the selected release is enabled before loading the configuration.
-func PreparePluginConfig(nCtx contextx.IContext, source *configcontext.RenderContextSource,
+// RenderPluginSubConfig renders conf in place for the target process and config source in info.
+// It does not persist results or modify info. Discard partial results on error.
+func RenderPluginSubConfig(nCtx contextx.IContext, source *configcontext.RenderContextSource,
+	daoDomainGse topoStg.IStorageDomainGse, info *types.PluginDeploymentInfo, conf *types.PluginDeploymentPluginConf) error {
+
+	host, err := source.Host(nCtx, info.Process.HostID)
+	if err != nil {
+		return err
+	}
+	if host == nil || host.Static == nil || host.Dynamic == nil {
+		return fmt.Errorf("incomplete plugin runtime host, host-id(%d)", info.Process.HostID)
+	}
+	if h := &info.ConfigSource.Host; h.HostID > 0 && (h.Static == nil || h.Dynamic == nil) {
+		return fmt.Errorf("incomplete plugin config source host, host-id(%d)", h.HostID)
+	}
+
+	// Login defaults are local to rendering; storage may share the host with other callers.
+	runtimeHost := *host
+	if host.Dynamic.LoginUser == "" {
+		loginUser, err := criteria.DefaultAdminUser(host.Dynamic.NodeOsType)
+		if err != nil {
+			return fmt.Errorf("failed to get default admin user, host-id(%d): %w", host.HostID, err)
+		}
+		dynamic := *host.Dynamic
+		dynamic.LoginUser = string(loginUser)
+		runtimeHost.Dynamic = &dynamic
+	}
+
+	release, err := getPluginConfigRelease(nCtx, source, &info.Process)
+	if err != nil {
+		return err
+	}
+	renderInfo := *info
+	if err := preparePluginRuntime(nCtx, daoDomainGse, &runtimeHost, &renderInfo); err != nil {
+		return fmt.Errorf("failed to prepare plugin runtime: %w", err)
+	}
+	renderInfo.Process.Identity.Name = pluginProgramName(info.Process.PluginPkgName, info.Process.Platform.OS)
+	renderInfo.Process.Controller = release.PluginController
+	if err := preparePluginConfig(nCtx, source, &renderInfo, &runtimeHost, release, conf); err != nil {
+		return fmt.Errorf("failed to prepare plugin sub config: %w", err)
+	}
+
+	return renderPluginConfig(nCtx, conf)
+}
+
+func getPluginConfigRelease(nCtx contextx.IContext, source *configcontext.RenderContextSource,
+	process *types.Process) (*types.ReleasePlugin, error) {
+
+	release, err := source.Release(nCtx, types.ReleasePluginKey{
+		Generation: process.Generation,
+		Platform:   process.Platform,
+		Version:    process.Info.Version,
+		Name:       process.PluginPkgName,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if release == nil {
+		return nil, fmt.Errorf("plugin release not found, plugin-pkg-name(%s), version(%s)", process.PluginPkgName, process.Info.Version)
+	}
+	if !release.Enabled {
+		return nil, fmt.Errorf("plugin release is not enabled, plugin-name(%s), version(%s)", process.PluginName, process.Info.Version)
+	}
+
+	return release, nil
+}
+
+func preparePluginConfig(nCtx contextx.IContext, source *configcontext.RenderContextSource,
 	deployInfo *types.PluginDeploymentInfo, runtimeHost *types.Host, release *types.ReleasePlugin,
 	conf *types.PluginDeploymentPluginConf) error {
 
@@ -107,8 +174,8 @@ func (err *pluginConfigRenderError) Error() string {
 
 func (err *pluginConfigRenderError) Unwrap() error { return err.cause }
 
-// RenderPluginConfig renders custom context and template contents in memory without persistence or logging.
-func RenderPluginConfig(nCtx contextx.IContext, pluginConf *types.PluginDeploymentPluginConf) error {
+// renderPluginConfig renders custom context and template contents without persistence or logging.
+func renderPluginConfig(nCtx contextx.IContext, pluginConf *types.PluginDeploymentPluginConf) error {
 	renderContext := make(map[string]any)
 	renderHandler, err := renderer.NewRenderer(pluginConf.TemplateRenderer)
 	if err != nil {
