@@ -175,7 +175,11 @@ apigwSync:
 
 ## AIDEV 智能体同步
 
-`aidevSync.enabled` 默认关闭。启用后，安装和升级均会在 APIGW、IAM 同步 Job 之后执行 `sync --confirm`，更新 `ai-nodemgr`（节点管理-助手）的草稿。**即使不发布，也会重建 Agent 关联**。启用前先用同一镜像、空间和参数执行 `plan`；如需保留平台手工维护的 Agent，关闭同步或设置 `excludeResources: [agent/ai-nodemgr]`。
+`aidevSync.enabled` 默认关闭。启用后，安装和升级均会在 APIGW、IAM 同步 Job 之后执行 `sync --confirm`，先同步 `bk-nodemgr-execution-debug`（节点管理-执行排障），再更新 `ai-nodemgr`（节点管理-助手）的草稿。**即使 `publish: false`，也会写入 Skill 并重建 Agent 关联。** 启用前先用同一镜像、空间和参数执行 `plan`。
+
+- 仅维护线上 Agent：设置 `excludeResources: [agent/ai-nodemgr]` 保护其配置，Skill 仍会同步。
+- 仅维护线上 Skill：设置 `excludeResources: [skill/bk-nodemgr-execution-debug]` 跳过上传，Agent 仍会引用目标空间中已有且可访问的同名 Skill。
+- 两者都由平台手工维护时，关闭同步。
 
 ```yaml
 # Multiple tenant example: replace tenantId with the actual app tenant.

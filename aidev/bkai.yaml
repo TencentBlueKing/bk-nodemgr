@@ -4,4 +4,5 @@ metadata:
   name: bk-nodemgr
   version: "1.0.0"
 resources:
+  - skills/bk-nodemgr-execution-debug
   - agents/nodemgr.yaml
