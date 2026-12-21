@@ -71,6 +71,10 @@ curl template 中的 `BK_NODEMGR_API_BASE` 由调用方提供，表示当前部�
 
 `spec` 定义每个 `scope` 选中目标的 desired final state。公开概念文档把 `spec` 定义为目标应达到的期望状态。
 
+创建策略或更新 `specs` 时，**同一策略内**每个 `plugin_name` 和每个 `plugin_pkg_name` 各自最多只能有一条部署声明。纯配置 spec 不计入此限制。批量更新时，不同策略之间不做此项判重。
+
+例如，同一策略已用 `specify_plugin_pkg` 部署 `mysql_exporter`，就不能再用 `project_plugin_pkg_to_hosts` 投射同一包，即使执行机不同。若需要两套部署参数，请拆成两条策略；若只是下发多个采集模板，请保留一条部署声明，用配置 spec 声明各模板。详见 [同一策略内的部署声明限制](../../concepts/deploy_policy/spec.md#同一策略内的部署声明限制)。
+
 #### 六种 plugin spec mode 的特点
 
 六种 mode 都是在指定要管理的对象；差异主要看指定的是最终对象还是来源对象，以及结果是否直接落在 `scope` 目标上。

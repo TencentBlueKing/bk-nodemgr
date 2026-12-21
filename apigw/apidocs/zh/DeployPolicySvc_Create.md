@@ -20,6 +20,8 @@ POST /api/v3/deploy_policy/create
 
 #### specs[n]
 
+同一策略内，`specify_plugin` 中的 `plugin_name` 不得重复。`specify_plugin_pkg` 和 `project_plugin_pkg_to_hosts` 中的 `plugin_pkg_name` 合并判重，即使执行机不同也不能重复声明同一包。纯配置 spec 不参与判重。
+
 部署规范定义期望的最终状态。创建接口仅保存策略，不启动执行；新策略的 `ensure_absent` 为 `false`。需要反向清理时，创建后通过[更新接口](DeployPolicySvc_Update.md)修改方向，再调用[执行接口](DeployPolicySvc_Execute.md)。
 
 | 参数名称 | 参数类型 | 必选 | 描述                       |
