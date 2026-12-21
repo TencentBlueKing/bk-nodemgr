@@ -431,6 +431,11 @@ func (c *templateHostClient) hosts() []*HostInfo {
 func newTemplateHostHandler(t *testing.T, modules []*ModuleInfo) (*Handler, *templateHostClient) {
 	t.Helper()
 	transport := &templateHostClient{modules: modules}
+	return newTestCMDBHandler(t, transport), transport
+}
+
+func newTestCMDBHandler(t *testing.T, transport restclient.HTTPClient) *Handler {
+	t.Helper()
 	traceSvc, err := tracing.G().NewService(tracing.ServiceConfig{ServiceName: "cmdb-test"})
 	require.NoError(t, err)
 	endpoints := []string{"http://cmdb.test"}
@@ -441,5 +446,5 @@ func newTemplateHostHandler(t *testing.T, modules []*ModuleInfo) (*Handler, *tem
 	}})
 	require.NoError(t, err)
 
-	return &Handler{cli: client, osTypeKeeper: newOSTypeKeeper(client), cpuArchKeeper: newCPUArchKeeper(client)}, transport
+	return &Handler{cli: client, osTypeKeeper: newOSTypeKeeper(client), cpuArchKeeper: newCPUArchKeeper(client)}
 }

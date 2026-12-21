@@ -19,17 +19,22 @@
 package cmdb
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"golang.org/x/sync/singleflight"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/batchexecutor"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/pageexecutor"
 	restclient "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/client"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/cache"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/scheduler"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/tenant"
@@ -157,7 +162,9 @@ type IFinder interface {
 
 // Handler the Handler of cmdb.
 type Handler struct {
-	cli *cli
+	cli            *cli
+	cache          cache.ICache
+	topoCacheGroup singleflight.Group
 
 	scheduler scheduler.Scheduler
 
@@ -171,12 +178,21 @@ type Handler struct {
 }
 
 const (
+	topoCacheTTL             = 5 * time.Minute
+	topoFetchTimeout         = 30 * time.Second
 	enumResourceSyncInterval = 30 * time.Minute
 	enumResourceSyncTimeout  = 30 * time.Second
 )
 
 // OptionFn ...
 type OptionFn func(*Handler)
+
+// WithCache enables business topology caching. A nil cache leaves CMDB calls uncached.
+func WithCache(c cache.ICache) OptionFn {
+	return func(h *Handler) {
+		h.cache = c
+	}
+}
 
 // New initialize a new cmdb Handler.
 func New(c *restclient.Capability, conf *Config, opts ...OptionFn) (IHandler, error) {
@@ -343,38 +359,22 @@ func (h *Handler) SearchBusiness(nCtx contextx.IContext, page types.Page) ([]*ty
 
 // GetBizBriefCacheTopo gets the business brief cache topology.
 func (h *Handler) GetBizBriefCacheTopo(nCtx contextx.IContext, bizID int64) ([]*types.TopoNodeInfo, error) {
-	req := &GetBizBriefCacheTopoReq{BKBizID: bizID}
-
-	resp, err := h.cli.getBizBriefCacheTopo(nCtx, req)
+	resp, err := h.loadBizBriefCacheTopo(nCtx, bizID)
 	if err != nil {
 		return nil, err
 	}
 
-	if resp == nil {
-		return nil, fmt.Errorf("business brief cache topology response is empty")
-	}
-
-	if resp.Biz.ID != bizID {
-		return nil, fmt.Errorf("business brief cache topology response is invalid, expected bizID: %d, got: %v", bizID, resp.Biz)
-	}
-
+	// Callers fill host counts in place, so even singleflight waiters need independent trees.
 	children := make([]*types.TopoNodeInfo, 0, len(resp.Nodes)+len(resp.Idle))
-	for _, node := range resp.Nodes {
-		convertedNode := convBizBriefCacheTopoNodeToTypes(node)
-		if convertedNode == nil {
-			continue
+	for _, nodes := range [][]*bizBriefCacheTopoNode{resp.Nodes, resp.Idle} {
+		for _, node := range nodes {
+			child := convBizBriefCacheTopoNodeToTypes(node)
+			if child == nil {
+				continue
+			}
+
+			children = append(children, child)
 		}
-
-		children = append(children, convertedNode)
-	}
-
-	for _, node := range resp.Idle {
-		convertedNode := convBizBriefCacheTopoNodeToTypes(node)
-		if convertedNode == nil {
-			continue
-		}
-
-		children = append(children, convertedNode)
 	}
 
 	return []*types.TopoNodeInfo{{
@@ -383,6 +383,95 @@ func (h *Handler) GetBizBriefCacheTopo(nCtx contextx.IContext, bizID int64) ([]*
 		ObjID:    TopoNodeObjIDBiz,
 		Children: children,
 	}}, nil
+}
+
+func (h *Handler) loadBizBriefCacheTopo(nCtx contextx.IContext, bizID int64) (*GetBizBriefCacheTopoResp, error) {
+	if h.cache == nil || nCtx.TenantID() == "" {
+		return h.fetchBizBriefCacheTopo(nCtx, bizID, "")
+	}
+
+	key := cache.NewDefaultKeyGenerator("bknm:cmdb:biz_brief_topo").Generate(nCtx.TenantID(), strconv.FormatInt(bizID, 10))
+	readCache := func(ctx contextx.IContext) *GetBizBriefCacheTopoResp {
+		data, err := h.cache.Get(ctx, key)
+		if err != nil {
+			return nil
+		}
+
+		var resp *GetBizBriefCacheTopoResp
+		if err := json.Unmarshal(data, &resp); err != nil {
+			logger.G.Sys().WithErr(err).With("key", key).Warn("failed to decode cached CMDB business topology")
+			_, _ = h.cache.Delete(ctx, key)
+
+			return nil
+		}
+		if resp == nil || resp.Biz.ID != bizID {
+			logger.G.Sys().With("key", key).Warn("invalid cached CMDB business topology")
+			_, _ = h.cache.Delete(ctx, key)
+
+			return nil
+		}
+
+		return resp
+	}
+
+	if resp := readCache(nCtx); resp != nil {
+		return resp, nil
+	}
+
+	resultCh := h.topoCacheGroup.DoChan(key, func() (any, error) {
+		fetchCtx, cancel := contextx.WithTimeout(contextx.WithoutCancel(nCtx), topoFetchTimeout)
+		defer cancel()
+
+		if cached := readCache(fetchCtx); cached != nil {
+			return cached, nil
+		}
+
+		return h.fetchBizBriefCacheTopo(fetchCtx, bizID, key)
+	})
+
+	select {
+	case <-nCtx.Done():
+		return nil, nCtx.Err()
+	case result := <-resultCh:
+		if result.Err != nil {
+			return nil, result.Err
+		}
+		resp, ok := result.Val.(*GetBizBriefCacheTopoResp)
+		if !ok {
+			return nil, fmt.Errorf("unexpected CMDB business topology result type %T", result.Val)
+		}
+
+		return resp, nil
+	}
+}
+
+func (h *Handler) fetchBizBriefCacheTopo(nCtx contextx.IContext, bizID int64, key string) (*GetBizBriefCacheTopoResp, error) {
+	resp, err := h.cli.getBizBriefCacheTopo(nCtx, &GetBizBriefCacheTopoReq{BKBizID: bizID})
+	if err != nil {
+		return nil, err
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("business brief cache topology response is empty")
+	}
+	if resp.Biz.ID != bizID {
+		return nil, fmt.Errorf("business brief cache topology response is invalid, expected bizID: %d, got: %v", bizID, resp.Biz)
+	}
+
+	// An empty key bypasses the cache for requests without a tenant or cache backend.
+	if key == "" {
+		return resp, nil
+	}
+
+	data, err := json.Marshal(resp)
+	if err != nil {
+		logger.G.Sys().WithErr(err).With("key", key).Warn("failed to encode CMDB business topology")
+		return resp, nil
+	}
+	if err := h.cache.SetWithExpiration(nCtx, key, data, topoCacheTTL); err != nil {
+		logger.G.Sys().WithErr(err).With("key", key).Warn("failed to cache CMDB business topology")
+	}
+
+	return resp, nil
 }
 
 func convBizBriefCacheTopoNodeToTypes(node *bizBriefCacheTopoNode) *types.TopoNodeInfo {

@@ -547,6 +547,7 @@ func (svc *Service) newCMDBHandler() (cmdb.IHandler, error) {
 			SupplierAccount:   svc.conf.CMDB.SupplierAccount,
 			VirtualUserConfig: virtualUserConfig,
 		},
+		cmdb.WithCache(rediscache.NewRedisCache(svc.Cap.RedisClient, rediscache.DefaultTimeout)),
 	)
 	if err != nil {
 		return nil, err
