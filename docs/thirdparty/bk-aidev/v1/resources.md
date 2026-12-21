@@ -35,7 +35,9 @@ Node Manager 按实际功能选择依赖，不为复现 Demo 同时引入所有�
 
 ## Skill
 
-只有需要脚本或特定执行环境时才交付 Skill。每个 Skill 目录包含 `SKILL.md` 和根目录 `skill.yaml`，后者使用 `kind: Skill`、metadata 的 code/name，以及 spec 的生成范围、可见性与标签；环境变量依赖由 Skill 声明。
+每个交付的 Skill 目录包含 `SKILL.md` 和根目录 `skill.yaml`，后者使用 `kind: Skill`、metadata 的 code/name，以及 spec 的生成范围、可见性与标签；环境变量依赖由 Skill 声明。
+
+[Package 清单](../../../../aidev/bkai.yaml)在 Agent 之前登记 `skills/bk-nodemgr-execution-debug` 目录，[节点管理-助手](../../../../aidev/agents/nodemgr.yaml)通过 `spec.skills[].code` 引用该 Skill。正文和参考资料由[镜像构建](integration.md#镜像与资源交付)时组装，不在 `aidev/` 下重复维护。
 
 ### 镜像与版本
 

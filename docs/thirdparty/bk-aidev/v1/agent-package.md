@@ -1,6 +1,6 @@
 # Package 与 Agent 约束
 
-项目 [清单](../../../../aidev/bkai.yaml) 引用 [节点管理-助手](../../../../aidev/agents/nodemgr.yaml)。以下示例省略部分内容。构建与部署方式见[集成方案](integration.md)，MCP 等依赖见[依赖资源与引用](resources.md)。
+项目[清单](../../../../aidev/bkai.yaml)包含[执行排障 Skill](resources.md#skill) 和[节点管理-助手](../../../../aidev/agents/nodemgr.yaml)。以下最小示例省略了 Skill 及其关联。构建与部署方式见[集成方案](integration.md)，MCP 等依赖见[依赖资源与引用](resources.md)。
 
 ## 最小资源组织
 

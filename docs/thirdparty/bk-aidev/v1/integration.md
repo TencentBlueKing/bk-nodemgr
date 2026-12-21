@@ -1,6 +1,6 @@
 # Node Manager 集成方案
 
-Node Manager 以独立同步镜像交付 Agent Package，在部署流程中调用平台提供的 `bkai-init`。当前只同步 `ai-nodemgr`（节点管理-助手），默认不创建 Job、不发布 Agent。
+Node Manager 以独立同步镜像交付 Agent Package，在部署流程中调用平台提供的 `bkai-init`。同步时先交付 `bk-nodemgr-execution-debug`（节点管理-执行排障），再更新 `ai-nodemgr`（节点管理-助手）及其 Skill 关联。默认不创建 Job、不发布 Agent。
 
 ## 镜像与资源交付
 
@@ -14,7 +14,9 @@ Node Manager 以独立同步镜像交付 Agent Package，在部署流程中调�
 | 构建入口 | 根 [Makefile](../../../../Makefile) 的 `docker-prepare-apigw-sync` / `docker-build-apigw-sync`       | `docker-prepare-aidev-sync` / `docker-build-aidev-sync`                                                          |
 | 部署任务 | [APIGW Job](../../../../install/helm/bk-nodemgr/templates/apigw-sync-job.yaml) 在安装、升级后执行    | 独立 AIDEV Job，运行时注入配置后调用 `bkai-init`                                                                 |
 
-在仓库根目录构建镜像，并分别离线校验单、多租户清单：
+执行排障 Skill 的[平台元数据](../../../../aidev/skills/bk-nodemgr-execution-debug/skill.yaml)放在 `aidev/` 下，仅在目标空间维护，不公开。构建时从 [skills/bk-nodemgr-execution-debug/](../../../../skills/bk-nodemgr-execution-debug/) 复制 `SKILL.md` 和 `references/` 到同一目录。修改任一来源后都要重建镜像，直接使用源码中的 `aidev/` 目录会缺少 Skill 正文和参考资料。
+
+在仓库根目录构建镜像，并分别离线校验单、多租户清单。两次输出都应包含 `Skill/bk-nodemgr-execution-debug` 和 `Agent/ai-nodemgr`：
 
 ```bash
 make docker-build-aidev-sync VERSION=local
@@ -26,7 +28,7 @@ docker run --rm --network none -e BKPAAS_MULTI_TENANT_MODE=true bk-nodemgr-aidev
 
 部署前将镜像推送到目标仓库，按 [Chart 配置](../../../../install/helm/bk-nodemgr/CONFIGURATION.md#aidev-智能体同步) 指定 `aidevSync.image`。镜像 tag 与工具版本、Package 版本、Agent 发布版本分别管理。
 
-资源目录只包含实际需要交付的内容。内联 Prompt 不要求独立角色；没有 Skill、知识库或子智能体需求时，不为复制完整 Demo 创建这些资源。目录与最小清单见[Package 约束](agent-package.md)，构建期与运行期的区别见[Demo 机制](demo.md)。
+**关联 Skill 不等于开通执行查询。** [执行排障 Skill](../../../../skills/bk-nodemgr-execution-debug/SKILL.md) 要求运行环境提供完整仓库及相关 Skills。查询执行记录还需要已授权的执行诊断 MCP，或在未提供该 MCP 时使用已配置的 `bk-cli`。同步镜像不提供这些运行条件，也不会向助手传递部署凭据。没有查询条件时，只能分析用户提供的脱敏信息。
 
 ## 配置与凭据注入
 

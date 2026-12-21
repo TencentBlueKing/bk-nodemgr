@@ -15,4 +15,6 @@ spec:
   model:
     llm_code: aidev-chat-auto
     context_window: 16
+  skills:
+    - code: bk-nodemgr-execution-debug
   tools: []

@@ -215,6 +215,9 @@ docker-prepare-aidev-sync: adminclient
 	@$(RM) -rf $(OUTPUT_DIR)/aidev-sync/package
 	@$(CP) -R $(ROOT_DIR)/install/images/bk-nodemgr-aidev-sync/support-files $(OUTPUT_DIR)/aidev-sync/
 	@$(CP) -R $(ROOT_DIR)/aidev $(OUTPUT_DIR)/aidev-sync/package
+	@$(CP) -R $(ROOT_DIR)/skills/bk-nodemgr-execution-debug/SKILL.md \
+		$(ROOT_DIR)/skills/bk-nodemgr-execution-debug/references \
+		$(OUTPUT_DIR)/aidev-sync/package/skills/bk-nodemgr-execution-debug/
 	@$(CP) $(OUTPUT_DIR)/bk-nodemgr-adminclient $(OUTPUT_DIR)/aidev-sync/
 	@$(CP) $(ROOT_DIR)/install/images/bk-nodemgr-aidev-sync/Dockerfile $(OUTPUT_DIR)/aidev-sync/
 

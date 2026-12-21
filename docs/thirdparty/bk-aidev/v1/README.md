@@ -33,4 +33,4 @@ Demo 用于解释交付机制，不是开发者必须自行执行的前置流程
 - `sync --confirm` 才写入；`--publish` 才提交 Agent 发布。CLI/Job 成功不等于后台部署、知识库导入或实际调用验证完成。
 - Agent 同步可能重建关联；知识库文档目录同步会删除线上多余内容。升级前确认资源维护归属和排除列表，成功事项不会自动回滚。
 
-当前 [Package](../../../../aidev/bkai.yaml) 仅包含 `ai-nodemgr`（节点管理-助手），不自动绑定 MCP。构建和校验见[集成方案](integration.md)，启用条件见 [Chart 配置](../../../../install/helm/bk-nodemgr/CONFIGURATION.md#aidev-智能体同步)。
+当前 [Package](../../../../aidev/bkai.yaml) 同步 `bk-nodemgr-execution-debug`（节点管理-执行排障）并将其关联到 `ai-nodemgr`（节点管理-助手），不自动绑定 MCP。构建和校验见[集成方案](integration.md)，启用条件见 [Chart 配置](../../../../install/helm/bk-nodemgr/CONFIGURATION.md#aidev-智能体同步)。
