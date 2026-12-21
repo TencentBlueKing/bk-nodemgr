@@ -57,5 +57,7 @@ func (d *dao) GetTableName() string {
 func (d *dao) GetIndexes() []mongo.IndexModel {
 	return []mongo.IndexModel{
 		{Keys: bson.D{{Key: FieldKeyTriggerID, Value: 1}}},
+		{Keys: bson.D{{Key: FieldKeyOperateTime, Value: 1}}},
+		{Keys: bson.D{{Key: base.FieldKeyUpdatedAt, Value: 1}}},
 	}
 }
