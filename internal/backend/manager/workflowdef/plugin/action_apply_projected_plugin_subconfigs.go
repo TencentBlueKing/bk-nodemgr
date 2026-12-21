@@ -19,11 +19,13 @@
 package plugin
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
 	managerIface "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/iface"
 	pluginStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/plugin"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/action"
@@ -91,30 +93,59 @@ func (act *actionApplyProjectedPluginSubConfigs) Do(ctx *action.InstanceContext)
 	if err != nil {
 		return err
 	}
-	target := &actionApplyComposedPluginSubConfig{storagePlugin: act.storagePlugin, pluginManager: act.pluginManager}
+	var failures []error
 	refs := make([]types.SubWorkflowRef, 0, len(param.SourceTokens))
 	for _, token := range param.SourceTokens {
+		if err := ctx.Ctx.Err(); err != nil {
+			failures = append(failures, fmt.Errorf("projection stopped before source(%s): %w", token, err))
+			break
+		}
 		std, err := projectionSource(ctx, act.storagePlugin, param, token)
 		if err != nil {
-			return err
+			failures = append(failures, fmt.Errorf("failed to load projection source(%s): %w", token, err))
+			continue
 		}
+		launcher := &projectionTargetLauncher{IPluginManager: act.pluginManager}
+		target := actionApplyComposedPluginSubConfig{storagePlugin: act.storagePlugin, pluginManager: launcher}
 		workflowID, err := target.launchTarget(std)
 		if err != nil {
-			return fmt.Errorf("failed to launch projection target for source(%s): %w", token, err)
+			failures = append(failures, fmt.Errorf("failed to launch projection target for source(%s): %w", token, err))
+			if launcher.attempted {
+				break
+			}
+
+			continue
 		}
 		if workflowID == "" {
-			return fmt.Errorf("projection target workflow id is empty, source(%s)", token)
+			failures = append(failures, fmt.Errorf("projection target workflow id is empty, source(%s)", token))
+			break
 		}
 		refs = append(refs, types.SubWorkflowRef{WorkflowID: workflowID, WorkflowDomain: types.WorkflowDomainPlugin})
 		saveErr := saveProjectionChildren(act.storageAction, &action.InstanceContext{Ctx: std.Context(), Data: ctx.Data}, act.Name(), refs)
-		waitErr := waitCompositionChild(act.storagePlugin, std, workflowID, act.Timeout())
-		if saveErr != nil {
-			return saveErr
+		// Even if saving the reference failed, only a confirmed terminal state permits the next launch.
+		status, waitErr := waitPluginSubConfigChildStatus(std.Context(), act.storagePlugin, workflowID, act.Timeout())
+		if err := errors.Join(saveErr, waitErr); err != nil {
+			failures = append(failures, fmt.Errorf("failed to apply projection target for source(%s), workflow(%s): %w", token, workflowID, err))
 		}
-		if waitErr != nil {
-			return fmt.Errorf("failed to apply projection target for source(%s): %w", token, waitErr)
+		if !status.IsFinished() {
+			break
 		}
 	}
 
-	return nil
+	return errors.Join(failures...)
+}
+
+// launchTarget also validates source bindings. Only errors before the manager call rule out a running child.
+type projectionTargetLauncher struct {
+	managerIface.IPluginManager
+	attempted bool
+}
+
+func (launcher *projectionTargetLauncher) LaunchApplyPluginSubConfig(
+	nCtx contextx.IContext, param types.ApplyPluginSubConfigParam,
+) (string, error) {
+
+	launcher.attempted = true
+
+	return launcher.IPluginManager.LaunchApplyPluginSubConfig(nCtx, param)
 }

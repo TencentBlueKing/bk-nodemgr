@@ -74,6 +74,14 @@ func waitCompositionChild(storagePlugin pluginStg.IStorage, std *pluginUtils.Plu
 func waitPluginSubConfigChild(nCtx contextx.IContext, storagePlugin pluginStg.IStorage,
 	workflowID string, timeout time.Duration) error {
 
+	_, err := waitPluginSubConfigChildStatus(nCtx, storagePlugin, workflowID, timeout)
+
+	return err
+}
+
+func waitPluginSubConfigChildStatus(nCtx contextx.IContext, storagePlugin pluginStg.IStorage,
+	workflowID string, timeout time.Duration) (types.PluginWorkflowStatus, error) {
+
 	var status types.PluginWorkflowStatus
 	polling := retrier.NewPolling(retrier.PollingOpts{Timeout: timeout, Interval: 10 * time.Second}) // nolint: mnd
 	if err := polling.Do(nCtx, func(_ int) error {
@@ -88,11 +96,11 @@ func waitPluginSubConfigChild(nCtx contextx.IContext, storagePlugin pluginStg.IS
 
 		return nil
 	}); err != nil {
-		return fmt.Errorf("failed to wait for child workflow(%s): %w", workflowID, err)
+		return "", fmt.Errorf("failed to wait for child workflow(%s): %w", workflowID, err)
 	}
 	if status != types.PluginWorkflowStatusSuccess {
-		return fmt.Errorf("child workflow(%s) ended with status(%s)", workflowID, status)
+		return status, fmt.Errorf("child workflow(%s) ended with status(%s)", workflowID, status)
 	}
 
-	return nil
+	return status, nil
 }
