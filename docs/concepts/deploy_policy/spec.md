@@ -4,6 +4,15 @@ spec 定义了期望的最终状态，用于指定目标最终应达到的状态
 
 策略级状态方向参见 [ensure_absent](ensure_absent.md)。
 
+### 同一策略内的部署声明限制
+
+创建策略或更新 `specs` 时，同一策略内的部署声明必须满足以下限制：
+
+- `specify_plugin` 只能为每个 `plugin_name` 声明一次部署。
+- `specify_plugin_pkg` 和 `project_plugin_pkg_to_hosts` 合计只能为每个 `plugin_pkg_name` 声明一次部署，即使版本或执行机不同。
+
+插件名和插件包名分别判重。纯配置 spec 不参与判重，因此可以为同一插件声明多个子配置模板。不同策略可以声明同名插件或同一插件包，跨策略冲突仍按原有规则处理。
+
 ### specify_plugin
 
 指定插件版本，确保目标主机上安装指定名称和版本的插件。如果插件不存在则安装，版本不匹配则升级。

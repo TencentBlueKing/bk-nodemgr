@@ -42,6 +42,8 @@ POST /api/v3/deploy_policy/update
 
 #### deploy_policies[n].specs[n]
 
+The API checks for duplicate deployments only when `fields.specs` is `true`. Within a single policy, each `plugin_name` may appear only once in `specify_plugin` declarations. Each `plugin_pkg_name` may appear only once across `specify_plugin_pkg` and `project_plugin_pkg_to_hosts` declarations, even if the placement hosts differ. The check excludes configuration-only specs and does not compare different policies in a batch.
+
 Deploy specifications define the desired final state. See [Create Deploy Policy](DeployPolicySvc_Create.md) for parameter structures and current execution support. Cleanup supports only the four types listed on this page.
 
 | Parameter | Type   | Required | Description                                                                                                                                                                                                      |
