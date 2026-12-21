@@ -71,11 +71,10 @@ export default function useVersionSelection(options: VersionSelectionOptions) {
     }
 
     const osMap: Record<string, OsVersions> = {};
-    const filterOs = options.isCrossPageSelection
-      ? ['_']
-      : options.data.map(item => item.os || `${item.os_type}_${item.cpu_arch}`);
+    // Match exact os_arch keys so prefix pairs like aix_ppc and aix_ppc64 do not collide.
+    const filterOsSet = new Set(options.data.map(item => item.os || `${item.os_type}_${item.cpu_arch}`));
     res.items
-      .filter(item => filterOs.some(os => `${item.os_type}_${item.cpu_arch}`.includes(os)))
+      .filter(item => options.isCrossPageSelection || filterOsSet.has(`${item.os_type}_${item.cpu_arch}`))
       .forEach((item) => {
         const key = `${item.os_type}_${item.cpu_arch}`;
         if (!osMap[key]) {
