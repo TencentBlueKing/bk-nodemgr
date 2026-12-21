@@ -29,6 +29,7 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/operation"
 	"github.com/joho/godotenv"
+	"github.com/stretchr/testify/require"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/integration/mtest"
@@ -88,6 +89,93 @@ func TestUpdateLatestInstBriefDataMatchesCurrentInstance(t *testing.T) {
 			mt.Fatalf("missing current instance constraint: %s", query)
 		}
 	})
+}
+
+func TestListWithLatestInstBriefDataByTriggerID(t *testing.T) {
+	mt := mtest.New(t, mtest.NewOptions().ClientType(mtest.Mock))
+	nCtx := contextx.Background()
+	running := bson.D{{Key: "data", Value: Operation{
+		TriggerID: "trigger", OperationID: "first",
+		LatestInstBriefData: &InstBriefData{OperInstID: "instance", LifeCycle: &LifeCycle{State: string(operation.StateRunning)}},
+	}}}
+	pending := bson.D{{Key: "data", Value: Operation{
+		TriggerID: "trigger", OperationID: "second",
+		LatestInstBriefData: &InstBriefData{OperInstID: "pending"},
+	}}}
+
+	mt.Run("empty input skips find", func(mt *mtest.T) {
+		h := &handler{dao: newDao(mt.DB)}
+		ops, err := h.ListWithLatestInstBriefDataByTriggerID(nCtx)
+		require.NoError(mt, err)
+		require.Nil(mt, ops)
+		require.Empty(mt, mt.GetAllStartedEvents())
+	})
+
+	mt.Run("all summaries across batches without counting", func(mt *mtest.T) {
+		h := &handler{dao: newDao(mt.DB)}
+		ns := mt.DB.Name() + "." + TableName
+		mt.AddMockResponses(mtest.CreateCursorResponse(1, ns, mtest.FirstBatch, running),
+			mtest.CreateCursorResponse(0, ns, mtest.NextBatch, pending))
+
+		ops, err := h.ListWithLatestInstBriefDataByTriggerID(nCtx, "trigger", "other")
+		require.NoError(mt, err)
+		require.Len(mt, ops, 2)
+		require.Equal(mt, "trigger", ops[0].TriggerID)
+		require.Equal(mt, "first", ops[0].OperationID)
+		require.Equal(mt, "instance", ops[0].LatestInstBriefData.Metadata.OperationInstanceID)
+		require.Equal(mt, operation.StateRunning, ops[0].LatestInstBriefData.Lifecycle.State)
+		require.Equal(mt, "trigger", ops[1].TriggerID)
+		require.Equal(mt, "second", ops[1].OperationID)
+		require.Equal(mt, "pending", ops[1].LatestInstBriefData.Metadata.OperationInstanceID)
+		require.Nil(mt, ops[1].LatestInstBriefData.Lifecycle)
+
+		events := mt.GetAllStartedEvents()
+		require.Len(mt, events, 2)
+		require.Equal(mt, "find", events[0].CommandName)
+		require.Equal(mt, "getMore", events[1].CommandName)
+		var filter, projection bson.M
+		require.NoError(mt, events[0].Command.Lookup("filter").Unmarshal(&filter))
+		require.Equal(mt, bson.M{"basic.is_deleted": false, FieldKeyTriggerID: bson.M{"$in": bson.A{"trigger", "other"}}}, filter)
+		require.NoError(mt, events[0].Command.Lookup("projection").Unmarshal(&projection))
+		require.Equal(mt, bson.M{
+			"_id": int32(0), FieldKeyTriggerID: int32(1), FieldKeyOperationID: int32(1), FieldKeyLatestInstBriefData: int32(1),
+		}, projection)
+	})
+
+	mt.Run("complete empty cursor", func(mt *mtest.T) {
+		h := &handler{dao: newDao(mt.DB)}
+		mt.AddMockResponses(mtest.CreateCursorResponse(0, mt.DB.Name()+"."+TableName, mtest.FirstBatch))
+		ops, err := h.ListWithLatestInstBriefDataByTriggerID(nCtx, "trigger")
+		require.NoError(mt, err)
+		require.NotNil(mt, ops)
+		require.Empty(mt, ops)
+	})
+
+	mt.Run("getMore failure discards first batch", func(mt *mtest.T) {
+		h := &handler{dao: newDao(mt.DB)}
+		mt.AddMockResponses(mtest.CreateCursorResponse(1, mt.DB.Name()+"."+TableName, mtest.FirstBatch, running),
+			mtest.CreateCommandErrorResponse(mtest.CommandError{Code: 43, Message: "cursor lost"}))
+		ops, err := h.ListWithLatestInstBriefDataByTriggerID(nCtx, "trigger")
+		require.ErrorContains(mt, err, "cursor lost")
+		require.Nil(mt, ops)
+	})
+
+	for _, tc := range []struct {
+		name    string
+		doc     bson.D
+		wantErr string
+	}{
+		{"decode failure", bson.D{{Key: "data", Value: "invalid"}}, "failed to decode listed document"},
+		{"missing data", bson.D{}, "operation instance summary document data is missing"},
+	} {
+		mt.Run(tc.name, func(mt *mtest.T) {
+			h := &handler{dao: newDao(mt.DB)}
+			mt.AddMockResponses(mtest.CreateCursorResponse(0, mt.DB.Name()+"."+TableName, mtest.FirstBatch, running, tc.doc))
+			ops, err := h.ListWithLatestInstBriefDataByTriggerID(nCtx, "trigger")
+			require.ErrorContains(mt, err, tc.wantErr)
+			require.Nil(mt, ops)
+		})
+	}
 }
 
 // Test_handler_List tests the List method of the handler
