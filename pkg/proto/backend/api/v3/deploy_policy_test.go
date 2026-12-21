@@ -22,8 +22,68 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/encoding/protojson"
+
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
+
+func TestDeployPolicyPluginDeclarations(t *testing.T) {
+	parse := func(raw string) *DeploySpec {
+		t.Helper()
+		spec := new(DeploySpec)
+		if err := protojson.Unmarshal([]byte(raw), spec); err != nil {
+			t.Fatal(err)
+		}
+		return spec
+	}
+	plugin := parse(`{"type":"specify_plugin","param":{"plugin_name":"beat","version":"1"}}`)
+	config := parse(`{"type":"specify_plugin_sub_config","param":{"plugin_name":"beat"}}`)
+	pkg := parse(`{"type":"specify_plugin_pkg","param":{"plugin_pkg_name":"mysql","version":"1"}}`)
+	remote := parse(`{"type":"project_plugin_pkg_to_hosts",
+		"param":{"plugin_pkg_name":"mysql","version":"2","placement_host_ids":[1]}}`)
+	otherHost := parse(`{"type":"project_plugin_pkg_to_hosts",
+		"param":{"plugin_pkg_name":"mysql","version":"2","placement_host_ids":[2]}}`)
+
+	for _, tt := range []struct {
+		name  string
+		specs []*DeploySpec
+		want  string
+	}{
+		{"same plugin", []*DeploySpec{plugin, config, plugin}, "beat"},
+		{"same package", []*DeploySpec{pkg, config, pkg}, "mysql"},
+		{"local and projected", []*DeploySpec{pkg, config, remote}, "mysql"},
+		{"different hosts", []*DeploySpec{remote, config, otherHost}, "mysql"},
+		{"separate deployments and configs", []*DeploySpec{plugin, config, config, pkg}, ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			create := &DeployPolicyCreateReq{Name: "policy", Specs: tt.specs}
+			_, createErr := create.ConvertDeployPolicyToTypes()
+			update := &DeployPolicyUpdateReq{
+				Fields: &DeployPolicyFields{Specs: true},
+				DeployPolicies: []*DeployPolicy{
+					{DeployPolicyId: 1, Specs: []*DeploySpec{plugin, pkg}},
+					{DeployPolicyId: 2, Specs: tt.specs},
+				},
+			}
+			_, updateErr := update.ConvertDeployPoliciesToTypes()
+			if tt.want == "" {
+				require.NoError(t, createErr)
+				require.NoError(t, updateErr)
+				return
+			}
+			require.ErrorContains(t, updateErr, "deploy_policies[1]")
+			for _, err := range []error{createErr, updateErr} {
+				require.ErrorContains(t, err, tt.want)
+				require.ErrorContains(t, err, "specs[0]")
+				require.ErrorContains(t, err, "specs[2]")
+			}
+			update.Fields = &DeployPolicyFields{Meta: true}
+			_, err := update.ConvertDeployPoliciesToTypes()
+			require.NoError(t, err)
+		})
+	}
+}
 
 func TestConvSpecFromTypes_ToProto_AndBack(t *testing.T) {
 	tests := []struct {

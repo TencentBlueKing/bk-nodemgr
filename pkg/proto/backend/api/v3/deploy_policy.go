@@ -583,6 +583,9 @@ func (x *DeployPolicyCreateReq) ConvertDeployPolicyToTypes() (*types.DeployPolic
 	if err != nil {
 		return nil, err
 	}
+	if err := validatePluginDeclarations(specs); err != nil {
+		return nil, err
+	}
 
 	deployPolicy := &types.DeployPolicy{
 		// this is a new deploy policy, so we don't set DeployPolicyID.
@@ -622,6 +625,43 @@ func convDeployPolicyToTypes(deployPolicy *DeployPolicy) (*types.DeployPolicy, e
 		Enabled:        deployPolicy.GetEnabled(),
 		EnsureAbsent:   deployPolicy.GetEnsureAbsent(),
 	}, nil
+}
+
+func validatePluginDeclarations(specs []*types.DeploySpec) error {
+	plugins := make(map[string]int)
+	packages := make(map[string]int)
+	for i, spec := range specs {
+		var name, field string
+		var seen map[string]int
+		switch spec.Type() {
+		case types.DeploySpecTypeSpecifyPlugin:
+			param, err := spec.GetSpecifyPluginParam()
+			if err != nil {
+				return fmt.Errorf("specs[%d]: %w", i, err)
+			}
+			name, field, seen = param.PluginName, "plugin_name", plugins
+		case types.DeploySpecTypeSpecifyPluginPkg:
+			param, err := spec.GetSpecifyPluginPkgParam()
+			if err != nil {
+				return fmt.Errorf("specs[%d]: %w", i, err)
+			}
+			name, field, seen = param.PluginPkgName, "plugin_pkg_name", packages
+		case types.DeploySpecTypeProjectPluginPkgToHosts:
+			param, err := spec.GetProjectPluginPkgToHostsParam()
+			if err != nil {
+				return fmt.Errorf("specs[%d]: %w", i, err)
+			}
+			name, field, seen = param.PluginPkgName, "plugin_pkg_name", packages
+		default:
+			continue
+		}
+
+		if first, ok := seen[name]; ok {
+			return fmt.Errorf("duplicate %s %q in specs[%d] and specs[%d]", field, name, first, i)
+		}
+		seen[name] = i
+	}
+	return nil
 }
 
 func convSpecsToTypes(specs []*DeploySpec) ([]*types.DeploySpec, error) {
@@ -961,7 +1001,19 @@ func (x *DeployPolicyUpdateReq) ConvertFieldsToTypes() types.DeployPolicyFields 
 
 // ConvertDeployPoliciesToTypes convert deploy policies to types.
 func (x *DeployPolicyUpdateReq) ConvertDeployPoliciesToTypes() ([]*types.DeployPolicy, error) {
-	return conv.SliceToSliceWithError[*DeployPolicy, *types.DeployPolicy](x.GetDeployPolicies(), convDeployPolicyToTypes)
+	policies, err := convDeployPoliciesToTypes(x.GetDeployPolicies())
+	if err != nil {
+		return nil, err
+	}
+	if !x.GetFields().GetSpecs() {
+		return policies, nil
+	}
+	for i, policy := range policies {
+		if err := validatePluginDeclarations(policy.Specs); err != nil {
+			return nil, fmt.Errorf("deploy_policies[%d]: %w", i, err)
+		}
+	}
+	return policies, nil
 }
 
 // Validate check body.
