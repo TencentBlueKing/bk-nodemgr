@@ -14,7 +14,7 @@ Node Manager 以独立同步镜像交付 Agent Package，在部署流程中调�
 | 构建入口 | 根 [Makefile](../../../../Makefile) 的 `docker-prepare-apigw-sync` / `docker-build-apigw-sync`       | `docker-prepare-aidev-sync` / `docker-build-aidev-sync`                                                          |
 | 部署任务 | [APIGW Job](../../../../install/helm/bk-nodemgr/templates/apigw-sync-job.yaml) 在安装、升级后执行    | 独立 AIDEV Job，运行时注入配置后调用 `bkai-init`                                                                 |
 
-执行排障 Skill 的[平台元数据](../../../../aidev/skills/bk-nodemgr-execution-debug/skill.yaml)放在 `aidev/` 下，仅在目标空间维护，不公开。构建时从 [skills/bk-nodemgr-execution-debug/](../../../../skills/bk-nodemgr-execution-debug/) 复制 `SKILL.md` 和 `references/` 到同一目录。修改任一来源后都要重建镜像，直接使用源码中的 `aidev/` 目录会缺少 Skill 正文和参考资料。
+构建时将仓库根目录的 [skills/](../../../../skills/) 整体复制到 `/app/package/skills/`，与 `aidev/skills/` 下的[平台元数据](../../../../aidev/skills/bk-nodemgr-execution-debug/skill.yaml)按目录名合并。只有在 [bkai.yaml](../../../../aidev/bkai.yaml) 中登记的 Skill 才会同步。新增 Skill 无需修改 `Makefile`，修改内容或元数据后需重建镜像。
 
 在仓库根目录构建镜像，并分别离线校验单、多租户清单。两次输出都应包含 `Skill/bk-nodemgr-execution-debug` 和 `Agent/ai-nodemgr`：
 
