@@ -47,7 +47,7 @@ flowchart LR
 - `namespaces`：5 个 release 的 namespace。
 - `global`：多租户、BlueKing app、统一 JWT 和访问用户配置。
 - `global.ingress`：统一入口域名、path、ingress class 和 TLS secret；Grafana 默认使用这里的 `grafanaPath`。
-- `global.bkApiUrlTmpl`：BlueKing API Gateway endpoint 模板。
+- `global.bkApiUrlTmpl`：BlueKing API Gateway 基础地址模板，不含 stage。
 - `backend.config`：Backend 需要用户显式确认的业务字段。
 - `application.config`：Application 需要用户显式确认的业务字段。
 - `file.config`：File 需要用户显式确认的业务字段。
@@ -63,7 +63,7 @@ flowchart LR
 - `global.user`：调用 BlueKing API 的用户名。
 - `global.access.virtualUser`：Backend/Application 使用的虚拟用户。
 - `global.serviceJwt.symmetricKey`：File、Backend、Application 之间共享的 JWT symmetric key。
-- `global.bkApiUrlTmpl`：BlueKing API Gateway endpoint 模板，默认 `https://example.com/api/{gateway_name}/prod`。
+- `global.bkApiUrlTmpl`：与上游 `BK_API_URL_TMPL` 一致，默认 `https://example.com/api/{api_name}`。
 - `global.ingress`：Application 和 Grafana 共用的入口配置；`path` 用于 Application，`grafanaPath` 用于 Grafana。
 
 `global.ingress.path` 默认是 `/`。例如填 `/nodemgr/` 时，Helmfile 将它用作入口的请求匹配路径 `application.ingress.path`，也用作 `application.config.front.bkSiteURL` 的默认值。两者用途不同：入口剥离前缀后，Application 收到的首页请求是 `/`，但生成给浏览器的登录返回地址仍要带 `/nodemgr/`。详见 [入口转发与浏览器链接](../../helm/bk-nodemgr/CONFIGURATION.md#入口转发与浏览器链接)。
@@ -74,9 +74,9 @@ flowchart LR
 
 ### API Gateway
 
-默认只配置 `global.bkApiUrlTmpl`，模板里的 `{gateway_name}` 会按下面的映射生成各服务使用的 endpoint。
+`global.bkApiUrlTmpl` 使用 `{api_name}` 占位符，不带 stage。可填写 `https://example.com/api/{api_name}` 或 `https://{api_name}.apigw.example.com`。Helmfile 按下面的映射替换网关名，为服务 endpoint 和 IAM 回调地址补上 `/prod`。例如，使用默认模板时，IAM V4 同步访问 `https://example.com/api/bkiam/prod`，回调地址使用 `https://example.com/api/bk-nodemgr/prod` 加上 `provider.path`。
 
-如果某个 gateway 需要特殊地址，不要修改模板逻辑；在对应 release 的 `overrides/*.yaml` 中覆盖 chart 原生 values。
+**升级前**，将旧模板 `https://example.com/api/{gateway_name}/prod` 改为 `https://example.com/api/{api_name}`，否则渲染会失败。原来使用 `/test` 等其他 stage 时，请在对应 release 的 `overrides/*.yaml` 中覆盖相关 endpoint 和 `provider.host`，填写含 stage 的完整地址，不要填模板。
 
 当前映射：
 
@@ -107,7 +107,7 @@ flowchart LR
 
 顶层 `apigwSync` 映射到 backend release 的 Chart 原生配置，默认 `enabled: false`。启用后由 Chart 的 post-install/post-upgrade Job 同步网关，不新增独立 release。
 
-填写示例见 [`environments/example/env.yaml`](environments/example/env.yaml) 的 `apigwSync`。应用凭证默认复用 `global.appCode`、`global.appSecret`；开启 KMS 时仍由 Chart 的 KMS 集成解析凭证。管理 API 地址默认复用 `global.bkApiUrlTmpl`，仅将 `{gateway_name}` 替换为 `{api_name}`，保留其余路径（包括 stage）。不要提交真实凭证。
+填写示例见 [`environments/example/env.yaml`](environments/example/env.yaml) 的 `apigwSync`。应用凭证默认复用 `global.appCode`、`global.appSecret`；开启 KMS 时仍由 Chart 的 KMS 集成解析凭证。`BK_API_URL_TMPL` 默认直接使用 `global.bkApiUrlTmpl`，由同步工具补上管理 API 的 `/prod/`。不要提交真实凭证。
 
 普通环境只需配置 `enabled`、`mcp.enabled` 和 `config.stages`：示例 stage 为 `prod`，回源地址使用 example 的 Backend Service 域名和 `basicServer` 端口 `28102`。修改 release、namespace 或端口时，须同步调整回源地址；API Gateway 无法访问集群 Service 时，改用其可达的地址。回源地址只包含协议、域名或 IP 和可选端口，不包含路径。启用前核对实际配置，默认不发布 stage，MCP 同步默认关闭。
 
@@ -119,7 +119,7 @@ flowchart LR
 
 ### aidevSync
 
-顶层 `aidevSync` 仅传给 backend release，默认关闭。`bkApiUrlTmpl` 未填写时，取 `global.bkApiUrlTmpl` 并把 `{gateway_name}` 转为 `{api_name}`。`global.tenantMode` 决定单、多租户模式，不推导应用租户或空间。设置 `aidevSync.bkAdminUsername` 为部署平台生成的管理员登录名，不传 `BKAI_USERNAME`。
+顶层 `aidevSync` 仅传给 backend release，默认关闭。`aidevSync.bkApiUrlTmpl` 未填写时，直接使用 `global.bkApiUrlTmpl`，由同步工具补上 `prod`。`global.tenantMode` 决定单、多租户模式，不推导应用租户或空间。设置 `aidevSync.bkAdminUsername` 为部署平台生成的管理员登录名，不传 `BKAI_USERNAME`。
 
 启用前确认已推送独立同步镜像，并核对[凭据、空间与覆盖范围](../../helm/bk-nodemgr/CONFIGURATION.md#aidev-智能体同步)。未启用 KMS 时，在 `aidevSync.extraEnvVars` 中独立配置 `BK_APP_CODE` 和 `BK_APP_SECRET`，不读取 `apigwSync.extraEnvVars` 或 `global.appSecret`。启用 KMS 时使用全局信封。
 

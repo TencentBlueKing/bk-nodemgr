@@ -71,14 +71,15 @@ externalMongodb:
 {{- $_ := set $profiling "serverAddress" (printf "http://%s.%s.svc:4040" $serviceNames.pyroscope .Values.namespaces.monitoring) }}
 {{- end }}
 {{- $_ := set $config "profiling" $profiling }}
-{{- $bkAPITmpl := dig "global" "bkApiUrlTmpl" "https://example.com/api/{gateway_name}/prod" .Values }}
+{{- $bkAPIUrlTmpl := dig "global" "bkApiUrlTmpl" "https://example.com/api/{api_name}" .Values }}
+{{- $apigwEndpointTmpl := printf "%s/prod" ($bkAPIUrlTmpl | trimSuffix "/" | replace "{api_name}" "{gateway_name}") }}
 {{- $gatewayNames := dict "nodemgr" "bk-nodemgr" "userManager" "bk-user" "notice" "bk-notice" "iamV3" "bk-iam" "bkLogin" "bk-login" }}
 {{- $backendGateway := deepCopy (dig "gateways" "nodemgr" dict .Values) }}
 {{- $backend := deepCopy (dig "backend" dict $config) }}
 {{- $_ := set $backend "appCode" (dig "global" "appCode" "" .Values) }}
 {{- $_ := set $backend "appSecret" (dig "global" "appSecret" "" .Values) }}
 {{- $_ := set $backend "user" (dig "global" "user" "" .Values) }}
-{{- $nodemgrEndpoint := replace "{gateway_name}" (dig "nodemgr" "" $gatewayNames) $bkAPITmpl }}
+{{- $nodemgrEndpoint := replace "{gateway_name}" (dig "nodemgr" "" $gatewayNames) $apigwEndpointTmpl }}
 {{- $_ := set $backend "endpoints" (dig "endpoints" (list $nodemgrEndpoint) $backendGateway) }}
 {{- $_ := set $config "backend" $backend }}
 {{- range $configName := list "userManager" "notice" "iamV3" }}
@@ -88,7 +89,7 @@ externalMongodb:
 {{- $_ := set $current "appSecret" (dig "global" "appSecret" "" $.Values) }}
 {{- $_ := set $current "user" (dig "global" "user" "" $.Values) }}
 {{- $gatewayName := dig $configName "" $gatewayNames }}
-{{- $endpoint := replace "{gateway_name}" $gatewayName $bkAPITmpl }}
+{{- $endpoint := replace "{gateway_name}" $gatewayName $apigwEndpointTmpl }}
 {{- $_ := set $current "endpoints" (dig "endpoints" (list $endpoint) $gateway) }}
 {{- $_ := set $config $configName $current }}
 {{- end }}
@@ -102,7 +103,7 @@ externalMongodb:
 {{- $_ := set $bkLogin "appCode" (dig "global" "appCode" "" .Values) }}
 {{- $_ := set $bkLogin "appSecret" (dig "global" "appSecret" "" .Values) }}
 {{- $_ := set $bkLogin "user" (dig "global" "user" "" .Values) }}
-{{- $bkLoginEndpoint := replace "{gateway_name}" (dig "bkLogin" "" $gatewayNames) $bkAPITmpl }}
+{{- $bkLoginEndpoint := replace "{gateway_name}" (dig "bkLogin" "" $gatewayNames) $apigwEndpointTmpl }}
 {{- $_ := set $bkLogin "endpoints" (dig "gateways" "bkLogin" "endpoints" (list $bkLoginEndpoint) .Values) }}
 {{- $_ := set $bkSaaS "bkLogin" $bkLogin }}
 {{- $_ := set $config "bkSaaS" $bkSaaS }}
@@ -111,7 +112,7 @@ externalMongodb:
 {{- $_ := set $front "bkSiteURL" $sitePath }}
 {{- end }}
 {{- if not (dig "bkUserWebURL" "" $front) }}
-{{- $_ := set $front "bkUserWebURL" (replace "{gateway_name}" "bk-user-web" $bkAPITmpl) }}
+{{- $_ := set $front "bkUserWebURL" (replace "{gateway_name}" "bk-user-web" $apigwEndpointTmpl) }}
 {{- end }}
 {{- $_ := set $config "front" $front }}
 {{- range $configName := list "backend" "userManager" "notice" "infoServer" "adminServer" "basicServer" "mongodb" "file" "iamV3" }}
