@@ -111,7 +111,9 @@ func TestValidateInstallCPULimit(t *testing.T) {
 
 func TestPluginUnixScriptsQuoteLiteralData(t *testing.T) {
 	const value = "space ' $(id) `id` ; & $TOKEN"
-	const quoted = `'space '\'' $(id) ` + "`id`" + ` ; & $TOKEN'`
+	const escaped = `space '\'' $(id) ` + "`id`" + ` ; & $TOKEN`
+	const quoted = "'" + escaped + "'"
+	const escapedWorkDir = "/tmp/" + escaped
 	common := PluginCommonParams{InstallerWorkDir: "/tmp/" + value, InstallerFileName: "installer",
 		BaseDeployDir: value, BaseWorkDir: "/tmp", DeployEnv: value, HTTPProxyOverride: true, HTTPProxyAddress: value}
 	install := &PluginInstallParams{PluginCommonParams: common, PluginGroup: value, PluginName: value,
@@ -132,11 +134,20 @@ func TestPluginUnixScriptsQuoteLiteralData(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			_, script, err := tt.render()
 			require.NoError(t, err)
-			require.Contains(t, script, `'/tmp/space '\'' $(id) `+"`id`"+` ; & $TOKEN/installer' plugin `)
-			for _, flag := range []string{"--base_deploy_dir ", "--plugin_group ", "--plugin_name ", "--deploy_env ", "--cbsvr_addr ", "--deploy_token ", "--oper_inst_id ", "--http_proxy="} {
+			require.Contains(t, script, "'"+escapedWorkDir+"/installer' plugin ")
+			require.Contains(t, script, "--work_dir '"+escapedWorkDir+"' ")
+			flags := []string{
+				"--base_deploy_dir ", "--plugin_group ", "--plugin_name ", "--deploy_env ",
+				"--cbsvr_addr ", "--deploy_token ", "--oper_inst_id ", "--http_proxy=",
+			}
+			if tt.name == "install" || tt.name == "upgrade" {
+				flags = append(flags, "--plugin_version ", "--plugin_pkg_name ", "--dlsvr_addr ")
+			}
+			for _, flag := range flags {
 				require.Contains(t, script, flag+quoted)
 			}
-			require.Contains(t, script, `.sh.stdout' 2>&1 &`)
+			stdoutPath := escapedWorkDir + "/plugin_" + tt.name + "_" + escaped + "_" + escaped + ".sh.stdout"
+			require.Contains(t, script, " >'"+stdoutPath+"' 2>&1 &")
 		})
 	}
 }
