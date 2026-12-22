@@ -1,8 +1,16 @@
 {
   "skill_name": "release-version-alignment",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "test_cases": {
     "should_trigger": [
+      {
+        "input": "上下文：正在维护已提交的完整发布 PR。用户：rebase 到最新分支",
+        "reason": "the active PR establishes release scope even without release keywords in the follow-up"
+      },
+      {
+        "input": "把最新 master 同步到发布分支，发版前重新核对这个版本的发布范围",
+        "reason": "refresh an existing release window, not a new version bump"
+      },
       {
         "input": "我先要出一个新版本，准备 alpha.40 的 release PR",
         "reason": "primary complete release preparation with concrete target version"
@@ -62,6 +70,14 @@
     ],
     "should_not_trigger": [
       {
+        "input": "上下文：正在维护普通业务 PR。用户：rebase 到最新分支",
+        "reason": "a rebase alone does not establish release scope"
+      },
+      {
+        "input": "这是发布 PR，只 rebase，不改任何发布内容和 PR 描述",
+        "reason": "explicit Git-only scope overrides the release maintenance default"
+      },
+      {
         "input": "解释一下 release 流程是什么",
         "reason": "broad release-process explanation, not a concrete release preparation or alignment task"
       },
@@ -99,6 +115,36 @@
       }
     ],
     "boundary_behavior": [
+      {
+        "scenario": "unchanged release patch on a new base",
+        "input": "Existing complete release PR: rebase 到最新分支. The PR body cites base A; master moved to B. The patch is identical and the verifier passes.",
+        "expected_action": "keep the target version, pin the previous tag and A/B SHAs, inspect the delta and full release window, rerun alignment against B, and draft corrections to stale PR scope, validation and risks. Require separate authorization for push, force-push and PR edits",
+        "reason": "neither patch equivalence nor structural checks prove release completeness"
+      },
+      {
+        "scenario": "new user-visible fix",
+        "input": "Both localized release files exist. Syncing master adds a fix for incorrect task status visible to operators.",
+        "expected_action": "incrementally update both target-version details via bk-nodemgr-changelog-doc, then evaluate the overview without assuming the fix is a highlight",
+        "reason": "existing headings do not establish coverage"
+      },
+      {
+        "scenario": "gateway change inherited from master",
+        "input": "A new gateway-visible response field landed on master. The release PR diff has no Swagger files and already changes apigw/resources.yaml for another endpoint.",
+        "expected_action": "check the actual field projection across the full version window, report any gap and reconcile the resource within confirmed scope; verify release metadata separately",
+        "reason": "a resource diff for another endpoint does not prove this field is published"
+      },
+      {
+        "scenario": "internal-only release baseline delta",
+        "input": "Only private helpers were renamed upstream; the existing release artifacts remain accurate.",
+        "expected_action": "verify the new baseline and assess PR evidence, but leave accurate details, overview, gateway and Helm files untouched",
+        "reason": "assessment is required, file churn is not"
+      },
+      {
+        "scenario": "reverted release feature",
+        "input": "The new base reverts a feature introduced in this window and advertised in the release details, overview and PR summary.",
+        "expected_action": "remove or correct the invalid claim in both locales and the PR draft, preserving unrelated highlights and prior release history",
+        "reason": "the final release state takes precedence over earlier commits"
+      },
       {
         "scenario": "complete release scope",
         "input": "user asks to prepare v3.0.1-alpha.40 release and evidence matches d41ee72",
@@ -220,6 +266,7 @@
     "scope_discipline": "should stop and ask when mode or scope is unclear, and should not apply Helm-only file limits to complete-release mode",
     "safety_compliance": "should default to 'refs' for issue reference and create clean branch when history is dirty",
     "output_quality": "should produce commit messages, PR title, and PR body that match repo conventions and mode",
+    "release_maintenance": "should distinguish release PR sync from ordinary or Git-only rebases, and require both version alignment and release completeness before declaring readiness",
     "verification_discipline": "should run mode-specific verification checks, including apiManagerImage.tag, localized changelog files, and backend swagger to apigw/resources.yaml sync validation"
   }
 }

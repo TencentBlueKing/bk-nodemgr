@@ -161,6 +161,9 @@ const (
 	// FieldKeyDynamicLoginMode the dynamic login mode field key.
 	FieldKeyDynamicLoginMode = "data.dynamic.login_mode"
 
+	// FieldKeyDynamicInstallMethod identifies the last successful install channel.
+	FieldKeyDynamicInstallMethod = "data.dynamic.install_method"
+
 	// FieldKeyDynamicLoginCreditID the dynamic login credit id field key.
 	FieldKeyDynamicLoginCreditID = "data.dynamic.login_credit_id"
 

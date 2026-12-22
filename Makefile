@@ -1,4 +1,5 @@
 .PHONY: tidy build pre backend application adminclient file relay front docker-prepare-server docker-build-server all clean doc tools bintools scripts apigw-docs support-files helm
+.PHONY: docker-prepare-aidev-sync docker-build-aidev-sync
 
 BASE_IMAGE ?= alpine
 
@@ -208,6 +209,16 @@ docker-prepare-apigw-sync: adminclient
 	@$(CP) $(ROOT_DIR)/install/images/bk-nodemgr-apigw-sync/Dockerfile $(OUTPUT_DIR)/apigw-sync
 	@$(ECHO) "Prepared docker image context bk-nodemgr-apigw-sync: $(OUTPUT_DIR)"
 
+docker-prepare-aidev-sync: adminclient
+	@$(ECHO) "Preparing docker image context bk-nodemgr-aidev-sync..."
+	@$(MKDIR) $(OUTPUT_DIR)/aidev-sync
+	@$(RM) -rf $(OUTPUT_DIR)/aidev-sync/package
+	@$(CP) -R $(ROOT_DIR)/install/images/bk-nodemgr-aidev-sync/support-files $(OUTPUT_DIR)/aidev-sync/
+	@$(CP) -R $(ROOT_DIR)/aidev $(OUTPUT_DIR)/aidev-sync/package
+	@$(CP) -R $(ROOT_DIR)/skills $(OUTPUT_DIR)/aidev-sync/package/
+	@$(CP) $(OUTPUT_DIR)/bk-nodemgr-adminclient $(OUTPUT_DIR)/aidev-sync/
+	@$(CP) $(ROOT_DIR)/install/images/bk-nodemgr-aidev-sync/Dockerfile $(OUTPUT_DIR)/aidev-sync/
+
 docker-build-server: docker-prepare-server
 	@$(ECHO) "Building docker images..."
 	@$(ECHO) "Building docker image in docker build"
@@ -218,6 +229,11 @@ docker-build-apigw-sync: | docker-prepare-apigw-sync
 	@$(ECHO) "Building docker image bk-nodemgr-apigw-sync..."
 	@$(CD) $(OUTPUT_DIR)/apigw-sync && docker build -t bk-nodemgr-apigw-sync:${VERSION} .
 	@$(ECHO) "Built successfully docker image bk-nodemgr-apigw-sync:${VERSION}"
+
+docker-build-aidev-sync: | docker-prepare-aidev-sync
+	@$(ECHO) "Building docker image bk-nodemgr-aidev-sync..."
+	@$(CD) $(OUTPUT_DIR)/aidev-sync && docker build -t bk-nodemgr-aidev-sync:${VERSION} .
+	@$(ECHO) "Built successfully docker image bk-nodemgr-aidev-sync:${VERSION}"
 
 all: backend application adminclient file relay front tools scripts bintools support-files
 

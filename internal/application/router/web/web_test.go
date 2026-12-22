@@ -56,6 +56,7 @@ func (testFrontSetting) BKDocsCenterURL() string              { return "https://
 func (testFrontSetting) BKSharedResBaseJSURL() string         { return "" }
 func (testFrontSetting) BKAppNavOpenSourceURL() string        { return "https://nav.example.com" }
 func (testFrontSetting) WindowsWMIPortDefault() int           { return 445 }
+func (testFrontSetting) WindowsInstallMethodDefault() string  { return "ssh" }
 func (testFrontSetting) WindowsSSHPortDefault() int           { return 22 }
 func (testFrontSetting) UnixSSHPortDefault() int              { return 36000 }
 func (testFrontSetting) OpsOutBandProtocols() string          { return "[]" }
@@ -185,7 +186,7 @@ func TestHandlerIndexRendersSiteURLAssetPrefixes(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	const indexTmpl = `<script type="module" crossorigin src="{{ .BK_SITE_URL }}assets/index.js"></script>` +
-		`<link rel="stylesheet" crossorigin href="{{ .BK_SITE_URL }}assets/index.css">`
+		`<link rel="stylesheet" crossorigin href="{{ .BK_SITE_URL }}assets/index.css">{{ .WINDOWS_INSTALL_METHOD_DEFAULT }}`
 
 	tests := []struct {
 		name    string
@@ -196,13 +197,13 @@ func TestHandlerIndexRendersSiteURLAssetPrefixes(t *testing.T) {
 			name:    "root",
 			siteURL: "/",
 			want: `<script type="module" crossorigin src="/assets/index.js"></script>` +
-				`<link rel="stylesheet" crossorigin href="/assets/index.css">`,
+				`<link rel="stylesheet" crossorigin href="/assets/index.css">ssh`,
 		},
 		{
 			name:    "subpath",
 			siteURL: "/nodemgr/",
 			want: `<script type="module" crossorigin src="/nodemgr/assets/index.js"></script>` +
-				`<link rel="stylesheet" crossorigin href="/nodemgr/assets/index.css">`,
+				`<link rel="stylesheet" crossorigin href="/nodemgr/assets/index.css">ssh`,
 		},
 	}
 

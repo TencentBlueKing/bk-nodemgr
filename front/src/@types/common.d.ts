@@ -178,6 +178,7 @@ interface HostInfo {
   login_user: string;
   operate_user?: string;
   login_mode: string;
+  install_method?: string;
   login_credit_valid: boolean;
   export_ip: string;
   export_ip_v6: string;

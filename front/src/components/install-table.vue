@@ -1152,7 +1152,7 @@ import type { PackageReleaseDistinctData } from '@/@types/pkg.d';
 import { PackageService } from '@/api/modules/pkg';
 import { TopoService } from '@/api/modules/topo';
 import { PACKAGE_GENERATION, VALIDATE_REGEX } from '@/common/const';
-import { getDefaultLoginMode, getFirstIp } from '@/common/util';
+import { getDefaultLoginMode, getFirstIp, getWindowsInstallMethodDefault } from '@/common/util';
 import BatchEdit from '@/components/batch-edit.vue';
 import useFullScreen from '@/composables/use-fullscreen';
 import useTableErrors from '@/composables/use-table-errors';
@@ -1287,27 +1287,15 @@ const installMethodMap = computed<Record<string, string>>(() => ({
   auto: t('components.installTable.installMethodAuto'),
 }));
 
-// 安装方式批量编辑选项
-const installMethodBatchOptions = computed(() => [
-  { id: 'ssh', name: t('components.installTable.installMethodSSH') },
-  { id: 'wmi', name: t('components.installTable.installMethodWMI') },
-  { id: 'auto', name: t('components.installTable.installMethodAuto') },
-]);
-
-// 根据操作系统返回可选的安装方式（Windows 有 WMI，Linux 没有）
 const getInstallMethodOptions = (osType: string) => {
-  if (osType === 'windows') {
-    return [
-      { id: 'ssh', name: t('components.installTable.installMethodSSH') },
-      { id: 'wmi', name: t('components.installTable.installMethodWMI') },
-      { id: 'auto', name: t('components.installTable.installMethodAuto') },
-    ];
-  }
-  return [
-    { id: 'ssh', name: t('components.installTable.installMethodSSH') },
-    { id: 'auto', name: t('components.installTable.installMethodAuto') },
-  ];
+  const methods = osType === 'windows' ? ['ssh', 'wmi', 'auto'] : ['ssh'];
+  return methods.map(id => ({ id, name: installMethodMap.value[id] }));
 };
+
+const installMethodBatchOptions = computed(() => {
+  const hasWindows = tableData.value?.some(row => row.os_type === 'windows');
+  return getInstallMethodOptions(hasWindows ? 'windows' : '');
+});
 
 const rules: ValidationRules = {
   bk_host_innerip: [
@@ -1453,15 +1441,7 @@ const handleChangeMode = (val: string, row: any, rowIndex: number) => {
 
 const handleInstallMethodChange = (val: string, row: any, rowIndex: number) => {
   if (!val) return;
-  if (row.os_type === 'windows') {
-    // Windows：WMI 用 WMI 端口，SSH/自动用 SSH 端口
-    row.login_port = val === 'wmi'
-      ? window.PROJECT_CONFIG.WINDOWS_WMI_PORT_DEFAULT
-      : window.PROJECT_CONFIG.WINDOWS_SSH_PORT_DEFAULT;
-  } else {
-    // Linux：SSH/自动都用 SSH 端口
-    row.login_port = window.PROJECT_CONFIG.UNIX_SSH_PORT_DEFAULT;
-  }
+  Object.assign(row, { login_port: getDefaultPort(row.os_type, val) });
   handleFieldBlur(rowIndex, 'login_port', row.login_port);
 };
 
@@ -1499,18 +1479,17 @@ const syncSudoState = (row: any) => {
 
 const handleChangeOsType = (val: string, row: any, rowIndex: number) => {
   if (val === 'windows') {
-    const port = getDefaultPort('windows', row.install_method);
-    row.login_port = port;
-    row.login_user = 'administrator';
+    const method = props.isReinstall ? row.install_method : getWindowsInstallMethodDefault();
+    const port = getDefaultPort('windows', method);
+    Object.assign(row, { install_method: method, login_port: port, login_user: 'administrator' });
     handleFieldBlur(rowIndex, 'login_port', port);
     handleFieldBlur(rowIndex, 'login_user', 'administrator');
   } else if (val) {
-    row.login_port = window.PROJECT_CONFIG.UNIX_SSH_PORT_DEFAULT;
-    row.login_user = 'root';
-    // Non-Windows Unix OSes do not support WMI; reset to SSH if previously WMI.
-    if (row.install_method === 'wmi') {
-      row.install_method = 'ssh';
-    }
+    Object.assign(row, {
+      install_method: 'ssh',
+      login_port: window.PROJECT_CONFIG.UNIX_SSH_PORT_DEFAULT,
+      login_user: 'root',
+    });
     handleFieldBlur(rowIndex, 'login_port', window.PROJECT_CONFIG.UNIX_SSH_PORT_DEFAULT);
     handleFieldBlur(rowIndex, 'login_user', 'root');
   }
@@ -1544,8 +1523,12 @@ const handleBatchEdit = (field: string, value: any) => {
 
   tableData.value?.forEach((item: any, index: number) => {
     if (field === 'bk_networkunit_id' && Number(item.bk_networkarea_id) === unassignedAreaId) return;
-    // Only Windows supports WMI: skip non-Windows rows when batch-selecting WMI.
-    if (field === 'install_method' && value === 'wmi' && item.os_type !== 'windows') {
+    if (field === 'install_method') {
+      if (value === 'wmi' && item.os_type !== 'windows') return;
+      const method = item.os_type === 'windows' ? value : 'ssh';
+      Object.assign(item, { install_method: method });
+      handleFieldBlur(index, field, method);
+      handleInstallMethodChange(method, item, index);
       return;
     }
 
@@ -1563,31 +1546,12 @@ const handleBatchEdit = (field: string, value: any) => {
 
     handleFieldBlur(index, field, value);
 
-    if (field === 'login_user' || field === 'os_type') {
+    if (field === 'login_user') {
       syncSudoState(item);
     }
 
-    if (field === 'install_method') {
-      // 批量设置安装方式后联动默认端口（复用行内切换逻辑）
-      handleInstallMethodChange(value, item, index);
-    }
-
     if (field === 'os_type') {
-      if (value === 'windows') {
-        const port = getDefaultPort('windows', item.install_method);
-        item.login_port = port;
-        item.login_user = 'administrator';
-        handleFieldBlur(index, 'login_port', port);
-        handleFieldBlur(index, 'login_user', 'administrator');
-      } else if (value) {
-        item.login_port = window.PROJECT_CONFIG.UNIX_SSH_PORT_DEFAULT;
-        item.login_user = 'root';
-        if (item.install_method === 'wmi') {
-          item.install_method = 'ssh';
-        }
-        handleFieldBlur(index, 'login_port', window.PROJECT_CONFIG.UNIX_SSH_PORT_DEFAULT);
-        handleFieldBlur(index, 'login_user', 'root');
-      }
+      handleChangeOsType(value, item, index);
     }
 
     if (field === 'bk_networkunit_id') {

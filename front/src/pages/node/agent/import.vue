@@ -56,7 +56,7 @@
                 :data="systemData"
                 :border="true"
                 width="568"
-                empty-text="$t('platform.nodeMan.installAgentPage.noAvailableVersion')">
+                :empty-text="$t('platform.nodeMan.installAgentPage.noAvailableVersion')">
                 <TableColumn
                   field="os"
                   :title="$t('platform.nodeMan.installAgentPage.osArch')"
@@ -143,9 +143,11 @@ import { Table, TableColumn } from '@blueking/table';
 import Preview from './preview.vue';
 
 import type { AgentInstallInfo } from '@/@types/node_agent.d';
+import { PackageService } from '@/api/modules/pkg';
 import { TopoService } from '@/api/modules/topo';
+import { PACKAGE_GENERATION } from '@/common/const';
 import { encrypt, initPublicKey } from '@/common/crypto';
-import { getDefaultLoginMode, resolveLoginMode, scrollToFirstErrorByClassNames } from '@/common/util';
+import { getDefaultLoginMode, resolveLoginMode, resolveReinstallInstallMethod, scrollToFirstErrorByClassNames } from '@/common/util';
 import Validate from '@/components/validate.vue';
 import { useMainStore } from '@/stores/main';
 
@@ -206,24 +208,24 @@ const isAdvancedShow = ref(false);
 const activeInstallType = computed(() => mainStore.agentSetupType);
 
 // 系统版本
-const systemData = ref([
-  {
-    os: 'linux_amd64',
-    version: '',
-  },
-  {
-    os: 'darwin_amd64',
-    version: '',
-  },
-  {
-    os: 'linux_arm64',
-    version: '',
-  },
-  {
-    os: 'windows_amd64',
-    version: '',
-  },
-]);
+const systemData = ref<Array<{ os: string; version: string }>>([]);
+
+const getVersions = async () => {
+  const res = await PackageService.ListReleaseAgentBrief({
+    page: { limit: 500, offset: 0 },
+    generation: PACKAGE_GENERATION,
+    exact_include_conditions: {
+      release_type: ['agent'],
+      enabled: [true],
+    },
+  }).catch(() => ({
+    total: 0,
+    items: [],
+  }));
+  const enabledItems = res.items.filter(item => item.enabled && item.os_type && item.cpu_arch);
+  const osKeys = [...new Set(enabledItems.map(item => `${item.os_type}_${item.cpu_arch}`))];
+  systemData.value = osKeys.map(os => ({ os, version: '' }));
+};
 
 const tableSetting = reactive({
   fields: [
@@ -288,6 +290,7 @@ const isBatch = ref(false);
 const handleChooseVersion = (row: { version: string; os: string }) => {
   isShowDialog.value = true;
   dialogData.value = [row];
+  isBatch.value = false;
 };
 // 批量选择版本
 const handleBatchEditVersion = () => {
@@ -311,8 +314,9 @@ const setInputRef = (
   el: InstanceType<typeof Validate> | null,
 ) => {
   if (el) {
-    const key = os;
-    inputRefs.value.set(key, el);
+    inputRefs.value.set(os, el);
+  } else {
+    inputRefs.value.delete(os);
   }
 };
 const systemValidate = async () => {
@@ -371,8 +375,8 @@ const handlePreview = async () => {
       previewData.data.target_version = systemData.value
         .filter((item: any) => !!item.version)
         .map((item) => {
-          const [type, cpu_arch] = item.os.split('_');
-          const os_type = type;
+          const [os_type, ...arch] = item.os.split('_');
+          const cpu_arch = arch.join('_');
           return {
             os_type,
             cpu_arch,
@@ -404,62 +408,80 @@ const handleBeforeClose = (): Promise<boolean> => new Promise((resolve, reject) 
 });
 
 watch(() => isShow.value, async () => {
-  if (isShow.value && props.data.length) {
+  if (isShow.value) {
     isAdvancedShow.value = false;
-    // 使用TopoService.HostList接口进行切片查询获取数据
-    if (props.isCrossPageSelection) {
-      // 跨页全选模式：使用HostList接口分页获取所有数据
-      const allHosts = [];
-      const pageSize = 1000; // 每页大小
-      let offset = 0;
-      let hasMore = true;
-      loading.value = true;
+    systemData.value = [];
+    inputRefs.value.clear();
+    const versionsPromise = getVersions();
+    if (props.data.length) {
+      // 使用TopoService.HostList接口进行切片查询获取数据
+      if (props.isCrossPageSelection) {
+        // 跨页全选模式：使用HostList接口分页获取所有数据
+        const allHosts = [];
+        const pageSize = 1000; // 每页大小
+        let offset = 0;
+        let hasMore = true;
+        loading.value = true;
 
-      while (hasMore) {
-        const hostListData = await TopoService.HostList({
-          page: { offset, limit: pageSize },
-          only_count: false,
-          ...props.params,
-        }).catch(() => ({ total: 0, items: [] }));
+        while (hasMore) {
+          const hostListData = await TopoService.HostList({
+            page: { offset, limit: pageSize },
+            only_count: false,
+            ...props.params,
+          }).catch(() => ({ total: 0, items: [] }));
 
-        if (hostListData.items && hostListData.items.length > 0) {
-          allHosts.push(...hostListData.items);
-          offset += pageSize;
+          if (hostListData.items && hostListData.items.length > 0) {
+            allHosts.push(...hostListData.items);
+            offset += pageSize;
 
-          // 如果返回的数据少于pageSize，说明没有更多数据了
-          if (hostListData.items.length < pageSize) {
+            // 如果返回的数据少于pageSize，说明没有更多数据了
+            if (hostListData.items.length < pageSize) {
+              hasMore = false;
+            }
+          } else {
             hasMore = false;
           }
-        } else {
-          hasMore = false;
         }
-      }
 
-      formData.info = allHosts.map((host: any) => ({
-        ...initData,
-        ...host.state,
-        ...host.info,
-        ...host,
-        bk_networkunit_id: normalizeNetworkUnitId(host.info.bk_networkunit_id),
-        bk_host_innerip: host.info.bk_host_innerip_list?.join(','),
-        bk_host_innerip_v6: host.info.bk_host_innerip_v6_list?.join(','),
-        login_ip: host.info?.login_ip || host.login_ip || host.info?.bk_host_innerip_list?.[0] || '',
-        login_mode: resolveLoginMode(host.info?.login_mode),
-      }));
-      loading.value = false;
-    } else {
-      // 本页选择模式：使用原有数据
-      formData.info = props.data.map(({ info, state, ...rest }: any) => ({
-        ...initData,
-        target_version: state?.node_version,
-        ...rest,
-        bk_networkunit_id: normalizeNetworkUnitId(info.bk_networkunit_id),
-        bk_host_innerip: info.bk_host_innerip_list?.[0],
-        bk_host_innerip_v6: info.bk_host_innerip_v6_list?.[0],
-        login_ip: info?.login_ip || info?.bk_host_innerip_list?.[0] || '',
-        login_mode: resolveLoginMode(rest.login_mode || info?.login_mode),
-      }));
+        formData.info = allHosts.map((host: any) => ({
+          ...initData,
+          ...host.state,
+          ...host.info,
+          ...host,
+          bk_networkunit_id: normalizeNetworkUnitId(host.info.bk_networkunit_id),
+          bk_host_innerip: host.info.bk_host_innerip_list?.join(','),
+          bk_host_innerip_v6: host.info.bk_host_innerip_v6_list?.join(','),
+          login_ip: host.info?.login_ip || host.login_ip || host.info?.bk_host_innerip_list?.[0] || '',
+          login_mode: resolveLoginMode(host.info?.login_mode),
+          install_method: resolveReinstallInstallMethod(
+            host.info?.install_method,
+            host.info?.os_type ?? host.os_type,
+          ),
+        }));
+        loading.value = false;
+      } else {
+        // 本页选择模式：使用原有数据
+        formData.info = props.data.map(({ info, state, ...rest }: any) => ({
+          ...initData,
+          target_version: state?.node_version,
+          ...rest,
+          bk_networkunit_id: normalizeNetworkUnitId(info.bk_networkunit_id),
+          bk_host_innerip: info.bk_host_innerip_list?.[0],
+          bk_host_innerip_v6: info.bk_host_innerip_v6_list?.[0],
+          login_ip: info?.login_ip || info?.bk_host_innerip_list?.[0] || '',
+          login_mode: resolveLoginMode(rest.login_mode || info?.login_mode),
+          install_method: resolveReinstallInstallMethod(
+            info?.install_method ?? rest.install_method,
+            info?.os_type ?? rest.os_type,
+          ),
+        }));
+      }
     }
+    await versionsPromise;
+  } else {
+    isAdvancedShow.value = false;
+    systemData.value = [];
+    inputRefs.value.clear();
   }
 });
 onMounted(async () => {

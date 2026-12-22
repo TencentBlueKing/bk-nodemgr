@@ -42,6 +42,8 @@ POST /api/v3/deploy_policy/update
 
 #### deploy_policies[n].specs[n]
 
+仅当 `fields.specs` 为 `true` 时检查重复部署声明。同一策略内，`specify_plugin` 中的 `plugin_name` 不得重复。`specify_plugin_pkg` 和 `project_plugin_pkg_to_hosts` 中的 `plugin_pkg_name` 合并判重，即使执行机不同也不能重复声明同一包。纯配置 spec 不参与判重。批量更新时，不同策略之间不做此项判重。
+
 部署规范定义了期望的最终状态。参数结构和当前执行支持范围见[创建部署策略](DeployPolicySvc_Create.md)；反向清理仅支持本页列出的四种类型。
 
 | 参数名称 | 参数类型 | 必选 | 描述                                                                                                                                                                                                            |

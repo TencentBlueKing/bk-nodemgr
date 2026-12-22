@@ -1,6 +1,6 @@
 import dayjs from "dayjs";
-import utc from "dayjs/plugin/utc";
 import timezone from "dayjs/plugin/timezone";
+import utc from "dayjs/plugin/utc";
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -186,6 +186,15 @@ export function formatIdName(id: number | string, name?: string): string {
 
 export function getFirstIp(ip: string | undefined): string {
   return ip?.split(',')[0]?.trim() || '';
+}
+
+export function getWindowsInstallMethodDefault(): 'auto' | 'ssh' | 'wmi' {
+  const method = window.PROJECT_CONFIG?.WINDOWS_INSTALL_METHOD_DEFAULT;
+  return method === 'auto' || method === 'ssh' ? method : 'wmi';
+}
+
+export function resolveReinstallInstallMethod(method?: string, osType?: string): string {
+  return osType?.toLowerCase() === 'windows' ? method || 'auto' : 'ssh';
 }
 
 export function getDefaultLoginMode(): string {

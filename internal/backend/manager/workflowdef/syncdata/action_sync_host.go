@@ -20,6 +20,7 @@ package syncdata
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
@@ -182,7 +183,7 @@ func (act *actionSyncHost) Do(ctx *action.InstanceContext) error {
 		return err
 	}
 
-	if err := act.tryTriggerCorrectAgentID(ctx, std, changes.updateHosts, changes.dbData); err != nil {
+	if err := act.tryTriggerCorrectAgentID(ctx, std, extractUpdateHosts(changes.updateHosts), changes.dbData); err != nil {
 		return err
 	}
 
@@ -191,7 +192,9 @@ func (act *actionSyncHost) Do(ctx *action.InstanceContext) error {
 
 func getHostSearchSelection() *types.HostFieldSelection {
 	return &types.HostFieldSelection{
-		// Sync only needs host_id for comparison and dynamic fields for repair/sync.
+		// Compare business and topology before syncing static fields and repairing dynamic fields.
+		BizID:         true,
+		Topo:          true,
 		HostID:        true,
 		NetworkAreaID: false,
 		InnerIPList:   false,
@@ -206,8 +209,41 @@ func getHostSearchSelection() *types.HostFieldSelection {
 	}
 }
 
+type updateHost struct {
+	host          *types.Host
+	hasTopoChange bool
+}
+
+func extractUpdateHosts(updates []*updateHost) []*types.Host {
+	return conv.SliceToSlice(updates, func(update *updateHost) *types.Host { return update.host })
+}
+
+func hasHostTopoChanged(dbHost, cmdbHost *types.Host) bool {
+	if dbHost != nil && dbHost.Static != nil && cmdbHost != nil && cmdbHost.Static != nil &&
+		dbHost.Static.BizID != cmdbHost.Static.BizID {
+
+		return true
+	}
+
+	topoSet := func(host *types.Host) map[types.HostTopo]struct{} {
+		if host == nil || host.Static == nil {
+			return nil
+		}
+		set := make(map[types.HostTopo]struct{}, len(host.Static.Topo))
+		for _, topo := range host.Static.Topo {
+			if topo != nil {
+				set[types.HostTopo{SetID: topo.SetID, ModuleID: topo.ModuleID}] = struct{}{}
+			}
+		}
+
+		return set
+	}
+
+	return !maps.Equal(topoSet(dbHost), topoSet(cmdbHost))
+}
+
 type hostSyncChanges struct {
-	updateHosts            []*types.Host
+	updateHosts            []*updateHost
 	insertHosts            []*types.Host
 	deleteHostIDs          []int64
 	updateAgentIDHosts     []*types.Host
@@ -221,7 +257,8 @@ func (act *actionSyncHost) persistHostSyncChanges(
 	changes hostSyncChanges,
 ) error {
 
-	if err := batchHandleHosts(nCtx, changes.updateHosts, func(hosts ...*types.Host) error {
+	hostsToUpdate := extractUpdateHosts(changes.updateHosts)
+	if err := batchHandleHosts(nCtx, hostsToUpdate, func(hosts ...*types.Host) error {
 		return act.storageHost.UpdateHostStaticFields(nCtx, types.UpdateAllHostStaticFields(), hosts...)
 	}); err != nil {
 		return err
@@ -251,7 +288,7 @@ func (act *actionSyncHost) persistHostSyncChanges(
 
 	userRepairHosts := act.fillDefaultUsers(
 		ctx,
-		slices.Concat(changes.updateHosts, changes.insertHosts),
+		slices.Concat(hostsToUpdate, changes.insertHosts),
 		changes.dbData,
 	)
 
@@ -263,10 +300,11 @@ func (act *actionSyncHost) persistHostSyncChanges(
 // nolint: gocognit
 func (act *actionSyncHost) doubleCheckNeedPersistHosts(
 	std *syncDataUtils.SyncDataActionStandarder,
-	updateHosts, insertHosts []*types.Host,
+	updateHosts []*updateHost,
+	insertHosts []*types.Host,
 	deleteHostIDs []int64,
-	dbData []*types.Host) (
-	hostSyncChanges, error) {
+	dbData []*types.Host,
+) (hostSyncChanges, error) {
 
 	var (
 		finalInsertHosts   = make([]*types.Host, 0)
@@ -296,7 +334,7 @@ func (act *actionSyncHost) doubleCheckNeedPersistHosts(
 
 		for _, host := range insertHosts {
 			if dbHost, ok := dbHost[host.HostID]; ok {
-				updateHosts = append(updateHosts, host)
+				updateHosts = append(updateHosts, &updateHost{host: host, hasTopoChange: hasHostTopoChanged(dbHost, host)})
 				dbData = append(dbData, dbHost)
 
 				continue
@@ -330,20 +368,29 @@ func (act *actionSyncHost) doubleCheckNeedPersistHosts(
 	}
 
 	dbData = conv.SliceUnique(dbData)
-	updateAgentIDHosts, err := getAndFillEmptyDynamicAgentIDByStaticSyncedAgentID(updateHosts, dbData)
+	hostsToUpdate := extractUpdateHosts(updateHosts)
+	updateAgentIDHosts, err := getAndFillEmptyDynamicAgentIDByStaticSyncedAgentID(hostsToUpdate, dbData)
 	if err != nil {
 		return hostSyncChanges{}, err
 	}
-	updateAdvertiseIPHosts := fillDefaultAdvertiseIPs(updateHosts, dbData)
+	updateAdvertiseIPHosts := fillDefaultAdvertiseIPs(hostsToUpdate, dbData)
 	insertAdvertiseIPHosts := fillDefaultAdvertiseIPs(finalInsertHosts, nil)
 
+	topoChanges := 0
+	for _, update := range updateHosts {
+		if update.hasTopoChange {
+			topoChanges++
+		}
+	}
 	std.InstanceData().Log().
-		Zh("对比完成，需更新 %d 台、需更新AgentID %d 台、需修补服务IP %d 台、新增 %d 台、删除 %d 台主机",
-			len(updateHosts), len(updateAgentIDHosts), len(updateAdvertiseIPHosts)+len(insertAdvertiseIPHosts),
+		Zh("对比完成，需更新 %d 台（其中拓扑变化 %d 台）、需更新AgentID %d 台、需修补服务IP %d 台、新增 %d 台、删除 %d 台主机",
+			len(updateHosts), topoChanges, len(updateAgentIDHosts),
+			len(updateAdvertiseIPHosts)+len(insertAdvertiseIPHosts),
 			len(finalInsertHosts), len(finalDeleteHostIDs)).
-		En("compared hosts, %d hosts need to update, %d hosts need to update AgentID, "+
+		En("compared hosts, %d hosts need to update (%d topology changes), %d hosts need to update AgentID, "+
 			"%d hosts need to repair advertise IP, %d hosts need to insert, %d hosts need to delete",
-			len(updateHosts), len(updateAgentIDHosts), len(updateAdvertiseIPHosts)+len(insertAdvertiseIPHosts),
+			len(updateHosts), topoChanges, len(updateAgentIDHosts),
+			len(updateAdvertiseIPHosts)+len(insertAdvertiseIPHosts),
 			len(finalInsertHosts), len(finalDeleteHostIDs)).
 		Info()
 
@@ -379,9 +426,9 @@ func batchHandleHostIDs(nCtx contextx.IContext, hostIDs []int64, fn func(hostIDs
 }
 
 func (act *actionSyncHost) compareData(cmdbData, dbData []*types.Host) (
-	[]*types.Host, []*types.Host, []int64, error) {
+	[]*updateHost, []*types.Host, []int64, error) {
 
-	updateHosts := make([]*types.Host, 0)
+	updateHosts := make([]*updateHost, 0)
 	insertHosts := make([]*types.Host, 0)
 	deleteHostIDs := make([]int64, 0)
 
@@ -399,7 +446,7 @@ func (act *actionSyncHost) compareData(cmdbData, dbData []*types.Host) (
 		if cmdbHost, exists := cmdbHostMap[host.HostID]; exists {
 			// The host exists in the CMDB and is added to the update list
 			// Note: cmdbHost is used here instead of host, because we want to use the CMDB data as the prevailing one
-			updateHosts = append(updateHosts, cmdbHost)
+			updateHosts = append(updateHosts, &updateHost{host: cmdbHost, hasTopoChange: hasHostTopoChanged(host, cmdbHost)})
 			delete(cmdbHostMap, host.HostID)
 		} else {
 			// The host does not exist in the CMDB and should be removed from the database

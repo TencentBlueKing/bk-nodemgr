@@ -329,7 +329,7 @@ import { PackageService } from '@/api/modules/pkg';
 import { TopoService } from '@/api/modules/topo';
 import { PACKAGE_GENERATION } from '@/common/const';
 import { encrypt, initPublicKey } from '@/common/crypto';
-import { getDefaultLoginMode, scrollToFirstErrorByClassNames } from '@/common/util';
+import { getDefaultLoginMode, getWindowsInstallMethodDefault, scrollToFirstErrorByClassNames } from '@/common/util';
 import BizSelect from '@/components/biz-select.vue';
 import UnitSelector from '@/components/unitSelector.vue';
 import Validate from '@/components/validate.vue';
@@ -421,24 +421,7 @@ const previewData = reactive({
   isShow: false,
   data: null,
 });
-const systemData = ref([
-  {
-    os: 'linux_amd64',
-    version: '',
-  },
-  {
-    os: 'darwin_amd64',
-    version: '',
-  },
-  {
-    os: 'linux_arm64',
-    version: '',
-  },
-  {
-    os: 'windows_amd64',
-    version: '',
-  },
-]);
+const systemData = ref<Array<{ os: string; version: string }>>([]);
 const rules = {};
 const isAdvancedShow = ref(false);
 const isShowDialog = ref(false);
@@ -456,6 +439,7 @@ const handleChange = (value: string) => {
 const handleChooseVersion = (row: { version: string; os: string }) => {
   isShowDialog.value = true;
   dialogData.value = [row];
+  isBatch.value = false;
 };
 // 批量选择版本
 const handleBatchEditVersion = () => {
@@ -490,7 +474,12 @@ const handleExcelImportCancel = () => {
 };
 const handleUpload = (data: any) => {
   const rows = data?.items || [];
-  excelImportData.value = rows.filter((row: any) => !row.error_message);
+  excelImportData.value = rows.filter((row: any) => !row.error_message).map((row: any) => ({
+    ...row,
+    install_method: row.os_type?.toLowerCase() === 'windows'
+      ? row.install_method || getWindowsInstallMethodDefault()
+      : 'ssh',
+  }));
   excelImportErrors.value = rows.filter((row: any) => row.error_message);
   if (excelImportErrors.value.length) {
     Message({
@@ -554,8 +543,9 @@ const setInputRef = (
   el: InstanceType<typeof Validate> | null,
 ) => {
   if (el) {
-    const key = os;
-    inputRefs.value.set(key, el);
+    inputRefs.value.set(os, el);
+  } else {
+    inputRefs.value.delete(os);
   }
 };
 const systemValidate = async () => {
@@ -652,30 +642,16 @@ const getVersions = async () => {
     generation: PACKAGE_GENERATION,
     exact_include_conditions: {
       release_type: ['agent'],
+      enabled: [true],
     },
   }).catch(() => ({
     total: 0,
     items: [],
   }));
-  const osMap: any = {};
-  res.items.forEach((item) => {
-    const key = `${item.os_type}_${item.cpu_arch}`;
-    if (!osMap[key]) {
-      osMap[key] = {
-        name: key,
-        enableVersions: [],
-      };
-    }
-    if (item.enabled) {
-      osMap[key].enableVersions.push({
-        version: item.version,
-        os_type: item.os_type,
-        cpu_arch: item.cpu_arch,
-      });
-    }
-  });
-  availableVersions.value = res.items.filter(item => item.enabled);
-  systemData.value = systemData.value.filter(item => !!osMap[item.os]?.enableVersions.length);
+  const enabledItems = res.items.filter(item => item.enabled && item.os_type && item.cpu_arch);
+  const osKeys = [...new Set(enabledItems.map(item => `${item.os_type}_${item.cpu_arch}`))];
+  availableVersions.value = enabledItems;
+  systemData.value = osKeys.map(os => ({ os, version: '' }));
 };
 
 const applyHistoricalPrefill = async () => {
@@ -744,12 +720,15 @@ watch(
 );
 watch(() => isShow.value, async () => {
   if (isShow.value) {
+    inputRefs.value.clear();
     await getVersions();
     await nextTick();
     await applyHistoricalPrefill();
   } else {
     formRef.value?.clearValidate();
     isAdvancedShow.value = false;
+    systemData.value = [];
+    inputRefs.value.clear();
     Object.assign(formData, {
       type: '',
       bk_biz_id: '',

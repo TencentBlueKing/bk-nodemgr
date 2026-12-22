@@ -103,6 +103,26 @@ flowchart LR
 - 顶层 `iamV3.system.id`、`iamV4.system.id`：已注册的 IAM system ID，默认 `bk_nodemgr`，不从 `global.appCode` 推导，须与对应运行时 `backend.config.iamV3.systemID`、`backend.config.iamV4.systemID` 保持一致。`iamV3.provider.host`、`iamV4.provider.host` 为空时，使用 `global.bkApiUrlTmpl` 生成 `bk-nodemgr` 网关地址；原生 overrides 仍优先。
 - `iamV3.provider.path`、`iamV4.provider.path` 未设置或为空时，分别取 `backend.config.iamV3.callbackPath`、`backend.config.iamV4.callbackPath`，默认是 `/api/v3/iam/v3/resource`、`/api/v3/iam/v4/resource`。显式 `provider.path` 优先；`callbackPath` 不改变 Backend 固定路由，自定义外部路径需配置相应网关映射。在原生 overrides 中修改 `callbackPath` 时，须同时覆盖对应的 `provider.path`，因为 environment 映射已在 overrides 加载前完成。
 
+### apigwSync
+
+顶层 `apigwSync` 映射到 backend release 的 Chart 原生配置，默认 `enabled: false`。启用后由 Chart 的 post-install/post-upgrade Job 同步网关，不新增独立 release。
+
+填写示例见 [`environments/example/env.yaml`](environments/example/env.yaml) 的 `apigwSync`。应用凭证默认复用 `global.appCode`、`global.appSecret`；开启 KMS 时仍由 Chart 的 KMS 集成解析凭证。管理 API 地址默认复用 `global.bkApiUrlTmpl`，仅将 `{gateway_name}` 替换为 `{api_name}`，保留其余路径（包括 stage）。不要提交真实凭证。
+
+普通环境只需配置 `enabled`、`mcp.enabled` 和 `config.stages`：示例 stage 为 `prod`，回源地址使用 example 的 Backend Service 域名和 `basicServer` 端口 `28102`。修改 release、namespace 或端口时，须同步调整回源地址；API Gateway 无法访问集群 Service 时，改用其可达的地址。回源地址只包含协议、域名或 IP 和可选端口，不包含路径。启用前核对实际配置，默认不发布 stage，MCP 同步默认关闭。
+
+网关名 `bk-nodemgr` 和默认不发布参数由模板提供，无需重复填写环境变量。只有管理 API 地址规则与全局模板不同、使用独立同步应用或需要其他高级参数时，才显式配置 `apigwSync.extraEnvVars`；也可通过 `overrides/backend.yaml` 覆盖。显式列表（包括空列表）不会与自动生成的环境变量合并。
+
+`extraEnvVars` 和 `config.stages` 均按列表整体覆盖。自定义 `extraEnvVars` 时应显式保留 `NO_PUB: "true"`，且不要设置 `RELEASE_STAGES`，除非确实需要发布；当前同步脚本只要收到非空 `RELEASE_STAGES` 就会执行对应 stage 的发布。关闭发布不代表只读：同步仍会更新网关配置、资源、文档和授权，并删除不在资源定义中的旧资源。
+
+完整字段及默认值见 `../../helm/bk-nodemgr/values.yaml` 的 `apigwSync`。`overrides/backend.yaml` 中的原生配置仍优先于 environment 映射。
+
+### aidevSync
+
+顶层 `aidevSync` 仅传给 backend release，默认关闭。`bkApiUrlTmpl` 未填写时，取 `global.bkApiUrlTmpl` 并把 `{gateway_name}` 转为 `{api_name}`。`global.tenantMode` 决定单、多租户模式，不推导应用租户或空间。设置 `aidevSync.bkAdminUsername` 为部署平台生成的管理员登录名，不传 `BKAI_USERNAME`。
+
+启用前确认已推送独立同步镜像，并核对[凭据、空间与覆盖范围](../../helm/bk-nodemgr/CONFIGURATION.md#aidev-智能体同步)。未启用 KMS 时，在 `aidevSync.extraEnvVars` 中独立配置 `BK_APP_CODE` 和 `BK_APP_SECRET`，不读取 `apigwSync.extraEnvVars` 或 `global.appSecret`。启用 KMS 时使用全局信封。
+
 ### application
 
 - `application.config.front.*`：前端页面使用的 BlueKing URL。
@@ -193,7 +213,9 @@ Grafana 默认配置：
 | `false` | 空 | 不自动启用 Trace 上报 |
 | `false` | 非空 | 仅外部采集端（保留 Gateway） |
 
-Gateway 启用时，`file`、`backend`、`application` 的 tracing 自动指向它，未显式设置的采样率默认为 `1`。Gateway 关闭时，不再自动注入 OTLP 配置及采样率，沿用 Chart 默认值或用户显式配置。内置自监控关闭时，也不再默认开启 Profiling 或注入 Pyroscope 地址；服务日志与 Metrics 接口仍保留。
+Gateway 启用时，`file`、`backend`、`application` 的 tracing 自动指向它。HTTP 服务端、Workflow、内部服务调用、第三方服务调用、文件存储与下载及 Global Trace 的缺省采样率为 `1`；MongoDB、Redis 的缺省采样率为 `0`。仅对相应服务支持的组件生效，不会启用原本关闭的业务功能。用户在 `env.yaml` 的 `<service>.config.<component>.traceSampleRate` 中显式配置的值（包括 `0`）优先，Global Trace 使用 `<service>.config.tracing.globalService.traceSampleRate`；原生 overrides 仍可覆盖最终值。
+
+Gateway 关闭时，不再自动注入 OTLP 配置及采样率，沿用 Chart 默认值或用户显式配置。内置自监控关闭时，也不再默认开启 Profiling 或注入 Pyroscope 地址；服务日志与 Metrics 接口仍保留。
 
 如需额外发送到统一采集端，在 `env.yaml` 的 `opentelemetryGateway.exporters` 中填写原生 Collector exporter 配置即可。模板会自动将所有额外 exporter 加入 traces pipeline；无需填写 receivers、processors 或 pipelines。多个 namespace 各自保留 Gateway 时，填写相同的采集端地址即可汇聚，跨 namespace 请使用 Service 完整 DNS，避免指回当前 Gateway 或形成转发环路。`otlp/tempo` 为内置 Tempo 保留名称。高级自定义仍放在 `overrides/*.yaml`，其配置优先于模板生成值。
 
@@ -252,7 +274,7 @@ cd install/helmfile/bk-nodemgr
 导出时仅对以下一级配置块进行精简：
 
 - 当前[主 Chart 的外部依赖子 Chart](../../helm/bk-nodemgr/Chart.yaml)（如 Alloy、Redis 和 `opentelemetryGateway`）。
-- 同步与初始化组件：`iamV3`、`iamV4`、`apigwSync`、`initPackages`。
+- 同步与初始化组件：`iamV3`、`iamV4`、`apigwSync`、`aidevSync`、`initPackages`。
 - 可选集成：`kms`、`bkLogConfig`、`serviceMonitor`。
 - 内部服务：`application`、`backend`、`file`、`backend_extra_worker`。
 

@@ -41,7 +41,7 @@ extraDeploy: []
 image:
   registry: "hub.bktencent.com"
   repository: blueking/bk-nodemgr-server
-  tag: v3.0.1-alpha.138
+  tag: v3.0.1-alpha.140
   ## Specify a imagePullPolicy
   ## Defaults to 'Always' if image tag is 'latest', else set to 'IfNotPresent'
   ## ref: http://kubernetes.io/docs/user-guide/images/#pre-pulling-images
@@ -59,7 +59,7 @@ image:
 apiManagerImage:
   registry: "hub.bktencent.com"
   repository: "blueking/bk-nodemgr-apigw-sync"
-  tag: v3.0.1-alpha.138
+  tag: v3.0.1-alpha.140
   ## Specify a imagePullPolicy
   ## Defaults to 'Always' if image tag is 'latest', else set to 'IfNotPresent'
   ## ref: http://kubernetes.io/docs/user-guide/images/#pre-pulling-images
@@ -1252,6 +1252,7 @@ application:
       bkAppNavOpenSourceURL: ""
       ## windowsWMIPortDefault is the default port for Windows WMI connection, default is 445.
       windowsWMIPortDefault: 445
+      windowsInstallMethodDefault: "wmi"
       ## windowsSSHPortDefault is the default port for Windows SSH connection, default is 22.
       windowsSSHPortDefault: 22
       ## unixSSHPortDefault is the default port for Unix-like OS (Linux, AIX, Darwin, etc.) SSH connection, default is 22.
@@ -2613,6 +2614,34 @@ file:
         traceServiceName: "file"
         traceSampleRate: 0
 
+## Nodemgr AIDEV Agent Package sync (post-install and post-upgrade).
+aidevSync:
+  enabled: false
+  image:
+    registry: "hub.bktencent.com"
+    repository: "blueking/bk-nodemgr-aidev-sync"
+    tag: "" # Defaults to image.tag, not the bkai-init version.
+    pullPolicy: IfNotPresent
+    pullSecrets: []
+  ttlSecondsAfterFinished: 600
+  # Gateway template for both bk-aidev and bk-user, e.g. https://example.com/api/{api_name}/{stage}.
+  bkApiUrlTmpl: ""
+  # Administrator login name for BK User lookup. Empty defaults to bk_admin.
+  bkAdminUsername: ""
+  # Required in multiple tenant mode: the application's actual tenant, not the space prefix.
+  tenantId: ""
+  # Full target ID: bkaidev in single tenant mode, system-bkaidev for global resources in multiple.
+  space: ""
+  # Only these two credential entries are consumed. KMS uses the global envelope instead.
+  extraEnvVars:
+    - name: BK_APP_CODE
+      value: "bk-nodemgr"
+    - name: BK_APP_SECRET
+      value: ""
+  # Submit a regular Agent release after sync. Otherwise update only the draft.
+  publish: false
+  excludeResources: [] # e.g. [agent/ai-nodemgr] for a manually maintained Agent
+
 ## Nodemgr apigw-sync
 apigwSync:
   enabled: false
@@ -2646,9 +2675,9 @@ apigwSync:
   config:
     spec_version: 2
     release:
-      version: "3.0.1-alpha.138"
+      version: "3.0.1-alpha.140"
       title: "bk-nodemgr"
-      comment: "3.0.1-alpha.138"
+      comment: "3.0.1-alpha.140"
     apigateway:
       description: "蓝鲸节点管理"
       description_en: "bk-nodemgr"

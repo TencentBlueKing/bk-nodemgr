@@ -19,6 +19,8 @@
 package deploypolicyworkflow
 
 import (
+	"time"
+
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/base"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 	"go.mongodb.org/mongo-driver/bson"
@@ -75,6 +77,28 @@ func WithoutOperator(operators ...string) OptFn {
 // WithOperateTimeRange filters by the inclusive operation time range.
 func WithOperateTimeRange(timeRange types.TimeRange) OptFn {
 	return base.WithTimeRange(FieldKeyOperateTime, timeRange.StartTime, timeRange.EndTime)
+}
+
+// WithOperateTimeAtOrBefore includes workflows created at or before the boundary, including undated legacy records.
+func WithOperateTimeAtOrBefore(boundary time.Time) OptFn {
+	return func(filter bson.D) bson.D {
+		return bson.D{{Key: "$and", Value: bson.A{filter, bson.D{{Key: "$or", Value: bson.A{
+			bson.M{FieldKeyOperateTime: bson.M{"$lte": boundary}},
+			bson.M{FieldKeyOperateTime: bson.M{"$exists": false}},
+		}}}}}}
+	}
+}
+
+// WithOperateOrUpdateTimeRange includes workflows created or updated within the inclusive range.
+func WithOperateOrUpdateTimeRange(timeRange types.TimeRange) OptFn {
+	return func(filter bson.D) bson.D {
+		created := WithOperateTimeRange(timeRange)(bson.D{})
+		updated := base.WithUpdateAtTimeRange(timeRange)(bson.D{})
+
+		return bson.D{{Key: "$and", Value: bson.A{filter,
+			bson.D{{Key: "$or", Value: bson.A{created, updated}}},
+		}}}
+	}
 }
 
 // WithRunningOrMissingStatus includes legacy records for status backfill by the monitor.

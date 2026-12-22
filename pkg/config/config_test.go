@@ -190,7 +190,7 @@ func TestFront_Validate(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			front := Front{BKSiteURL: tc.siteURL}
+			front := Front{BKSiteURL: tc.siteURL, WindowsInstallMethodDefault: "wmi"}
 			err := front.Validate()
 			if tc.errMsg == "" {
 				require.NoError(t, err)
@@ -882,4 +882,21 @@ func TestFileService_DownloaderUseEnvProxyDefaultsAndOverride(t *testing.T) {
 	loaded := NewFileService()
 	require.NoError(t, loaded.LoadFromFile(configPath))
 	assert.True(t, loaded.Downloader.UseEnvProxy)
+}
+
+func TestWindowsInstallMethodDefault(t *testing.T) {
+	svc := NewApplicationService()
+	require.Equal(t, "wmi", svc.Front.WindowsInstallMethodDefault)
+	path := filepath.Join(t.TempDir(), "application.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("front:\n  windowsInstallMethodDefault: ''\n"), 0o600))
+	require.NoError(t, svc.Load(path))
+	require.Equal(t, "wmi", svc.Front.WindowsInstallMethodDefault)
+	for _, method := range []string{"auto", "wmi", "ssh"} {
+		svc.Front.WindowsInstallMethodDefault = method
+		require.NoError(t, svc.Front.Validate())
+	}
+	for _, method := range []string{"", "SSH", "other"} {
+		svc.Front.WindowsInstallMethodDefault = method
+		require.ErrorContains(t, svc.Front.Validate(), "windowsInstallMethodDefault")
+	}
 }

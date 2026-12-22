@@ -991,6 +991,25 @@ historyInstall:
   notice: History is not a complete installation snapshot. Only recoverable parameters and authentication modes are copied, never passwords or keys. Historical IPv6 addresses, connection methods and target versions may be missing. Review and complete them before installing.
   review: Conflicting, missing or unavailable shared parameters have been cleared. Select the installation mode, business, area, unit, installation source, ports or versions again. They will not be replaced with defaults.
   unavailable: 'Historical deployment parameters for {count} hosts could not be recovered. These hosts were not added to the installation form.'
+pluginHistoryInstall:
+  onePlugin: Select installation operations for only one plugin before recreating.
+  notice: Historical plugin installation inputs have been copied. Submitting creates a fresh installation without changing the old task. Review the version, configuration and deployment specification for each platform.
+  review: Conflicting or unrecoverable parameters within a platform have been cleared. Complete them again and select an available version when needed; default versions are not substituted. An unspecified deployment specification follows normal installation behavior.
+  confirmReview: I have reviewed and confirmed the shared configuration and deployment specification for each platform
+  expired: Historical inputs are no longer available. Return to the history task and select again. Refreshing does not preserve custom configuration.
+  hostUnavailable: Some hosts are unavailable or lack OS/architecture metadata. Return to the history task and select again.
+  loadFailed: Failed to load historical installation inputs. Return to the history task and try again.
+  unavailable: 'Historical inputs for {count} installation operations could not be recovered. These operations were not added to the form.'
+  versionRequired: Select an available version for every target platform and wait for host metadata to finish loading.
+  invalidSpec: Check deployment specifications. Resource limits must be nonnegative numbers; check intervals and timeouts must be nonnegative integers.
+  spec: Deployment specification
+  customSpec: Customize deployment specification (otherwise use normal installation defaults)
+  cpu_limit_percent: CPU limit (%)
+  mem_limit_percent: Memory limit (%)
+  restart_type: Restart mode
+  start_check_seconds: Start check interval (seconds)
+  stop_check_seconds: Stop check interval (seconds)
+  operate_timeout_seconds: Operation timeout (seconds)
 taskDetail:
   searchPlaceholder: Select IP, Network Area, Business, Target Version, Status
   batchRetry: Batch Retry

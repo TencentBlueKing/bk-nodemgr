@@ -365,12 +365,11 @@ func (c *cli) findTopoNodePaths(ctx contextx.IContext, req *FindTopoNodePathsReq
 }
 
 // findModuleBatch find module batch.
-// nolint: unused
 func (c *cli) findModuleBatch(ctx contextx.IContext, req *FindModuleBatchReq) (*FindModuleBatchResp, error) {
 	resp := new(BaseBroker[*FindModuleBatchResp])
 	header, err := c.getHeader(ctx)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to get cmdb header: %w", err)
 	}
 
 	err = c.client.Post().
@@ -381,11 +380,11 @@ func (c *cli) findModuleBatch(ctx contextx.IContext, req *FindModuleBatchReq) (*
 		EnableLogBody().
 		Do().Into(resp)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to request module batch: %w", err)
 	}
 
 	if err := resp.IsFailed(); err != nil {
-		return nil, fmt.Errorf("find module batch failed: %v", err)
+		return nil, fmt.Errorf("find module batch failed: %w", err)
 	}
 
 	return resp.Data, nil

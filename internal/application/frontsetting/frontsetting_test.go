@@ -58,13 +58,14 @@ func TestNewFrontSettingNormalizesURLs(t *testing.T) {
 	t.Parallel()
 
 	setting, err := NewFrontSetting(Option{
-		BKLoginURL:            "https://login.example.com/",
-		BKRequestIDHeaderKEy:  "X-Request-Id",
-		BKUserWebURL:          "https://user.example.com/",
-		BKDomain:              "https://domain.example.com///",
-		BKDocsCenterURL:       "https://docs.example.com/",
-		BKSharedResBaseJSURL:  "https://shared-res.example.com/base.js/",
-		BKAppNavOpenSourceURL: "https://github.com/TencentBlueKing/bk-nodemgr/",
+		BKLoginURL:                  "https://login.example.com/",
+		BKRequestIDHeaderKEy:        "X-Request-Id",
+		BKUserWebURL:                "https://user.example.com/",
+		BKDomain:                    "https://domain.example.com///",
+		BKDocsCenterURL:             "https://docs.example.com/",
+		BKSharedResBaseJSURL:        "https://shared-res.example.com/base.js/",
+		BKAppNavOpenSourceURL:       "https://github.com/TencentBlueKing/bk-nodemgr/",
+		WindowsInstallMethodDefault: "auto",
 	})
 	require.NoError(t, err)
 
@@ -74,6 +75,7 @@ func TestNewFrontSettingNormalizesURLs(t *testing.T) {
 	require.Equal(t, "https://docs.example.com", setting.BKDocsCenterURL())
 	require.Equal(t, "https://shared-res.example.com/base.js", setting.BKSharedResBaseJSURL())
 	require.Equal(t, "https://github.com/TencentBlueKing/bk-nodemgr", setting.BKAppNavOpenSourceURL())
+	require.Equal(t, "auto", setting.WindowsInstallMethodDefault())
 }
 
 func TestNewFrontSettingSiteURL(t *testing.T) {

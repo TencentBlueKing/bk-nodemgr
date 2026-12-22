@@ -86,10 +86,10 @@ application:
 {{- $iamV4 := deepCopy (dig "iamV4" dict $config) }}
 {{- $_ := set $iamV4 "authMode" (dig "global" "authMode" "un" .Values) }}
 {{- $_ := set $config "iamV4" $iamV4 }}
-{{- range $configName := list "infoServer" "adminServer" "basicServer" "callbackServer" "proxyServer" "jinja2xServer" "wmi" "jinja2x" "workflow" "cmdb" "gse" "userManager" "monitor" "mongodb" "redis" "iamV3" "file" }}
+{{- range $configName := list "infoServer" "adminServer" "basicServer" "callbackServer" "proxyServer" "jinja2xServer" "wmi" "jinja2x" "workflow" "cmdb" "gse" "userManager" "monitor" "mongodb" "redis" "iamV3" "iamV4" "file" }}
 {{- $current := deepCopy (dig $configName dict $config) }}
 {{- if and $gatewayEnabled (not (hasKey $current "traceSampleRate")) }}
-{{- $_ := set $current "traceSampleRate" 1 }}
+{{- $_ := set $current "traceSampleRate" (ternary 0 1 (has $configName (list "mongodb" "redis"))) }}
 {{- end }}
 {{- $_ := set $config $configName $current }}
 {{- end }}
@@ -136,6 +136,27 @@ iamV3:
 {{- $_ := set $iamV4 "provider" $providerV4 }}
 iamV4:
 {{ toYaml $iamV4 | nindent 2 }}
+
+{{- $apigwSync := deepCopy (dig "apigwSync" dict .Values) }}
+{{- if not (hasKey $apigwSync "extraEnvVars") }}
+{{- $extraEnvVars := list
+  (dict "name" "BK_APIGW_NAME" "value" "bk-nodemgr")
+  (dict "name" "BK_APP_CODE" "value" (dig "global" "appCode" "" .Values))
+  (dict "name" "BK_APP_SECRET" "value" (dig "global" "appSecret" "" .Values))
+  (dict "name" "BK_API_URL_TMPL" "value" (replace "{gateway_name}" "{api_name}" $bkAPITmpl))
+  (dict "name" "NO_PUB" "value" "true")
+  (dict "name" "ENABLE_SYNC_MCP_SERVERS" "value" "false") }}
+{{- $_ := set $apigwSync "extraEnvVars" $extraEnvVars }}
+{{- end }}
+apigwSync:
+{{ toYaml $apigwSync | nindent 2 }}
+
+{{- $aidevSync := deepCopy (dig "aidevSync" dict .Values) }}
+{{- if not (dig "bkApiUrlTmpl" "" $aidevSync) }}
+{{- $_ := set $aidevSync "bkApiUrlTmpl" (replace "{gateway_name}" "{api_name}" $bkAPITmpl) }}
+{{- end }}
+aidevSync:
+{{ toYaml $aidevSync | nindent 2 }}
 
 file:
   enabled: false

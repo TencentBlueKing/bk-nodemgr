@@ -38,6 +38,19 @@ func saveAndWaitCompositionChild(act action.Definition, storagePlugin pluginStg.
 	if workflowID == "" {
 		return nil
 	}
+	saveErr := saveCompositionChild(storageAction, std, act.Name(), workflowID)
+	// A reference persistence failure must not leave the already launched child unobserved.
+	_, waitErr := waitPluginSubConfigChild(std.Context(), storagePlugin, workflowID, act.Timeout())
+	if saveErr != nil {
+		return saveErr
+	}
+
+	return waitErr
+}
+
+func saveCompositionChild(storageAction workflow.IStorageActionInstance, std *pluginUtils.PluginActionStandarder,
+	actionName, workflowID string) error {
+
 	refs := []types.SubWorkflowRef{{WorkflowID: workflowID, WorkflowDomain: types.WorkflowDomainPlugin}}
 	serialized, err := types.SerializeSubWorkflowRefs(refs)
 	if err != nil {
@@ -45,26 +58,15 @@ func saveAndWaitCompositionChild(act action.Definition, storagePlugin pluginStg.
 	}
 	std.InstanceData().PrivateData[types.PDKeySubWorkflowRefs] = serialized
 	if err := storageAction.UpsertActionInstancePrivateData(std.Context(), std.InstanceData().OperationInstanceID,
-		act.Name(), map[string]any{types.PDKeySubWorkflowRefs: serialized}); err != nil {
+		actionName, map[string]any{types.PDKeySubWorkflowRefs: serialized}); err != nil {
 		return fmt.Errorf("failed to save composition child references: %w", err)
-	}
-	for _, ref := range refs {
-		if err := waitCompositionChild(storagePlugin, std, ref.WorkflowID, act.Timeout()); err != nil {
-			return err
-		}
 	}
 
 	return nil
 }
 
-func waitCompositionChild(storagePlugin pluginStg.IStorage, std *pluginUtils.PluginActionStandarder,
-	workflowID string, timeout time.Duration) error {
-
-	return waitPluginSubConfigChild(std.Context(), storagePlugin, workflowID, timeout)
-}
-
 func waitPluginSubConfigChild(nCtx contextx.IContext, storagePlugin pluginStg.IStorage,
-	workflowID string, timeout time.Duration) error {
+	workflowID string, timeout time.Duration) (types.PluginWorkflowStatus, error) {
 
 	var status types.PluginWorkflowStatus
 	polling := retrier.NewPolling(retrier.PollingOpts{Timeout: timeout, Interval: 10 * time.Second}) // nolint: mnd
@@ -80,11 +82,11 @@ func waitPluginSubConfigChild(nCtx contextx.IContext, storagePlugin pluginStg.IS
 
 		return nil
 	}); err != nil {
-		return fmt.Errorf("failed to wait for child workflow(%s): %w", workflowID, err)
+		return "", fmt.Errorf("failed to wait for child workflow(%s): %w", workflowID, err)
 	}
 	if status != types.PluginWorkflowStatusSuccess {
-		return fmt.Errorf("child workflow(%s) ended with status(%s)", workflowID, status)
+		return status, fmt.Errorf("child workflow(%s) ended with status(%s)", workflowID, status)
 	}
 
-	return nil
+	return status, nil
 }

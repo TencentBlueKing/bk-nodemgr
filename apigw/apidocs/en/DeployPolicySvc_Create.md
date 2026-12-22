@@ -20,6 +20,8 @@ POST /api/v3/deploy_policy/create
 
 #### specs[n]
 
+Within a single policy, each `plugin_name` may appear only once in `specify_plugin` declarations. Each `plugin_pkg_name` may appear only once across `specify_plugin_pkg` and `project_plugin_pkg_to_hosts` declarations, even if the placement hosts differ. Configuration-only specs are excluded from this check.
+
 Deploy specifications define the desired final state. Create only saves the policy and does not execute it; new policies have `ensure_absent: false`. For cleanup, change the direction with [Update](DeployPolicySvc_Update.md), then call [Execute](DeployPolicySvc_Execute.md).
 
 | Parameter | Type   | Required | Description                             |

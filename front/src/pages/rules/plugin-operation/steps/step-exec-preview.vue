@@ -95,6 +95,7 @@ const props = defineProps<{
     paramConfig: Record<string, any>;
   };
   operationType?: string;
+  platformVersions?: { os: string; version: string }[];
 }>();
 
 const activeTab = ref('all');
@@ -165,7 +166,9 @@ const previewData = computed(() => props.formData.selectedHosts.map((host: any) 
       osType: host.os_name || host.os_type || host.osName || host.osType || '—',
       agentStatus,
       agentStatusLabel: rawAlive === 1 ? t('pluginOperation.preview.normal') : rawAlive === 0 ? t('pluginOperation.preview.abnormal') : t('pluginOperation.preview.unknownStatus'),
-      targetVersion: props.formData.selectedVersion || '—',
+      targetVersion: props.platformVersions
+      ? props.platformVersions.find(item => item.os === `${host.os_type}_${host.cpu_arch}`)?.version || '—'
+      : props.formData.selectedVersion || '—',
     };
   }));
 

@@ -138,6 +138,7 @@ type HostDynamic struct {
 	// through Proxy property updates. LoginUser is only the SSH authentication identity.
 	OperateUser      string
 	LoginMode        LoginMode
+	InstallMethod    NodeInstallMethod
 	LoginCreditID    string
 	LoginCreditValid bool
 	ExportIP         string
@@ -237,6 +238,7 @@ type HostDynamicFields struct {
 	LoginUser     bool
 	OperateUser   bool
 	LoginMode     bool
+	InstallMethod bool
 	LoginCreditID bool
 	ExportIP      bool
 	ExportIPV6    bool
@@ -517,6 +519,7 @@ type HostFieldSelection struct {
 	NodeGeneration bool
 	LoginUser      bool
 	OperateUser    bool
+	InstallMethod  bool
 	AgentID        bool
 	AdvertiseIP    bool
 	AdvertiseIPV6  bool

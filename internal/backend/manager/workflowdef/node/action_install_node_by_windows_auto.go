@@ -27,6 +27,7 @@ import (
 	nodeStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/node"
 	topoStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/topo"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/action"
 )
@@ -144,7 +145,12 @@ func (act *actionInstallNodeByWindowsAuto) Do(ctx *action.InstanceContext) (err 
 			return err
 		}
 
-		return act.ssh.launchWindowsSSHInstall(std, installCmd)
+		if err := act.ssh.launchWindowsSSHInstall(std, installCmd); err != nil {
+			return err
+		}
+		std.DeployInfo().Host.Dynamic.InstallMethod = types.NodeInstallMethodSSH
+
+		return nil
 	}
 
 	std.InstanceData().Log().
@@ -162,6 +168,8 @@ func (act *actionInstallNodeByWindowsAuto) Do(ctx *action.InstanceContext) (err 
 			fmt.Errorf("wmi install failed: %w", err),
 		))
 	}
+
+	std.DeployInfo().Host.Dynamic.InstallMethod = types.NodeInstallMethodWMI
 
 	return nil
 }

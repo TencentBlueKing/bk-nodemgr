@@ -1,8 +1,9 @@
 syntax = "proto3";
 package v3;
-option go_package = "github.com/TencentBlueKing/bk-nodemgr/pkg/protocol/backend/api/v3";
 
 import "google/protobuf/struct.proto";
+
+option go_package = "github.com/TencentBlueKing/bk-nodemgr/pkg/protocol/backend/api/v3";
 
 // Page describes the generaic conditions when paging query.
 message Page {
@@ -189,6 +190,8 @@ message HostInfo {
   optional string bk_addressing = 24;
   // GSE 操作插件进程和文件时使用的节点账户，与 SSH 登录用户独立。
   optional string operate_user = 25;
+  // 最近一次安装成功使用的通道（ssh、wmi），空字符串表示未记录（默认 auto）。
+  optional string install_method = 26;
 }
 
 // Host describes the host informations.

@@ -202,6 +202,8 @@ func (act *actionInstallPagentByWMI) Do(ctx *action.InstanceContext) (err error)
 		return err
 	}
 
+	std.DeployInfo().Host.Dynamic.InstallMethod = types.NodeInstallMethodWMI
+
 	return nil
 }
 

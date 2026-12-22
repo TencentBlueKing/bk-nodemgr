@@ -1,0 +1,111 @@
+{{- $sync := .Values.aidevSync -}}
+{{- if $sync.enabled }}
+{{- $mode := .Values.backend.config.tenantMode -}}
+{{- if not (has $mode (list "single" "multiple")) }}
+{{- fail "aidevSync requires backend.config.tenantMode to be single or multiple" }}
+{{- end }}
+{{- $multi := eq $mode "multiple" -}}
+{{- $space := required "aidevSync.space is required" (trim $sync.space) -}}
+{{- if and $multi (ne $space "system-bkaidev") }}
+{{- fail "aidevSync.space must be system-bkaidev for global resources in multiple tenant mode" }}
+{{- end }}
+{{- if not (contains "{api_name}" $sync.bkApiUrlTmpl) }}
+{{- fail "aidevSync.bkApiUrlTmpl must contain {api_name}" }}
+{{- end }}
+{{- $name := printf "%s-aidev-sync" (include "bk-nodemgr.fullname" . | trunc 52 | trimSuffix "-") -}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels: {{- include "common.labels.standard" . | nindent 4 }}
+    {{- if .Values.commonLabels }}
+    {{- include "common.tplvalues.render" (dict "value" .Values.commonLabels "context" $) | nindent 4 }}
+    {{- end }}
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": "15"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+    {{- if .Values.commonAnnotations }}
+    {{- include "common.tplvalues.render" (dict "value" .Values.commonAnnotations "context" $) | nindent 4 }}
+    {{- end }}
+spec:
+  ttlSecondsAfterFinished: {{ $sync.ttlSecondsAfterFinished }}
+  # A failed sync can already have written resources. Do not replay it automatically.
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        {{- include "common.labels.standard" . | nindent 8 }}
+        {{- if .Values.podLabels }}
+        {{- include "common.tplvalues.render" (dict "value" .Values.podLabels "context" $) | nindent 8 }}
+        {{- end }}
+        app: nodemgr-aidev-sync
+    spec:
+      {{- include "common.images.pullSecrets" (dict "images" (list .Values.image $sync.image) "global" .Values.global) | nindent 6 }}
+      serviceAccountName: {{ include "bk-nodemgr.serviceAccountName" . }}
+      {{- if .Values.schedulerName }}
+      schedulerName: {{ .Values.schedulerName | quote }}
+      {{- end }}
+      {{- if .Values.hostAliases }}
+      hostAliases: {{- include "common.tplvalues.render" (dict "value" .Values.hostAliases "context" $) | nindent 8 }}
+      {{- end }}
+      {{- if .Values.nodeSelector }}
+      nodeSelector: {{- include "common.tplvalues.render" (dict "value" .Values.nodeSelector "context" $) | nindent 8 }}
+      {{- end }}
+      {{- if .Values.tolerations }}
+      tolerations: {{- include "common.tplvalues.render" (dict "value" .Values.tolerations "context" $) | nindent 8 }}
+      {{- end }}
+      {{- if .Values.podSecurityContext.enabled }}
+      securityContext: {{- omit .Values.podSecurityContext "enabled" | toYaml | nindent 8 }}
+      {{- end }}
+      {{- if .Values.affinity }}
+      affinity: {{- include "common.tplvalues.render" (dict "value" .Values.affinity "context" $) | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          {{- $image := merge (deepCopy $sync.image) (dict "tag" .Values.image.tag) }}
+          image: {{ include "common.images.image" (dict "imageRoot" $image "global" .Values.global) | quote }}
+          imagePullPolicy: {{ $sync.image.pullPolicy | quote }}
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              {{- include "bk-nodemgr.bkappResolveScript" (dict "root" . "name" "aidev-sync" "binPath" "/usr/local/bin" "exportBKApp" true) | nindent 14 }}
+              exec /bin/sh /app/bin/sync-aidev.sh "$@"
+            - aidev-sync
+            {{- if $sync.publish }}
+            - --publish
+            - --publish_config_only=0
+            {{- end }}
+            {{- range $sync.excludeResources }}
+            - {{ printf "--exclude-resource=%s" . | quote }}
+            {{- end }}
+          env:
+            - name: BK_API_URL_TMPL
+              value: {{ $sync.bkApiUrlTmpl | quote }}
+            - name: BKPAAS_MULTI_TENANT_MODE
+              value: {{ $multi | quote }}
+            - name: BKPAAS_ADMIN_USERNAME
+              value: {{ $sync.bkAdminUsername | default "bk_admin" | quote }}
+            - name: BKAI_SPACE_ID
+              value: {{ $space | quote }}
+            {{- if $multi }}
+            - name: BKAI_TENANT_ID
+              value: {{ required "aidevSync.tenantId is required in multiple tenant mode" (trim $sync.tenantId) | quote }}
+            {{- end }}
+            {{- if not .Values.kms.enabled }}
+            {{- range $sync.extraEnvVars }}
+            {{- if or (eq .name "BK_APP_CODE") (eq .name "BK_APP_SECRET") }}
+            {{- toYaml (list .) | nindent 12 }}
+            {{- end }}
+            {{- end }}
+            {{- end }}
+            {{- include "bk-nodemgr.bkappKMSEnv" . | nindent 12 }}
+          volumeMounts:
+            {{- include "bk-nodemgr.bkappVolumeMounts" . | nindent 12 }}
+          resources: {{- toYaml .Values.initContainerResources | nindent 12 }}
+      volumes:
+        {{- include "bk-nodemgr.bkappVolumes" . | nindent 8 }}
+      restartPolicy: Never
+{{- end }}

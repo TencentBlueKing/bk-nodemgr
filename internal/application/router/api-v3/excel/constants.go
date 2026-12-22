@@ -170,6 +170,6 @@ const (
 	colDescReRegisterEn           = "Whether to re-register the Agent ID. Enter true or false. Leave blank to use the page default."
 	colDescIsSudoZh               = "登录用户为非 root 且已配置免密 sudo 时填写 true，安装命令将通过 sudo -n 提权执行；不填默认 false。"
 	colDescIsSudoEn               = "Enter true for a non-root account with passwordless sudo configured. Installation runs with sudo -n. Defaults to false." //nolint:lll // Keep the translation on one line.
-	colDescInstallMethodZh        = "安装方式。ssh：SSH；wmi：WMI；不填使用系统默认（自动）。Windows 支持 ssh/wmi，非 Windows 仅支持 ssh。"
-	colDescInstallMethodEn        = "Enter ssh for SSH or wmi for WMI. Leave blank for automatic selection. Windows supports both methods. Other systems support ssh." //nolint:lll // Keep the translation on one line.
+	colDescInstallMethodZh        = "安装方式。ssh：SSH；wmi：WMI；留空使用系统默认值。Windows 支持 ssh/wmi，非 Windows 仅支持 ssh。"
+	colDescInstallMethodEn        = "Enter ssh for SSH or wmi for WMI. Leave blank to use the system default. Windows supports both methods. Other systems support ssh." //nolint:lll // Keep the translation on one line.
 )
