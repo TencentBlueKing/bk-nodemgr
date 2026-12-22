@@ -2,6 +2,7 @@ import type {
   NodeWorkflowOperationInstallParams,
   NodeWorkflowOperationInstallParamsGetRespData,
 } from '@/@types/node_workflow';
+import { resolveReinstallInstallMethod } from '@/common/util';
 
 export type HistoricalInstallItem = NodeWorkflowOperationInstallParams;
 export type HistoricalInstallPrefill = NodeWorkflowOperationInstallParamsGetRespData;
@@ -34,7 +35,9 @@ export function historicalInstallRows(items: HistoricalInstallItem[], proxy = fa
     install_pre_ordered_plugins: host.install_pre_ordered_plugins,
     renew_gse_task: host.renew_gse_task,
     renew_gse_proc: host.renew_gse_proc,
-    install_method: missingFields.includes('install_method') ? '' : host.install_method,
+    install_method: missingFields.includes('install_method')
+      ? ''
+      : resolveReinstallInstallMethod(host.install_method, host.os_type),
     credit: '',
     login_password: '',
     login_key_file: '',

@@ -147,7 +147,7 @@ import { PackageService } from '@/api/modules/pkg';
 import { TopoService } from '@/api/modules/topo';
 import { PACKAGE_GENERATION } from '@/common/const';
 import { encrypt, initPublicKey } from '@/common/crypto';
-import { getDefaultLoginMode, resolveLoginMode, scrollToFirstErrorByClassNames } from '@/common/util';
+import { getDefaultLoginMode, resolveLoginMode, resolveReinstallInstallMethod, scrollToFirstErrorByClassNames } from '@/common/util';
 import Validate from '@/components/validate.vue';
 import { useMainStore } from '@/stores/main';
 
@@ -453,6 +453,10 @@ watch(() => isShow.value, async () => {
           bk_host_innerip_v6: host.info.bk_host_innerip_v6_list?.join(','),
           login_ip: host.info?.login_ip || host.login_ip || host.info?.bk_host_innerip_list?.[0] || '',
           login_mode: resolveLoginMode(host.info?.login_mode),
+          install_method: resolveReinstallInstallMethod(
+            host.info?.install_method,
+            host.info?.os_type ?? host.os_type,
+          ),
         }));
         loading.value = false;
       } else {
@@ -466,6 +470,10 @@ watch(() => isShow.value, async () => {
           bk_host_innerip_v6: info.bk_host_innerip_v6_list?.[0],
           login_ip: info?.login_ip || info?.bk_host_innerip_list?.[0] || '',
           login_mode: resolveLoginMode(rest.login_mode || info?.login_mode),
+          install_method: resolveReinstallInstallMethod(
+            info?.install_method ?? rest.install_method,
+            info?.os_type ?? rest.os_type,
+          ),
         }));
       }
     }
