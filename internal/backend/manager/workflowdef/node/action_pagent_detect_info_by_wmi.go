@@ -37,7 +37,6 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/criteria"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/file"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/action"
@@ -59,6 +58,10 @@ const (
 
 // NewActionPagentDetectInfoByWMI get a new action.
 func NewActionPagentDetectInfoByWMI(capability *Capability) action.Definition {
+	return newActionPagentDetectInfoByWMI(capability)
+}
+
+func newActionPagentDetectInfoByWMI(capability *Capability) *actionPagentDetectInfoByWMI {
 	return &actionPagentDetectInfoByWMI{
 		storageHostCredit:     capability.StorageHostCredit,
 		storageActionInstance: capability.StorageWorkflow,
@@ -138,10 +141,7 @@ func (act *actionPagentDetectInfoByWMI) DelayFn(attempt int) func() {
 	return action.DefaultBackoffDelayFn(act, attempt)
 }
 
-// Do this func define what the action will do.
-// To ensure readability, this action uses fmt.Sprintf to concatenate characters.
-// nolint: perfsprint,funlen,gocognit,nestif
-// NOCC: golint/fnsize(func design is not suitable for splitting).
+// Do runs the relay detection.
 func (act *actionPagentDetectInfoByWMI) Do(ctx *action.InstanceContext) (err error) {
 	param := new(ActParamPagentDetectInfoByWMI)
 	err = conv.MapToStruct(ctx.Data.Content, param)
@@ -160,6 +160,14 @@ func (act *actionPagentDetectInfoByWMI) Do(ctx *action.InstanceContext) (err err
 		}
 	}()
 
+	if err := act.detect(std, std.InstanceData().Name, relayconstant.DetectResultKey); err != nil {
+		return err
+	}
+
+	return selectPagentWindowsVersion(std, act.fileHandler)
+}
+
+func (act *actionPagentDetectInfoByWMI) detect(std *nodeUtils.NodeActionStandarder, callbackActionName, resultKey string) error {
 	// get wmi credit.
 	credit := nodeUtils.NewCreditHandler(act.storageHostCredit, act.passwordVault)
 	_, cKey, err := credit.GetWMICredit(std)
@@ -168,76 +176,24 @@ func (act *actionPagentDetectInfoByWMI) Do(ctx *action.InstanceContext) (err err
 	}
 
 	// send detect info request to relay.
-	if err := act.notifyRelayToDetect(std, cKey); err != nil {
+	if err := act.notifyRelayToDetect(std, callbackActionName, cKey); err != nil {
 		return err
 	}
 
 	// wait for relay report detect result.
-	osType, cpuArch, err := act.waitForRelayReportDetect(std)
+	osType, cpuArch, err := act.waitForRelayReportDetect(std, resultKey)
 	if err != nil {
 		return err
 	}
-
 	std.DeployInfo().Host.Dynamic.NodeOsType = osType
 	std.DeployInfo().Host.Dynamic.NodeCPUArch = cpuArch
-
-	releaseType, err := types.ConvertNodeRoleToReleaseType(std.DeployInfo().Host.Dynamic.NodeRole)
-	if err != nil {
-		return err
-	}
-	if len(std.DeployInfo().TargetVersion) > 0 {
-		for _, v := range std.DeployInfo().TargetVersion {
-			if std.DeployInfo().Host.Dynamic.NodeOsType == v.OsType && std.DeployInfo().Host.Dynamic.NodeCPUArch == v.CPUArch {
-				// you can guarantee that there are no duplicates in the TargetVersion.
-				std.DeployInfo().Host.Dynamic.NodeVersion = v.Version
-				std.InstanceData().Log().
-					Zh("用户选择, 使用目标版本. version(%s)", std.DeployInfo().Host.Dynamic.NodeVersion).
-					En("user select, using target version. version(%s)", std.DeployInfo().Host.Dynamic.NodeVersion).
-					Info()
-
-				break
-			}
-		}
-	} else if std.DeployInfo().Host.Dynamic.NodeVersion == "" {
-		// we'll automatically use the system information to select the default version,
-		// when NodeVersion is empty.
-		std.DeployInfo().Host.Dynamic.NodeVersion, err = autoSelectVersion(std.Context(), CheckAndSelectVersionParam{
-			fileHandler: act.fileHandler,
-			ReleaseType: releaseType,
-			Generation:  std.DeployInfo().Host.Dynamic.NodeGeneration,
-			OSType:      std.DeployInfo().Host.Dynamic.NodeOsType,
-			CPUArch:     std.DeployInfo().Host.Dynamic.NodeCPUArch,
-		})
-		if err != nil {
-			return err
-		}
-		std.InstanceData().Log().
-			Zh("自动选择, 使用系统默认版本. version(%s)", std.DeployInfo().Host.Dynamic.NodeVersion).
-			En("auto select, using system default version. version(%s)", std.DeployInfo().Host.Dynamic.NodeVersion).
-			Info()
-	}
-
-	err = checkVersionAvailability(
-		std.Context(), CheckAndSelectVersionParam{
-			fileHandler: act.fileHandler,
-			ReleaseType: releaseType,
-			Generation:  std.DeployInfo().Host.Dynamic.NodeGeneration,
-			OSType:      std.DeployInfo().Host.Dynamic.NodeOsType,
-			CPUArch:     std.DeployInfo().Host.Dynamic.NodeCPUArch,
-			Version:     std.DeployInfo().Host.Dynamic.NodeVersion,
-		})
-	if err != nil {
-		return err
-	}
 
 	return nil
 }
 
-func (act *actionPagentDetectInfoByWMI) notifyRelayToDetect(
-	std *nodeUtils.NodeActionStandarder, cKey string) error {
-
+func (act *actionPagentDetectInfoByWMI) notifyRelayToDetect(std *nodeUtils.NodeActionStandarder, callbackActionName, cKey string) error {
 	detectInfoEvent := protoRelay.DetectInfoByWMIReq{
-		ActionName: std.InstanceData().Name,
+		ActionName: callbackActionName,
 		OperInstID: std.InstanceData().OperationInstanceID,
 		IP:         std.DeployInfo().Host.Dynamic.LoginIP,
 		Port:       std.DeployInfo().Host.Dynamic.LoginPort,
@@ -275,7 +231,7 @@ func (act *actionPagentDetectInfoByWMI) notifyRelayToDetect(
 // waitForRelayReportDetect wait for relay to report the detect result.
 // nolint: gocognit
 func (act *actionPagentDetectInfoByWMI) waitForRelayReportDetect(
-	std *nodeUtils.NodeActionStandarder) (criteria.OSType, criteria.CPUArch, error) {
+	std *nodeUtils.NodeActionStandarder, resultKey string) (criteria.OSType, criteria.CPUArch, error) {
 
 	timeoutCtx, cancel := contextx.WithTimeout(contextx.From(std.Context()), waitForRelayReportTimeoutWMI)
 	defer cancel()
@@ -296,7 +252,7 @@ func (act *actionPagentDetectInfoByWMI) waitForRelayReportDetect(
 				continue
 			}
 
-			relayDetectResultRaw, exists := privateData[relayconstant.DetectResultKey]
+			relayDetectResultRaw, exists := privateData[resultKey]
 			if !exists {
 				continue
 			}

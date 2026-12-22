@@ -53,6 +53,10 @@ const (
 
 // NewActionInstallPagentByWindowsSSH get a new action.
 func NewActionInstallPagentByWindowsSSH(capability *Capability) action.Definition {
+	return newActionInstallPagentByWindowsSSH(capability)
+}
+
+func newActionInstallPagentByWindowsSSH(capability *Capability) *actionInstallPagentByWindowsSSH {
 	return &actionInstallPagentByWindowsSSH{
 		storageHostCredit:     capability.StorageHostCredit,
 		storageNodeDeployment: capability.StorageNode,
@@ -133,9 +137,7 @@ func (act *actionInstallPagentByWindowsSSH) DelayFn(attempt int) func() {
 	return action.DefaultBackoffDelayFn(act, attempt)
 }
 
-// Do this func define what the action will do.
-// nolint: funlen
-// NOCC: golint/fnsize(func design is not suitable for splitting).
+// Do runs the relay installation.
 func (act *actionInstallPagentByWindowsSSH) Do(ctx *action.InstanceContext) (err error) {
 	param := new(ActParamInstallPagentByWindowsSSH)
 	err = conv.MapToStruct(ctx.Data.Content, param)
@@ -157,6 +159,15 @@ func (act *actionInstallPagentByWindowsSSH) Do(ctx *action.InstanceContext) (err
 		return fmt.Errorf("failed to save blocking action name: %w", err)
 	}
 
+	if err := act.install(std); err != nil {
+		return err
+	}
+	std.DeployInfo().Host.Dynamic.InstallMethod = types.NodeInstallMethodSSH
+
+	return nil
+}
+
+func (act *actionInstallPagentByWindowsSSH) install(std *nodeUtils.NodeActionStandarder) error {
 	creditHandler := nodeUtils.NewCreditHandler(act.storageHostCredit, act.passwordVault)
 	_, cKey, err := creditHandler.GetSSHCredit(std)
 	if err != nil {
@@ -188,9 +199,7 @@ func (act *actionInstallPagentByWindowsSSH) Do(ctx *action.InstanceContext) (err
 		return err
 	}
 
-	if err := act.notifyRelayToInstall(
-		std, cKey, toolName, installerBatCmd, installerShellCmd, relayInfo,
-	); err != nil {
+	if err := act.notifyRelayToInstall(std, cKey, toolName, installerBatCmd, installerShellCmd, relayInfo); err != nil {
 		return err
 	}
 
@@ -198,24 +207,15 @@ func (act *actionInstallPagentByWindowsSSH) Do(ctx *action.InstanceContext) (err
 		return err
 	}
 
-	err = saveWaitInstallerPrivateData(
-		std.Context(),
-		act.storageActionInstance, std.InstanceData().OperationInstanceID,
-		false, true,
-	)
+	err = saveWaitInstallerPrivateData(std.Context(), act.storageActionInstance, std.InstanceData().OperationInstanceID, false, true)
 	if err != nil {
 		return err
 	}
 
-	std.DeployInfo().Host.Dynamic.InstallMethod = types.NodeInstallMethodSSH
-
 	return nil
 }
 
-func (act *actionInstallPagentByWindowsSSH) setupInstallationTools(
-	std *nodeUtils.NodeActionStandarder,
-) (string, string, error) {
-
+func (act *actionInstallPagentByWindowsSSH) setupInstallationTools(std *nodeUtils.NodeActionStandarder) (string, string, error) {
 	toolName, err := tool.FormatInstallerName(criteria.OSWindows, std.DeployInfo().Host.Dynamic.NodeCPUArch)
 	if err != nil {
 		return "", "", fmt.Errorf("failed to format tools name: %w", err)
@@ -264,8 +264,7 @@ func (act *actionInstallPagentByWindowsSSH) buildInstallParams(
 		RenewGSETask:           std.DeployInfo().InstallOptions.RenewGSETask,
 		DownloadBeforeCallback: true,
 	}
-	installParams.FirewallFeatures, installParams.FirewallRemoteIPs = installer.NodeFirewallFlagValues(
-		std.DeployInfo().InstallerRuntime.Firewall)
+	installParams.FirewallFeatures, installParams.FirewallRemoteIPs = installer.NodeFirewallFlagValues(std.DeployInfo().InstallerRuntime.Firewall)
 
 	if !std.DeployInfo().InstallOptions.ReRegister && std.DeployInfo().Host.Dynamic.AgentID != "" {
 		installParams.AdditionArgs = append(installParams.AdditionArgs,
@@ -295,10 +294,7 @@ func (act *actionInstallPagentByWindowsSSH) buildShell(param *installer.NodeInst
 
 func (act *actionInstallPagentByWindowsSSH) notifyRelayToInstall(
 	std *nodeUtils.NodeActionStandarder,
-	cKey string,
-	toolsName string,
-	installerBatCmd string,
-	installerShellCmd string,
+	cKey, toolsName, installerBatCmd, installerShellCmd string,
 	relayInfo *types.RelayInfo,
 ) error {
 
@@ -322,9 +318,7 @@ func (act *actionInstallPagentByWindowsSSH) notifyRelayToInstall(
 		return fmt.Errorf("failed to marshal event: %w", err)
 	}
 
-	errCh := act.proxyMessager.PushToClient(
-		std.Context(), protoRelay.ServerPushEventTypeInstallByWindowsSSH, data, relayInfo.AgentID,
-	)
+	errCh := act.proxyMessager.PushToClient(std.Context(), protoRelay.ServerPushEventTypeInstallByWindowsSSH, data, relayInfo.AgentID)
 	select {
 	case err := <-errCh:
 		if err != nil {
@@ -340,10 +334,7 @@ func (act *actionInstallPagentByWindowsSSH) notifyRelayToInstall(
 }
 
 // nolint: gocognit
-func (act *actionInstallPagentByWindowsSSH) waitForRelayReportInstall(
-	std *nodeUtils.NodeActionStandarder,
-) error {
-
+func (act *actionInstallPagentByWindowsSSH) waitForRelayReportInstall(std *nodeUtils.NodeActionStandarder) error {
 	timeoutCtx, cancel := contextx.WithTimeout(contextx.From(std.Context()), waitForRelayReportTimeout)
 	defer cancel()
 

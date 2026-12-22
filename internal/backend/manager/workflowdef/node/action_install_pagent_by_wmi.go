@@ -53,6 +53,10 @@ const (
 
 // NewActionInstallPagentByWMI get a new action.
 func NewActionInstallPagentByWMI(capability *Capability) action.Definition {
+	return newActionInstallPagentByWMI(capability)
+}
+
+func newActionInstallPagentByWMI(capability *Capability) *actionInstallPagentByWMI {
 	return &actionInstallPagentByWMI{
 		storageHostCredit:     capability.StorageHostCredit,
 		storageNodeDeployment: capability.StorageNode,
@@ -133,10 +137,7 @@ func (act *actionInstallPagentByWMI) DelayFn(attempt int) func() {
 	return action.DefaultBackoffDelayFn(act, attempt)
 }
 
-// Do this func define what the action will do.
-// To ensure readability, this action uses fmt.Sprintf to concatenate characters.
-// nolint: perfsprint,funlen
-// NOCC: golint/fnsize(func design is not suitable for splitting).
+// Do runs the relay installation.
 func (act *actionInstallPagentByWMI) Do(ctx *action.InstanceContext) (err error) {
 	param := new(ActParamInstallPagentBywmi)
 	err = conv.MapToStruct(ctx.Data.Content, param)
@@ -160,9 +161,18 @@ func (act *actionInstallPagentByWMI) Do(ctx *action.InstanceContext) (err error)
 		return fmt.Errorf("failed to save blocking action name: %w", err)
 	}
 
+	if err := act.install(std); err != nil {
+		return err
+	}
+	std.DeployInfo().Host.Dynamic.InstallMethod = types.NodeInstallMethodWMI
+
+	return nil
+}
+
+func (act *actionInstallPagentByWMI) install(std *nodeUtils.NodeActionStandarder) error {
 	// get wmi credit.
-	credit := nodeUtils.NewCreditHandler(act.storageHostCredit, act.passwordVault)
-	_, cKey, err := credit.GetWMICredit(std)
+	creditHandler := nodeUtils.NewCreditHandler(act.storageHostCredit, act.passwordVault)
+	_, cKey, err := creditHandler.GetWMICredit(std)
 	if err != nil {
 		return fmt.Errorf("failed to get wmi credit: %w", err)
 	}
@@ -194,22 +204,16 @@ func (act *actionInstallPagentByWMI) Do(ctx *action.InstanceContext) (err error)
 		return err
 	}
 
-	err = saveWaitInstallerPrivateData(
-		std.Context(),
-		act.storageActionInstance, std.InstanceData().OperationInstanceID,
-		false, true)
+	err = saveWaitInstallerPrivateData(std.Context(), act.storageActionInstance, std.InstanceData().OperationInstanceID, false, true)
 	if err != nil {
 		return err
 	}
-
-	std.DeployInfo().Host.Dynamic.InstallMethod = types.NodeInstallMethodWMI
 
 	return nil
 }
 
 func (act *actionInstallPagentByWMI) setupInstallationTools(std *nodeUtils.NodeActionStandarder) (string, string, error) {
-	toolName, err := tool.FormatInstallerName(std.DeployInfo().Host.Dynamic.NodeOsType,
-		std.DeployInfo().Host.Dynamic.NodeCPUArch)
+	toolName, err := tool.FormatInstallerName(std.DeployInfo().Host.Dynamic.NodeOsType, std.DeployInfo().Host.Dynamic.NodeCPUArch)
 	if err != nil {
 		return "", "", fmt.Errorf("failed to format tools name: %w", err)
 	}
@@ -226,10 +230,9 @@ func (act *actionInstallPagentByWMI) setupInstallationTools(std *nodeUtils.NodeA
 
 func (act *actionInstallPagentByWMI) notifyRelayToInstall(
 	std *nodeUtils.NodeActionStandarder,
-	cKey string,
-	toolsName string,
-	installCmd string,
-	relayInfo *types.RelayInfo) error {
+	cKey, toolsName, installCmd string,
+	relayInfo *types.RelayInfo,
+) error {
 
 	event := protoRelay.InstallPagentByWMIReq{
 		ActionName:       std.InstanceData().Name,
@@ -266,9 +269,7 @@ func (act *actionInstallPagentByWMI) notifyRelayToInstall(
 }
 
 // nolint: gocognit
-func (act *actionInstallPagentByWMI) waitForRelayReportInstall(
-	std *nodeUtils.NodeActionStandarder) error {
-
+func (act *actionInstallPagentByWMI) waitForRelayReportInstall(std *nodeUtils.NodeActionStandarder) error {
 	timeoutCtx, cancel := contextx.WithTimeout(contextx.From(std.Context()), waitForRelayReportTimeoutWMI)
 	defer cancel()
 
@@ -329,10 +330,7 @@ func (act *actionInstallPagentByWMI) waitForRelayReportInstall(
 	}
 }
 
-func (act *actionInstallPagentByWMI) buildInstallCmd(
-	std *nodeUtils.NodeActionStandarder,
-	installerPath string) (string, error) {
-
+func (act *actionInstallPagentByWMI) buildInstallCmd(std *nodeUtils.NodeActionStandarder, installerPath string) (string, error) {
 	callbackEndpoints, downloadEndpoints, err := nodeUtils.GenerateNodeInstallerServerEndpoints(
 		std, act.provider, nodeUtils.NodeInstallerEndpointSourceRelay)
 	if err != nil {
@@ -360,8 +358,7 @@ func (act *actionInstallPagentByWMI) buildInstallCmd(
 		RenewGSETask:           std.DeployInfo().InstallOptions.RenewGSETask,
 		DownloadBeforeCallback: true,
 	}
-	installParams.FirewallFeatures, installParams.FirewallRemoteIPs = installer.NodeFirewallFlagValues(
-		std.DeployInfo().InstallerRuntime.Firewall)
+	installParams.FirewallFeatures, installParams.FirewallRemoteIPs = installer.NodeFirewallFlagValues(std.DeployInfo().InstallerRuntime.Firewall)
 
 	if !std.DeployInfo().InstallOptions.ReRegister && std.DeployInfo().Host.Dynamic.AgentID != "" {
 		installParams.AdditionArgs = append(installParams.AdditionArgs,

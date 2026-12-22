@@ -49,6 +49,10 @@ const (
 
 // NewActionPagentDetectInfoByWindowsSSH get a new action.
 func NewActionPagentDetectInfoByWindowsSSH(capability *Capability) action.Definition {
+	return newActionPagentDetectInfoByWindowsSSH(capability)
+}
+
+func newActionPagentDetectInfoByWindowsSSH(capability *Capability) *actionPagentDetectInfoByWindowsSSH {
 	return &actionPagentDetectInfoByWindowsSSH{
 		storageHostCredit:     capability.StorageHostCredit,
 		storageActionInstance: capability.StorageWorkflow,
@@ -128,9 +132,7 @@ func (act *actionPagentDetectInfoByWindowsSSH) DelayFn(attempt int) func() {
 	return action.DefaultBackoffDelayFn(act, attempt)
 }
 
-// Do this func define what the action will do.
-// nolint: perfsprint,funlen,gocognit,nestif
-// NOCC: golint/fnsize(func design is not suitable for splitting).
+// Do runs the relay detection.
 func (act *actionPagentDetectInfoByWindowsSSH) Do(ctx *action.InstanceContext) (err error) {
 	param := new(ActParamPagentDetectInfoByWindowsSSH)
 	err = conv.MapToStruct(ctx.Data.Content, param)
@@ -148,81 +150,37 @@ func (act *actionPagentDetectInfoByWindowsSSH) Do(ctx *action.InstanceContext) (
 		}
 	}()
 
+	if err := act.detect(std, std.InstanceData().Name, relayconstant.DetectResultKey); err != nil {
+		return err
+	}
+
+	return selectPagentWindowsVersion(std, act.fileHandler)
+}
+
+func (act *actionPagentDetectInfoByWindowsSSH) detect(std *nodeUtils.NodeActionStandarder, callbackActionName, resultKey string) error {
 	credit := nodeUtils.NewCreditHandler(act.storageHostCredit, act.passwordVault)
 	_, cKey, err := credit.GetSSHCredit(std)
 	if err != nil {
 		return fmt.Errorf("failed to get ssh credit: %w", err)
 	}
 
-	if err := act.notifyRelayToDetect(std, cKey); err != nil {
+	if err := act.notifyRelayToDetect(std, callbackActionName, cKey); err != nil {
 		return err
 	}
 
-	osType, cpuArch, err := act.waitForRelayReportDetect(std)
+	osType, cpuArch, err := act.waitForRelayReportDetect(std, resultKey)
 	if err != nil {
 		return err
 	}
-
 	std.DeployInfo().Host.Dynamic.NodeOsType = osType
 	std.DeployInfo().Host.Dynamic.NodeCPUArch = cpuArch
-
-	releaseType, err := types.ConvertNodeRoleToReleaseType(std.DeployInfo().Host.Dynamic.NodeRole)
-	if err != nil {
-		return err
-	}
-	if len(std.DeployInfo().TargetVersion) > 0 {
-		for _, v := range std.DeployInfo().TargetVersion {
-			if std.DeployInfo().Host.Dynamic.NodeOsType == v.OsType && std.DeployInfo().Host.Dynamic.NodeCPUArch == v.CPUArch {
-				// you can guarantee that there are no duplicates in the TargetVersion.
-				std.DeployInfo().Host.Dynamic.NodeVersion = v.Version
-				std.InstanceData().Log().
-					Zh("用户选择, 使用目标版本. version(%s)", std.DeployInfo().Host.Dynamic.NodeVersion).
-					En("user select, using target version. version(%s)", std.DeployInfo().Host.Dynamic.NodeVersion).
-					Info()
-
-				break
-			}
-		}
-	} else if std.DeployInfo().Host.Dynamic.NodeVersion == "" {
-		// we'll automatically use the system information to select the default version,
-		// when NodeVersion is empty.
-		std.DeployInfo().Host.Dynamic.NodeVersion, err = autoSelectVersion(std.Context(), CheckAndSelectVersionParam{
-			fileHandler: act.fileHandler,
-			ReleaseType: releaseType,
-			Generation:  std.DeployInfo().Host.Dynamic.NodeGeneration,
-			OSType:      std.DeployInfo().Host.Dynamic.NodeOsType,
-			CPUArch:     std.DeployInfo().Host.Dynamic.NodeCPUArch,
-		})
-		if err != nil {
-			return err
-		}
-		std.InstanceData().Log().
-			Zh("自动选择, 使用系统默认版本. version(%s)", std.DeployInfo().Host.Dynamic.NodeVersion).
-			En("auto select, using system default version. version(%s)", std.DeployInfo().Host.Dynamic.NodeVersion).
-			Info()
-	}
-
-	if err = checkVersionAvailability(
-		std.Context(), CheckAndSelectVersionParam{
-			fileHandler: act.fileHandler,
-			ReleaseType: releaseType,
-			Generation:  std.DeployInfo().Host.Dynamic.NodeGeneration,
-			OSType:      std.DeployInfo().Host.Dynamic.NodeOsType,
-			CPUArch:     std.DeployInfo().Host.Dynamic.NodeCPUArch,
-			Version:     std.DeployInfo().Host.Dynamic.NodeVersion,
-		}); err != nil {
-		return err
-	}
 
 	return nil
 }
 
-func (act *actionPagentDetectInfoByWindowsSSH) notifyRelayToDetect(
-	std *nodeUtils.NodeActionStandarder, cKey string,
-) error {
-
+func (act *actionPagentDetectInfoByWindowsSSH) notifyRelayToDetect(std *nodeUtils.NodeActionStandarder, callbackActionName, cKey string) error {
 	event := protoRelay.DetectInfoByWindowsSSHReq{
-		ActionName: std.InstanceData().Name,
+		ActionName: callbackActionName,
 		OperInstID: std.InstanceData().OperationInstanceID,
 		IP:         std.DeployInfo().Host.Dynamic.LoginIP,
 		Port:       std.DeployInfo().Host.Dynamic.LoginPort,
@@ -241,9 +199,7 @@ func (act *actionPagentDetectInfoByWindowsSSH) notifyRelayToDetect(
 		return fmt.Errorf("failed to get selected relay: %w", err)
 	}
 
-	errCh := act.proxyMessager.PushToClient(
-		std.Context(), protoRelay.ServerPushEventTypeDetectInfoByWindowsSSH, data, relayInfo.AgentID,
-	)
+	errCh := act.proxyMessager.PushToClient(std.Context(), protoRelay.ServerPushEventTypeDetectInfoByWindowsSSH, data, relayInfo.AgentID)
 	select {
 	case err := <-errCh:
 		if err != nil {
@@ -261,7 +217,7 @@ func (act *actionPagentDetectInfoByWindowsSSH) notifyRelayToDetect(
 // waitForRelayReportDetect wait for relay to report the detect result.
 // nolint: gocognit
 func (act *actionPagentDetectInfoByWindowsSSH) waitForRelayReportDetect(
-	std *nodeUtils.NodeActionStandarder,
+	std *nodeUtils.NodeActionStandarder, resultKey string,
 ) (criteria.OSType, criteria.CPUArch, error) {
 
 	timeoutCtx, cancel := contextx.WithTimeout(contextx.From(std.Context()), waitForRelayReportTimeout)
@@ -283,7 +239,7 @@ func (act *actionPagentDetectInfoByWindowsSSH) waitForRelayReportDetect(
 				continue
 			}
 
-			relayDetectResultRaw, exists := privateData[relayconstant.DetectResultKey]
+			relayDetectResultRaw, exists := privateData[resultKey]
 			if !exists {
 				continue
 			}
@@ -328,4 +284,56 @@ func (act *actionPagentDetectInfoByWindowsSSH) waitForRelayReportDetect(
 			return osType, cpuArch, nil
 		}
 	}
+}
+
+// nolint: gocognit,nestif
+func selectPagentWindowsVersion(std *nodeUtils.NodeActionStandarder, fileHandler file.IPkgReleaseHandler) error {
+	releaseType, err := types.ConvertNodeRoleToReleaseType(std.DeployInfo().Host.Dynamic.NodeRole)
+	if err != nil {
+		return err
+	}
+	if len(std.DeployInfo().TargetVersion) > 0 {
+		for _, v := range std.DeployInfo().TargetVersion {
+			if std.DeployInfo().Host.Dynamic.NodeOsType == v.OsType && std.DeployInfo().Host.Dynamic.NodeCPUArch == v.CPUArch {
+				// you can guarantee that there are no duplicates in the TargetVersion.
+				std.DeployInfo().Host.Dynamic.NodeVersion = v.Version
+				std.InstanceData().Log().
+					Zh("用户选择, 使用目标版本. version(%s)", std.DeployInfo().Host.Dynamic.NodeVersion).
+					En("user select, using target version. version(%s)", std.DeployInfo().Host.Dynamic.NodeVersion).
+					Info()
+
+				break
+			}
+		}
+	} else if std.DeployInfo().Host.Dynamic.NodeVersion == "" {
+		// we'll automatically use the system information to select the default version,
+		// when NodeVersion is empty.
+		std.DeployInfo().Host.Dynamic.NodeVersion, err = autoSelectVersion(std.Context(), CheckAndSelectVersionParam{
+			fileHandler: fileHandler,
+			ReleaseType: releaseType,
+			Generation:  std.DeployInfo().Host.Dynamic.NodeGeneration,
+			OSType:      std.DeployInfo().Host.Dynamic.NodeOsType,
+			CPUArch:     std.DeployInfo().Host.Dynamic.NodeCPUArch,
+		})
+		if err != nil {
+			return err
+		}
+		std.InstanceData().Log().
+			Zh("自动选择, 使用系统默认版本. version(%s)", std.DeployInfo().Host.Dynamic.NodeVersion).
+			En("auto select, using system default version. version(%s)", std.DeployInfo().Host.Dynamic.NodeVersion).
+			Info()
+	}
+
+	if err = checkVersionAvailability(std.Context(), CheckAndSelectVersionParam{
+		fileHandler: fileHandler,
+		ReleaseType: releaseType,
+		Generation:  std.DeployInfo().Host.Dynamic.NodeGeneration,
+		OSType:      std.DeployInfo().Host.Dynamic.NodeOsType,
+		CPUArch:     std.DeployInfo().Host.Dynamic.NodeCPUArch,
+		Version:     std.DeployInfo().Host.Dynamic.NodeVersion,
+	}); err != nil {
+		return err
+	}
+
+	return nil
 }

@@ -52,10 +52,22 @@ func TestManagerGetNodeInstallOperationDefAgentWindowsDirectMethods(t *testing.T
 			wantOperName:  node.OperDefNameInstallNodeByWMI,
 		},
 		{
-			name:          "relay windows auto stays windows ssh pagent operation",
+			name:          "relay windows auto",
 			installMethod: types.NodeInstallMethodAuto,
 			directInstall: false,
+			wantOperName:  node.OperDefNameInstallPagentNodeByWindowsAuto,
+		},
+		{
+			name:          "relay windows ssh",
+			installMethod: types.NodeInstallMethodSSH,
+			directInstall: false,
 			wantOperName:  node.OperDefNameInstallPagntNodeByWindowsSSH,
+		},
+		{
+			name:          "relay windows wmi",
+			installMethod: types.NodeInstallMethodWMI,
+			directInstall: false,
+			wantOperName:  node.OperDefNameInstallPagntNodeByWMI,
 		},
 	}
 
