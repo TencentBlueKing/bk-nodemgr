@@ -19,6 +19,9 @@
 package provider
 
 import (
+	"slices"
+
+	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/auth"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
@@ -33,13 +36,14 @@ type PlatformResourceProvider struct{}
 func NewPlatformResourceProvider() *PlatformResourceProvider { return &PlatformResourceProvider{} }
 
 // ListInstance filters and paginates platform capabilities.
-func (p *PlatformResourceProvider) ListInstance(_ contextx.IContext, req *Request[ListInstanceFilter]) (*ListInstanceData, error) {
+func (p *PlatformResourceProvider) ListInstance(ctx contextx.IContext, req *Request[ListInstanceFilter]) (*ListInstanceData, error) {
 	if req.Filter.Parent != nil {
 		return nil, ErrInvalidArgument
 	}
+	resources := auth.VisiblePlatformResources(ctx.TenantID())
 	names := platformResourceDisplayNames()
-	results := make([]ResourceInstance, 0, len(names))
-	for _, resource := range allPlatformResources() {
+	results := make([]ResourceInstance, 0, len(resources))
+	for _, resource := range resources {
 		results = append(results, ResourceInstance{ID: string(resource), DisplayName: names[resource]})
 	}
 
@@ -47,13 +51,16 @@ func (p *PlatformResourceProvider) ListInstance(_ contextx.IContext, req *Reques
 }
 
 // FetchInstanceInfo returns existing platform capability names.
-func (p *PlatformResourceProvider) FetchInstanceInfo(_ contextx.IContext, req *Request[FetchInstanceFilter]) (*FetchInstanceInfoData, error) {
+func (p *PlatformResourceProvider) FetchInstanceInfo(ctx contextx.IContext, req *Request[FetchInstanceFilter]) (*FetchInstanceInfoData, error) {
+	resources := auth.VisiblePlatformResources(ctx.TenantID())
 	names := platformResourceDisplayNames()
 	data := FetchInstanceInfoData{}
 	for _, id := range req.Filter.IDs {
-		if name, ok := names[types.PlatformResource(id)]; ok {
-			data = append(data, InstanceInfo{ID: id, DisplayName: name})
+		resource := types.PlatformResource(id)
+		if !slices.Contains(resources, resource) {
+			continue
 		}
+		data = append(data, InstanceInfo{ID: id, DisplayName: names[resource]})
 	}
 
 	return &data, nil

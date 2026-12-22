@@ -19,8 +19,10 @@
 package provider
 
 import (
+	"slices"
 	"strings"
 
+	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/auth"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
@@ -46,8 +48,8 @@ func (p *PlatformResourceProvider) ListAttrValue(_ contextx.IContext, _ *Request
 }
 
 // ListInstance lists the fixed platform capabilities.
-func (p *PlatformResourceProvider) ListInstance(_ contextx.IContext, _ *Request[ListInstanceFilter]) (*ListInstanceData, error) {
-	resources := allPlatformResources()
+func (p *PlatformResourceProvider) ListInstance(ctx contextx.IContext, _ *Request[ListInstanceFilter]) (*ListInstanceData, error) {
+	resources := auth.VisiblePlatformResources(ctx.TenantID())
 	names := platformResourceDisplayNames()
 	results := make([]ResourceInstance, 0, len(resources))
 	for _, resource := range resources {
@@ -58,21 +60,24 @@ func (p *PlatformResourceProvider) ListInstance(_ contextx.IContext, _ *Request[
 }
 
 // FetchInstanceInfo returns existing platform capability names.
-func (p *PlatformResourceProvider) FetchInstanceInfo(_ contextx.IContext, req *Request[FetchInstanceFilter]) (*FetchInstanceInfoData, error) {
+func (p *PlatformResourceProvider) FetchInstanceInfo(ctx contextx.IContext, req *Request[FetchInstanceFilter]) (*FetchInstanceInfoData, error) {
+	resources := auth.VisiblePlatformResources(ctx.TenantID())
 	names := platformResourceDisplayNames()
 	data := FetchInstanceInfoData{}
 	for _, id := range req.Filter.IDs {
-		if name, ok := names[types.PlatformResource(id)]; ok {
-			data = append(data, InstanceInfo{ID: id, DisplayName: name, Attributes: map[string]interface{}{}})
+		resource := types.PlatformResource(id)
+		if !slices.Contains(resources, resource) {
+			continue
 		}
+		data = append(data, InstanceInfo{ID: id, DisplayName: names[resource], Attributes: map[string]interface{}{}})
 	}
 
 	return &data, nil
 }
 
 // ListInstanceByPolicy filters platform capabilities by the IAM policy expression.
-func (p *PlatformResourceProvider) ListInstanceByPolicy(_ contextx.IContext, req *Request[ListInstanceByPolicyFilter]) (*ListInstanceData, error) {
-	resources := allPlatformResources()
+func (p *PlatformResourceProvider) ListInstanceByPolicy(ctx contextx.IContext, req *Request[ListInstanceByPolicyFilter]) (*ListInstanceData, error) {
+	resources := auth.VisiblePlatformResources(ctx.TenantID())
 	names := platformResourceDisplayNames()
 	instances := make([]InstanceForEval, 0, len(resources))
 	for _, resource := range resources {
@@ -86,11 +91,11 @@ func (p *PlatformResourceProvider) ListInstanceByPolicy(_ contextx.IContext, req
 }
 
 // SearchInstance searches platform capabilities by ID or display name.
-func (p *PlatformResourceProvider) SearchInstance(_ contextx.IContext, req *Request[SearchInstanceFilter]) (*ListInstanceData, error) {
+func (p *PlatformResourceProvider) SearchInstance(ctx contextx.IContext, req *Request[SearchInstanceFilter]) (*ListInstanceData, error) {
 	keyword := strings.ToLower(strings.TrimSpace(req.Filter.Keyword))
 	names := platformResourceDisplayNames()
 	results := make([]ResourceInstance, 0)
-	for _, resource := range allPlatformResources() {
+	for _, resource := range auth.VisiblePlatformResources(ctx.TenantID()) {
 		id := string(resource)
 		name := names[resource]
 		if !strings.Contains(strings.ToLower(id), keyword) && !strings.Contains(strings.ToLower(name), keyword) {
