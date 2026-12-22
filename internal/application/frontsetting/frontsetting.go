@@ -79,6 +79,8 @@ type IFrontSetting interface {
 
 	// WindowsWMIPortDefault the front setting field.
 	WindowsWMIPortDefault() int
+	// WindowsInstallMethodDefault the front setting field.
+	WindowsInstallMethodDefault() string
 
 	// WindowsSSHPortDefault the front setting field.
 	WindowsSSHPortDefault() int
@@ -123,11 +125,12 @@ type FrontSetting struct {
 	bkSharedResBaseJSURL  string
 	bkAppNavOpenSourceURL string
 
-	windowsWMIPortDefault   int
-	windowsSSHPortDefault   int
-	unixSSHPortDefault      int
-	opsOutBandProtocols     string
-	unassignedNetworkAreaID int64
+	windowsWMIPortDefault       int
+	windowsInstallMethodDefault string
+	windowsSSHPortDefault       int
+	unixSSHPortDefault          int
+	opsOutBandProtocols         string
+	unassignedNetworkAreaID     int64
 
 	enableNotice bool
 
@@ -173,6 +176,8 @@ type Option struct {
 
 	// WindowsWMIPortDefault is the default port for Windows WMI connection.
 	WindowsWMIPortDefault int
+	// WindowsInstallMethodDefault is the default method for new Windows installations.
+	WindowsInstallMethodDefault string
 
 	// WindowsSSHPortDefault is the default port for Windows SSH connection.
 	WindowsSSHPortDefault int
@@ -216,27 +221,28 @@ func NewFrontSetting(opt Option) (*FrontSetting, error) {
 	}
 
 	return &FrontSetting{
-		bkSiteURL:               strings.TrimRight(opt.BKSiteURL, "/") + "/",
-		bkloginURL:              normalizeFrontValue(opt.BKLoginURL, frontValueKindURL),
-		bkRequestIDHeaderKEy:    opt.BKRequestIDHeaderKEy,
-		bkPassAnalyticsScript:   opt.BKPassAnalyticsScript,
-		passwordVaultSwitch:     opt.PasswordVaultSwitch,
-		passwordVaultName:       opt.PasswordVaultName,
-		bkUserWebURL:            normalizeFrontValue(opt.BKUserWebURL, frontValueKindURL),
-		bkIamSaaSHost:           opt.BKIamSaaSHost,
-		bkUserSaaSHost:          opt.BKUserSaaSHost,
-		bkDomain:                normalizeFrontValue(opt.BKDomain, frontValueKindHost),
-		bkDocsCenterURL:         resolveBKDocsCenterNodemgrDocURL(opt.BKDocsCenterURL, opt.BKDocsCenterNodemgrDocPath),
-		bkSharedResBaseJSURL:    normalizeFrontValue(opt.BKSharedResBaseJSURL, frontValueKindURL),
-		bkAppNavOpenSourceURL:   normalizeFrontValue(opt.BKAppNavOpenSourceURL, frontValueKindURL),
-		windowsWMIPortDefault:   opt.WindowsWMIPortDefault,
-		windowsSSHPortDefault:   opt.WindowsSSHPortDefault,
-		unixSSHPortDefault:      opt.UnixSSHPortDefault,
-		opsOutBandProtocols:     opt.OpsOutBandProtocols,
-		unassignedNetworkAreaID: opt.UnassignedNetworkAreaID,
-		enableNotice:            opt.EnableNotice,
-		bkIamSystemIDBKNodemgr:  opt.BKIamSystemIDBKNodemgr,
-		bkIamSystemIDBKCmdb:     opt.BKIamSystemIDBKCmdb,
+		bkSiteURL:                   strings.TrimRight(opt.BKSiteURL, "/") + "/",
+		bkloginURL:                  normalizeFrontValue(opt.BKLoginURL, frontValueKindURL),
+		bkRequestIDHeaderKEy:        opt.BKRequestIDHeaderKEy,
+		bkPassAnalyticsScript:       opt.BKPassAnalyticsScript,
+		passwordVaultSwitch:         opt.PasswordVaultSwitch,
+		passwordVaultName:           opt.PasswordVaultName,
+		bkUserWebURL:                normalizeFrontValue(opt.BKUserWebURL, frontValueKindURL),
+		bkIamSaaSHost:               opt.BKIamSaaSHost,
+		bkUserSaaSHost:              opt.BKUserSaaSHost,
+		bkDomain:                    normalizeFrontValue(opt.BKDomain, frontValueKindHost),
+		bkDocsCenterURL:             resolveBKDocsCenterNodemgrDocURL(opt.BKDocsCenterURL, opt.BKDocsCenterNodemgrDocPath),
+		bkSharedResBaseJSURL:        normalizeFrontValue(opt.BKSharedResBaseJSURL, frontValueKindURL),
+		bkAppNavOpenSourceURL:       normalizeFrontValue(opt.BKAppNavOpenSourceURL, frontValueKindURL),
+		windowsWMIPortDefault:       opt.WindowsWMIPortDefault,
+		windowsInstallMethodDefault: opt.WindowsInstallMethodDefault,
+		windowsSSHPortDefault:       opt.WindowsSSHPortDefault,
+		unixSSHPortDefault:          opt.UnixSSHPortDefault,
+		opsOutBandProtocols:         opt.OpsOutBandProtocols,
+		unassignedNetworkAreaID:     opt.UnassignedNetworkAreaID,
+		enableNotice:                opt.EnableNotice,
+		bkIamSystemIDBKNodemgr:      opt.BKIamSystemIDBKNodemgr,
+		bkIamSystemIDBKCmdb:         opt.BKIamSystemIDBKCmdb,
 	}, nil
 }
 
@@ -376,6 +382,11 @@ func (setting *FrontSetting) EnableNotice() bool {
 // WindowsWMIPortDefault get windows WMI port default.
 func (setting *FrontSetting) WindowsWMIPortDefault() int {
 	return setting.windowsWMIPortDefault
+}
+
+// WindowsInstallMethodDefault returns the method for new Windows installations.
+func (setting *FrontSetting) WindowsInstallMethodDefault() string {
+	return setting.windowsInstallMethodDefault
 }
 
 // WindowsSSHPortDefault get windows SSH port default.

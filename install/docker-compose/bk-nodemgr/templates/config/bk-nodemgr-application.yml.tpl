@@ -32,6 +32,7 @@ front:
   bkAppNavOpenSourceURL: "__BK_NODEMGR_APPLICATION_NAV_OPEN_SOURCE_URL__"
   # default port for Windows WMI connection.
   windowsWMIPortDefault: __BK_NODEMGR_APPLICATION_WINDOWS_WMI_PORT_DEFAULT__
+  windowsInstallMethodDefault: "__BK_NODEMGR_APPLICATION_WINDOWS_INSTALL_METHOD_DEFAULT__"
   # default port for Windows SSH connection.
   windowsSSHPortDefault: __BK_NODEMGR_APPLICATION_WINDOWS_SSH_PORT_DEFAULT__
   # default port for Unix-like OS (Linux, AIX, Darwin, etc.) SSH connection.

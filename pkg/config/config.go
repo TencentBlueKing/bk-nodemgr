@@ -934,6 +934,9 @@ type Front struct {
 	// BKAppNavOpenSourceURL is the URL of bk app nav open source.
 	BKAppNavOpenSourceURL string `yaml:"bkAppNavOpenSourceURL" usage:"bk app nav open source url"`
 
+	// WindowsInstallMethodDefault applies to new Windows installations.
+	WindowsInstallMethodDefault string `yaml:"windowsInstallMethodDefault" usage:"default Windows install method: auto, ssh, or wmi"`
+
 	// WindowsWMIPortDefault is the default port for Windows WMI connection.
 	WindowsWMIPortDefault int `yaml:"windowsWMIPortDefault" usage:"default port for Windows WMI connection"`
 
@@ -958,6 +961,10 @@ type Front struct {
 
 // Validate validates the config.
 func (front *Front) Validate() error {
+	if method := front.WindowsInstallMethodDefault; method != "auto" && method != "ssh" && method != "wmi" {
+		return fmt.Errorf("front.windowsInstallMethodDefault must be auto, ssh or wmi")
+	}
+
 	// An empty value keeps the default root-path deployment.
 	if front.BKSiteURL == "" {
 		return nil

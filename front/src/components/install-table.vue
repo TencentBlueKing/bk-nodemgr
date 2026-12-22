@@ -1152,7 +1152,7 @@ import type { PackageReleaseDistinctData } from '@/@types/pkg.d';
 import { PackageService } from '@/api/modules/pkg';
 import { TopoService } from '@/api/modules/topo';
 import { PACKAGE_GENERATION, VALIDATE_REGEX } from '@/common/const';
-import { getDefaultLoginMode, getFirstIp } from '@/common/util';
+import { getDefaultLoginMode, getFirstIp, getWindowsInstallMethodDefault } from '@/common/util';
 import BatchEdit from '@/components/batch-edit.vue';
 import useFullScreen from '@/composables/use-fullscreen';
 import useTableErrors from '@/composables/use-table-errors';
@@ -1499,9 +1499,9 @@ const syncSudoState = (row: any) => {
 
 const handleChangeOsType = (val: string, row: any, rowIndex: number) => {
   if (val === 'windows') {
-    const port = getDefaultPort('windows', row.install_method);
-    row.login_port = port;
-    row.login_user = 'administrator';
+    const method = props.isReinstall ? row.install_method : getWindowsInstallMethodDefault();
+    const port = getDefaultPort('windows', method);
+    Object.assign(row, { install_method: method, login_port: port, login_user: 'administrator' });
     handleFieldBlur(rowIndex, 'login_port', port);
     handleFieldBlur(rowIndex, 'login_user', 'administrator');
   } else if (val) {
@@ -1563,7 +1563,7 @@ const handleBatchEdit = (field: string, value: any) => {
 
     handleFieldBlur(index, field, value);
 
-    if (field === 'login_user' || field === 'os_type') {
+    if (field === 'login_user') {
       syncSudoState(item);
     }
 
@@ -1573,21 +1573,7 @@ const handleBatchEdit = (field: string, value: any) => {
     }
 
     if (field === 'os_type') {
-      if (value === 'windows') {
-        const port = getDefaultPort('windows', item.install_method);
-        item.login_port = port;
-        item.login_user = 'administrator';
-        handleFieldBlur(index, 'login_port', port);
-        handleFieldBlur(index, 'login_user', 'administrator');
-      } else if (value) {
-        item.login_port = window.PROJECT_CONFIG.UNIX_SSH_PORT_DEFAULT;
-        item.login_user = 'root';
-        if (item.install_method === 'wmi') {
-          item.install_method = 'ssh';
-        }
-        handleFieldBlur(index, 'login_port', window.PROJECT_CONFIG.UNIX_SSH_PORT_DEFAULT);
-        handleFieldBlur(index, 'login_user', 'root');
-      }
+      handleChangeOsType(value, item, index);
     }
 
     if (field === 'bk_networkunit_id') {
