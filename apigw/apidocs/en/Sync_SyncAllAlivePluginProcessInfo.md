@@ -1,7 +1,7 @@
 ### Description
 
-- API Version: v3.0.1-alpha.107+.
-- Required Permission: system_access (System Access).
+- API Version: v3.0.1-alpha.141+.
+- Required Permissions: Both system_access (System Access) and platform_manage (Platform Management). The platform resource type is `platform_resource`, and the resource ID is `scheduler_workflow` (Scheduled Workflow Management).
 - Function: Trigger synchronization of all alive plugin process information.
 
 ### URL
@@ -10,12 +10,20 @@ POST /api/v3/sync/gse/plugin/process/info/alive/all
 
 ### Input Parameters
 
-None
+| Parameter Name | Parameter Type | Required | Description |
+| --- | --- | --- | --- |
+| tenant_id | string | Yes | Target tenant ID. Must not be empty. |
+
+- Authorization uses the caller's tenant and user identity. The request body field `tenant_id` selects only the tenant in which the task runs and does not change the user identity.
+- Single-tenant mode: Both the caller and target tenants must be `default`.
+- Multi-tenant mode: Only the `system` tenant can call this API. The target tenant must exist and be enabled in the local Node Manager tenant directory.
 
 ### Request Example
 
 ```json
-{}
+{
+  "tenant_id": "default"
+}
 ```
 
 ### Response Example
@@ -49,3 +57,10 @@ None
 | Parameter Name | Parameter Type | Description |
 |---------------|----------------|-------------|
 | trigger_id | string | Trigger ID |
+
+### Change History
+
+| Version | Scope | Target | Action | Description |
+| --- | --- | --- | --- | --- |
+| v3.0.1-alpha.141+ | Input | `tenant_id` | Added | The request body must specify the target tenant ID. It no longer defaults to the caller's tenant. |
+| v3.0.1-alpha.141+ | Behavior | Tenant restrictions | Modified | In single-tenant mode, only `default` can call this API and must target itself. In multi-tenant mode, only `system` can call this API, and the target must exist and be enabled in the local tenant directory. |

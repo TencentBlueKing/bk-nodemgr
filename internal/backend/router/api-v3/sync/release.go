@@ -34,11 +34,12 @@ func (h *handler) SyncSharedReleases(rCtx restserver.IContext) (any, error) {
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	if err := h.checkSyncManagePermission(rCtx); err != nil {
+	syncCtx, err := h.syncExecutionContext(rCtx, req.GetTenantId())
+	if err != nil {
 		return nil, err
 	}
 
-	triggerID, err := h.manager.LaunchSyncSharedReleases(rCtx)
+	triggerID, err := h.manager.LaunchSyncSharedReleases(syncCtx)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).With("trigger-id", triggerID).Error("start sync shared releases task failed")
 		return nil, resterrf.ErrWrap(resterrf.Aborted, err)

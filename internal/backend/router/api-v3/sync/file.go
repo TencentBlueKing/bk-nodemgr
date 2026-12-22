@@ -27,7 +27,7 @@ import (
 	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
 )
 
-// CleanUnboundFiles starts a one-time cleanup for the current tenant.
+// CleanUnboundFiles starts a one-time cleanup for the target tenant.
 func (h *handler) CleanUnboundFiles(rCtx restserver.IContext) (any, error) {
 	req := new(protoBackend.CleanUnboundFilesReq)
 	if err := rCtx.BindJSON(req); err != nil {
@@ -35,11 +35,12 @@ func (h *handler) CleanUnboundFiles(rCtx restserver.IContext) (any, error) {
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	if err := h.checkSyncManagePermission(rCtx); err != nil {
+	syncCtx, err := h.syncExecutionContext(rCtx, req.GetTenantId())
+	if err != nil {
 		return nil, err
 	}
 
-	triggerID, err := h.manager.LaunchCleanUnboundFiles(rCtx)
+	triggerID, err := h.manager.LaunchCleanUnboundFiles(syncCtx)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).With("trigger-id", triggerID).Error("start clean unbound files task failed")
 		return nil, resterrf.ErrWrap(resterrf.Aborted, err)

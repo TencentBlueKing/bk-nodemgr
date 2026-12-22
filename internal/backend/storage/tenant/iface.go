@@ -52,6 +52,9 @@ type IDaoTenant interface {
 	// UpdateManyTenant update many tenant.
 	UpdateManyTenant(nCtx contextx.IContext, tenantMap map[string]*types.Tenant) error
 
+	// IsTenantEnabled reports whether the tenant exists and is enabled.
+	IsTenantEnabled(nCtx contextx.IContext, tenantID string) (bool, error)
+
 	// ListAllEnabledTenants list all enabled tenants.
 	ListAllEnabledTenants(nCtx contextx.IContext) ([]*types.Tenant, error)
 
