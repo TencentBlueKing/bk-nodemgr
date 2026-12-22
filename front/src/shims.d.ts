@@ -20,6 +20,7 @@ declare interface Window {
     APP_VERSION: string,
     LOGIN_NAME: string,
     WINDOWS_WMI_PORT_DEFAULT: string,
+    WINDOWS_INSTALL_METHOD_DEFAULT: string,
     WINDOWS_SSH_PORT_DEFAULT: string,
     UNIX_SSH_PORT_DEFAULT: string,
     OPS_OUT_BAND_PROTOCOLS: string,

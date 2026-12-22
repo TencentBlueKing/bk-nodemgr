@@ -188,6 +188,11 @@ export function getFirstIp(ip: string | undefined): string {
   return ip?.split(',')[0]?.trim() || '';
 }
 
+export function getWindowsInstallMethodDefault(): 'auto' | 'ssh' | 'wmi' {
+  const method = window.PROJECT_CONFIG?.WINDOWS_INSTALL_METHOD_DEFAULT;
+  return method === 'auto' || method === 'ssh' ? method : 'wmi';
+}
+
 export function getDefaultLoginMode(): string {
   return window.PROJECT_CONFIG.PASSWORD_VAULT_SWITCH === 'true'
     ? 'password_vault'

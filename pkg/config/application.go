@@ -42,15 +42,16 @@ const (
 	defaultApplicationTenantMode = tenant.ModeSingle
 
 	// front config default values.
-	defaultApplicationFrontBKSiteURL                     = "/"
-	defaultApplicationFrontPasswordVaultSwitch           = false
-	defaultApplicationFrontPasswordVaultName             = "password_vault"
-	defaultApplicationFrontBKAppNavOpenSourceURL         = "https://github.com/TencentBlueKing/bk-nodemgr"
-	defaultApplicationFrontWindowsWMIPortDefault         = 135
-	defaultApplicationFrontWindowsSSHPortDefault         = 22
-	defaultApplicationFrontUnixSSHPortDefault            = 22
-	defaultApplicationFrontOpsOutBandProtocols           = "[]"
-	defaultApplicationFrontUnassignedNetworkAreaID int64 = -1
+	defaultApplicationFrontBKSiteURL                         = "/"
+	defaultApplicationFrontPasswordVaultSwitch               = false
+	defaultApplicationFrontPasswordVaultName                 = "password_vault"
+	defaultApplicationFrontBKAppNavOpenSourceURL             = "https://github.com/TencentBlueKing/bk-nodemgr"
+	defaultApplicationFrontWindowsInstallMethodDefault       = "wmi"
+	defaultApplicationFrontWindowsWMIPortDefault             = 135
+	defaultApplicationFrontWindowsSSHPortDefault             = 22
+	defaultApplicationFrontUnixSSHPortDefault                = 22
+	defaultApplicationFrontOpsOutBandProtocols               = "[]"
+	defaultApplicationFrontUnassignedNetworkAreaID     int64 = -1
 
 	defaultApplicationBackendTraceServiceName     = "application-client-backend"
 	defaultApplicationUserManagerTraceServiceName = "application-client-usermanager"
@@ -226,16 +227,17 @@ func NewApplicationService() *ApplicationService {
 			},
 		},
 		Front: Front{
-			BKSiteURL:                  defaultApplicationFrontBKSiteURL,
-			PasswordVaultSwitch:        defaultApplicationFrontPasswordVaultSwitch,
-			PasswordVaultName:          defaultApplicationFrontPasswordVaultName,
-			BKAppNavOpenSourceURL:      defaultApplicationFrontBKAppNavOpenSourceURL,
-			BKDocsCenterNodemgrDocPath: "/markdown/NodeMgr/UserGuide/Introduce/Overview.md",
-			WindowsWMIPortDefault:      defaultApplicationFrontWindowsWMIPortDefault,
-			WindowsSSHPortDefault:      defaultApplicationFrontWindowsSSHPortDefault,
-			UnixSSHPortDefault:         defaultApplicationFrontUnixSSHPortDefault,
-			OpsOutBandProtocols:        defaultApplicationFrontOpsOutBandProtocols,
-			UnassignedNetworkAreaID:    defaultApplicationFrontUnassignedNetworkAreaID,
+			BKSiteURL:                   defaultApplicationFrontBKSiteURL,
+			PasswordVaultSwitch:         defaultApplicationFrontPasswordVaultSwitch,
+			PasswordVaultName:           defaultApplicationFrontPasswordVaultName,
+			BKAppNavOpenSourceURL:       defaultApplicationFrontBKAppNavOpenSourceURL,
+			WindowsInstallMethodDefault: defaultApplicationFrontWindowsInstallMethodDefault,
+			BKDocsCenterNodemgrDocPath:  "/markdown/NodeMgr/UserGuide/Introduce/Overview.md",
+			WindowsWMIPortDefault:       defaultApplicationFrontWindowsWMIPortDefault,
+			WindowsSSHPortDefault:       defaultApplicationFrontWindowsSSHPortDefault,
+			UnixSSHPortDefault:          defaultApplicationFrontUnixSSHPortDefault,
+			OpsOutBandProtocols:         defaultApplicationFrontOpsOutBandProtocols,
+			UnassignedNetworkAreaID:     defaultApplicationFrontUnassignedNetworkAreaID,
 		},
 		Backend: Backend{
 			APIGatewayClient: APIGatewayClient{
@@ -346,6 +348,9 @@ func (svc *ApplicationService) Load(filePath string) error {
 	// Set default values for front config if not set.
 	if svc.Front.BKAppNavOpenSourceURL == "" {
 		svc.Front.BKAppNavOpenSourceURL = defaultApplicationFrontBKAppNavOpenSourceURL
+	}
+	if svc.Front.WindowsInstallMethodDefault == "" {
+		svc.Front.WindowsInstallMethodDefault = defaultApplicationFrontWindowsInstallMethodDefault
 	}
 
 	return nil

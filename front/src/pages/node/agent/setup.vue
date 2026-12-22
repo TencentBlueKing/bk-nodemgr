@@ -329,7 +329,7 @@ import { PackageService } from '@/api/modules/pkg';
 import { TopoService } from '@/api/modules/topo';
 import { PACKAGE_GENERATION } from '@/common/const';
 import { encrypt, initPublicKey } from '@/common/crypto';
-import { getDefaultLoginMode, scrollToFirstErrorByClassNames } from '@/common/util';
+import { getDefaultLoginMode, getWindowsInstallMethodDefault, scrollToFirstErrorByClassNames } from '@/common/util';
 import BizSelect from '@/components/biz-select.vue';
 import UnitSelector from '@/components/unitSelector.vue';
 import Validate from '@/components/validate.vue';
@@ -474,7 +474,10 @@ const handleExcelImportCancel = () => {
 };
 const handleUpload = (data: any) => {
   const rows = data?.items || [];
-  excelImportData.value = rows.filter((row: any) => !row.error_message);
+  excelImportData.value = rows.filter((row: any) => !row.error_message).map((row: any) => ({
+    ...row,
+    install_method: row.install_method || (row.os_type === 'windows' ? getWindowsInstallMethodDefault() : 'auto'),
+  }));
   excelImportErrors.value = rows.filter((row: any) => row.error_message);
   if (excelImportErrors.value.length) {
     Message({
