@@ -65,7 +65,8 @@ application:
 {{- $_ := set $profiling "serverAddress" (printf "http://%s.%s.svc:4040" $serviceNames.pyroscope .Values.namespaces.monitoring) }}
 {{- end }}
 {{- $_ := set $config "profiling" $profiling }}
-{{- $bkAPITmpl := dig "global" "bkApiUrlTmpl" "https://example.com/api/{gateway_name}/prod" .Values }}
+{{- $bkAPIUrlTmpl := dig "global" "bkApiUrlTmpl" "https://example.com/api/{api_name}" .Values }}
+{{- $apigwEndpointTmpl := printf "%s/prod" ($bkAPIUrlTmpl | trimSuffix "/" | replace "{api_name}" "{gateway_name}") }}
 {{- $gatewayNames := dict "cmdb" "bk-cmdb" "gse" "bk-gse" "userManager" "bk-user" "monitor" "bk-monitor" "iamV3" "bk-iam" "iamV4" "bkiam" }}
 {{- range $name := list "cmdb" "gse" "userManager" "monitor" "iamV3" "iamV4" }}
 {{- $gateway := deepCopy (dig "gateways" $name dict $.Values) }}
@@ -74,7 +75,7 @@ application:
 {{- $_ := set $current "appSecret" (dig "global" "appSecret" "" $.Values) }}
 {{- $_ := set $current "user" (dig "global" "user" "" $.Values) }}
 {{- $gatewayName := dig $name "" $gatewayNames }}
-{{- $endpoint := replace "{gateway_name}" $gatewayName $bkAPITmpl }}
+{{- $endpoint := replace "{gateway_name}" $gatewayName $apigwEndpointTmpl }}
 {{- $_ := set $current "endpoints" (dig "endpoints" (list $endpoint) $gateway) }}
 {{- $_ := set $config $name $current }}
 {{- end }}
@@ -116,7 +117,7 @@ backend:
 {{- $iamV3 := deepCopy (dig "iamV3" dict .Values) }}
 {{- $provider := deepCopy (dig "provider" dict $iamV3) }}
 {{- if not (dig "host" "" $provider) }}
-{{- $_ := set $provider "host" (replace "{gateway_name}" "bk-nodemgr" $bkAPITmpl) }}
+{{- $_ := set $provider "host" (replace "{gateway_name}" "bk-nodemgr" $apigwEndpointTmpl) }}
 {{- end }}
 {{- if not (dig "path" "" $provider) }}
 {{- $_ := set $provider "path" (dig "iamV3" "callbackPath" "/api/v3/iam/v3/resource" $config) }}
@@ -128,7 +129,7 @@ iamV3:
 {{- $iamV4 := deepCopy (dig "iamV4" dict .Values) }}
 {{- $providerV4 := deepCopy (dig "provider" dict $iamV4) }}
 {{- if not (dig "host" "" $providerV4) }}
-{{- $_ := set $providerV4 "host" (replace "{gateway_name}" "bk-nodemgr" $bkAPITmpl) }}
+{{- $_ := set $providerV4 "host" (replace "{gateway_name}" "bk-nodemgr" $apigwEndpointTmpl) }}
 {{- end }}
 {{- if not (dig "path" "" $providerV4) }}
 {{- $_ := set $providerV4 "path" (dig "iamV4" "callbackPath" "/api/v3/iam/v4/resource" $config) }}
@@ -143,7 +144,7 @@ iamV4:
   (dict "name" "BK_APIGW_NAME" "value" "bk-nodemgr")
   (dict "name" "BK_APP_CODE" "value" (dig "global" "appCode" "" .Values))
   (dict "name" "BK_APP_SECRET" "value" (dig "global" "appSecret" "" .Values))
-  (dict "name" "BK_API_URL_TMPL" "value" (replace "{gateway_name}" "{api_name}" $bkAPITmpl))
+  (dict "name" "BK_API_URL_TMPL" "value" $bkAPIUrlTmpl)
   (dict "name" "NO_PUB" "value" "true")
   (dict "name" "ENABLE_SYNC_MCP_SERVERS" "value" "false") }}
 {{- $_ := set $apigwSync "extraEnvVars" $extraEnvVars }}
@@ -153,7 +154,7 @@ apigwSync:
 
 {{- $aidevSync := deepCopy (dig "aidevSync" dict .Values) }}
 {{- if not (dig "bkApiUrlTmpl" "" $aidevSync) }}
-{{- $_ := set $aidevSync "bkApiUrlTmpl" (replace "{gateway_name}" "{api_name}" $bkAPITmpl) }}
+{{- $_ := set $aidevSync "bkApiUrlTmpl" $bkAPIUrlTmpl }}
 {{- end }}
 aidevSync:
 {{ toYaml $aidevSync | nindent 2 }}

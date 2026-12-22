@@ -36,6 +36,13 @@ environments:
 {{- $envName = "example" -}}
 {{- end -}}
 
+{{- if hasKey (dig "global" dict .Values) "bkApiUrlTmpl" -}}
+{{- /* Allow a domain suffix after {api_name}, but no stage path or other placeholders. */ -}}
+{{- if not (regexMatch `^[^{}]*\{api_name\}[^/{}]*/?$` .Values.global.bkApiUrlTmpl) -}}
+{{- fail "global.bkApiUrlTmpl must use {api_name} without a stage (e.g. https://example.com/api/{api_name}); replace {gateway_name} and remove /prod or any custom stage" -}}
+{{- end -}}
+{{- end -}}
+
 releases:
   - name: {{ .Values.releaseName | quote }}
     namespace: {{ .Values.namespaces.deps | quote }}

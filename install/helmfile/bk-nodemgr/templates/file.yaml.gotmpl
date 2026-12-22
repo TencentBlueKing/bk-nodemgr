@@ -67,15 +67,16 @@ backend:
 {{- $_ := set $gse "appCode" (dig "global" "appCode" "" .Values) }}
 {{- $_ := set $gse "appSecret" (dig "global" "appSecret" "" .Values) }}
 {{- $_ := set $gse "user" (dig "global" "user" "" .Values) }}
-{{- $bkAPITmpl := dig "global" "bkApiUrlTmpl" "https://example.com/api/{gateway_name}/prod" .Values }}
-{{- $gseEndpoint := replace "{gateway_name}" "bk-gse" $bkAPITmpl }}
+{{- $bkAPIUrlTmpl := dig "global" "bkApiUrlTmpl" "https://example.com/api/{api_name}" .Values }}
+{{- $apigwEndpointTmpl := printf "%s/prod" ($bkAPIUrlTmpl | trimSuffix "/" | replace "{api_name}" "{gateway_name}") }}
+{{- $gseEndpoint := replace "{gateway_name}" "bk-gse" $apigwEndpointTmpl }}
 {{- $_ := set $gse "endpoints" (dig "gateways" "gse" "endpoints" (list $gseEndpoint) .Values) }}
 {{- $_ := set $config "gse" $gse }}
 {{- $userManager := deepCopy (dig "userManager" dict $config) }}
 {{- $_ := set $userManager "appCode" (dig "global" "appCode" "" .Values) }}
 {{- $_ := set $userManager "appSecret" (dig "global" "appSecret" "" .Values) }}
 {{- $_ := set $userManager "user" (dig "global" "user" "" .Values) }}
-{{- $userManagerEndpoint := replace "{gateway_name}" "bk-user" $bkAPITmpl }}
+{{- $userManagerEndpoint := replace "{gateway_name}" "bk-user" $apigwEndpointTmpl }}
 {{- $_ := set $userManager "endpoints" (dig "gateways" "userManager" "endpoints" (list $userManagerEndpoint) .Values) }}
 {{- if not (hasKey $userManager "useLegacyUsername") }}
 {{- $_ := set $userManager "useLegacyUsername" false }}
