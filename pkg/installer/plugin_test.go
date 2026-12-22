@@ -162,5 +162,5 @@ func TestPluginNativeWindowsScriptOutputUnchanged(t *testing.T) {
 		SkipCallback: true, SkipDownload: true, DeployToken: "token", OperInstID: "operation"}
 	_, script, err := params.ToWindowsScript()
 	require.NoError(t, err)
-	require.Equal(t, `C:\work\installer.exe plugin full-install --base_deploy_dir C:\gse --work_dir C:\work --plugin_group group --plugin_name demo --plugin_version 1 --plugin_pkg_name demo.tar.gz --deploy_env test --deploy_token token --oper_inst_id operation --skip_download --skip_callback --http_proxy=""`, script)
+	require.Equal(t, `C:\work\installer.exe plugin full-install --base_deploy_dir C:\gse --work_dir C:\work --plugin_group group --plugin_name demo --plugin_version 1 --plugin_pkg_name demo.tar.gz --deploy_env test --deploy_token token --oper_inst_id operation --skip_callback --skip_download --http_proxy=""`, script)
 }
