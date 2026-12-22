@@ -72,6 +72,9 @@ const (
 	// DeploySpecTypeSpecifyPluginPkg defines specify plugin pkg.
 	DeploySpecTypeSpecifyPluginPkg DeploySpecType = "specify_plugin_pkg"
 
+	// DeploySpecTypeSpecifyPluginPkgAndApplySubConfig deploys a package and applies sub configs on the same host.
+	DeploySpecTypeSpecifyPluginPkgAndApplySubConfig DeploySpecType = "specify_plugin_pkg_and_apply_sub_config"
+
 	// DeploySpecTypeProjectPluginPkgToHosts defines project plugin pkg to hosts.
 	DeploySpecTypeProjectPluginPkgToHosts DeploySpecType = "project_plugin_pkg_to_hosts"
 
@@ -89,7 +92,8 @@ const (
 func (deploySpecType DeploySpecType) Validate() error {
 	switch deploySpecType {
 	case DeploySpecTypeSpecifyAgent, DeploySpecTypeSpecifyProxy, DeploySpecTypeSpecifyPlugin,
-		DeploySpecTypeSpecifyPluginPkg, DeploySpecTypeProjectPluginPkgToHosts,
+		DeploySpecTypeSpecifyPluginPkg, DeploySpecTypeSpecifyPluginPkgAndApplySubConfig,
+		DeploySpecTypeProjectPluginPkgToHosts,
 		DeploySpecTypeProjectPluginConfigTemplateToHosts,
 		DeploySpecTypeSpecifyPluginSubConfig,
 		DeploySpecTypeSpecifyPluginSubConfigTemplate:
@@ -145,6 +149,7 @@ type DeploySpec struct {
 	paramSpecifyProxy                       *SpecifyProxyParam
 	paramSpecifyPlugin                      *SpecifyPluginParam
 	paramSpecifyPluginPkg                   *SpecifyPluginPkgParam
+	paramSpecifyPluginPkgAndApplySubConfig  *SpecifyPluginPkgAndApplySubConfigParam
 	paramProjectPluginPkgToHosts            *ProjectPluginPkgToHostsParam
 	paramProjectPluginConfigTemplateToHosts *ProjectPluginConfigTemplateToHostsParam
 	paramSpecifyPluginSubConfig             *SpecifyPluginSubConfigParam
@@ -192,6 +197,21 @@ func NewDeploySpecWithSpecifyPluginPkg(param *SpecifyPluginPkgParam) (*DeploySpe
 	}, nil
 }
 
+// NewDeploySpecWithSpecifyPluginPkgAndApplySubConfig creates a same-host composite package spec.
+func NewDeploySpecWithSpecifyPluginPkgAndApplySubConfig(
+	param *SpecifyPluginPkgAndApplySubConfigParam,
+) (*DeploySpec, error) {
+
+	if param == nil {
+		return nil, fmt.Errorf("param cannot be nil for DeploySpecTypeSpecifyPluginPkgAndApplySubConfig")
+	}
+
+	return &DeploySpec{
+		specType:                               DeploySpecTypeSpecifyPluginPkgAndApplySubConfig,
+		paramSpecifyPluginPkgAndApplySubConfig: param,
+	}, nil
+}
+
 // NewDeploySpecWithProjectPluginPkgToHosts creates a new DeploySpec with ProjectPluginPkgToHosts type.
 func NewDeploySpecWithProjectPluginPkgToHosts(param *ProjectPluginPkgToHostsParam) (*DeploySpec, error) {
 	if param == nil {
@@ -208,6 +228,7 @@ func NewDeploySpecWithProjectPluginPkgToHosts(param *ProjectPluginPkgToHostsPara
 func NewDeploySpecWithProjectPluginConfigTemplateToHosts(
 	param *ProjectPluginConfigTemplateToHostsParam,
 ) (*DeploySpec, error) {
+
 	if param == nil {
 		return nil, fmt.Errorf("param cannot be nil for DeploySpecTypeProjectPluginConfigTemplateToHosts")
 	}
@@ -269,6 +290,12 @@ func (spec *DeploySpec) UniqueID() (string, error) {
 		}
 
 		// notice: pkg plugin has their own unique conflict group, so we use uuid to generate unique id.
+		return uuid.NewString(), nil
+	case DeploySpecTypeSpecifyPluginPkgAndApplySubConfig:
+		if spec.paramSpecifyPluginPkgAndApplySubConfig == nil {
+			return "", fmt.Errorf("param_specify_plugin_pkg_and_apply_sub_config is nil")
+		}
+
 		return uuid.NewString(), nil
 	case DeploySpecTypeProjectPluginPkgToHosts:
 		if spec.paramProjectPluginPkgToHosts == nil {
@@ -472,6 +499,85 @@ func (param *SpecifyPluginPkgParam) Validate() error {
 
 	if param.Version == "" {
 		return fmt.Errorf("version is required")
+	}
+
+	return nil
+}
+
+// SpecifyPluginPkgAndApplySubConfigParam pairs a source package with one same-host sub config target.
+type SpecifyPluginPkgAndApplySubConfigParam struct {
+	PluginPkgName        string
+	Version              string
+	CustomConfigContext  map[string]any
+	ApplyPluginSubConfig *DeploySpecApplyPluginSubConfigParam
+}
+
+// GetSpecifyPluginPkgAndApplySubConfigParam returns the validated composite plugin package param.
+func (spec *DeploySpec) GetSpecifyPluginPkgAndApplySubConfigParam() (*SpecifyPluginPkgAndApplySubConfigParam, error) {
+	param := spec.paramSpecifyPluginPkgAndApplySubConfig
+	if param == nil {
+		return nil, fmt.Errorf("param_specify_plugin_pkg_and_apply_sub_config is nil")
+	}
+
+	if err := param.Validate(); err != nil {
+		return nil, fmt.Errorf("failed to validate specify plugin pkg and apply sub config param: %w", err)
+	}
+
+	return param, nil
+}
+
+// Validate checks the source package and the target plugin's sub configs.
+func (param *SpecifyPluginPkgAndApplySubConfigParam) Validate() error {
+	source := SpecifyPluginPkgParam{
+		PluginPkgName:       param.PluginPkgName,
+		Version:             param.Version,
+		CustomConfigContext: param.CustomConfigContext,
+	}
+	if err := source.Validate(); err != nil {
+		return fmt.Errorf("invalid source plugin pkg: %w", err)
+	}
+	if param.ApplyPluginSubConfig == nil {
+		return fmt.Errorf("apply_plugin_sub_config is required")
+	}
+	if err := param.ApplyPluginSubConfig.Validate(); err != nil {
+		return fmt.Errorf("invalid apply_plugin_sub_config: %w", err)
+	}
+
+	return nil
+}
+
+// DeploySpecApplyPluginSubConfigParam defines the target plugin's template-based sub configs.
+type DeploySpecApplyPluginSubConfigParam struct {
+	PluginName             string
+	ConfigFilesDetail      []*PluginConfigDetail
+	CustomConfigContext    map[string]any
+	PluginInfoFieldMapping PluginInfoFieldMapping
+}
+
+// Validate requires a target plugin and distinct, named sub config templates.
+func (param *DeploySpecApplyPluginSubConfigParam) Validate() error {
+	if param.PluginName == "" {
+		return fmt.Errorf("plugin_name is required")
+	}
+	if len(param.ConfigFilesDetail) == 0 {
+		return fmt.Errorf("config_files_detail is required")
+	}
+
+	templates := make(map[string]struct{}, len(param.ConfigFilesDetail))
+	for idx, detail := range param.ConfigFilesDetail {
+		if detail == nil {
+			return fmt.Errorf("config_files_detail[%d] is required", idx)
+		}
+		if detail.TemplateName == "" {
+			return fmt.Errorf("config_files_detail[%d].template_name is required", idx)
+		}
+		if detail.IsMainConfig {
+			return fmt.Errorf("config_files_detail[%d] must be a sub config", idx)
+		}
+		if _, exists := templates[detail.TemplateName]; exists {
+			return fmt.Errorf("duplicate composite config template: %s", detail.TemplateName)
+		}
+		templates[detail.TemplateName] = struct{}{}
 	}
 
 	return nil

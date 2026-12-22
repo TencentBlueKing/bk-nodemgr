@@ -19,7 +19,10 @@
 package deploypolicy
 
 import (
+	"errors"
+
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/auth"
+	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/deploypolicy"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
 	protoBackend "github.com/TencentBlueKing/bk-nodemgr/pkg/proto/backend/api/v3"
 	resterrf "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/errf"
@@ -48,6 +51,10 @@ func (h *handler) Create(rCtx restserver.IContext) (interface{}, error) {
 	deployPolicyID, err := h.daoDeployPolicy.CreateDeployPolicy(rCtx, deployPolicy)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to create deploy policy")
+		if errors.Is(err, deploypolicy.ErrInvalidDeploySpecs) {
+			return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
+		}
+
 		return nil, resterrf.ErrWrap(resterrf.DBExecCmdFailed, err)
 	}
 

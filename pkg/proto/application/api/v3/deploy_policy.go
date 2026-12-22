@@ -251,6 +251,13 @@ func convDeploySpecFromTypes(spec *types.DeploySpec) (*DeploySpec, error) {
 			CustomConfigContext: customConfigContext,
 		}
 
+	case types.DeploySpecTypeSpecifyPluginPkgAndApplySubConfig:
+		param, err := convCompositePluginPkgFromTypes(spec)
+		if err != nil {
+			return nil, fmt.Errorf("failed to convert composite plugin pkg param: %w", err)
+		}
+		paramProto = param
+
 	case types.DeploySpecTypeProjectPluginPkgToHosts:
 		param, err := spec.GetProjectPluginPkgToHostsParam()
 		if err != nil {
@@ -326,6 +333,37 @@ func convDeploySpecFromTypes(spec *types.DeploySpec) (*DeploySpec, error) {
 	}
 
 	return result, nil
+}
+
+func convCompositePluginPkgFromTypes(spec *types.DeploySpec) (*SpecifyPluginPkgAndApplySubConfigParam, error) {
+	param, err := spec.GetSpecifyPluginPkgAndApplySubConfigParam()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get composite plugin pkg param: %w", err)
+	}
+	sourceContext, err := structpb.NewStruct(param.CustomConfigContext)
+	if err != nil {
+		return nil, fmt.Errorf("failed to convert source custom config context: %w", err)
+	}
+	target := param.ApplyPluginSubConfig
+	targetContext, err := structpb.NewStruct(target.CustomConfigContext)
+	if err != nil {
+		return nil, fmt.Errorf("failed to convert target custom config context: %w", err)
+	}
+
+	return &SpecifyPluginPkgAndApplySubConfigParam{
+		PluginPkgName:       param.PluginPkgName,
+		Version:             param.Version,
+		CustomConfigContext: sourceContext,
+		ApplyPluginSubConfig: &ApplyPluginSubConfigParam{
+			PluginName:          target.PluginName,
+			ConfigFilesDetail:   convPluginConfigDetailsFromTypes(target.ConfigFilesDetail),
+			CustomConfigContext: targetContext,
+			PluginInfoFieldMapping: &PluginInfoFieldMapping{
+				BindIp:   target.PluginInfoFieldMapping.BindIP,
+				BindPort: target.PluginInfoFieldMapping.BindPort,
+			},
+		},
+	}, nil
 }
 
 func convPluginConfigDetailsFromTypes(details []*types.PluginConfigDetail) []*PluginConfigDetail {

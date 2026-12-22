@@ -55,6 +55,7 @@ func (oper *operExecuteDeployPolicy) Name() string {
 func (oper *operExecuteDeployPolicy) ActionDefNames() []string {
 	return []string{
 		ActionNameExecuteDeployPolicy,
+		ActionNameWaitPluginCompositions,
 	}
 }
 

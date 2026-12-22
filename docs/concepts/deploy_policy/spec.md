@@ -33,6 +33,17 @@ spec 定义了期望的最终状态，用于指定目标最终应达到的状态
 
 指定插件包版本，确保目标主机/服务实例上安装指定插件包名称和版本的插件。插件名称会根据部署策略 ID 和模块 ID 自动生成。如果插件不存在则安装，版本不匹配则升级。
 
+### specify_plugin_pkg_and_apply_sub_config
+
+在 `scope` 选中的主机上部署源插件包，再为同机**已安装**的一个目标插件下发一个或多个子配置模板。例如，先部署 exporter，再把它的实际监听地址写入采集插件的配置。源准备失败时不下发对应配置，目标插件不会被自动安装或升级。
+
+- 同一策略中，该类型不能重复，也不能与 `specify_plugin`、`specify_plugin_pkg`、`project_plugin_pkg_to_hosts`、`specify_plugin_sub_config`、`specify_plugin_sub_config_template` 或 `project_plugin_config_template_to_hosts` 混用。此限制不按 `specs` 总数判断。目标的 `template_name` 必须非空且不重复。
+- 更新 `specs` 时不能新增、移除、移动或换型组合声明，也不能更换 `plugin_pkg_name` 和 `apply_plugin_sub_config.plugin_name`。可修改源版本、源和目标各自的 `custom_config_context`、目标模板明细及 `plugin_info_field_mapping`。未选中 `fields.specs` 时无需回传声明。
+- 配置按策略、组合类型、源包、模块、主机、目标插件和模板区分。更新版本或监听端口不产生新的配置身份。只改目标配置时不重新部署源；源和目标均已满足声明时不派发组合任务。
+- 不支持远程投射、移除模板、缩减范围或 `ensure_absent=true`。可追加范围或扩展已有 `instance` 的实例列表；不要替换已有选择器。停用策略不清理已有产物。
+
+请求示例与执行结果见[同机组合接入指南](../../integration/deploy_policy/specify_plugin_pkg_and_apply_sub_config.md)。
+
 ### specify_plugin_pkg_sub_config
 
 指定插件包子配置，用于更新已安装插件包的配置文件内容。仅更新配置，不涉及插件包版本的安装或升级。插件名称会根据部署策略 ID 和模块 ID 自动生成。

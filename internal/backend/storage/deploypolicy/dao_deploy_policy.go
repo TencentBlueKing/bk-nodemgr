@@ -21,6 +21,7 @@ package deploypolicy
 import (
 	"errors"
 	"fmt"
+	"reflect"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/base"
@@ -35,6 +36,14 @@ func (s *Storage) createDeployPolicy(nCtx contextx.IContext, deployPolicy *types
 
 	if deployPolicy == nil {
 		return -1, base.ErrInvalidParam(errors.New("deploy policy is nil"))
+	}
+
+	index, err := compositeSpecIndex(deployPolicy.Specs)
+	if err != nil {
+		return -1, fmt.Errorf("%w: %w", ErrInvalidDeploySpecs, err)
+	}
+	if index >= 0 && deployPolicy.EnsureAbsent {
+		return -1, fmt.Errorf("%w: ensure_absent is not supported for composite specs", ErrInvalidDeploySpecs)
 	}
 
 	deployPolicyID, err := s.daoDeployPolicy.Create(nCtx, deployPolicy)
@@ -139,11 +148,174 @@ func (s *Storage) updateDeployPolicyFields(nCtx contextx.IContext, fields types.
 		return base.ErrInvalidParam(errors.New("deploy policy list is empty"))
 	}
 
+	if fields.Specs || fields.Scopes || fields.EnsureAbsent {
+		if err := s.validateCompositeUpdates(nCtx, fields, deployPolicy); err != nil {
+			return fmt.Errorf("failed to validate deploy policy updates: %w", err)
+		}
+	}
+
 	if err := s.daoDeployPolicy.UpdateFields(nCtx, fields, deployPolicy...); err != nil {
 		return fmt.Errorf("failed to update deploy policy fields: %w", err)
 	}
 
 	return nil
+}
+
+// Validate the whole batch against tenant-scoped declarations before writing any selected fields.
+func (s *Storage) validateCompositeUpdates(nCtx contextx.IContext, fields types.DeployPolicyFields, policies []*types.DeployPolicy) error {
+	ids := make([]int64, 0, len(policies))
+	for _, policy := range policies {
+		if policy == nil {
+			return base.ErrInvalidItemInParamList()
+		}
+		ids = append(ids, policy.DeployPolicyID)
+	}
+	stored, _, err := s.daoDeployPolicy.List(nCtx, types.UnlimitedPage(), daoDeployPolicy.WithDeployPolicyID(ids...))
+	if err != nil {
+		return fmt.Errorf("failed to load current policies: %w", err)
+	}
+	byID := make(map[int64]*types.DeployPolicy, len(stored))
+	for _, policy := range stored {
+		byID[policy.DeployPolicyID] = policy
+	}
+	for _, policy := range policies {
+		current := byID[policy.DeployPolicyID]
+		if current == nil {
+			// Preserve the DAO's no-op for missing policies.
+			continue
+		}
+		if err := validateCompositeUpdate(current, policy, fields); err != nil {
+			return fmt.Errorf("%w for deploy_policy_id %d: %w", ErrInvalidDeploySpecs, policy.DeployPolicyID, err)
+		}
+	}
+
+	return nil
+}
+
+// compositeSpecIndex returns -1 for ordinary policies. Only the listed plugin declarations conflict.
+func compositeSpecIndex(specs []*types.DeploySpec) (int, error) {
+	index, other := -1, -1
+	for i, spec := range specs {
+		if spec == nil {
+			return -1, fmt.Errorf("specs[%d] is required", i)
+		}
+		switch spec.Type() {
+		case types.DeploySpecTypeSpecifyAgent, types.DeploySpecTypeSpecifyProxy:
+			continue
+		case types.DeploySpecTypeSpecifyPluginPkgAndApplySubConfig:
+			if index >= 0 {
+				return -1, fmt.Errorf("duplicate composite specs[%d] and specs[%d]", index, i)
+			}
+			index = i
+		case types.DeploySpecTypeSpecifyPlugin, types.DeploySpecTypeSpecifyPluginPkg,
+			types.DeploySpecTypeProjectPluginPkgToHosts, types.DeploySpecTypeSpecifyPluginSubConfig,
+			types.DeploySpecTypeSpecifyPluginSubConfigTemplate, types.DeploySpecTypeProjectPluginConfigTemplateToHosts:
+			other = i
+		}
+	}
+	if index >= 0 && other >= 0 {
+		return -1, fmt.Errorf("composite specs[%d] conflicts with specs[%d].type %s", index, other, specs[other].Type())
+	}
+
+	return index, nil
+}
+
+func validateCompositeUpdate(current, next *types.DeployPolicy, fields types.DeployPolicyFields) error {
+	index, err := compositeSpecIndex(current.Specs)
+	if err != nil {
+		return fmt.Errorf("invalid stored specs: %w", err)
+	}
+	if fields.Specs {
+		after, err := compositeSpecIndex(next.Specs)
+		if err != nil {
+			return err
+		}
+		if index != after {
+			return fmt.Errorf("cannot add, remove or move a composite spec (type at index %d -> %d)", index, after)
+		}
+	}
+	if index < 0 {
+		return nil
+	}
+	if fields.EnsureAbsent && next.EnsureAbsent {
+		return errors.New("ensure_absent is not supported for composite specs")
+	}
+	if fields.Scopes && !retainsCompositeScopes(current.Scopes, next.Scopes) {
+		return errors.New("cannot remove or replace composite scopes before config cleanup is supported")
+	}
+	if !fields.Specs {
+		return nil
+	}
+	before, err := current.Specs[index].GetSpecifyPluginPkgAndApplySubConfigParam()
+	if err != nil {
+		return fmt.Errorf("invalid stored specs[%d]: %w", index, err)
+	}
+	after, err := next.Specs[index].GetSpecifyPluginPkgAndApplySubConfigParam()
+	if err != nil {
+		return fmt.Errorf("invalid specs[%d]: %w", index, err)
+	}
+
+	return validateCompositeParams(*before, *after)
+}
+
+// Clear only editable fields on copies so future fields remain immutable by default.
+func validateCompositeParams(before, after types.SpecifyPluginPkgAndApplySubConfigParam) error {
+	oldTarget, newTarget := *before.ApplyPluginSubConfig, *after.ApplyPluginSubConfig
+	before.Version, before.CustomConfigContext, before.ApplyPluginSubConfig = "", nil, nil
+	after.Version, after.CustomConfigContext, after.ApplyPluginSubConfig = "", nil, nil
+	if !reflect.DeepEqual(before, after) {
+		return errors.New("plugin_pkg_name cannot be changed")
+	}
+	templates := make(map[string]struct{}, len(newTarget.ConfigFilesDetail))
+	for _, detail := range newTarget.ConfigFilesDetail {
+		templates[detail.TemplateName] = struct{}{}
+	}
+	for _, detail := range oldTarget.ConfigFilesDetail {
+		if _, ok := templates[detail.TemplateName]; !ok {
+			return fmt.Errorf("cannot remove config_files_detail template %q before config cleanup is supported", detail.TemplateName)
+		}
+	}
+	oldTarget.ConfigFilesDetail, oldTarget.CustomConfigContext, oldTarget.PluginInfoFieldMapping = nil, nil, types.PluginInfoFieldMapping{}
+	newTarget.ConfigFilesDetail, newTarget.CustomConfigContext, newTarget.PluginInfoFieldMapping = nil, nil, types.PluginInfoFieldMapping{}
+	if !reflect.DeepEqual(oldTarget, newTarget) {
+		return errors.New("apply_plugin_sub_config.plugin_name cannot be changed")
+	}
+
+	return nil
+}
+
+// Keep existing selectors until cleanup is available. Explicit instance scopes may grow in place.
+func retainsCompositeScopes(current, next []*types.Scope) bool {
+	if len(next) < len(current) {
+		return false
+	}
+	for i, scope := range current {
+		if reflect.DeepEqual(scope, next[i]) {
+			continue
+		}
+		if scope == nil || next[i] == nil || scope.Type() != types.ScopeTypeInstance || next[i].Type() != types.ScopeTypeInstance {
+			return false
+		}
+		before, err := scope.GetInstanceScope()
+		if err != nil {
+			return false
+		}
+		after, err := next[i].GetInstanceScope()
+		if err != nil || before.BizID != after.BizID || before.Granularity != after.Granularity || !reflect.DeepEqual(before.Filter, after.Filter) {
+			return false
+		}
+		ids := make(map[int64]struct{}, len(after.InstanceIDs))
+		for _, id := range after.InstanceIDs {
+			ids[id] = struct{}{}
+		}
+		for _, id := range before.InstanceIDs {
+			if _, ok := ids[id]; !ok {
+				return false
+			}
+		}
+	}
+
+	return true
 }
 
 func (s *Storage) deleteDeployPolicy(nCtx contextx.IContext, deployPolicyID int64) error {

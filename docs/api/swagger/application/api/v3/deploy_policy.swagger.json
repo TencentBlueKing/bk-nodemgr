@@ -683,7 +683,8 @@
           "type": "string"
         },
         "param": {
-          "type": "object"
+          "type": "object",
+          "title": "当 type 为 specify_plugin_pkg_and_apply_sub_config 时，参数结构参见\nSpecifyPluginPkgAndApplySubConfigParam。"
         }
       },
       "description": "DeploySpec describes the spec of deploy policy."

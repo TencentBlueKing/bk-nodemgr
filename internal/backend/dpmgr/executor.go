@@ -45,6 +45,8 @@ type ExecutionParam struct {
 	TriggerID    string
 	WorkflowIDs  map[int64]string
 	PolicyGroups map[int64]int64
+	// Composition tracks launched workflows even when recording a child association fails.
+	Composition *CompositionResult
 }
 
 func (execution ExecutionParam) workflowIDs(tasks []*ChangeTask) []string {
@@ -83,7 +85,7 @@ func (action ChangeAction) isPolicyScopedChildWorkflowAction() bool {
 	case ChangeActionAgentInstall, ChangeActionAgentUninstall, ChangeActionAgentUpgrade,
 		ChangeActionPluginInstall, ChangeActionPluginUninstall, ChangeActionPluginUpgrade,
 		ChangeActionPluginApplyConfig, ChangeActionPluginApplyRequirements,
-		ChangeActionPluginApplySubConfig, ChangeActionPluginDeleteSubConfig,
+		ChangeActionComposePluginSubConfig, ChangeActionPluginApplySubConfig, ChangeActionPluginDeleteSubConfig,
 		ChangeActionPluginApplySubConfigNoReload, ChangeActionPluginDeleteSubConfigNoReload,
 		ChangeActionPluginPkgInstall, ChangeActionPluginPkgUpgrade, ChangeActionPluginPkgUninstall:
 		return true
@@ -142,6 +144,7 @@ func (executor *Executor) Execute(nCtx contextx.IContext, execution ExecutionPar
 		tasksByAction[key] = append(tasksByAction[key], changeTask)
 	}
 
+	var compositionErr error
 	for key, tasks := range tasksByAction {
 		switch key.action {
 		// ===============================================================================
@@ -193,6 +196,10 @@ func (executor *Executor) Execute(nCtx contextx.IContext, execution ExecutionPar
 		// ===============================================================================
 		// Plugin Sub Config Related Change Actions
 		// ===============================================================================
+		case ChangeActionComposePluginSubConfig:
+			if err := executor.executeCompositePluginSubConfig(nCtx, execution, tasks); err != nil {
+				compositionErr = errors.Join(compositionErr, fmt.Errorf("policy %d composition: %w", key.deployPolicyID, err))
+			}
 		case ChangeActionPluginApplySubConfig:
 			err := executor.executeChangeActionPluginApplySubConfig(nCtx, execution, tasks)
 			if err != nil {
@@ -259,7 +266,7 @@ func (executor *Executor) Execute(nCtx contextx.IContext, execution ExecutionPar
 		}
 	}
 
-	return nil
+	return compositionErr
 }
 
 func (executor *Executor) recordWorkflowChild(nCtx contextx.IContext, execution ExecutionParam,

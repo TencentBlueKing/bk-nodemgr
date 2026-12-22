@@ -19,6 +19,7 @@
 package plugin
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"time"
@@ -28,6 +29,8 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/plugin/utils/configcontext"
 	pluginStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/plugin"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/locker"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/retrier"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/action"
@@ -42,6 +45,7 @@ func NewActionApplyComposedPluginSubConfig(capability *Capability) action.Defini
 		storagePlugin: capability.StoragePlugin,
 		storageAction: capability.StorageWorkflow,
 		pluginManager: capability.PluginIface,
+		locker:        capability.LockerFactory,
 	}
 }
 
@@ -49,6 +53,7 @@ type actionApplyComposedPluginSubConfig struct {
 	storagePlugin pluginStg.IStorage
 	storageAction workflow.IStorageActionInstance
 	pluginManager managerIface.IPluginManager
+	locker        locker.MutexFactory
 }
 
 // Name returns the action name.
@@ -102,6 +107,24 @@ func (act *actionApplyComposedPluginSubConfig) Do(ctx *action.InstanceContext) e
 	}
 	std := pluginUtils.NewPluginActionStandarder(act.storagePlugin)
 	if err := std.Initialize(ctx, param.PluginActionStandardParam); err != nil {
+		return err
+	}
+
+	return act.applyTarget(std)
+}
+
+// Serialize only the target mutation. Source preparation runs independently across policies and hosts.
+func (act *actionApplyComposedPluginSubConfig) applyTarget(std *pluginUtils.PluginActionStandarder) (err error) {
+	info := std.DeployInfo()
+	key := fmt.Sprintf("bk-nodemgr:composite-config:%s:%d:%s", std.Context().TenantID(), info.Process.HostID,
+		info.ApplyPluginSubConfigOptions.PluginName)
+	mutex := act.locker.NewMutex(key)
+	polling := retrier.NewPolling(retrier.PollingOpts{Timeout: act.Timeout(), Interval: time.Second})
+	if err := polling.Do(std.Context(), func(_ int) error { return mutex.TryLock() }); err != nil {
+		return fmt.Errorf("failed to acquire target config lock: %w", err)
+	}
+	defer func() { err = errors.Join(err, mutex.Unlock()) }()
+	if err := std.Context().Err(); err != nil {
 		return err
 	}
 

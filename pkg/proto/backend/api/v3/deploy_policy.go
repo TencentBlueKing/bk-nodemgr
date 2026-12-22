@@ -362,6 +362,13 @@ func convSpecFromTypes(spec *types.DeploySpec) (*DeploySpec, error) {
 			CustomConfigContext: customConfigContext,
 		}
 
+	case types.DeploySpecTypeSpecifyPluginPkgAndApplySubConfig:
+		param, err := convCompositePluginPkgFromTypes(spec)
+		if err != nil {
+			return nil, fmt.Errorf("failed to convert composite plugin pkg param: %w", err)
+		}
+		paramProto = param
+
 	case types.DeploySpecTypeProjectPluginPkgToHosts:
 		param, err := spec.GetProjectPluginPkgToHostsParam()
 		if err != nil {
@@ -646,6 +653,12 @@ func validatePluginDeclarations(specs []*types.DeploySpec) error {
 				return fmt.Errorf("specs[%d]: %w", i, err)
 			}
 			name, field, seen = param.PluginPkgName, "plugin_pkg_name", packages
+		case types.DeploySpecTypeSpecifyPluginPkgAndApplySubConfig:
+			param, err := spec.GetSpecifyPluginPkgAndApplySubConfigParam()
+			if err != nil {
+				return fmt.Errorf("specs[%d]: %w", i, err)
+			}
+			name, field, seen = param.PluginPkgName, "plugin_pkg_name", packages
 		case types.DeploySpecTypeProjectPluginPkgToHosts:
 			param, err := spec.GetProjectPluginPkgToHostsParam()
 			if err != nil {
@@ -855,6 +868,22 @@ func convSpecToTypes(spec *DeploySpec) (*types.DeploySpec, error) {
 			CustomConfigContext: customConfigContext,
 		})
 
+	case types.DeploySpecTypeSpecifyPluginPkgAndApplySubConfig:
+		var paramProto SpecifyPluginPkgAndApplySubConfigParam
+		if err := protojson.Unmarshal(paramJSON, &paramProto); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal param for type %s: %w", specType, err)
+		}
+		customConfigContext := make(map[string]any)
+		if paramProto.CustomConfigContext != nil {
+			customConfigContext = paramProto.CustomConfigContext.AsMap()
+		}
+		return types.NewDeploySpecWithSpecifyPluginPkgAndApplySubConfig(&types.SpecifyPluginPkgAndApplySubConfigParam{
+			PluginPkgName:        paramProto.PluginPkgName,
+			Version:              paramProto.Version,
+			CustomConfigContext:  customConfigContext,
+			ApplyPluginSubConfig: convApplyPluginSubConfigToTypes(paramProto.ApplyPluginSubConfig),
+		})
+
 	case types.DeploySpecTypeProjectPluginPkgToHosts:
 		var paramProto ProjectPluginPkgToHostsParam
 		if err := protojson.Unmarshal(paramJSON, &paramProto); err != nil {
@@ -922,6 +951,57 @@ func convSpecToTypes(spec *DeploySpec) (*types.DeploySpec, error) {
 
 	default:
 		return nil, fmt.Errorf("unknown deploy spec type: %s", specType)
+	}
+}
+
+func convCompositePluginPkgFromTypes(spec *types.DeploySpec) (*SpecifyPluginPkgAndApplySubConfigParam, error) {
+	param, err := spec.GetSpecifyPluginPkgAndApplySubConfigParam()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get composite plugin pkg param: %w", err)
+	}
+	sourceContext, err := structpb.NewStruct(param.CustomConfigContext)
+	if err != nil {
+		return nil, fmt.Errorf("failed to convert source custom config context: %w", err)
+	}
+	target := param.ApplyPluginSubConfig
+	targetContext, err := structpb.NewStruct(target.CustomConfigContext)
+	if err != nil {
+		return nil, fmt.Errorf("failed to convert target custom config context: %w", err)
+	}
+
+	return &SpecifyPluginPkgAndApplySubConfigParam{
+		PluginPkgName:       param.PluginPkgName,
+		Version:             param.Version,
+		CustomConfigContext: sourceContext,
+		ApplyPluginSubConfig: &ApplyPluginSubConfigParam{
+			PluginName:          target.PluginName,
+			ConfigFilesDetail:   convPluginConfigDetailsFromTypes(target.ConfigFilesDetail),
+			CustomConfigContext: targetContext,
+			PluginInfoFieldMapping: &PluginInfoFieldMapping{
+				BindIp:   target.PluginInfoFieldMapping.BindIP,
+				BindPort: target.PluginInfoFieldMapping.BindPort,
+			},
+		},
+	}, nil
+}
+
+func convApplyPluginSubConfigToTypes(param *ApplyPluginSubConfigParam) *types.DeploySpecApplyPluginSubConfigParam {
+	if param == nil {
+		return nil
+	}
+	customConfigContext := make(map[string]any)
+	if param.CustomConfigContext != nil {
+		customConfigContext = param.CustomConfigContext.AsMap()
+	}
+
+	return &types.DeploySpecApplyPluginSubConfigParam{
+		PluginName:          param.GetPluginName(),
+		ConfigFilesDetail:   convPluginConfigDetailsToTypes(param.GetConfigFilesDetail()),
+		CustomConfigContext: customConfigContext,
+		PluginInfoFieldMapping: types.PluginInfoFieldMapping{
+			BindIP:   param.GetPluginInfoFieldMapping().GetBindIp(),
+			BindPort: param.GetPluginInfoFieldMapping().GetBindPort(),
+		},
 	}
 }
 

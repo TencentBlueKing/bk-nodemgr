@@ -22,6 +22,7 @@ package deploypolicy
 import (
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/dpmgr"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/deploypolicy"
+	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/plugin"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow"
 )
 
@@ -29,5 +30,6 @@ import (
 type Capability struct {
 	DPMgr               dpmgr.IHandler
 	StorageDeployPolicy deploypolicy.IStorage
+	StoragePlugin       plugin.IDaoPluginWorkflow
 	WorkflowCtl         workflow.IController
 }

@@ -70,9 +70,44 @@ export interface SpecifyPluginSubConfigTemplateParam {
   custom_config_context: Record<string, any>;
 }
 
+// 源插件连接信息注入目标子配置模板时使用的变量名；空值表示不注入该字段。
+export interface PluginInfoFieldMapping {
+  // 源插件绑定 IP 对应的模板变量名。
+  bind_ip: string;
+  // 源插件绑定端口对应的模板变量名。
+  bind_port: string;
+}
+
+// 为同一主机上已安装的目标插件生成子配置，不安装或升级目标插件。
+export interface ApplyPluginSubConfigParam {
+  // 接收子配置的目标插件名称。
+  plugin_name: string;
+  // 至少指定一个子配置模板，template_name 必须非空且不重复，is_main_config
+  // 必须为 false。
+  config_files_detail: PluginConfigDetail[];
+  // 目标子配置模板使用的自定义上下文，与源插件上下文独立。
+  custom_config_context: Record<string, any>;
+  // 源插件连接信息的模板变量映射。
+  plugin_info_field_mapping: PluginInfoFieldMapping;
+}
+
+// 在部署范围内安装源插件包，并向同一主机上的一个目标插件应用子配置。
+export interface SpecifyPluginPkgAndApplySubConfigParam {
+  // 源插件包名称。
+  plugin_pkg_name: string;
+  // 源插件包版本。
+  version: string;
+  // 源插件配置模板使用的自定义上下文。
+  custom_config_context: Record<string, any>;
+  // 必须指定一个目标插件及其子配置。
+  apply_plugin_sub_config: ApplyPluginSubConfigParam;
+}
+
 // DeploySpec describes the spec of deploy policy.
 export interface DeploySpec {
   type: string;
+  // 当 type 为 specify_plugin_pkg_and_apply_sub_config 时，参数结构参见
+  // SpecifyPluginPkgAndApplySubConfigParam。
   param: Record<string, any>;
 }
 

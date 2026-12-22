@@ -43,6 +43,7 @@ type Analyzer struct {
 	daoHost          topo.IStorageHost
 	daoDomainGse     topo.IStorageDomainGse
 	fileHandler      file.IPluginRequirementHandler
+	renderSubConfig  func(contextx.IContext, *types.PluginDeploymentInfo, *types.PluginDeploymentPluginConf) error
 }
 
 // AnalyzerConfig defines the config of analyzer.
@@ -52,6 +53,8 @@ type AnalyzerConfig struct {
 	DaoHost          topo.IStorageHost
 	DaoDomainGse     topo.IStorageDomainGse
 	FileHandler      file.IPluginRequirementHandler
+	// RenderPluginSubConfig renders the desired target configs using the execution renderer.
+	RenderPluginSubConfig func(contextx.IContext, *types.PluginDeploymentInfo, *types.PluginDeploymentPluginConf) error
 }
 
 // Analyze analyzes the deploy units and design the change tasks.
@@ -88,6 +91,7 @@ func NewAnalyzer(conf *AnalyzerConfig) *Analyzer {
 		daoHost:          conf.DaoHost,
 		daoDomainGse:     conf.DaoDomainGse,
 		fileHandler:      conf.FileHandler,
+		renderSubConfig:  conf.RenderPluginSubConfig,
 	}
 }
 
@@ -106,6 +110,8 @@ func (analyzer *Analyzer) analyze(nCtx contextx.IContext, params *AnalyzeParams)
 		return analyzer.analyzeProjectPluginPkgToHosts(nCtx, params)
 	case types.DeploySpecTypeSpecifyPluginSubConfigTemplate:
 		return analyzer.analyzeSpecifyPluginSubConfigTemplate(nCtx, params)
+	case types.DeploySpecTypeSpecifyPluginPkgAndApplySubConfig:
+		return analyzer.analyzeCompositePluginSubConfig(nCtx, params)
 	default:
 		return nil, fmt.Errorf("failed to analyze deploy unit, spec(%+v)", params.Spec)
 	}

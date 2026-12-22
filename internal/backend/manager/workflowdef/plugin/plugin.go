@@ -28,6 +28,7 @@ import (
 	topoStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/topo"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/workflow"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/discover"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/locker"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/cmdb"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/file"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/gse"
@@ -52,5 +53,6 @@ type Capability struct {
 	DiscoverProvider discover.IProvider
 
 	// plugin manager iface.
-	PluginIface managerIface.IPluginManager
+	PluginIface   managerIface.IPluginManager
+	LockerFactory locker.MutexFactory
 }

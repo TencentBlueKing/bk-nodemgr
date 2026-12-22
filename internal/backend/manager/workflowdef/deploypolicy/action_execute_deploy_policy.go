@@ -126,6 +126,7 @@ func (act *actionExecuteDeployPolicy) Do(ctx *action.InstanceContext) error {
 		OperationID: ctx.Data.OperationID,
 		TriggerID:   ctx.Data.TriggerID,
 		WorkflowIDs: make(map[int64]string),
+		Composition: &dpmgr.CompositionResult{},
 	}
 	if err := ensurePolicyWorkflows(nCtx, act.daoDeployPolicyWorkflow, execution, std.Operator(), param.DeployPolicyIDs); err != nil {
 		return err
@@ -151,7 +152,19 @@ func (act *actionExecuteDeployPolicy) Do(ctx *action.InstanceContext) error {
 		return fmt.Errorf("no deploy policy found")
 	}
 
-	if err := act.dpMgr.Do(nCtx, execution, deployPolicies...); err != nil {
+	err = act.dpMgr.Do(nCtx, execution, deployPolicies...)
+	if len(execution.Composition.WorkflowIDs) > 0 {
+		// Returning an error stops the operation. Drain already launched children first.
+		if err != nil {
+			execution.Composition.DispatchFailed = true
+			logger.G.Sys().Ctx(nCtx).WithErr(err).Error("deploy policy dispatch failed after launching compositions")
+		}
+		ctx.Data.Content["composition_workflow_ids"] = execution.Composition.WorkflowIDs
+		ctx.Data.Content["composition_dispatch_failed"] = execution.Composition.DispatchFailed
+
+		return nil
+	}
+	if err != nil {
 		logger.G.Sys().Ctx(nCtx).WithErr(err).With("tenant-id", std.TenantID()).
 			Error("failed to execute deploy policy")
 

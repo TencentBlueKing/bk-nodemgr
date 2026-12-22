@@ -22,6 +22,7 @@ curl template 按 mode 拆分：
 | -------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | 确保指定名称和版本的插件存在                       | [specify_plugin](specify_plugin.md)                                                   |
 | 基于插件包生成并确保插件实例存在                   | [specify_plugin_pkg](specify_plugin_pkg.md)                                           |
+| 部署源插件并为同机已安装的插件下发关联子配置       | [specify_plugin_pkg_and_apply_sub_config](specify_plugin_pkg_and_apply_sub_config.md) |
 | 基于 remote targets 把插件包实例投射到承载主机     | [project_plugin_pkg_to_hosts](project_plugin_pkg_to_hosts.md)                         |
 | 声明已安装插件的配置内容                           | [specify_plugin_sub_config](specify_plugin_sub_config.md)                             |
 | 基于配置模板声明已安装插件的配置文件               | [specify_plugin_sub_config_template](specify_plugin_sub_config_template.md)           |
@@ -75,7 +76,11 @@ curl template 中的 `BK_NODEMGR_API_BASE` 由调用方提供，表示当前部�
 
 例如，同一策略已用 `specify_plugin_pkg` 部署 `mysql_exporter`，就不能再用 `project_plugin_pkg_to_hosts` 投射同一包，即使执行机不同。若需要两套部署参数，请拆成两条策略；若只是下发多个采集模板，请保留一条部署声明，用配置 spec 声明各模板。详见 [同一策略内的部署声明限制](../../concepts/deploy_policy/spec.md#同一策略内的部署声明限制)。
 
-#### 六种 plugin spec mode 的特点
+#### 同机组合部署
+
+若采集插件的配置依赖同机 exporter 的实际 IP 或端口，请使用 [specify_plugin_pkg_and_apply_sub_config](specify_plugin_pkg_and_apply_sub_config.md)。把一个目标插件的所有模板写在同一条声明里，不要再添加其他插件 spec。源准备成功后才会下发目标配置。
+
+#### 六种独立 plugin spec mode 的特点
 
 六种 mode 都是在指定要管理的对象；差异主要看指定的是最终对象还是来源对象，以及结果是否直接落在 `scope` 目标上。
 
@@ -145,7 +150,7 @@ create 响应包含 `data.deploy_policy_id`。把它保存为策略 identity，�
 
 `POST /api/v3/deploy_policy/execute` accepts `deploy_policy_id` and returns `data.workflow_id` for the requested policy's execution.
 
-The ID confirms launch, not completion or machine health. Query `POST /api/v3/deploy_policy/workflow/list` using `exact_include_conditions.workflow_id`. Parent `status` describes only one dispatch operation: `running` is unfinished; `success`, `failed`, and `partial_failed` are terminal dispatch states, not aggregated child results. Child links contain only `type` and `workflow_id`; use their existing APIs and permissions to inspect deployment completion. See [Workflow usage](workflow.md) for pagination, polling, synchronization, and retry limits.
+The ID confirms launch, not completion or machine health. Query `POST /api/v3/deploy_policy/workflow/list` using `exact_include_conditions.workflow_id`. Parent `status` describes one operation: `running` is unfinished; `success`, `failed`, and `partial_failed` are terminal states. The parent waits for same-host compositions launched by the operation, but not for ordinary plugin or node children. Child links contain only `type` and `workflow_id`; use their existing APIs and permissions to inspect deployment completion. See [Workflow usage](workflow.md) for pagination, polling, synchronization, and retry limits.
 
 ### 6. 观察最终产物
 
@@ -205,6 +210,7 @@ Windows 使用 `\` 作为路径分隔符。`<base_deploy_dir>` 来自目标节�
 - [Proto variant 定义](../../../proto/backend/api/v3/deploy_policy.proto)
 - [specify_plugin](specify_plugin.md)
 - [specify_plugin_pkg](specify_plugin_pkg.md)
+- [specify_plugin_pkg_and_apply_sub_config](specify_plugin_pkg_and_apply_sub_config.md)
 - [project_plugin_pkg_to_hosts](project_plugin_pkg_to_hosts.md)
 - [specify_plugin_sub_config](specify_plugin_sub_config.md)
 - [specify_plugin_sub_config_template](specify_plugin_sub_config_template.md)

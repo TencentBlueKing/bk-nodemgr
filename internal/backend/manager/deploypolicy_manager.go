@@ -23,6 +23,8 @@ import (
 
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/dpmgr"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/deploypolicy"
+	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/plugin"
+	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/plugin/utils/configcontext"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
@@ -38,7 +40,13 @@ func (mgr *Manager) PreviewDeployPolicy(
 }
 
 func (mgr *Manager) newDeployPolicyHandler() *dpmgr.Handler {
+	source := configcontext.NewRenderContextSource(mgr.conf.StorageTopo, mgr.conf.StorageTopo, mgr.conf.StorageTopo,
+		mgr.conf.CmdbHandler, mgr.conf.FileHandler, mgr.conf.StoragePlugin)
+
 	return dpmgr.NewHandler(&dpmgr.Config{
+		RenderPluginSubConfig: func(ctx contextx.IContext, info *types.PluginDeploymentInfo, conf *types.PluginDeploymentPluginConf) error {
+			return plugin.RenderPluginSubConfig(ctx, source, mgr.conf.StorageTopo, info, conf)
+		},
 		DaoProcess:              mgr.conf.StoragePlugin,
 		DaoProcessConfig:        mgr.conf.StoragePlugin,
 		DaoPlugin:               mgr.conf.StoragePlugin,

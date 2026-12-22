@@ -244,6 +244,7 @@ func (mgr *Manager) registerDefDeployPolicy() error {
 
 	deployPolicyCap := &deploypolicy.Capability{
 		DPMgr:               dpMgr,
+		StoragePlugin:       mgr.conf.StoragePlugin,
 		StorageDeployPolicy: mgr.conf.StorageDeployPolicy,
 		WorkflowCtl:         mgr.workflowMgr,
 	}
@@ -252,6 +253,7 @@ func (mgr *Manager) registerDefDeployPolicy() error {
 	if err := mgr.workflowMgr.RegisterActions(
 		deploypolicy.NewActionGenOperExecuteDeployPolicy(deployPolicyCap),
 		deploypolicy.NewActionExecuteDeployPolicy(deployPolicyCap),
+		deploypolicy.NewActionWaitPluginCompositions(deployPolicyCap),
 	); err != nil {
 		return err
 	}
@@ -263,6 +265,7 @@ func (mgr *Manager) registerDefDeployPolicy() error {
 // nolint: lll
 func (mgr *Manager) registerDefPlugin() error {
 	pluginCap := &plugin.Capability{
+		LockerFactory:       mgr.conf.LockerFactory,
 		CMDBHandler:         mgr.conf.CmdbHandler,
 		GSEHandler:          mgr.conf.GSEHandler,
 		FileHandler:         mgr.conf.FileHandler,

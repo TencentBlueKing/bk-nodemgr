@@ -10,6 +10,8 @@
 
 创建接口保持不变：新策略以及未存储该字段的旧策略均默认为 `false`。本阶段不新增接口、筛选条件、前端控件，也不增加 Agent/Proxy 的反向能力。
 
+`specify_plugin_pkg_and_apply_sub_config` 仅支持正向部署。将组合策略更新为 `ensure_absent=true` 会被拒绝；停用或删除策略不会代替子配置清理和源插件卸载。详见[同机组合声明](spec.md#specify_plugin_pkg_and_apply_sub_config)。
+
 ### 更新契约
 
 `POST /api/v3/deploy_policy/update` 只保存声明，不触发执行。`fields.ensure_absent` 是可选的布尔字段掩码，控制是否更新 `deploy_policies` 中每条策略的该字段；`deploy_policies[n].ensure_absent` 是各条策略要保存的可选布尔值。
