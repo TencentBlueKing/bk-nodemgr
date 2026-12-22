@@ -49,17 +49,25 @@ func (h *handler) RelayReportInstallResult(gCtx *gin.Context) {
 
 	logger.G.Biz(nCtx).With("oper-inst-id", req.GetOperInstId(), "action", req.GetActionName()).Info("report install result info")
 
+	actionName, resultKey, ok := relayconstant.ParseActionResultTarget(req.GetActionName(), relayconstant.InstallResultKey)
+	if !ok {
+		gCtx.JSON(http.StatusBadRequest, "invalid relay action name or slot")
+
+		return
+	}
 	dataMap := map[string]any{
-		relayconstant.InstallResultKey: map[string]string{
+		resultKey: map[string]string{
 			relayconstant.InstallResultOutStrKey: req.GetOutStr(),
 			relayconstant.InstallResultErrMsgKey: req.GetErrMsg(),
 		},
 	}
 
 	if err := h.UpsertActionInstancePrivateData(nCtx,
-		req.GetOperInstId(), req.GetActionName(), dataMap); err != nil {
+		req.GetOperInstId(), actionName, dataMap); err != nil {
 		logger.G.Biz(nCtx).WithErr(err).Error("failed to report install result, failed to update action private data")
 		gCtx.JSON(http.StatusInternalServerError, err)
+
+		return
 	}
 
 	gCtx.JSON(http.StatusOK, nil)

@@ -35,7 +35,7 @@ const (
 	DetectResultCPUArchKey = "cpu_arch"
 	// DetectResultConnectionDirKey defines the detect result key.
 	DetectResultConnectionDirKey = "connection_dir"
-	// DetectResultErrMsg defines the detect result key.
+	// DetectResultErrMsgKey defines the detect result key.
 	DetectResultErrMsgKey = "err_msg"
 
 	// StorageResultKey defines the storage result key.

@@ -57,14 +57,22 @@ func (h *handler) RelayReportDetectResult(gCtx *gin.Context) {
 		relayconstant.DetectResultErrMsgKey:        req.GetErrMsg(),
 	}
 
+	actionName, resultKey, ok := relayconstant.ParseActionResultTarget(req.GetActionName(), relayconstant.DetectResultKey)
+	if !ok {
+		gCtx.JSON(http.StatusBadRequest, "invalid relay action name or slot")
+
+		return
+	}
 	dataMap := map[string]any{
-		relayconstant.DetectResultKey: detectInfo,
+		resultKey: detectInfo,
 	}
 
 	if err := h.UpsertActionInstancePrivateData(nCtx,
-		req.GetOperInstId(), req.GetActionName(), dataMap); err != nil {
+		req.GetOperInstId(), actionName, dataMap); err != nil {
 		logger.G.Biz(nCtx).WithErr(err).Error("failed to report detect result, failed to update action private data")
 		gCtx.JSON(http.StatusInternalServerError, err)
+
+		return
 	}
 
 	gCtx.JSON(http.StatusOK, nil)
