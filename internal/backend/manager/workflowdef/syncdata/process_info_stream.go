@@ -23,6 +23,8 @@ import (
 	"fmt"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/criteria"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/gse"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
@@ -59,4 +61,43 @@ func collectProcessInfoDeltas(
 	}
 
 	return deltas, errors.Join(queryErrors...)
+}
+
+func groupPluginProcesses(processes []*types.Process, hosts []*types.Host) []*types.ProcessAgentGroup {
+	dynamics := make(map[int64]*types.HostDynamic, len(hosts))
+	for _, host := range hosts {
+		dynamics[host.HostID] = host.Dynamic
+	}
+
+	type groupKey struct {
+		pluginName  string
+		processName string
+	}
+	groups := make(map[groupKey]*types.ProcessAgentGroup)
+	result := make([]*types.ProcessAgentGroup, 0)
+	for _, proc := range processes {
+		host := dynamics[proc.HostID]
+		if host == nil {
+			continue
+		}
+
+		name := proc.Identity.Name
+		if name == "" {
+			name = conv.NonEmptyOr(proc.PluginPkgName, proc.PluginName)
+			if host.NodeOsType == criteria.OSWindows {
+				name += ".exe"
+			}
+		}
+
+		key := groupKey{pluginName: proc.PluginName, processName: name}
+		group, ok := groups[key]
+		if !ok {
+			group = &types.ProcessAgentGroup{PluginName: proc.PluginName, ProcessName: name}
+			groups[key] = group
+			result = append(result, group)
+		}
+		group.AgentIDList = append(group.AgentIDList, host.AgentID)
+	}
+
+	return result
 }

@@ -170,8 +170,8 @@ func (act *actionFetchPluginProcessV2) Do(ctx *action.InstanceContext) (err erro
 	deployInfo.Process.Generation = host.Dynamic.NodeGeneration
 	deployInfo.Process.Platform = platform.NewPlatform(host.Dynamic.NodeOsType, host.Dynamic.NodeCPUArch)
 
-	// In the v2 process, we can consider the process name and the plugin name to be consistent.
-	processInfo, err := act.gseHandlerProc.QueryProcessInfo(nCtx, deployInfo.Process.PluginName, deployInfo.Process.PluginName, host.Dynamic.AgentID)
+	programName := pluginProgramName(&deployInfo.Process, host.Dynamic.NodeOsType)
+	processInfo, err := act.gseHandlerProc.QueryProcessInfo(nCtx, deployInfo.Process.PluginName, programName, host.Dynamic.AgentID)
 	if err != nil {
 		return fmt.Errorf("failed to query process info: %w", err)
 	}
@@ -290,7 +290,7 @@ func buildPluginV2ProcessSpec(
 		PluginName: process.PluginName,
 		AgentID:    host.Dynamic.AgentID,
 		Identity: types.ProcessIdentity{
-			Name:       process.PluginName,
+			Name:       pluginProgramName(&process, osType),
 			SetupPath:  runtime.PluginHomeDir,
 			PidPath:    tool.JoinPath(osType, runtime.RunDir, process.PluginPkgName+".pid"),
 			ConfigPath: conv.NonEmptyOr(mainConfigPath, runtime.ConfigDir),

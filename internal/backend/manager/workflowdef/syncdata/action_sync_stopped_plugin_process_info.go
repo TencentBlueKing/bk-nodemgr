@@ -159,7 +159,7 @@ func (act *actionSyncStoppedPluginProcessInfo) Do(ctx *action.InstanceContext) e
 		return err
 	}
 
-	processInfoDeltas, queryErr := act.queryProcessInfoDeltas(std.Context(), hostIDAgentIDMap, agentIDHostIDMap, agentAliveProcesses)
+	processInfoDeltas, queryErr := act.queryProcessInfoDeltas(std.Context(), hosts, agentIDHostIDMap, agentAliveProcesses)
 
 	// The recorded stopped state of these processes can no longer be confirmed, so it is downgraded to unknown.
 	agentNotAliveDeltas := conv.SliceToSlice(agentNotAliveProcesses, func(proc *types.Process) *types.ProcessInfoDelta {
@@ -262,26 +262,12 @@ func (act *actionSyncStoppedPluginProcessInfo) splitProcessesByAgentState(
 // queryProcessInfoDeltas retains confirmed process info and reports failed or unfinished queries separately.
 func (act *actionSyncStoppedPluginProcessInfo) queryProcessInfoDeltas(
 	nCtx contextx.IContext,
-	hostIDAgentIDMap map[int64]string,
+	hosts []*types.Host,
 	agentIDHostIDMap map[string]int64,
 	processes []*types.Process,
 ) ([]*types.ProcessInfoDelta, error) {
 
-	pluginNameAgentIDListMap := make(map[string][]string)
-	pluginNameProcessNameMap := make(map[string]string)
-	for _, proc := range processes {
-		pluginNameAgentIDListMap[proc.PluginName] = append(pluginNameAgentIDListMap[proc.PluginName], hostIDAgentIDMap[proc.HostID])
-		pluginNameProcessNameMap[proc.PluginName] = proc.Identity.Name
-	}
-
-	agentGroups := make([]*types.ProcessAgentGroup, 0, len(pluginNameAgentIDListMap))
-	for pluginName, agentIDList := range pluginNameAgentIDListMap {
-		agentGroups = append(agentGroups, &types.ProcessAgentGroup{
-			PluginName:  pluginName,
-			ProcessName: pluginNameProcessNameMap[pluginName],
-			AgentIDList: agentIDList,
-		})
-	}
+	agentGroups := groupPluginProcesses(processes, hosts)
 
 	results := act.gseHandler.NewHandlerProc().QueryMultiProcessInfoManyStream(nCtx, agentGroups...)
 

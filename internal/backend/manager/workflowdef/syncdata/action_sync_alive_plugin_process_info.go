@@ -151,7 +151,7 @@ func (act *actionSyncAlivePluginProcessInfo) Do(ctx *action.InstanceContext) err
 			return err
 		}
 
-		needUpdateProcInfos, queryErr := act.checkAliveProcess(std.Context(), hostIDAgentIDMap, agentIDHostIDMap, agentAliveProcess)
+		needUpdateProcInfos, queryErr := act.checkAliveProcess(std.Context(), hosts, agentIDHostIDMap, agentAliveProcess)
 
 		agentNotAliveProcInfos := conv.SliceToSlice(agentNotAliveProcess, func(proc *types.Process) *types.ProcessInfoDelta {
 			return newUnknownProcessInfoDelta(proc, hostIDAgentIDMap[proc.HostID])
@@ -228,31 +228,16 @@ func (act *actionSyncAlivePluginProcessInfo) listProcessesToSync(nCtx contextx.I
 }
 
 func (act *actionSyncAlivePluginProcessInfo) checkAliveProcess(
-	nCtx contextx.IContext, hostIDAgentIDMap map[int64]string, agentIDHostIDMap map[string]int64, aliveProcess []*types.Process) (
+	nCtx contextx.IContext, hosts []*types.Host, agentIDHostIDMap map[string]int64, aliveProcess []*types.Process) (
 	[]*types.ProcessInfoDelta, error) {
 
 	if len(aliveProcess) == 0 {
 		return nil, nil
 	}
 
-	pluginNameAgentIDListMap := make(map[string][]string)
-	pluginNameProcessNameMap := make(map[string]string)
-	for _, proc := range aliveProcess {
-		pluginName := proc.PluginName
-		pluginNameAgentIDListMap[pluginName] = append(pluginNameAgentIDListMap[pluginName], hostIDAgentIDMap[proc.HostID])
-		pluginNameProcessNameMap[pluginName] = proc.Identity.Name
-	}
+	agentGroups := groupPluginProcesses(aliveProcess, hosts)
 
-	pluginNameAgentIDList := make([]*types.ProcessAgentGroup, 0)
-	for pluginName, agentIDList := range pluginNameAgentIDListMap {
-		pluginNameAgentIDList = append(pluginNameAgentIDList, &types.ProcessAgentGroup{
-			PluginName:  pluginName,
-			ProcessName: pluginNameProcessNameMap[pluginName],
-			AgentIDList: agentIDList,
-		})
-	}
-
-	results := act.gseHandler.NewHandlerProc().QueryMultiProcessInfoManyStream(nCtx, pluginNameAgentIDList...)
+	results := act.gseHandler.NewHandlerProc().QueryMultiProcessInfoManyStream(nCtx, agentGroups...)
 
 	return collectProcessInfoDeltas(nCtx, results, agentIDHostIDMap, func(deltas ...*types.ProcessInfoDelta) error {
 		return act.processStg.UpdateManyProcessInfo(nCtx, deltas)

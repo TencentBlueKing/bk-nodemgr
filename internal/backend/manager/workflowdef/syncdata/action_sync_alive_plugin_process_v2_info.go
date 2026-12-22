@@ -159,7 +159,7 @@ func (act *actionSyncAlivePluginProcessV2Info) Do(ctx *action.InstanceContext) e
 		return err
 	}
 
-	processInfoDeltas, queryErr := act.queryProcessInfoDeltas(std.Context(), hostIDAgentIDMap, agentIDHostIDMap, agentAliveProcesses)
+	processInfoDeltas, queryErr := act.queryProcessInfoDeltas(std.Context(), hosts, agentIDHostIDMap, agentAliveProcesses)
 
 	agentNotAliveDeltas := make([]*types.ProcessInfoDelta, 0, len(agentNotAliveProcesses))
 	for _, proc := range agentNotAliveProcesses {
@@ -266,7 +266,7 @@ func (act *actionSyncAlivePluginProcessV2Info) splitProcessesByAgentState(
 // queryProcessInfoDeltas queries the process info of the given processes from GSE.
 func (act *actionSyncAlivePluginProcessV2Info) queryProcessInfoDeltas(
 	nCtx contextx.IContext,
-	hostIDAgentIDMap map[int64]string,
+	hosts []*types.Host,
 	agentIDHostIDMap map[string]int64,
 	processes []*types.Process,
 ) ([]*types.ProcessInfoDelta, error) {
@@ -275,29 +275,7 @@ func (act *actionSyncAlivePluginProcessV2Info) queryProcessInfoDeltas(
 		return nil, nil
 	}
 
-	pluginNameAgentIDListMap := make(map[string][]string)
-	pluginNameProcessNameMap := make(map[string]string)
-	for _, proc := range processes {
-		pluginNameAgentIDListMap[proc.PluginName] = append(pluginNameAgentIDListMap[proc.PluginName],
-			hostIDAgentIDMap[proc.HostID])
-
-		// In node manager v2 the process name is the plugin name, the identity name is only used as a fallback
-		// source when the record does not carry it.
-		processName := proc.Identity.Name
-		if processName == "" {
-			processName = proc.PluginName
-		}
-		pluginNameProcessNameMap[proc.PluginName] = processName
-	}
-
-	agentGroups := make([]*types.ProcessAgentGroup, 0, len(pluginNameAgentIDListMap))
-	for pluginName, agentIDList := range pluginNameAgentIDListMap {
-		agentGroups = append(agentGroups, &types.ProcessAgentGroup{
-			PluginName:  pluginName,
-			ProcessName: pluginNameProcessNameMap[pluginName],
-			AgentIDList: agentIDList,
-		})
-	}
+	agentGroups := groupPluginProcesses(processes, hosts)
 
 	results := act.gseHandler.NewHandlerProc(gse.WithProcNameSpace(v2PluginProcNameSpace)).
 		QueryMultiProcessInfoManyStream(nCtx, agentGroups...)

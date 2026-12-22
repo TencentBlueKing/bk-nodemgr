@@ -136,7 +136,8 @@ func (act *actionFinishIfPluginProcessV2Alive) Do(ctx *action.InstanceContext) (
 	}
 
 	pluginName := deployInfo.Process.PluginName
-	processInfo, err := act.gseHandlerProc.QueryProcessInfo(nCtx, pluginName, pluginName, host.Dynamic.AgentID)
+	programName := pluginProgramName(&deployInfo.Process, host.Dynamic.NodeOsType)
+	processInfo, err := act.gseHandlerProc.QueryProcessInfo(nCtx, pluginName, programName, host.Dynamic.AgentID)
 	if err != nil {
 		return fmt.Errorf("failed to query process info: %w", err)
 	}

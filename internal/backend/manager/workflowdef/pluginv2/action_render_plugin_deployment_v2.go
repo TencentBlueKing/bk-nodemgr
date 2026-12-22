@@ -160,10 +160,7 @@ func (act *actionRenderPluginDeploymentV2) Do(ctx *action.InstanceContext) (err 
 
 	std.DeployInfo().Process.Controller = pluginPkg.PluginController
 
-	programName := std.DeployInfo().Process.PluginPkgName
-	if std.DeployInfo().Process.Platform.OS == criteria.OSWindows {
-		programName += ".exe"
-	}
+	programName := pluginProgramName(&std.DeployInfo().Process, std.DeployInfo().Process.Platform.OS)
 
 	pidFileName := fmt.Sprintf("%s.pid", std.DeployInfo().Process.PluginPkgName)
 	pidFilePath := tool.JoinPath(std.DeployInfo().Process.Platform.OS, std.DeployInfo().BaseRuntime.RunDir, pidFileName)
@@ -315,4 +312,14 @@ func (act *actionRenderPluginDeploymentV2) DisplayNameZh() string {
 // DisplayNameEn returns the English display name of the action.
 func (act *actionRenderPluginDeploymentV2) DisplayNameEn() string {
 	return "Render V2 Plugin Deployment"
+}
+
+func pluginProgramName(process *types.Process, osType criteria.OSType) string {
+	// Prechecks can run before the release package is resolved.
+	name := conv.NonEmptyOr(process.PluginPkgName, process.PluginName)
+	if osType == criteria.OSWindows {
+		return name + ".exe"
+	}
+
+	return name
 }

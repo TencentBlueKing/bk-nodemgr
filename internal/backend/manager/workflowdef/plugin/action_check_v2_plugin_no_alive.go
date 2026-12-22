@@ -169,7 +169,8 @@ func (act *actionCheckV2PluginNoAlive) Do(ctx *action.InstanceContext) (err erro
 		return fmt.Errorf("host agent id is empty for V2 plugin precheck, host-id(%d), plugin-name(%s)", hostID, pluginName)
 	}
 
-	processInfo, err := act.gseHandlerProc.QueryProcessInfo(std.Context(), pluginName, pluginName, host.Dynamic.AgentID)
+	programName := pluginProgramName(plugin.PkgName, host.Dynamic.NodeOsType)
+	processInfo, err := act.gseHandlerProc.QueryProcessInfo(std.Context(), pluginName, programName, host.Dynamic.AgentID)
 	if err != nil {
 		return fmt.Errorf("failed to query plugin process, namespace(%s), host-id(%d), plugin-name(%s): %w",
 			procNameSpaceV2, hostID, pluginName, err)
