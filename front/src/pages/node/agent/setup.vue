@@ -476,7 +476,9 @@ const handleUpload = (data: any) => {
   const rows = data?.items || [];
   excelImportData.value = rows.filter((row: any) => !row.error_message).map((row: any) => ({
     ...row,
-    install_method: row.install_method || (row.os_type === 'windows' ? getWindowsInstallMethodDefault() : 'auto'),
+    install_method: row.os_type?.toLowerCase() === 'windows'
+      ? row.install_method || getWindowsInstallMethodDefault()
+      : 'ssh',
   }));
   excelImportErrors.value = rows.filter((row: any) => row.error_message);
   if (excelImportErrors.value.length) {
