@@ -158,10 +158,16 @@ func (act *actionInstallProxyBySSH) Do(ctx *action.InstanceContext) (err error) 
 	}
 
 	if crossUnit {
-		return act.doRelaySSHOnlyInstall(std)
+		err = act.doRelaySSHOnlyInstall(std)
+	} else {
+		err = act.doRelayCallbackInstall(std)
 	}
+	if err != nil {
+		return err
+	}
+	std.DeployInfo().Host.Dynamic.InstallMethod = types.NodeInstallMethodSSH
 
-	return act.doRelayCallbackInstall(std)
+	return nil
 }
 
 func (act *actionInstallProxyBySSH) isCrossUnitInstall(std *nodeUtils.NodeActionStandarder) bool {

@@ -40,6 +40,7 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/sshx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/system"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/file"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/action"
 )
@@ -169,7 +170,12 @@ func (act *actionInstallNodeByWindowsSSH) Do(ctx *action.InstanceContext) (err e
 		return err
 	}
 
-	return act.launchWindowsSSHInstall(std, installCmd)
+	if err := act.launchWindowsSSHInstall(std, installCmd); err != nil {
+		return err
+	}
+	std.DeployInfo().Host.Dynamic.InstallMethod = types.NodeInstallMethodSSH
+
+	return nil
 }
 
 type windowsSSHInstallCommand struct {

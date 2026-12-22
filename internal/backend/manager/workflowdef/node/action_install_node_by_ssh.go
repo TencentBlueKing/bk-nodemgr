@@ -217,6 +217,8 @@ func (act *actionInstallNodeBySSH) Do(ctx *action.InstanceContext) (err error) {
 			return err
 		}
 
+		std.DeployInfo().Host.Dynamic.InstallMethod = types.NodeInstallMethodSSH
+
 		return nil
 	}
 
@@ -229,6 +231,8 @@ func (act *actionInstallNodeBySSH) Do(ctx *action.InstanceContext) (err error) {
 		std.InstanceData().OperationInstanceID, false, true); err != nil {
 		return err
 	}
+
+	std.DeployInfo().Host.Dynamic.InstallMethod = types.NodeInstallMethodSSH
 
 	return nil
 }
