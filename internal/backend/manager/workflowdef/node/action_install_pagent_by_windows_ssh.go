@@ -207,6 +207,8 @@ func (act *actionInstallPagentByWindowsSSH) Do(ctx *action.InstanceContext) (err
 		return err
 	}
 
+	std.DeployInfo().Host.Dynamic.InstallMethod = types.NodeInstallMethodSSH
+
 	return nil
 }
 

@@ -213,7 +213,9 @@ func (h *handler) generateInstallNodeDeployments(
 							LoginPort:      reqHost.GetLoginPort(),
 							LoginUser:      reqHost.GetLoginUser(),
 							LoginMode:      types.LoginMode(reqHost.GetLoginMode()),
-							LoginCreditID:  loginCreditID,
+							// Populated by the install action with the actual succeeded remote channel; stays empty for manual installs.
+							InstallMethod: "",
+							LoginCreditID: loginCreditID,
 						},
 					},
 					CurrentVersionSupports: types.DeploymentVersionSupports{},
