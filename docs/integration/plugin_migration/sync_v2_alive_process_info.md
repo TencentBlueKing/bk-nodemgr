@@ -8,27 +8,32 @@
 
 该接口只处理 V2 兼容插件进程记录，不处理 V3 插件进程。
 
-该接口所需权限：无。
+调用方须具备 system_access（系统访问）和 platform_manage（平台管理）权限，平台资源类型为 `platform_resource`，资源 ID 为 `scheduler_workflow`。请求体中的 `tenant_id` 仅指定同步目标，不改变调用方的用户身份或鉴权租户。
+
+- 单租户模式：调用方和目标租户都必须是 `default`。
+- 多租户模式：仅 `system` 租户可调用，目标租户必须在节点管理本地租户目录中存在且已启用。
 
 ## 输入
 
 请求字段以 [sync.proto `SyncAlivePluginProcessV2InfoReq`](../../../proto/backend/api/v3/sync.proto) 为准：
 
-| 字段       | Required | 含义                                      |
-| ---------- | -------- | ----------------------------------------- |
-| `host_ids` | yes      | 待同步的主机 ID 列表，至少包含一个主机 ID |
+| 字段        | Required | 含义                                           |
+| ----------- | -------- | ---------------------------------------------- |
+| `tenant_id` | yes      | 目标租户 ID，非空字符串                        |
+| `host_ids`  | yes      | 目标租户内待同步的主机 ID 列表，至少包含一个 ID |
 
 ## 最小 payload 和 curl template
 
-需要 `curl` 和 `jq`。先设置当前部署的 API base URL 和待同步主机。
+需要 `curl` 和 `jq`。先设置当前部署的 API base URL、目标租户和待同步主机。以下示例使用单租户模式。
 
 ```bash
 export BK_NODEMGR_API_BASE="https://bk-nodemgr.example.com"
+export BK_TARGET_TENANT_ID="default"
 export BK_HOST_IDS_JSON="[1001,1002]"
 
 SYNC_ALIVE_RESPONSE="$(curl -sS -X POST "${BK_NODEMGR_API_BASE}/api/v3/sync/gse/plugin/process_v2/info/alive" \
   -H "Content-Type: application/json" \
-  -d "{\"host_ids\": ${BK_HOST_IDS_JSON}}")"
+  -d "{\"tenant_id\": \"${BK_TARGET_TENANT_ID}\", \"host_ids\": ${BK_HOST_IDS_JSON}}")"
 
 SYNC_ALIVE_TRIGGER_ID="$(printf '%s' "${SYNC_ALIVE_RESPONSE}" | jq -r '.data.trigger_id')"
 ```

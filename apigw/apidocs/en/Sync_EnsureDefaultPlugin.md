@@ -1,8 +1,8 @@
 ### Description
 
-- API Version: v3.0.1-alpha.85+.
-- Required Permission: system_access (System Access).
-- Function: Start a one-time workflow to create missing default plugins from enabled plugin releases in the current tenant.
+- API Version: v3.0.1-alpha.141+.
+- Required Permissions: Both system_access (System Access) and platform_manage (Platform Management). The platform resource type is `platform_resource`, and the resource ID is `scheduler_workflow` (Scheduled Workflow Management).
+- Function: Start a one-time workflow to create missing default plugins from enabled plugin releases in the target tenant.
 
 ### URL
 
@@ -10,18 +10,25 @@ POST /api/v3/sync/plugin/ensure_default
 
 ### Input Parameters
 
-No business parameters. Submit an empty JSON object `{}`. The tenant ID and operator username are taken from the authenticated request context and must both be non-empty; do not pass them in the request body.
+| Parameter Name | Parameter Type | Required | Description |
+| --- | --- | --- | --- |
+| tenant_id | string | Yes | Target tenant ID. Must not be empty. |
+
+- Authorization uses the caller's tenant and user identity. The request body field `tenant_id` selects only the tenant in which the task runs and does not change the user identity.
+- Single-tenant mode: Both the caller and target tenants must be `default`.
+- Multi-tenant mode: Only the `system` tenant can call this API. The target tenant must exist and be enabled in the local Node Manager tenant directory.
 
 ### Usage Notes
 
-- No additional IAM action permission is required. API identity authentication is still required.
 - The workflow checks for an existing plugin by package name and creates a default plugin only when none exists. It does not deploy or start plugin processes on hosts.
 - A successful response means the workflow has been created and activated; default plugin reconciliation may still be running.
 
 ### Request Example
 
 ```json
-{}
+{
+  "tenant_id": "default"
+}
 ```
 
 ### Response Example
@@ -55,3 +62,10 @@ No business parameters. Submit an empty JSON object `{}`. The tenant ID and oper
 | Parameter Name | Parameter Type | Description |
 |---------------|----------------|-------------|
 | trigger_id | string | Trigger ID of the one-time workflow; this is not an execution result |
+
+### Change History
+
+| Version | Scope | Target | Action | Description |
+| --- | --- | --- | --- | --- |
+| v3.0.1-alpha.141+ | Input | `tenant_id` | Added | The request body must specify the target tenant ID. It no longer defaults to the caller's tenant. |
+| v3.0.1-alpha.141+ | Behavior | Tenant restrictions | Modified | In single-tenant mode, only `default` can call this API and must target itself. In multi-tenant mode, only `system` can call this API, and the target must exist and be enabled in the local tenant directory. |

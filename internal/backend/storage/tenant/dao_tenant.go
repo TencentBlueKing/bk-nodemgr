@@ -27,6 +27,19 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
 
+func (s *Storage) isTenantEnabled(nCtx contextx.IContext, tenantID string) (bool, error) {
+	if nCtx == nil {
+		return false, base.ErrInvalidContext()
+	}
+
+	enabled, err := s.daoTenant.Exist(nCtx, tenantDao.WithID(tenantID), tenantDao.WithStatus(true))
+	if err != nil {
+		return false, fmt.Errorf("failed to check whether tenant is enabled: %w", err)
+	}
+
+	return enabled, nil
+}
+
 func (s *Storage) listAllEnabledTenants(nCtx contextx.IContext) ([]*types.Tenant, error) {
 	if nCtx == nil {
 		return nil, base.ErrInvalidContext()
