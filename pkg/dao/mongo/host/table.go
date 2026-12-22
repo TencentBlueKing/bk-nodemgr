@@ -92,6 +92,7 @@ type HostDynamic struct {
 	LoginUser                string     `json:"login_user" bson:"login_user"`
 	OperateUser              string     `json:"operate_user" bson:"operate_user"`
 	LoginMode                string     `json:"login_mode" bson:"login_mode"`
+	InstallMethod            string     `json:"install_method" bson:"install_method"`
 	LoginCreditID            string     `json:"login_credit_id" bson:"login_credit_id"`
 	ExportIP                 string     `json:"export_ip" bson:"export_ip"`
 	ExportIPV6               string     `json:"export_ipv6" bson:"export_ipv6"`

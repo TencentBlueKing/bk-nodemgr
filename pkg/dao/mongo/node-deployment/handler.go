@@ -192,6 +192,7 @@ func convertDeploymentInfoToTypes(info *Info) (*types.DeploymentInfo, error) {
 				LoginUser:                info.LoginUser,
 				OperateUser:              info.OperateUser,
 				LoginMode:                types.LoginMode(info.LoginMode),
+				InstallMethod:            types.NodeInstallMethod(info.InstallMethod),
 				LoginCreditID:            info.LoginCreditID,
 			},
 		},
@@ -216,6 +217,7 @@ func convertDeploymentInfoToTypes(info *Info) (*types.DeploymentInfo, error) {
 			CityID:            info.BaseRuntime.CityID,
 		},
 		InstallOptions: types.DeploymentInstallOptions{
+			InstallMethod:            types.NodeInstallMethod(info.InstallOptions.InstallMethod),
 			ReRegister:               info.InstallOptions.ReRegister,
 			RenewGSETask:             info.InstallOptions.RenewGSETask,
 			RenewGSEProc:             info.InstallOptions.RenewGSEProc,
@@ -477,6 +479,7 @@ func convertDeploymentInfoFromTypes(info *types.DeploymentInfo) (*Info, error) {
 		LoginUser:                info.Host.Dynamic.LoginUser,
 		OperateUser:              info.Host.Dynamic.OperateUser,
 		LoginMode:                string(info.Host.Dynamic.LoginMode),
+		InstallMethod:            string(info.Host.Dynamic.InstallMethod),
 		LoginCreditID:            info.Host.Dynamic.LoginCreditID,
 		ProxyClusterPort:         info.Host.Dynamic.ProxyClusterPort,
 		ProxyDataPort:            info.Host.Dynamic.ProxyDataPort,
@@ -505,6 +508,7 @@ func convertDeploymentInfoFromTypes(info *types.DeploymentInfo) (*Info, error) {
 			CityID:            info.BaseRuntime.CityID,
 		},
 		InstallOptions: InstallOptions{
+			InstallMethod:            string(info.InstallOptions.InstallMethod),
 			ReRegister:               info.InstallOptions.ReRegister,
 			RenewGSETask:             info.InstallOptions.RenewGSETask,
 			RenewGSEProc:             info.InstallOptions.RenewGSEProc,

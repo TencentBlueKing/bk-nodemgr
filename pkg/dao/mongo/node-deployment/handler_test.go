@@ -25,13 +25,16 @@ import (
 	"go.mongodb.org/mongo-driver/bson"
 )
 
-func TestDeploymentInfoOperateUserRoundTrip(t *testing.T) {
+func TestDeploymentInfoInstallFieldsRoundTrip(t *testing.T) {
 	cases := []struct {
-		name string
-		user string
+		name              string
+		user              string
+		actual, requested types.NodeInstallMethod
 	}{
 		{name: "missing account retains default resolution"},
-		{name: "configured account survives task persistence", user: "bkuser"},
+		{name: "configured account survives task persistence", user: "bkuser", actual: types.NodeInstallMethodSSH, requested: types.NodeInstallMethodSSH},
+		{name: "automatic install used WMI", actual: types.NodeInstallMethodWMI},
+		{name: "pending install has only the request", requested: types.NodeInstallMethodWMI},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -41,6 +44,8 @@ func TestDeploymentInfoOperateUserRoundTrip(t *testing.T) {
 					Dynamic: &types.HostDynamic{LoginUser: "sshuser", OperateUser: tc.user},
 				},
 			}
+			info.Host.Dynamic.InstallMethod = tc.actual
+			info.InstallOptions.InstallMethod = tc.requested
 			stored, err := convertDeploymentInfoFromTypes(info)
 			if err != nil {
 				t.Fatal(err)
@@ -56,6 +61,10 @@ func TestDeploymentInfoOperateUserRoundTrip(t *testing.T) {
 			restored, err := convertDeploymentInfoToTypes(&decoded)
 			if err != nil {
 				t.Fatal(err)
+			}
+			if restored.Host.Dynamic.InstallMethod != info.Host.Dynamic.InstallMethod ||
+				restored.InstallOptions.InstallMethod != info.InstallOptions.InstallMethod {
+				t.Fatalf("restored host method %q, requested method %q", restored.Host.Dynamic.InstallMethod, restored.InstallOptions.InstallMethod)
 			}
 			if restored.Host.Dynamic.OperateUser != tc.user {
 				t.Fatalf("restored operate user = %q, want %q", restored.Host.Dynamic.OperateUser, tc.user)
