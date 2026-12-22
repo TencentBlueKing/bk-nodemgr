@@ -71,6 +71,7 @@ type Info struct {
 	LoginUser                string           `json:"login_user" bson:"login_user"`
 	OperateUser              string           `json:"operate_user" bson:"operate_user"`
 	LoginMode                string           `json:"login_mode" bson:"login_mode"`
+	InstallMethod            string           `json:"install_method" bson:"install_method"`
 	LoginCreditID            string           `json:"login_credit_id" bson:"login_credit_id"`
 	InstallerRuntime         InstallerRuntime `json:"installer_runtime" bson:"installer_runtime"`
 	BaseRuntime              BaseRuntime      `json:"base_runtime" bson:"base_runtime"`
@@ -124,15 +125,16 @@ type TargetVersion struct {
 
 // InstallOptions this is the options for nodemgr tools.
 type InstallOptions struct {
-	ReRegister               bool `json:"re_register" bson:"re_register"`
-	RenewGSETask             bool `json:"renew_gse_task" bson:"renew_gse_task"`
-	RenewGSEProc             bool `json:"renew_gse_proc" bson:"renew_gse_proc"`
-	InstallPreOrderedPlugins bool `json:"install_pre_ordered_plugins" bson:"install_pre_ordered_plugins"`
-	IsSudo                   bool `json:"is_sudo" bson:"is_sudo"`
-	DirectInstall            bool `json:"direct_install" bson:"direct_install"`
-	IsManual                 bool `json:"is_manual" bson:"is_manual"`
-	IsOffline                bool `json:"is_offline" bson:"is_offline"`
-	EnableCompatibilityMode  bool `json:"enable_compatibility_mode" bson:"enable_compatibility_mode"`
+	ReRegister               bool   `json:"re_register" bson:"re_register"`
+	RenewGSETask             bool   `json:"renew_gse_task" bson:"renew_gse_task"`
+	RenewGSEProc             bool   `json:"renew_gse_proc" bson:"renew_gse_proc"`
+	InstallPreOrderedPlugins bool   `json:"install_pre_ordered_plugins" bson:"install_pre_ordered_plugins"`
+	IsSudo                   bool   `json:"is_sudo" bson:"is_sudo"`
+	DirectInstall            bool   `json:"direct_install" bson:"direct_install"`
+	IsManual                 bool   `json:"is_manual" bson:"is_manual"`
+	IsOffline                bool   `json:"is_offline" bson:"is_offline"`
+	EnableCompatibilityMode  bool   `json:"enable_compatibility_mode" bson:"enable_compatibility_mode"`
+	InstallMethod            string `json:"install_method" bson:"install_method"`
 }
 
 // UpgradeOptions this is the options for node upgrade.

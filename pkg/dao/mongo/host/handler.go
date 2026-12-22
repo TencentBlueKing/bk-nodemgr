@@ -732,6 +732,7 @@ func convertHostFromTypes(host *types.Host) *Host {
 			LoginUser:                host.Dynamic.LoginUser,
 			OperateUser:              host.Dynamic.OperateUser,
 			LoginMode:                string(host.Dynamic.LoginMode),
+			InstallMethod:            string(host.Dynamic.InstallMethod),
 			LoginCreditID:            host.Dynamic.LoginCreditID,
 			ExportIP:                 host.Dynamic.ExportIP,
 			ExportIPV6:               host.Dynamic.ExportIPV6,
@@ -834,6 +835,7 @@ func convertHostToTypes(host *Host) *types.Host {
 			LoginUser:                host.Dynamic.LoginUser,
 			OperateUser:              host.Dynamic.OperateUser,
 			LoginMode:                types.LoginMode(host.Dynamic.LoginMode),
+			InstallMethod:            types.NodeInstallMethod(host.Dynamic.InstallMethod),
 			LoginCreditID:            host.Dynamic.LoginCreditID,
 			ExportIP:                 host.Dynamic.ExportIP,
 			ExportIPV6:               host.Dynamic.ExportIPV6,
@@ -1172,6 +1174,9 @@ func generateHostDynamicUpdates(fields types.HostDynamicFields, host *types.Host
 	if fields.LoginMode {
 		updates[FieldKeyDynamicLoginMode] = host.Dynamic.LoginMode
 	}
+	if fields.InstallMethod {
+		updates[FieldKeyDynamicInstallMethod] = host.Dynamic.InstallMethod
+	}
 	if fields.LoginCreditID {
 		updates[FieldKeyDynamicLoginCreditID] = host.Dynamic.LoginCreditID
 	}
@@ -1462,7 +1467,7 @@ func (h *handler) ScanAllWithFields(nCtx contextx.IContext, selection *types.Hos
 	return data, nil
 }
 
-// nolint: gocyclo,cyclop // mechanical field-mask mapping; each branch appends one field key.
+// nolint: gocognit,gocyclo,cyclop // mechanical field-mask mapping; each branch appends one field key.
 func convertHostFieldSelectionToFields(selection *types.HostFieldSelection) []string {
 	fields := make([]string, 0)
 	if selection.HostID {
@@ -1500,6 +1505,9 @@ func convertHostFieldSelectionToFields(selection *types.HostFieldSelection) []st
 	}
 	if selection.OperateUser {
 		fields = append(fields, FieldKeyDynamicOperateUser)
+	}
+	if selection.InstallMethod {
+		fields = append(fields, FieldKeyDynamicInstallMethod)
 	}
 	if selection.AgentID {
 		fields = append(fields, FieldKeyDynamicAgentID)
