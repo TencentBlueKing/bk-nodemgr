@@ -84,6 +84,7 @@ func (x *TopoHostListResp) ConvertHostsFromTypes(total int64, hosts []*types.Hos
 		*item.Info.LoginUser = host.Dynamic.LoginUser
 		*item.Info.OperateUser = host.Dynamic.OperateUser
 		*item.Info.LoginMode = string(host.Dynamic.LoginMode)
+		*item.Info.InstallMethod = string(host.Dynamic.InstallMethod)
 		*item.Info.LoginCreditValid = host.Dynamic.LoginCreditValid
 		*item.Info.ExportIp = host.Dynamic.ExportIP
 		*item.Info.ExportIpV6 = host.Dynamic.ExportIPV6
@@ -160,6 +161,7 @@ func (x *TopoHostListResp) ConvertHostsToTypes() (int64, []*types.Host) {
 			LoginUser:         info.GetLoginUser(),
 			OperateUser:       info.GetOperateUser(),
 			LoginMode:         types.LoginMode(info.GetLoginMode()),
+			InstallMethod:     types.NodeInstallMethod(info.GetInstallMethod()),
 			LoginCreditValid:  info.GetLoginCreditValid(),
 			ExportIP:          info.GetExportIp(),
 			ExportIPV6:        info.GetExportIpV6(),
@@ -274,6 +276,7 @@ func newEmptyHost() *Host {
 			LoginUser:           new(string),
 			OperateUser:         new(string),
 			LoginMode:           new(string),
+			InstallMethod:       new(string),
 			LoginCreditValid:    new(bool),
 			ExportIp:            new(string),
 			ExportIpV6:          new(string),
