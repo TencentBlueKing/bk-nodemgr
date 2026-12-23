@@ -31,6 +31,9 @@ const (
 	// PDKeyInstallerReportAgentID is key for installer report agent id in oper inst private data.
 	PDKeyInstallerReportAgentID string = "installer_report_agent_id"
 
+	// PDKeyPagentWindowsInstallMethod is the channel selected by Windows relay detection.
+	PDKeyPagentWindowsInstallMethod = "pagent_windows_install_method"
+
 	// PDKeyReportDetectInfo is key for report detect info in oper inst private data.
 	// will be used in manual and relay-based install.
 	PDKeyReportDetectInfo string = "report_detect_info"

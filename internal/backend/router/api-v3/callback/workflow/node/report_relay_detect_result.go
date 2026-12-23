@@ -21,11 +21,13 @@ package node
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/TencentBlueKing/bk-nodemgr/internal/relay/relayconstant"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
 	protoCallback "github.com/TencentBlueKing/bk-nodemgr/pkg/proto/backend/callback"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 	"github.com/gin-gonic/gin"
 )
 
@@ -57,15 +59,44 @@ func (h *handler) RelayReportDetectResult(gCtx *gin.Context) {
 		relayconstant.DetectResultErrMsgKey:        req.GetErrMsg(),
 	}
 
+	actionName, resultKey, ok := parseRelayDetectTarget(req.GetActionName())
+	if !ok {
+		gCtx.JSON(http.StatusBadRequest, "invalid relay action name or install method")
+
+		return
+	}
 	dataMap := map[string]any{
-		relayconstant.DetectResultKey: detectInfo,
+		resultKey: detectInfo,
 	}
 
 	if err := h.UpsertActionInstancePrivateData(nCtx,
-		req.GetOperInstId(), req.GetActionName(), dataMap); err != nil {
+		req.GetOperInstId(), actionName, dataMap); err != nil {
 		logger.G.Biz(nCtx).WithErr(err).Error("failed to report detect result, failed to update action private data")
 		gCtx.JSON(http.StatusInternalServerError, err)
+
+		return
 	}
 
 	gCtx.JSON(http.StatusOK, nil)
+}
+
+// parseRelayDetectTarget splits "<actionName>:<method>" into the action name and private_data key.
+// Plain action names without ":" keep using relayconstant.DetectResultKey for compatibility.
+// Keep in sync with pagentRelayDetectTarget in
+// internal/backend/manager/workflowdef/node/action_pagent_detect_info_by_windows_auto.go.
+func parseRelayDetectTarget(callbackActionName string) (string, string, bool) {
+	actionName, method, found := strings.Cut(callbackActionName, ":")
+	if !found {
+		return callbackActionName, relayconstant.DetectResultKey, callbackActionName != ""
+	}
+	if actionName == "" {
+		return "", "", false
+	}
+
+	switch types.NodeInstallMethod(method) {
+	case types.NodeInstallMethodSSH, types.NodeInstallMethodWMI:
+		return actionName, relayconstant.DetectResultKey + "_" + method, true
+	default:
+		return "", "", false
+	}
 }
