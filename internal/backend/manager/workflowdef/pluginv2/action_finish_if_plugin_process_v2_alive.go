@@ -25,9 +25,7 @@ import (
 
 	pluginV2Utils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/pluginv2/utils"
 	pluginStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/plugin"
-	topoStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/topo"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/gse"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/action"
@@ -45,8 +43,6 @@ func NewActionFinishIfPluginProcessV2Alive(capability *Capability) action.Defini
 		daoProcessV2:         capability.StoragePlugin,
 		daoOperationInstance: capability.StorageWorkflow,
 		daoActionInstance:    capability.StorageWorkflow,
-		daoHost:              capability.StorageTopo,
-		gseHandlerProc:       capability.GSEHandler.NewHandlerProc(gse.WithProcNameSpace(procNameSpaceNodeMan)),
 	}
 }
 
@@ -60,8 +56,6 @@ type actionFinishIfPluginProcessV2Alive struct {
 	daoProcessV2         pluginStg.IDaoProcessV2
 	daoOperationInstance workflow.IStorageOperationInstance
 	daoActionInstance    workflow.IStorageActionInstance
-	daoHost              topoStg.IStorageHost
-	gseHandlerProc       gse.IHandlerProc
 }
 
 // Name returns the name of the action.
@@ -125,27 +119,15 @@ func (act *actionFinishIfPluginProcessV2Alive) Do(ctx *action.InstanceContext) (
 
 	nCtx := std.Context()
 	deployInfo := std.DeployInfo()
-	host, err := act.daoHost.GetHostByID(nCtx, deployInfo.Process.HostID)
-	if err != nil {
-		std.InstanceData().Log().
-			Zh("获取主机信息失败, 主机id(%d), 错误(%s)", deployInfo.Process.HostID, err).
-			En("fetch host info failed, host-id(%d), error(%s)", deployInfo.Process.HostID, err).
-			Error()
-
-		return err
-	}
-
+	hostID := deployInfo.Process.HostID
 	pluginName := deployInfo.Process.PluginName
-	processInfo, err := act.gseHandlerProc.QueryProcessInfo(nCtx, pluginName, pluginName, host.Dynamic.AgentID)
+
+	process, err := act.daoProcessV2.GetProcessV2(nCtx, hostID, pluginName)
 	if err != nil {
-		return fmt.Errorf("failed to query process info: %w", err)
+		return fmt.Errorf("failed to get process v2, host-id(%d), plugin-name(%s): %w", hostID, pluginName, err)
 	}
 
-	if err := act.daoProcessV2.UpdateProcessInfoV2(nCtx, deployInfo.Process.HostID, pluginName, processInfo); err != nil {
-		return fmt.Errorf("failed to update process v2 info: %w", err)
-	}
-
-	targetVersion := deployInfo.InstallOptions.Version
+	processInfo := process.Info
 	if processInfo.Status != types.ProcessStatusRunning {
 		std.InstanceData().Log().
 			Zh("V2 插件进程未运行, 继续安装, status(%s), pid(%d), version(%s)", processInfo.Status, processInfo.Pid, processInfo.Version).
@@ -156,6 +138,7 @@ func (act *actionFinishIfPluginProcessV2Alive) Do(ctx *action.InstanceContext) (
 		return nil
 	}
 
+	targetVersion := deployInfo.InstallOptions.Version
 	if processInfo.Version == "" || (targetVersion != "" && processInfo.Version != targetVersion) {
 		std.InstanceData().Log().
 			Zh("V2 插件运行版本为空或不匹配, 继续安装, 运行版本(%s), 目标版本(%s)", processInfo.Version, targetVersion).

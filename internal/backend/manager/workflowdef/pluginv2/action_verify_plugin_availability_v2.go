@@ -135,8 +135,7 @@ func (act *actionVerifyPluginAvailabilityV2) Do(ctx *action.InstanceContext) (er
 	pluginPlatform := platform.NewPlatform(host.Dynamic.NodeOsType, host.Dynamic.NodeCPUArch)
 	version := deployInfo.InstallOptions.Version
 	if version == "" {
-		version, err = act.fileHandler.GetReleasePluginDefaultVersion(
-			nCtx, plugin.PkgName, host.Dynamic.NodeGeneration, pluginPlatform)
+		version, err = act.fileHandler.GetReleasePluginDefaultVersion(nCtx, plugin.PkgName, host.Dynamic.NodeGeneration, pluginPlatform)
 		if err != nil {
 			return fmt.Errorf("failed to get default plugin version, plugin-name(%s): %w", plugin.Name, err)
 		}
@@ -183,22 +182,19 @@ func (act *actionVerifyPluginAvailabilityV2) Do(ctx *action.InstanceContext) (er
 	}
 
 	std.InstanceData().Log().
-		Zh("插件包验证成功,"+
-			"plugin-name(%s), plugin-pkg-name(%s), version(%s), host-id(%d), launch-node-type(%s)",
-			plugin.Name, pluginPkg.Name, version, deployInfo.Process.HostID,
-			pluginPkg.LaunchNodeType).
-		En("plugin pkg verify succeed, "+
-			"plugin-name(%s), plugin-pkg-name(%s), version(%s), host-id(%d), launch-node-type(%s)",
-			plugin.Name, pluginPkg.Name, version, deployInfo.Process.HostID,
-			pluginPkg.LaunchNodeType).
+		Zh("插件包验证成功, plugin-name(%s), plugin-pkg-name(%s), version(%s), host-id(%d), launch-node-type(%s)",
+			plugin.Name, pluginPkg.Name, version, deployInfo.Process.HostID, pluginPkg.LaunchNodeType).
+		En("plugin pkg verify succeed, plugin-name(%s), plugin-pkg-name(%s), version(%s), host-id(%d), launch-node-type(%s)",
+			plugin.Name, pluginPkg.Name, version, deployInfo.Process.HostID, pluginPkg.LaunchNodeType).
 		Info()
 
 	std.DeployInfo().Process.PluginName = plugin.Name
 	std.DeployInfo().Process.PluginGroup = plugin.Group
 	std.DeployInfo().Process.PluginPkgName = plugin.PkgName
-	std.DeployInfo().Process.Info.Version = version
 	std.DeployInfo().Process.Generation = pluginPkg.Generation
 	std.DeployInfo().Process.Platform = pluginPlatform
+	std.DeployInfo().Process.Info.Version = version
+	std.DeployInfo().InstallOptions.Version = version
 
 	std.InstanceData().Log().
 		Zh("更新插件信息成功, plugin-name(%s), plugin-group(%s), plugin-pkg-name(%s), version(%s), generation(%d), platform(%s)",
