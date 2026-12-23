@@ -34,6 +34,7 @@ import (
 	"time"
 
 	"github.com/TencentBlueKing/bk-nodemgr/tools/internal/pluginv2handler"
+	"github.com/TencentBlueKing/bk-nodemgr/tools/pkg/retrier"
 	"github.com/TencentBlueKing/bk-nodemgr/tools/pkg/utils"
 	"github.com/TencentBlueKing/bk-nodemgr/tools/pkg/utils/throttle"
 )
@@ -71,20 +72,30 @@ func (handler *PluginHandler) CheckIntegrity(_ context.Context) error {
 	return nil
 }
 
-// Purge implement pluginv2handler.IPluginFSHandler.
-// In compatible mode plugins/ is shared by all plugins, so only the current plugin's
-// own files are removed: bin/<pluginName>, etc/<pluginName>, etc/<pluginName>.conf.
-func (handler *PluginHandler) Purge(_ context.Context) error {
+// Purge removes only this plugin's files from the shared plugins directory.
+func (handler *PluginHandler) Purge(ctx context.Context) error {
+	binPath := filepath.Join(handler.binDir, handler.pluginName)
 	pathsToRemove := []string{
-		filepath.Join(handler.binDir, handler.pluginName),
-		filepath.Join(handler.etcDir, handler.pluginName),
+		binPath,
+		handler.subConfigDir,
 		filepath.Join(handler.etcDir, handler.pluginName+".conf"),
 	}
+	// Remove the executable first so a lingering Windows lock leaves both configs intact.
+	if !strings.EqualFold(filepath.Ext(handler.pluginName), ".exe") {
+		pathsToRemove = append([]string{binPath + ".exe"}, pathsToRemove...)
+	}
 
-	for _, p := range pathsToRemove {
-		if err := handler.removeAll(p); err != nil {
-			return err
+	backoff := retrier.NewExpoBackoff(retrier.ExpoBackoffOptsDefault())
+	if err := backoff.Do(ctx, func(_ int) error {
+		for _, path := range pathsToRemove {
+			if err := handler.removeAll(path); err != nil {
+				return err
+			}
 		}
+
+		return nil
+	}); err != nil {
+		return fmt.Errorf("failed to purge plugin files: %w", err)
 	}
 
 	return nil
