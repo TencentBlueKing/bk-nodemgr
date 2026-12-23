@@ -145,32 +145,35 @@ func (act *actionFinishIfPluginProcessV2Alive) Do(ctx *action.InstanceContext) (
 		return fmt.Errorf("failed to update process v2 info: %w", err)
 	}
 
-	if processInfo.Status == types.ProcessStatusRunning {
-		targetVersion := deployInfo.InstallOptions.Version
-		if processInfo.Version == "" || (targetVersion != "" && processInfo.Version != targetVersion) {
-			std.InstanceData().Log().
-				Zh("V2 插件进程已运行但运行版本为空或与目标版本不一致, 需继续安装目标版本, 主机id(%d), 插件名(%s), 运行版本(%s), 目标版本(%s)",
-					host.HostID, pluginName, processInfo.Version, targetVersion).
-				En("v2 plugin process is running with an empty or different version, continue to install the target version, "+
-					"host-id(%d), plugin-name(%s), running-version(%s), target-version(%s)",
-					host.HostID, pluginName, processInfo.Version, targetVersion).
-				Info()
-
-			return nil
-		}
-
+	targetVersion := deployInfo.InstallOptions.Version
+	if processInfo.Status != types.ProcessStatusRunning {
 		std.InstanceData().Log().
-			Zh("V2 插件进程已正常运行, 跳过后续流程, 主机id(%d), 插件名(%s), 进程状态(%s)",
-				host.HostID, pluginName, processInfo.Status).
-			En("v2 plugin process is already running, host-id(%d), plugin-name(%s), process-status(%s)",
-				host.HostID, pluginName, processInfo.Status).
+			Zh("V2 插件进程未运行, 继续安装, status(%s), pid(%d), version(%s)", processInfo.Status, processInfo.Pid, processInfo.Version).
+			En("V2 plugin process is not running, continue installation, status(%s), pid(%d), version(%s)",
+				processInfo.Status, processInfo.Pid, processInfo.Version).
 			Info()
 
-		std.InstanceData().Content = conv.StructToMapIgnoreError(param)
+		return nil
+	}
 
-		if err := pluginV2Utils.FinishOperationInstance(std, act.daoOperationInstance, act.daoActionInstance); err != nil {
-			return fmt.Errorf("failed to finish operation instance: %w", err)
-		}
+	if processInfo.Version == "" || (targetVersion != "" && processInfo.Version != targetVersion) {
+		std.InstanceData().Log().
+			Zh("V2 插件运行版本为空或不匹配, 继续安装, 运行版本(%s), 目标版本(%s)", processInfo.Version, targetVersion).
+			En("V2 version missing or mismatched, continue installation, running-version(%s), target-version(%s)", processInfo.Version, targetVersion).
+			Info()
+
+		return nil
+	}
+
+	std.InstanceData().Log().
+		Zh("V2 插件进程已运行, 跳过后续流程, pid(%d), 运行版本(%s)", processInfo.Pid, processInfo.Version).
+		En("V2 plugin running, skip subsequent steps, pid(%d), running-version(%s)", processInfo.Pid, processInfo.Version).
+		Info()
+
+	std.InstanceData().Content = conv.StructToMapIgnoreError(param)
+
+	if err := pluginV2Utils.FinishOperationInstance(std, act.daoOperationInstance, act.daoActionInstance); err != nil {
+		return fmt.Errorf("failed to finish operation instance: %w", err)
 	}
 
 	return nil

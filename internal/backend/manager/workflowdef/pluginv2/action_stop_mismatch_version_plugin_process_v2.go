@@ -58,7 +58,7 @@ type ActParamStopMismatchVersionPluginProcessV2 struct {
 }
 
 // actionStopMismatchVersionPluginProcessV2 stops the running plugin process whose version mismatches the target
-// version, so the old process releases the plugin package files before the package is transferred.
+// version, so the old process releases the plugin package files before installation.
 type actionStopMismatchVersionPluginProcessV2 struct {
 	daoPluginDeployment pluginStg.IDaoPluginDeployment
 	daoProcessV2        pluginStg.IDaoProcessV2
@@ -107,6 +107,7 @@ func (act *actionStopMismatchVersionPluginProcessV2) DelayFn(attempt int) func()
 }
 
 // Do this func define what the action will do.
+// nolint: funlen
 func (act *actionStopMismatchVersionPluginProcessV2) Do(ctx *action.InstanceContext) (err error) {
 	param := new(ActParamStopMismatchVersionPluginProcessV2)
 	err = conv.MapToStruct(ctx.Data.Content, param)
@@ -136,22 +137,43 @@ func (act *actionStopMismatchVersionPluginProcessV2) Do(ctx *action.InstanceCont
 		return fmt.Errorf("failed to get the process v2, host-id(%d), plugin-name(%s): %w", hostID, pluginName, err)
 	}
 
-	if runningProcess == nil ||
-		runningProcess.Info.Status != types.ProcessStatusRunning ||
-		targetVersion == "" ||
-		runningProcess.Info.Version == targetVersion {
-
+	if runningProcess == nil {
 		std.InstanceData().Log().
-			Zh("无需停止版本不一致的 V2 插件进程, 主机id(%d), 插件名(%s), 目标版本(%s)",
-				hostID, pluginName, targetVersion).
-			En("no need to stop the mismatch version v2 plugin process, host-id(%d), plugin-name(%s), "+
-				"target-version(%s)", hostID, pluginName, targetVersion).
+			Zh("数据库中无 V2 插件进程记录, 跳过停止进程").
+			En("no V2 plugin process record in DB, skip stopping the process").
 			Info()
 
 		return nil
 	}
 
-	runningVersion := runningProcess.Info.Version
+	info := runningProcess.Info
+	if info.Status != types.ProcessStatusRunning {
+		std.InstanceData().Log().
+			Zh("数据库中 V2 进程状态非运行中, 跳过停止进程, status(%s), pid(%d), 运行版本(%s)", info.Status, info.Pid, info.Version).
+			En("DB reports V2 process not running, skip stopping the process, status(%s), pid(%d), running-version(%s)", info.Status, info.Pid, info.Version).
+			Info()
+
+		return nil
+	}
+
+	if targetVersion == "" {
+		std.InstanceData().Log().
+			Zh("目标版本为空, 跳过停止 V2 进程, 运行版本(%s)", info.Version).
+			En("target version is empty, skip stopping V2 process, running-version(%s)", info.Version).
+			Info()
+
+		return nil
+	}
+
+	if info.Version == targetVersion {
+		std.InstanceData().Log().
+			Zh("运行版本与目标版本一致, 跳过停止 V2 进程, 运行版本(%s)", info.Version).
+			En("running version matches target, skip stopping V2 process, running-version(%s)", info.Version).
+			Info()
+
+		return nil
+	}
+
 	processSpec, err := act.buildStopProcessSpec(std, runningProcess)
 	if err != nil {
 		return err
@@ -159,16 +181,12 @@ func (act *actionStopMismatchVersionPluginProcessV2) Do(ctx *action.InstanceCont
 
 	result, err := act.gseHandlerProc.UnTrusteeshipAndStopProcess(nCtx, processSpec)
 	if err != nil {
-		return fmt.Errorf("failed to stop the mismatch version v2 plugin process, cmd(%s): %w",
-			processSpec.Controller.StopCmd, err)
+		return fmt.Errorf("failed to stop V2 plugin process, cmd(%s): %w", processSpec.Controller.StopCmd, err)
 	}
 
 	std.InstanceData().Log().
-		Zh("成功执行停止 V2 插件进程操作, 主机id(%d), 插件名(%s), 运行版本(%s), 目标版本(%s), cmd(%s), result(%s)",
-			hostID, pluginName, runningVersion, targetVersion, processSpec.Controller.StopCmd, result).
-		En("successfully executed the stop v2 plugin process operation, host-id(%d), plugin-name(%s), "+
-			"running-version(%s), target-version(%s), cmd(%s), result(%s)",
-			hostID, pluginName, runningVersion, targetVersion, processSpec.Controller.StopCmd, result).
+		Zh("已执行停止 V2 插件进程操作, 运行版本(%s), 目标版本(%s), result(%s)", info.Version, targetVersion, result).
+		En("executed V2 plugin stop command, running-version(%s), target-version(%s), result(%s)", info.Version, targetVersion, result).
 		Info()
 
 	polling := retrier.NewPolling(retrier.PollingOpts{
@@ -189,22 +207,22 @@ func (act *actionStopMismatchVersionPluginProcessV2) Do(ctx *action.InstanceCont
 				En("V2 process status is not stopped, status(%s)", processInfo.Status).
 				Info()
 
-			return fmt.Errorf("V2 process status is not stopped, status(%s)", processInfo.Status)
+			return fmt.Errorf("v2 process status is not stopped, status(%s)", processInfo.Status)
 		}
 
 		if processInfo.AutoStart {
 			std.InstanceData().Log().
 				Zh("V2 进程仍被 GSE 托管").
-				En("V2 process is still trusteeship by gse").
+				En("V2 process is still managed by GSE").
 				Info()
 
-			return fmt.Errorf("V2 process is still trusteeship by gse")
+			return fmt.Errorf("v2 process is still trusteeship by gse")
 		}
 
 		return nil
 	})
 	if err != nil {
-		return fmt.Errorf("failed to wait V2 plugin process stopped: %w", err)
+		return fmt.Errorf("failed to wait for V2 plugin process to stop: %w", err)
 	}
 
 	// Persist the observed state without replacing the deployment's target version.
@@ -270,11 +288,8 @@ func (act *actionStopMismatchVersionPluginProcessV2) getRunningProcessPluginPkg(
 		}
 
 		std.InstanceData().Log().
-			Zh("运行版本(%s)的 V2 插件包不存在, 尝试回退获取插件包, 主机id(%d), 插件名(%s)",
-				releaseKey.Version, deployProcess.HostID, deployProcess.PluginName).
-			En("plugin package of running version(%s) does not exist, falling back to another release, "+
-				"host-id(%d), plugin-name(%s)",
-				releaseKey.Version, deployProcess.HostID, deployProcess.PluginName).
+			Zh("运行版本(%s)的 V2 插件包不存在, 尝试其他版本", releaseKey.Version).
+			En("V2 plugin package missing for running version(%s), trying another version", releaseKey.Version).
 			Warn()
 	}
 
@@ -291,11 +306,8 @@ func (act *actionStopMismatchVersionPluginProcessV2) getRunningProcessPluginPkg(
 		}
 
 		std.InstanceData().Log().
-			Zh("目标版本(%s)的 V2 插件包不存在, 改用默认版本的插件包信息, 主机id(%d), 插件名(%s)",
-				fallbackTargetVersion, deployProcess.HostID, deployProcess.PluginName).
-			En("plugin package of target version(%s) does not exist, falling back to the default version, "+
-				"host-id(%d), plugin-name(%s)",
-				fallbackTargetVersion, deployProcess.HostID, deployProcess.PluginName).
+			Zh("目标版本(%s)的 V2 插件包不存在, 改用默认版本", fallbackTargetVersion).
+			En("V2 plugin package missing for target version(%s), falling back to the default version", fallbackTargetVersion).
 			Warn()
 	}
 
