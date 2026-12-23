@@ -53,10 +53,10 @@ func (oper *operPluginEnsurePluginV2) Name() string {
 // ActionDefNames returns the action def names.
 func (oper *operPluginEnsurePluginV2) ActionDefNames() []string {
 	return []string{
-		ActionNameUpsertProcessV2,
-		ActionNameInjectPluginBaseRuntimeV2,
-		ActionNameFinishIfPluginProcessV2Alive,
 		ActionNameVerifyPluginAvailabilityV2,
+		ActionNameInjectPluginBaseRuntimeV2,
+		ActionNameEnsureProcessV2,
+		ActionNameFinishIfPluginProcessV2Alive,
 		ActionNameInjectMainConfigDetailV2,
 		ActionNameRenderPluginDeploymentV2,
 		ActionNameEnsureAndUpdatePluginConfigDetailsV2,
@@ -76,18 +76,20 @@ func (oper *operPluginEnsurePluginV2) DefaultParameters() operation.Param {
 		Timeout:     10 * time.Minute, // nolint: mnd
 		InitContent: conv.StructToMapIgnoreError(oper.param),
 		RetryStartPoint: map[string]bool{
-			ActionNameUpsertProcessV2:                    true,
-			ActionNameInjectPluginBaseRuntimeV2:          true,
-			ActionNameFinishIfPluginProcessV2Alive:       true,
-			ActionNameVerifyPluginAvailabilityV2:         true,
-			ActionNameInjectMainConfigDetailV2:           true,
-			ActionNameRenderPluginConfigV2:               true,
-			ActionNameTransferPluginPkgToNodeV2:          true,
-			ActionNameStopMismatchVersionPluginProcessV2: true,
-			ActionNameInstallPluginV2:                    true,
-			ActionNameWaitPluginInstallerCompleteV2:      false,
-			ActionNameStartProcessV2:                     true,
-			ActionNameUpdateProcessWithRuntimeV2:         true,
+			ActionNameVerifyPluginAvailabilityV2:           true,
+			ActionNameInjectPluginBaseRuntimeV2:            true,
+			ActionNameEnsureProcessV2:                      true,
+			ActionNameFinishIfPluginProcessV2Alive:         false,
+			ActionNameInjectMainConfigDetailV2:             true,
+			ActionNameRenderPluginDeploymentV2:             true,
+			ActionNameEnsureAndUpdatePluginConfigDetailsV2: true,
+			ActionNameRenderPluginConfigV2:                 true,
+			ActionNameTransferPluginPkgToNodeV2:            true,
+			ActionNameStopMismatchVersionPluginProcessV2:   true,
+			ActionNameInstallPluginV2:                      true,
+			ActionNameWaitPluginInstallerCompleteV2:        false,
+			ActionNameStartProcessV2:                       true,
+			ActionNameUpdateProcessWithRuntimeV2:           true,
 		},
 	}
 }

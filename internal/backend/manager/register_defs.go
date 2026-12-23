@@ -364,6 +364,7 @@ func (mgr *Manager) registerDefPluginV2() error {
 		pluginv2.NewActionEnsureAndUpdatePluginConfigDetailsV2(pluginCap),
 		pluginv2.NewActionStartProcessV2(pluginCap),
 		pluginv2.NewActionUpsertProcessV2(pluginCap),
+		pluginv2.NewActionEnsureProcessV2(pluginCap),
 		pluginv2.NewActionUpdateProcessV2(pluginCap),
 		pluginv2.NewActionUpdateProcessWithRuntimeV2(pluginCap),
 		pluginv2.NewActionStopProcessV2(pluginCap),
