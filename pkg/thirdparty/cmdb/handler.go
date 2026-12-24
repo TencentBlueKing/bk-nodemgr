@@ -164,6 +164,7 @@ type IFinder interface {
 type Handler struct {
 	cli            *cli
 	cache          cache.ICache
+	topoCacheTTL   func(contextx.IContext) time.Duration
 	topoCacheGroup singleflight.Group
 
 	scheduler scheduler.Scheduler
@@ -178,7 +179,7 @@ type Handler struct {
 }
 
 const (
-	topoCacheTTL             = 5 * time.Minute
+	defaultTopoCacheTTL      = 5 * time.Minute
 	topoFetchTimeout         = 30 * time.Second
 	enumResourceSyncInterval = 30 * time.Minute
 	enumResourceSyncTimeout  = 30 * time.Second
@@ -191,6 +192,13 @@ type OptionFn func(*Handler)
 func WithCache(c cache.ICache) OptionFn {
 	return func(h *Handler) {
 		h.cache = c
+	}
+}
+
+// WithTopoCacheTTL supplies the TTL per request. Zero bypasses both cache reads and writes.
+func WithTopoCacheTTL(getTTL func(contextx.IContext) time.Duration) OptionFn {
+	return func(h *Handler) {
+		h.topoCacheTTL = getTTL
 	}
 }
 
@@ -387,7 +395,15 @@ func (h *Handler) GetBizBriefCacheTopo(nCtx contextx.IContext, bizID int64) ([]*
 
 func (h *Handler) loadBizBriefCacheTopo(nCtx contextx.IContext, bizID int64) (*GetBizBriefCacheTopoResp, error) {
 	if h.cache == nil || nCtx.TenantID() == "" {
-		return h.fetchBizBriefCacheTopo(nCtx, bizID, "")
+		return h.fetchBizBriefCacheTopo(nCtx, bizID, "", 0)
+	}
+
+	ttl := defaultTopoCacheTTL
+	if h.topoCacheTTL != nil {
+		ttl = h.topoCacheTTL(nCtx)
+	}
+	if ttl == 0 {
+		return h.fetchBizBriefCacheTopo(nCtx, bizID, "", 0)
 	}
 
 	key := cache.NewDefaultKeyGenerator("bknm:cmdb:biz_brief_topo").Generate(nCtx.TenantID(), strconv.FormatInt(bizID, 10))
@@ -426,7 +442,7 @@ func (h *Handler) loadBizBriefCacheTopo(nCtx contextx.IContext, bizID int64) (*G
 			return cached, nil
 		}
 
-		return h.fetchBizBriefCacheTopo(fetchCtx, bizID, key)
+		return h.fetchBizBriefCacheTopo(fetchCtx, bizID, key, ttl)
 	})
 
 	select {
@@ -445,7 +461,9 @@ func (h *Handler) loadBizBriefCacheTopo(nCtx contextx.IContext, bizID int64) (*G
 	}
 }
 
-func (h *Handler) fetchBizBriefCacheTopo(nCtx contextx.IContext, bizID int64, key string) (*GetBizBriefCacheTopoResp, error) {
+func (h *Handler) fetchBizBriefCacheTopo(
+	nCtx contextx.IContext, bizID int64, key string, ttl time.Duration,
+) (*GetBizBriefCacheTopoResp, error) {
 	resp, err := h.cli.getBizBriefCacheTopo(nCtx, &GetBizBriefCacheTopoReq{BKBizID: bizID})
 	if err != nil {
 		return nil, err
@@ -467,7 +485,7 @@ func (h *Handler) fetchBizBriefCacheTopo(nCtx contextx.IContext, bizID int64, ke
 		logger.G.Sys().WithErr(err).With("key", key).Warn("failed to encode CMDB business topology")
 		return resp, nil
 	}
-	if err := h.cache.SetWithExpiration(nCtx, key, data, topoCacheTTL); err != nil {
+	if err := h.cache.SetWithExpiration(nCtx, key, data, ttl); err != nil {
 		logger.G.Sys().WithErr(err).With("key", key).Warn("failed to cache CMDB business topology")
 	}
 
