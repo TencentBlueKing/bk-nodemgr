@@ -142,10 +142,20 @@ export const AUTHORIZED_MODULE_ITEMS: Record<string, AuthorizedItem[]> = {
   ],
 };
 
+const SCHEDULER_TENANT_BY_MODE: Record<string, string> = {
+  single: 'default',
+  multiple: 'system',
+};
+const SCHEDULER_RESOURCE_ID = 'scheduler_workflow';
+const schedulerTenantId = SCHEDULER_TENANT_BY_MODE[window.PROJECT_CONFIG?.BK_TENANT_MODE];
+const showScheduler = !!schedulerTenantId && window.PROJECT_CONFIG?.BK_TENANT === schedulerTenantId;
+
 export const PLATFORM_ROUTE_RESOURCE_MAP: Record<string, string> = {
   systemConfig: 'system_config',
-  schedulerWorkflow: 'scheduler_workflow',
-  schedulerDetail: 'scheduler_workflow',
+  ...(showScheduler ? {
+    schedulerWorkflow: SCHEDULER_RESOURCE_ID,
+    schedulerDetail: SCHEDULER_RESOURCE_ID,
+  } : {}),
   globalSettings: 'global_settings',
   cloudSecurityGroup: 'cloud_security_group',
 };
