@@ -21,7 +21,8 @@ package discover
 
 import (
 	"context"
-	"fmt"
+	"net"
+	"strconv"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/identifier"
 )
@@ -105,12 +106,18 @@ func (ep *Endpoint) Validate() error {
 
 // GetIPV4Address returns the ipv4 address of the service.
 func (ep *Endpoint) GetIPV4Address() string {
-	return fmt.Sprintf("%s:%d", ep.IPV4, ep.Port)
+	return net.JoinHostPort(ep.IPV4, strconv.Itoa(ep.Port))
 }
 
 // GetIPV6Address returns the ipv6 address of the service.
 func (ep *Endpoint) GetIPV6Address() string {
-	return fmt.Sprintf("[%s]:%d", ep.IPV6, ep.Port)
+	host := ep.IPV6
+	if host == "" {
+		// Preserve the selector's tie-break key for IPv4-only endpoints.
+		host = "[]"
+	}
+
+	return net.JoinHostPort(host, strconv.Itoa(ep.Port))
 }
 
 // ServiceName the name of service to register.
