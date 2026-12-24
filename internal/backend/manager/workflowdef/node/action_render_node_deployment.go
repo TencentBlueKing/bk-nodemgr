@@ -22,7 +22,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
 	"strconv"
 	"strings"
 	"time"
@@ -762,10 +761,11 @@ func (act *actionRenderNodeDeployment) renderLogicSettingNetwork(std *nodeUtils.
 			}
 
 			nodeConf.PreSetting[GseTemplateKeyAccessClusterEndpoints] = strings.Join(clusters, ",")
+			// GSE Agent does not accept bracketed IPv6 addresses in File and Data access endpoints.
 			nodeConf.PreSetting[GseTemplateKeyAccessFileEndpoints] =
-				net.JoinHostPort(advertiseIP, strconv.FormatInt(deployConstant.FileAgentBindPort, 10))
+				fmt.Sprintf("%s:%v", advertiseIP, nodeConf.PreSetting[GseTemplateKeyFileAgentBindPort])
 			nodeConf.PreSetting[GseTemplateKeyAccessDataEndpoints] =
-				net.JoinHostPort(advertiseIP, strconv.FormatInt(deployConstant.DataAgentBindPort, 10))
+				fmt.Sprintf("%s:%v", advertiseIP, nodeConf.PreSetting[GseTemplateKeyDataAgentBindPort])
 
 			nodeConf.PreSetting[GseDataProxyEndpoints] = strings.Join(datas, ",")
 
