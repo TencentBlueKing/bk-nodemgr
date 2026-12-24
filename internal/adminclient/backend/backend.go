@@ -68,7 +68,7 @@ func NewBackendCMD(handlerFactory HandlerFactory) *cobra.Command {
 	}
 
 	cmd.PersistentFlags().StringVarP(&configPath, "file", "f", "/bk-nodemgr/etc/backend_conf.yaml", "path of backend config file")
-	cmd.PersistentFlags().StringVar(&loginName, "login-name", "admin", "login name for authentication")
+	cmd.PersistentFlags().StringVar(&loginName, "login-name", "admin", "login name for authentication (tenant init uses the configured virtual user)")
 	// Closure to access handler and auth info after PersistentPreRunE
 	getHandler := func() backendadmin.IHandler { return handler }
 	getSyncHandler := func() backendadmin.ISyncUnassignedAgentNetworkUnitHandler {

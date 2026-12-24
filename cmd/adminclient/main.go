@@ -31,12 +31,15 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/internal/adminclient/bkapp"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/adminclient/database"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/adminclient/jwttoken"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/access"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/config"
 	restclient "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/client"
 	restdiscovery "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/discovery"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/ssl"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/tenant"
+	apigwclient "github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/apigw/client"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/backendadmin"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/usermanager"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/version"
 	"github.com/spf13/cobra"
 	"go.opentelemetry.io/otel/propagation"
@@ -99,7 +102,48 @@ func newBackendAdminHandler(configPath string) (backendadmin.IHandler, tenant.Mo
 		return nil, "", fmt.Errorf("failed to create backendadmin handler: %w", err)
 	}
 
-	return handler, conf.TenantMode, nil
+	resolverFactory := func() (access.ITenantVirtualUserResolver, error) {
+		return newUserManagerHandler(conf)
+	}
+
+	return backend.NewVirtualUserInitTenantHandler(handler, resolverFactory, conf.Access.VirtualUser), conf.TenantMode, nil
+}
+
+func newUserManagerHandler(conf *config.BackendService) (usermanager.IHandler, error) {
+	sslConf, err := conf.UserManager.TLS.ToSSLConfig()
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve user manager tls config: %w", err)
+	}
+
+	httpClient, err := restclient.NewHTTPClient(sslConf)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create user manager http client: %w", err)
+	}
+
+	clientCap := &restclient.Capability{
+		Name:                 "adminclient-usermanager",
+		HTTPClient:           httpClient,
+		Discover:             restdiscovery.NewDiscovery("usermanager", conf.UserManager.Endpoints),
+		ToleranceLatencyTime: restclient.ToleranceLatencyTimeDefault,
+		MetricOpts:           restclient.MetricOption{},
+		TraceSvc:             noopTraceService{},
+	}
+	userConfig := &usermanager.Config{
+		VirtualUserConfig: apigwclient.VirtualUserConfig{
+			AppConfig: apigwclient.NewAppConfig(
+				conf.UserManager.Endpoints, conf.UserManager.AppCode, conf.UserManager.AppSecret,
+			),
+			AuthMode:    apigwclient.AuthMode(conf.UserManager.AuthMode),
+			LoginName:   conf.UserManager.User,
+			AccessToken: conf.UserManager.AccessToken,
+		},
+		UseLegacyUsername: conf.UserManager.UseLegacyUsername,
+	}
+	if conf.TenantMode == tenant.ModeSingle {
+		return usermanager.NewHandlerSingle(clientCap, userConfig)
+	}
+
+	return usermanager.NewHandlerMultiTenant(clientCap, userConfig)
 }
 
 type noopTraceService struct{}
