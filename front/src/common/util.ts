@@ -2,6 +2,8 @@ import dayjs from "dayjs";
 import timezone from "dayjs/plugin/timezone";
 import utc from "dayjs/plugin/utc";
 
+import { VALIDATE_REGEX } from '@/common/const';
+
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
@@ -195,6 +197,22 @@ export function getWindowsInstallMethodDefault(): 'auto' | 'ssh' | 'wmi' {
 
 export function resolveReinstallInstallMethod(method?: string, osType?: string): string {
   return osType?.toLowerCase() === 'windows' ? method || 'auto' : 'ssh';
+}
+
+const ipv4 = new RegExp(`^${VALIDATE_REGEX.IPV4}$`);
+const ipv6 = new RegExp(`^${VALIDATE_REGEX.IPV6}$`);
+
+export function isValidLoginIp(value: string): boolean {
+  if (!value || !/^[\da-f:.]+$/i.test(value)) return false;
+  if (value.split(':').some(part => !part.includes('.') && part.length > 4)) return false;
+  if (value.includes('.')) {
+    const address = value.slice(value.lastIndexOf(':') + 1);
+    if (!ipv4.test(address) || address.split('.').some(part => part.length > 1 && part.startsWith('0'))) return false;
+    if (!value.includes(':')) return true;
+    // An IPv4 tail occupies two IPv6 groups, including in fully expanded addresses.
+    return ipv6.test(`${value.slice(0, value.lastIndexOf(':') + 1)}0:0`);
+  }
+  return ipv6.test(value);
 }
 
 export function getDefaultLoginMode(): string {

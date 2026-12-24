@@ -28,6 +28,7 @@ import (
 	"net"
 	"path"
 	"runtime/debug"
+	"strconv"
 	"time"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
@@ -143,7 +144,7 @@ func (conf *Config) Validate() error {
 
 // getAddr get the addr.
 func (conf *Config) getAddr() string {
-	return fmt.Sprintf("%s:%d", conf.IP, conf.Port)
+	return net.JoinHostPort(conf.IP, strconv.Itoa(conf.Port))
 }
 
 // DefaultTimeout is the default timeout for building the connection.
