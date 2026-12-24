@@ -22,6 +22,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"strconv"
 	"strings"
 	"time"
@@ -762,9 +763,9 @@ func (act *actionRenderNodeDeployment) renderLogicSettingNetwork(std *nodeUtils.
 
 			nodeConf.PreSetting[GseTemplateKeyAccessClusterEndpoints] = strings.Join(clusters, ",")
 			nodeConf.PreSetting[GseTemplateKeyAccessFileEndpoints] =
-				fmt.Sprintf("%s:%v", advertiseIP, nodeConf.PreSetting[GseTemplateKeyFileAgentBindPort])
+				net.JoinHostPort(advertiseIP, strconv.FormatInt(deployConstant.FileAgentBindPort, 10))
 			nodeConf.PreSetting[GseTemplateKeyAccessDataEndpoints] =
-				fmt.Sprintf("%s:%v", advertiseIP, nodeConf.PreSetting[GseTemplateKeyDataAgentBindPort])
+				net.JoinHostPort(advertiseIP, strconv.FormatInt(deployConstant.DataAgentBindPort, 10))
 
 			nodeConf.PreSetting[GseDataProxyEndpoints] = strings.Join(datas, ",")
 

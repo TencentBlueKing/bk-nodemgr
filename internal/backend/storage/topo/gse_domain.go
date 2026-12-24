@@ -23,6 +23,8 @@ package topo
 import (
 	"errors"
 	"fmt"
+	"net"
+	"strconv"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/basestorage"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
@@ -102,16 +104,17 @@ func (s *Storage) getV4AgentAccessEndpoints(
 	fileMap := make(map[string]struct{})
 	dataMap := make(map[string]struct{})
 	for _, host := range hosts {
+		ip := host.Dynamic.AdvertiseIP
 		if host.Dynamic.ProxySupportCluster() {
-			clusterMap[fmt.Sprintf("%s:%d", host.Dynamic.AdvertiseIP, host.Dynamic.ProxyClusterPort)] = struct{}{}
+			clusterMap[net.JoinHostPort(ip, strconv.FormatInt(host.Dynamic.ProxyClusterPort, 10))] = struct{}{}
 		}
 
 		if host.Dynamic.ProxySupportFile() {
-			fileMap[fmt.Sprintf("%s:%d", host.Dynamic.AdvertiseIP, host.Dynamic.ProxyFilePort)] = struct{}{}
+			fileMap[net.JoinHostPort(ip, strconv.FormatInt(host.Dynamic.ProxyFilePort, 10))] = struct{}{}
 		}
 
 		if host.Dynamic.ProxySupportData() {
-			dataMap[fmt.Sprintf("%s:%d", host.Dynamic.AdvertiseIP, host.Dynamic.ProxyDataPort)] = struct{}{}
+			dataMap[net.JoinHostPort(ip, strconv.FormatInt(host.Dynamic.ProxyDataPort, 10))] = struct{}{}
 		}
 	}
 
@@ -187,16 +190,17 @@ func (s *Storage) getV6AgentAccessEndpoints(
 	fileMap := make(map[string]struct{})
 	dataMap := make(map[string]struct{})
 	for _, host := range hosts {
+		ip := host.Dynamic.AdvertiseIPV6
 		if host.Dynamic.ProxySupportCluster() {
-			clusterMap[fmt.Sprintf("%s:%d", host.Dynamic.AdvertiseIPV6, host.Dynamic.ProxyClusterPort)] = struct{}{}
+			clusterMap[net.JoinHostPort(ip, strconv.FormatInt(host.Dynamic.ProxyClusterPort, 10))] = struct{}{}
 		}
 
 		if host.Dynamic.ProxySupportFile() {
-			fileMap[fmt.Sprintf("%s:%d", host.Dynamic.AdvertiseIPV6, host.Dynamic.ProxyFilePort)] = struct{}{}
+			fileMap[net.JoinHostPort(ip, strconv.FormatInt(host.Dynamic.ProxyFilePort, 10))] = struct{}{}
 		}
 
 		if host.Dynamic.ProxySupportData() {
-			dataMap[fmt.Sprintf("%s:%d", host.Dynamic.AdvertiseIPV6, host.Dynamic.ProxyDataPort)] = struct{}{}
+			dataMap[net.JoinHostPort(ip, strconv.FormatInt(host.Dynamic.ProxyDataPort, 10))] = struct{}{}
 		}
 	}
 
