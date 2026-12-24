@@ -1152,7 +1152,7 @@ import type { PackageReleaseDistinctData } from '@/@types/pkg.d';
 import { PackageService } from '@/api/modules/pkg';
 import { TopoService } from '@/api/modules/topo';
 import { PACKAGE_GENERATION, VALIDATE_REGEX } from '@/common/const';
-import { getDefaultLoginMode, getFirstIp, getWindowsInstallMethodDefault } from '@/common/util';
+import { getDefaultLoginMode, getFirstIp, getWindowsInstallMethodDefault, isValidLoginIp } from '@/common/util';
 import BatchEdit from '@/components/batch-edit.vue';
 import useFullScreen from '@/composables/use-fullscreen';
 import useTableErrors from '@/composables/use-table-errors';
@@ -1170,6 +1170,7 @@ type ValidationRules = Record<string, IValidate[]>;
 const tableData = defineModel<Array<ReturnType<typeof getInitData>>>('data');
 const props = defineProps({
   requireInstallMethod: { type: Boolean, default: false },
+  directInstall: { type: Boolean, default: false },
   data: { type: Array, default: () => [] as any[] },
   maxHeight: { type: Number, default: 300 },
   releaseType: { type: String, default: 'agent' },
@@ -1316,6 +1317,12 @@ const rules: ValidationRules = {
   credit: [{ validator: (val: string) => val, message: t('components.installTable.passwordKeyValidMessage') }],
 };
 
+const dualStackLoginIpRules = [
+  { validator: isValidLoginIp, message: t('platform.nodeMan.agentProperties.invalidLoginIp') },
+];
+const supportsIPv6Login = (osType?: string) => props.directInstall && osType === 'linux';
+const getLoginIpRules = (osType?: string) => (supportsIPv6Login(osType) ? dualStackLoginIpRules : rules.login_ip);
+
 const { contentRef } = useFullScreen();
 const xTableRef = ref();
 const mainStore = useMainStore();
@@ -1446,6 +1453,7 @@ const handleInstallMethodChange = (val: string, row: any, rowIndex: number) => {
 };
 
 const handleChangeIPv4 = (val: string, row: any, rowIndex: number) => {
+  if (supportsIPv6Login(row.os_type) && row.login_ip?.includes(':')) return;
   if (new RegExp(VALIDATE_REGEX.IPV4).test(val)) {
     row.login_ip = val;
     handleFieldBlur(rowIndex, 'login_ip', val);
@@ -1679,7 +1687,7 @@ const handleFieldBlur = (rowIndex: number, field: string, value: any) => {
     }
   }
 
-  const fieldRules = rules[field];
+  const fieldRules = field === 'login_ip' ? getLoginIpRules(tableData.value?.[rowIndex]?.os_type) : rules[field];
   if (fieldRules) {
     if (!validateItemData(value, fieldRules)) {
       setError(rowIndex, field, fieldRules[0].message);
@@ -1755,8 +1763,11 @@ const tableValidate = async () => {
         rowValid = false;
       }
       if (type.value !== 'manual' && settings.checked.includes('login_ip')) {
-        if (!row.login_ip) { setError(i, 'login_ip', t('validate.required')); rowValid = false; }
-        else if (!validateItemData(row.login_ip, rules.login_ip)) { setError(i, 'login_ip', rules.login_ip[0].message); rowValid = false; }
+        const loginIpRules = getLoginIpRules(row.os_type);
+        if (!validateItemData(row.login_ip, loginIpRules)) {
+          setError(i, 'login_ip', row.login_ip ? loginIpRules[0].message : t('validate.required'));
+          rowValid = false;
+        }
       }
       if (settings.checked.includes('login_port')) {
         if (!row.login_port) { setError(i, 'login_port', t('validate.required')); rowValid = false; }

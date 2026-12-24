@@ -6,8 +6,7 @@ import { useI18n } from 'vue-i18n';
 
 import type { NodeAgentUpdateHost } from '@/@types/node_agent';
 import { NodeAgentService } from '@/api/modules/node_agent';
-import { VALIDATE_REGEX } from '@/common/const';
-import { scrollToFirstErrorByClassNames } from '@/common/util';
+import { isValidLoginIp, scrollToFirstErrorByClassNames } from '@/common/util';
 import useAuthLock from '@/composables/use-auth-lock';
 
 export default function useAgentProperties(
@@ -31,20 +30,6 @@ export default function useAgentProperties(
   const operateUserChanged = computed(() => !isWindows.value
     && formData.operate_user !== originData.value.operate_user);
   const isDirty = computed(() => loginChanged.value || operateUserChanged.value);
-  const ipv4 = new RegExp(`^${VALIDATE_REGEX.IPV4}$`);
-  const ipv6 = new RegExp(`^${VALIDATE_REGEX.IPV6}$`);
-  const isValidLoginIp = (value: string) => {
-    if (!value || !/^[\da-f:.]+$/i.test(value)) return false;
-    if (value.split(':').some(part => !part.includes('.') && part.length > 4)) return false;
-    if (value.includes('.')) {
-      const address = value.slice(value.lastIndexOf(':') + 1);
-      if (!ipv4.test(address) || address.split('.').some(part => part.length > 1 && part.startsWith('0'))) return false;
-      if (!value.includes(':')) return true;
-      // An IPv4 tail occupies two IPv6 groups, including in fully expanded addresses.
-      return ipv6.test(`${value.slice(0, value.lastIndexOf(':') + 1)}0:0`);
-    }
-    return ipv6.test(value);
-  };
   const rules = computed(() => ({
     login_ip: [{
       validator: isValidLoginIp,
