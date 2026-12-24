@@ -27,6 +27,7 @@ import (
 	"time"
 
 	nodeUtils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/node/utils"
+	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/nodeconfig"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/bizeventdataidconf"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/configpolicy"
 	nodeStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/node"
@@ -761,11 +762,10 @@ func (act *actionRenderNodeDeployment) renderLogicSettingNetwork(std *nodeUtils.
 			}
 
 			nodeConf.PreSetting[GseTemplateKeyAccessClusterEndpoints] = strings.Join(clusters, ",")
-			// GSE Agent does not accept bracketed IPv6 addresses in File and Data access endpoints.
 			nodeConf.PreSetting[GseTemplateKeyAccessFileEndpoints] =
-				fmt.Sprintf("%s:%v", advertiseIP, nodeConf.PreSetting[GseTemplateKeyFileAgentBindPort])
+				nodeconfig.FormatGSEAccessEndpoint(advertiseIP, deployConstant.FileAgentBindPort)
 			nodeConf.PreSetting[GseTemplateKeyAccessDataEndpoints] =
-				fmt.Sprintf("%s:%v", advertiseIP, nodeConf.PreSetting[GseTemplateKeyDataAgentBindPort])
+				nodeconfig.FormatGSEAccessEndpoint(advertiseIP, deployConstant.DataAgentBindPort)
 
 			nodeConf.PreSetting[GseDataProxyEndpoints] = strings.Join(datas, ",")
 
