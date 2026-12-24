@@ -6,8 +6,8 @@
 
 在仓库根目录执行以下命令，工具版本由 [`.mise.toml`](../../.mise.toml) 统一管理。根据实际使用的 shell，选择对应的配置和加载命令，再执行 `mise install`。
 
-> 如果使用vscode等工具进行开发时找不到go的二进制可以使用mise全局安装go1.26.10
-> `mise use -g go@1.26.10`
+> 如果使用vscode等工具进行开发时找不到go的二进制可以使用mise全局安装go1.26.12
+> `mise use -g go@1.26.12`
 > 安装完成后重启vscode即可
 
 ```bash
@@ -22,48 +22,48 @@ mise install
 mise run setup-go-sdk
 ```
 
-配置安装 Go 1.26.10，默认的 `go` 命令即使用该版本。
+配置安装 Go 1.26.12，默认的 `go` 命令即使用该版本。
 
 `setup-go-sdk` 依次执行仓库根目录的 `make pre` 与 `tools` 目录的 `make pre`（即 `make -C tools pre`）。
 
 该任务沿用 Makefile 的原有流程，如果需要在构建前直接使用这两个命令，可执行：
 
 ```bash
-go install golang.org/dl/go1.26.10@latest
+go install golang.org/dl/go1.26.12@latest
 go install golang.org/dl/go1.20.14@latest
 export PATH="$(go env GOPATH)/bin:$PATH" # 如果显式配置了 GOBIN，请改用该目录。
-go1.26.10 version
+go1.26.12 version
 go1.20.14 version
 ```
 
 `setup-go-sdk` 依赖 POSIX shell 和 make，Windows 用户请在 WSL 中执行该任务。
 
-### Go 1.26.10
+### Go 1.26.12
 
 ```bash
-go get golang.org/dl/go1.26.10@latest
-go install golang.org/dl/go1.26.10@latest
-go1.26.10 download
+go get golang.org/dl/go1.26.12@latest
+go install golang.org/dl/go1.26.12@latest
+go1.26.12 download
 ```
 
 ### protoc-gen-go v1.36.5
 
 ```bash
-go1.26.10 install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.5
+go1.26.12 install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.5
 protoc-gen-go --version
 ```
 
 ### protoc-gen-openapiv2 v2.27.2
 
 ```bash
-go1.26.10 install github.com/grpc-ecosystem/grpc-gateway/v2/protoc-gen-openapiv2@v2.27.2
+go1.26.12 install github.com/grpc-ecosystem/grpc-gateway/v2/protoc-gen-openapiv2@v2.27.2
 protoc-gen-openapiv2 --version
 ```
 
 ### golangci-lint v2.9.0
 
 ```bash
-go1.26.10 install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.9.0
+go1.26.12 install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.9.0
 golangci-lint --version
 ```
 
@@ -170,7 +170,7 @@ make tools   # 默认启用 UPX_ENABLED=1
 Go 语言服务器。
 
 ```bash
-go1.26.10 install golang.org/x/tools/gopls@latest
+go1.26.12 install golang.org/x/tools/gopls@latest
 gopls version
 ```
 
@@ -253,7 +253,7 @@ cd install/docker-compose/bk-nodemgr
 git clone https://github.com/TencentBlueKing/bk-nodemgr.git
 cd bk-nodemgr
 
-# 准备构建环境（会自动安装 Go 1.26.10 并执行 go mod tidy）
+# 准备构建环境（会自动安装 Go 1.26.12 并执行 go mod tidy）
 make pre
 ```
 
@@ -323,7 +323,7 @@ pnpm lint
 
 ```bash
 # 后端测试
-go1.26.10 test ./...
+go1.26.12 test ./...
 
 # 前端单元测试
 cd front
@@ -350,7 +350,7 @@ pnpm lint
 
 ```bash
 # 验证 Go 工具链
-go1.26.10 version
+go1.26.12 version
 protoc-gen-go --version
 protoc-gen-openapiv2 --version
 golangci-lint --version

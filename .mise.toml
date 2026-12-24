@@ -1,6 +1,6 @@
 [tools]
 # project depand binary
-go = "1.26.10"
+go = "1.26.12"
 node = "24.18.0"
 pnpm = "9.15.0"
 upx = { version = "5.1.0", os = ["linux", "windows"] }
@@ -36,7 +36,7 @@ description = "Run the project and tools Makefile pre targets to install the Go 
 run = '''
 set -eu
 
-# The project module pins Go 1.26.10 and tools/ pins Go 1.20.14. Each pre target
+# The project module pins Go 1.26.12 and tools/ pins Go 1.20.14. Each pre target
 # installs its golang.org/dl launcher and downloads the matching Go SDK.
 make pre
 make -C tools pre
