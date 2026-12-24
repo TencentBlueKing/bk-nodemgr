@@ -1,6 +1,6 @@
 module github.com/TencentBlueKing/bk-nodemgr
 
-go 1.26.10
+go 1.26.12
 
 require (
 	gitee.com/Trisia/gotlcp v1.5.0
