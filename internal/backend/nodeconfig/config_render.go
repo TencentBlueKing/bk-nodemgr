@@ -41,12 +41,6 @@ type Template struct {
 // ConfigFieldRegex is the regex of config field.
 const ConfigFieldRegex = `__BK_.*?__`
 
-// FormatGSEAccessEndpoint joins a bare IP address and port for GSE access channels.
-// GSE expects 2001:db8::1:28925 and rejects the bracketed [2001:db8::1]:28925 produced by net.JoinHostPort.
-func FormatGSEAccessEndpoint(ip string, port int64) string {
-	return fmt.Sprintf("%s:%d", ip, port)
-}
-
 // RenderConfig renders a config template with pre-settings and custom settings from NodeConf.
 func RenderConfig(template Template, nodeConf *types.NodeConf) (*orderjson.OrderedData, error) {
 	config, err := renderPreSetting(template.Content, nodeConf)

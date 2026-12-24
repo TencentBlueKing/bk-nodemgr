@@ -27,7 +27,6 @@ import (
 	"time"
 
 	nodeUtils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/node/utils"
-	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/nodeconfig"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/bizeventdataidconf"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/configpolicy"
 	nodeStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/node"
@@ -763,9 +762,9 @@ func (act *actionRenderNodeDeployment) renderLogicSettingNetwork(std *nodeUtils.
 
 			nodeConf.PreSetting[GseTemplateKeyAccessClusterEndpoints] = strings.Join(clusters, ",")
 			nodeConf.PreSetting[GseTemplateKeyAccessFileEndpoints] =
-				nodeconfig.FormatGSEAccessEndpoint(advertiseIP, deployConstant.FileAgentBindPort)
+				deployconstant.FormatGSEAccessEndpoint(advertiseIP, deployConstant.FileAgentBindPort)
 			nodeConf.PreSetting[GseTemplateKeyAccessDataEndpoints] =
-				nodeconfig.FormatGSEAccessEndpoint(advertiseIP, deployConstant.DataAgentBindPort)
+				deployconstant.FormatGSEAccessEndpoint(advertiseIP, deployConstant.DataAgentBindPort)
 
 			nodeConf.PreSetting[GseDataProxyEndpoints] = strings.Join(datas, ",")
 
