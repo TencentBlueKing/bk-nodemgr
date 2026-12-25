@@ -22,10 +22,40 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 
 	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
 	apigwheader "github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/apigw/header"
 )
+
+type appOnlyAuthIdentity struct {
+	pem             []byte
+	allowedAppCodes []string
+}
+
+// NewBKGWJWTAuthIdentityAppOnly authenticates gateway applications without requiring a user identity.
+func NewBKGWJWTAuthIdentityAppOnly(pem []byte, allowedAppCodes ...string) restserver.IAuthIdentity {
+	return &appOnlyAuthIdentity{pem: pem, allowedAppCodes: allowedAppCodes}
+}
+
+// Verify checks the signed application identity without changing the callback tenant.
+func (identity *appOnlyAuthIdentity) Verify(r restserver.IRequest) error {
+	if r == nil {
+		return errors.New("missing gateway request")
+	}
+	claims := new(bkAppOnlyClaims)
+	if err := parseToken(r.GetRequestHeader(apigwheader.BKGWJWTTokenKey), identity.pem, claims); err != nil {
+		return fmt.Errorf("failed to verify gateway application token: %w", err)
+	}
+	if err := claims.App.Validate(); err != nil {
+		return fmt.Errorf("invalid gateway application: %w", err)
+	}
+	if !claims.App.Verified || !slices.Contains(identity.allowedAppCodes, claims.App.AppCode) {
+		return errors.New("gateway application is not authorized")
+	}
+
+	return nil
+}
 
 var _ restserver.IAuthIdentity = (*BKGWJWTAuthIdentityAppState)(nil)
 

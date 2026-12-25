@@ -57,6 +57,12 @@ func (u *user) Validate() error {
 	return nil
 }
 
+// bkAppOnlyClaims represents callbacks that authenticate an application without a user.
+type bkAppOnlyClaims struct {
+	App app `json:"app"`
+	jwt.RegisteredClaims
+}
+
 // bkAppStateClaims jwt certification for application states.
 type bkAppStateClaims struct {
 	App  app  `json:"app"`
@@ -134,8 +140,7 @@ func parseToken(token string, pem []byte, claims jwt.Claims) error {
 		return errors.New("can not get token from parse with claims")
 	}
 
-	_, ok := tokenClaims.Claims.(jwt.Claims)
-	if !ok {
+	if tokenClaims.Claims == nil {
 		return errors.New("token claims type error")
 	}
 

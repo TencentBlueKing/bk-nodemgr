@@ -56,12 +56,22 @@ func Load(rg *gin.RouterGroup, capability *options.Capability) {
 	if capability.IAMV4Handler == nil {
 		return
 	}
+	// Never expose a callback without a verifier, even if startup validation was skipped.
+	if capability.IAMV4DisableBasicAuth && capability.IAMV4CallbackAPIGWAuth == nil {
+		return
+	}
 	h := newHandler(rg, capability)
-	h.rg.Use(h.basicAuthMiddleware())
+	h.rg.Use(callbackContextMiddleware())
+	if gateway := capability.IAMV4CallbackAPIGWAuth; gateway != nil {
+		h.rg.Use(gatewayAuthMiddleware(gateway))
+	}
+	if !capability.IAMV4DisableBasicAuth {
+		h.rg.Use(h.basicAuthMiddleware())
+	}
 	h.rg.POST("/resource", h.handleResourceCallback)
 }
 
-func (h *handler) basicAuthMiddleware() gin.HandlerFunc {
+func callbackContextMiddleware() gin.HandlerFunc {
 	tenantIDPattern := regexp.MustCompile(restserver.TenantIDRegexp)
 	return func(gCtx *gin.Context) {
 		gCtx.Header(requestIDHeader, gCtx.GetHeader(requestIDHeader))
@@ -86,18 +96,43 @@ func (h *handler) basicAuthMiddleware() gin.HandlerFunc {
 		}
 		// Token validation and downstream GenRestContext must use the same tenant.
 		rCtx.Data().SetTenantID(tenantID)
-		ctx := contextx.From(rCtx, contextx.WithTenantID(tenantID))
-		username, password, ok := gCtx.Request.BasicAuth()
-		if !ok {
-			callbackError(gCtx, ctx, http.StatusUnauthorized, iamv4.ErrInvalidCredentials)
+		gCtx.Next()
+	}
+}
+
+func gatewayAuthMiddleware(gateway restserver.IAuthIdentity) gin.HandlerFunc {
+	return func(gCtx *gin.Context) {
+		rCtx, err := restserver.GenRestContext(gCtx)
+		if err != nil {
+			callbackError(gCtx, contextx.FromContext(gCtx.Request.Context()), http.StatusInternalServerError, err)
 			return
 		}
-		if err := h.iamV4Handler.IsBasicAuthAllowed(ctx, username, password); err != nil {
+		if err := gateway.Verify(rCtx); err != nil {
+			callbackError(gCtx, rCtx, http.StatusUnauthorized, err)
+			return
+		}
+		gCtx.Next()
+	}
+}
+
+func (h *handler) basicAuthMiddleware() gin.HandlerFunc {
+	return func(gCtx *gin.Context) {
+		rCtx, err := restserver.GenRestContext(gCtx)
+		if err != nil {
+			callbackError(gCtx, contextx.FromContext(gCtx.Request.Context()), http.StatusInternalServerError, err)
+			return
+		}
+		username, password, ok := gCtx.Request.BasicAuth()
+		if !ok {
+			callbackError(gCtx, rCtx, http.StatusUnauthorized, iamv4.ErrInvalidCredentials)
+			return
+		}
+		if err := h.iamV4Handler.IsBasicAuthAllowed(rCtx, username, password); err != nil {
 			status := http.StatusInternalServerError
 			if errors.Is(err, iamv4.ErrInvalidCredentials) {
 				status = http.StatusUnauthorized
 			}
-			callbackError(gCtx, ctx, status, err)
+			callbackError(gCtx, rCtx, status, err)
 
 			return
 		}
@@ -112,7 +147,9 @@ func callbackError(gCtx *gin.Context, ctx contextx.IContext, status int, err err
 		code, message = "INVALID_ARGUMENT", "invalid callback arguments"
 	case http.StatusUnauthorized:
 		code, message = "UNAUTHENTICATED", "invalid callback credentials"
-		gCtx.Header("WWW-Authenticate", `Basic realm="IAM"`)
+		if errors.Is(err, iamv4.ErrInvalidCredentials) {
+			gCtx.Header("WWW-Authenticate", `Basic realm="IAM"`)
+		}
 	case http.StatusNotFound:
 		code, message = "NOT_FOUND", "resource type or method not found"
 	}

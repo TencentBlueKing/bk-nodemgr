@@ -46,6 +46,7 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/filecache"
 	fileiface "github.com/TencentBlueKing/bk-nodemgr/pkg/filex/iface"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/relayhandler"
+	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/crypter"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/locker"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/cmdb"
@@ -126,6 +127,10 @@ type Capability struct {
 	IAMV3Handler iamv3.IHandler
 	// IAMV4Handler the IAM v4 handler.
 	IAMV4Handler iamv4.IHandler
+	// IAMV4CallbackAPIGWAuth verifies gateway application identities when configured.
+	IAMV4CallbackAPIGWAuth restserver.IAuthIdentity
+	// IAMV4DisableBasicAuth retires Basic Auth for gateway-authenticated callbacks.
+	IAMV4DisableBasicAuth bool
 
 	// MonitorHandler the monitor handler.
 	MonitorHandler monitor.IHandler
