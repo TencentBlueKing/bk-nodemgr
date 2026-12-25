@@ -18,7 +18,33 @@
 
 package auth
 
-import "github.com/TencentBlueKing/bk-nodemgr/pkg/types"
+import (
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/tenant"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
+)
+
+// ScheduleManagementTenantID returns the caller tenant that can manage scheduled workflows.
+func ScheduleManagementTenantID() string {
+	if tenant.GetMode() == tenant.ModeSingle {
+		return tenant.SingleModeTenantID
+	}
+
+	return tenant.SystemTenantID
+}
+
+// VisiblePlatformResources lists IAM candidates in display order, not the caller's grants.
+func VisiblePlatformResources(tenantID string) []types.PlatformResource {
+	var resources []types.PlatformResource
+	if tenantID == ScheduleManagementTenantID() {
+		resources = append(resources, types.PlatformResourceSchedulerWorkflow)
+	}
+
+	return append(resources,
+		types.PlatformResourceGlobalSettings,
+		types.PlatformResourceSystemConfig,
+		types.PlatformResourceCloudSecurityGroup,
+	)
+}
 
 // BuildPlatformResources constructs canonical platform resources for permission checks.
 func BuildPlatformResources(platformResources ...types.PlatformResource) []types.AuthResource {

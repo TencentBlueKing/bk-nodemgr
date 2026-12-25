@@ -49,13 +49,11 @@ python do_migrate.py \
 
 `related_actions` 用于申请权限时同时创建依赖权限，不是运行时自动鉴权，也不会为已有用户自动补授权。常用操作组合是申请权限的快捷配置，不等同于 V4 Role。接入系统访问中间件前，应先确认已有用户获得 `system_access`，避免原有功能权限仍有效但系统准入被拒绝。本迁移不包含中间件或用户授权变更。
 
-## 平台管理实例视图租户限制
+## 平台资源可见性
 
-`platform_resource.tenant_id` 配置 `platform_instance_selection` 的可见租户，与 bk-job IAM V3 租户集实例视图使用相同的 `tenant_id` 字段。Helm 根据 `backend.config.tenantMode` 生成该变量：单租户为 `default`，多租户为 `system`。手动渲染时，在 `vars.yaml` 中按部署模式设置该值。
+默认模板不为 `platform_instance_selection` 指定 `tenant_id`，各租户均可选择平台资源。资源回调仅向单租户模式的 `default` 或多租户模式的 `system` 返回定时任务调度（`scheduler_workflow`）。其他平台资源对各租户可见，实际权限以授权为准。
 
-该配置限制 IAM 权限申请和配置时的平台资源实例视图可见性，不改变 `platform_manage` 的 Action ID、资源类型绑定或运行时鉴权，不撤销已有授权。
-
-IAM V3 仅在创建实例视图时写入 `tenant_id`。若已有视图的租户与配置不一致，或 IAM 未返回租户信息（`current=unknown`），同步脚本会输出 `WARNING`，保留原有归属并继续更新其他字段。运维可根据告警中的系统 ID、视图 ID 和期望租户按需处理。同步成功不代表存量视图的租户限制已生效。
+重新同步不会改变已有实例视图的租户归属。若存量视图仍受租户限制，需由运维处理。
 
 ## 显式替换 Action 资源绑定
 

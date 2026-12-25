@@ -32,10 +32,7 @@ import (
 )
 
 func (h *handler) checkScheduleManagePermission(rCtx restserver.IContext) error {
-	platformTenantID := tenant.SystemTenantID
-	if tenant.GetMode() == tenant.ModeSingle {
-		platformTenantID = tenant.SingleModeTenantID
-	}
+	platformTenantID := auth.ScheduleManagementTenantID()
 	if rCtx.TenantID() != platformTenantID {
 		return resterrf.ErrWrap(resterrf.PermissionDenied,
 			fmt.Errorf("only tenant(%s) can manage schedule workflows", platformTenantID))
