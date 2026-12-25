@@ -464,6 +464,7 @@ func (h *Handler) loadBizBriefCacheTopo(nCtx contextx.IContext, bizID int64) (*G
 func (h *Handler) fetchBizBriefCacheTopo(
 	nCtx contextx.IContext, bizID int64, key string, ttl time.Duration,
 ) (*GetBizBriefCacheTopoResp, error) {
+
 	resp, err := h.cli.getBizBriefCacheTopo(nCtx, &GetBizBriefCacheTopoReq{BKBizID: bizID})
 	if err != nil {
 		return nil, err

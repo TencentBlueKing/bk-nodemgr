@@ -561,12 +561,17 @@ func (svc *Service) newCMDBHandler() (cmdb.IHandler, error) {
 // Read lazily because global settings are registered after the CMDB handler.
 func newCMDBTopoCacheTTL(get func(contextx.IContext, string, string) string) func(contextx.IContext) time.Duration {
 	// Share one setting across tenants and limit MongoDB reads to one per refresh interval per backend.
-	const refreshInterval = 5 * time.Second
+	const (
+		refreshInterval = 5 * time.Second
+		// Preserve the original five-minute TTL even if the predefined default is malformed.
+		fallbackTTLSeconds = 300
+	)
 	var (
 		mu        sync.Mutex
 		refreshAt time.Time
 		ttl       time.Duration
 	)
+
 	return func(nCtx contextx.IContext) time.Duration {
 		mu.Lock()
 		defer mu.Unlock()
@@ -583,12 +588,12 @@ func newCMDBTopoCacheTTL(get func(contextx.IContext, string, string) string) fun
 			logger.G.Sys().With("setting", globalsettings.CMDBTopoCacheTTLSeconds,
 				"default_seconds", globalsettings.CMDBTopoCacheTTLSecondsDefault).
 				Warn("missing or invalid CMDB topology cache TTL, using default")
-			// Preserve the original five-minute TTL even if the predefined default is malformed.
-			seconds = conv.ToInt64Default(globalsettings.CMDBTopoCacheTTLSecondsDefault, 300)
+			seconds = conv.ToInt64Default(globalsettings.CMDBTopoCacheTTLSecondsDefault, fallbackTTLSeconds)
 		}
 
 		ttl = time.Duration(seconds) * time.Second
 		refreshAt = time.Now().Add(refreshInterval)
+
 		return ttl
 	}
 }
