@@ -21,30 +21,40 @@
 package sync
 
 import (
+	"fmt"
+
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/auth"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/options"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
 	resterrf "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/errf"
 	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/tenant"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 	"github.com/gin-gonic/gin"
 )
 
+type tenantStorage interface {
+	IsTenantEnabled(nCtx contextx.IContext, tenantID string) (bool, error)
+}
+
 // handler ...
 type handler struct {
-	rg         *gin.RouterGroup
-	manager    manager.IManager
-	authorizer auth.IAuthorizer
+	rg            *gin.RouterGroup
+	manager       manager.IManager
+	authorizer    auth.IAuthorizer
+	tenantStorage tenantStorage
 }
 
 // newHandler ...
 func newHandler(rg *gin.RouterGroup, capability *options.Capability) *handler {
 	return &handler{
 		// this is a sub router, so we can use some special middleware in it and not affect the father router.
-		rg:         rg.Group("/sync"),
-		manager:    capability.Manager,
-		authorizer: capability.Authorizer,
+		rg:            rg.Group("/sync"),
+		manager:       capability.Manager,
+		authorizer:    capability.Authorizer,
+		tenantStorage: capability.StorageTenant,
 	}
 }
 
@@ -80,7 +90,40 @@ func Load(rg *gin.RouterGroup, capability *options.Capability) {
 	h.rg.POST("/file/clean_unbound", restserver.Handler(h.CleanUnboundFiles))
 }
 
+func (h *handler) syncExecutionContext(rCtx restserver.IContext, tenantID string) (contextx.IContext, error) {
+	if err := h.checkSyncManagePermission(rCtx); err != nil {
+		return nil, err
+	}
+	if tenant.GetMode() == tenant.ModeSingle {
+		if tenantID != tenant.SingleModeTenantID {
+			err := fmt.Errorf("single tenant mode only supports syncing tenant(%s)", tenant.SingleModeTenantID)
+			logger.G.Biz(rCtx).WithErr(err).Error("invalid sync target tenant")
+			return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
+		}
+		return rCtx, nil
+	}
+
+	enabled, err := h.tenantStorage.IsTenantEnabled(rCtx, tenantID)
+	if err != nil {
+		logger.G.Biz(rCtx).WithErr(err).With("target-tenant-id", tenantID).Error("failed to check sync target tenant")
+		return nil, resterrf.ErrWrap(resterrf.DBExecCmdFailed, err)
+	}
+	if !enabled {
+		err := fmt.Errorf("target tenant(%s) does not exist or is disabled", tenantID)
+		logger.G.Biz(rCtx).WithErr(err).Error("invalid sync target tenant")
+		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
+	}
+
+	return contextx.From(rCtx, contextx.WithTenantID(tenantID)), nil
+}
+
 func (h *handler) checkSyncManagePermission(rCtx restserver.IContext) error {
+	platformTenantID := auth.ScheduleManagementTenantID()
+	if rCtx.TenantID() != platformTenantID {
+		err := fmt.Errorf("only tenant(%s) can manage platform sync", platformTenantID)
+		logger.G.Biz(rCtx).WithErr(err).Error("failed to manage platform sync, permission denied")
+		return resterrf.ErrWrap(resterrf.PermissionDenied, err)
+	}
 	resources := auth.BuildPlatformResources(types.PlatformResourceSchedulerWorkflow)
 	if err := h.authorizer.Check(rCtx, auth.ActionPlatformManage, resources); err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to manage platform sync, permission denied")

@@ -113,8 +113,13 @@ load("/tmp/nodeman_export/cw/2/bkmonitorbeat.js");
 - `POST /api/v3/sync/gse/plugin/process_v2/info/alive`：同步 `running` 以及 `unknown + auto_start=true` 的记录，见 [sync_v2_alive_process_info](sync_v2_alive_process_info.md)。
 - `POST /api/v3/sync/gse/plugin/process_v2/info/stopped`：同步 `stopped` 记录，见 [sync_v2_stopped_process_info](sync_v2_stopped_process_info.md)。
 
+两个接口都必须在请求体中指定步骤 1 所查主机所属的目标租户 `tenant_id`。权限按调用方租户和原用户身份校验，须具备 system_access（系统访问）和 platform_manage（平台管理）权限，平台资源为 `platform_resource/scheduler_workflow`。
+
+单租户模式下，调用方和目标租户均为 `default`，请求示例如下。多租户模式下，仅 `system` 租户可调用，请将 `tenant_id` 替换为节点管理本地租户目录中存在且已启用的目标租户 ID。
+
 ```json
 {
+  "tenant_id": "default",
   "host_ids": [1001, 1002]
 }
 ```

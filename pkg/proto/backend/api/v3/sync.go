@@ -18,11 +18,21 @@
 
 package v3
 
-import "errors"
+import (
+	"errors"
+	"strings"
+)
+
+func validateSyncTenantID(tenantID string) error {
+	if strings.TrimSpace(tenantID) == "" {
+		return errors.New("tenant_id is required")
+	}
+	return nil
+}
 
 // Validate check body.
 func (x *SyncCmdbHostReq) Validate() error {
-	return nil
+	return validateSyncTenantID(x.GetTenantId())
 }
 
 // AutoConvert auto convert.
@@ -31,7 +41,7 @@ func (x *SyncCmdbHostReq) AutoConvert() {
 
 // Validate check body.
 func (req *SyncCmdbNetworkAreaReq) Validate() error {
-	return nil
+	return validateSyncTenantID(req.GetTenantId())
 }
 
 // AutoConvert auto convert.
@@ -43,7 +53,7 @@ func (x *SyncAgentStateReq) Validate() error {
 	if len(x.HostIds) == 0 {
 		return errors.New("host_ids is required")
 	}
-	return nil
+	return validateSyncTenantID(x.GetTenantId())
 }
 
 // AutoConvert auto convert.
@@ -52,7 +62,7 @@ func (x *SyncAgentStateReq) AutoConvert() {
 
 // Validate check body.
 func (x *SyncAllAgentStateReq) Validate() error {
-	return nil
+	return validateSyncTenantID(x.GetTenantId())
 }
 
 // AutoConvert auto convert.
@@ -64,7 +74,7 @@ func (x *SyncAgentInfoReq) Validate() error {
 	if len(x.HostIds) == 0 {
 		return errors.New("host_ids is required")
 	}
-	return nil
+	return validateSyncTenantID(x.GetTenantId())
 }
 
 // AutoConvert auto convert.
@@ -76,7 +86,7 @@ func (x *SyncCorrectAgentIDReq) Validate() error {
 	if len(x.HostIds) == 0 {
 		return errors.New("host_ids is required")
 	}
-	return nil
+	return validateSyncTenantID(x.GetTenantId())
 }
 
 // AutoConvert auto convert.
@@ -85,7 +95,7 @@ func (x *SyncCorrectAgentIDReq) AutoConvert() {
 
 // Validate check body.
 func (x *SyncAliveHostAgentInfoReq) Validate() error {
-	return nil
+	return validateSyncTenantID(x.GetTenantId())
 }
 
 // AutoConvert auto convert.
@@ -98,7 +108,7 @@ func (x *SyncAlivePluginProcessInfoReq) AutoConvert() {
 
 // Validate check body.
 func (x *SyncAlivePluginProcessInfoReq) Validate() error {
-	return nil
+	return validateSyncTenantID(x.GetTenantId())
 }
 
 // AutoConvert auto convert.
@@ -107,7 +117,7 @@ func (x *SyncAllAlivePluginProcessInfoReq) AutoConvert() {
 
 // Validate check body.
 func (x *SyncAllAlivePluginProcessInfoReq) Validate() error {
-	return nil
+	return validateSyncTenantID(x.GetTenantId())
 }
 
 // AutoConvert auto convert.
@@ -116,7 +126,7 @@ func (x *SyncStoppedPluginProcessInfoReq) AutoConvert() {
 
 // Validate check body.
 func (x *SyncStoppedPluginProcessInfoReq) Validate() error {
-	return nil
+	return validateSyncTenantID(x.GetTenantId())
 }
 
 // AutoConvert auto convert.
@@ -125,7 +135,7 @@ func (x *SyncAllStoppedPluginProcessInfoReq) AutoConvert() {
 
 // Validate check body.
 func (x *SyncAllStoppedPluginProcessInfoReq) Validate() error {
-	return nil
+	return validateSyncTenantID(x.GetTenantId())
 }
 
 // AutoConvert auto convert.
@@ -134,7 +144,7 @@ func (x *SyncAlivePluginProcessV2InfoReq) AutoConvert() {
 
 // Validate check body.
 func (x *SyncAlivePluginProcessV2InfoReq) Validate() error {
-	return nil
+	return validateSyncTenantID(x.GetTenantId())
 }
 
 // AutoConvert auto convert.
@@ -143,7 +153,7 @@ func (x *SyncAllAlivePluginProcessV2InfoReq) AutoConvert() {
 
 // Validate check body.
 func (x *SyncAllAlivePluginProcessV2InfoReq) Validate() error {
-	return nil
+	return validateSyncTenantID(x.GetTenantId())
 }
 
 // AutoConvert auto convert.
@@ -152,7 +162,7 @@ func (x *SyncStoppedPluginProcessV2InfoReq) AutoConvert() {
 
 // Validate check body.
 func (x *SyncStoppedPluginProcessV2InfoReq) Validate() error {
-	return nil
+	return validateSyncTenantID(x.GetTenantId())
 }
 
 // AutoConvert auto convert.
@@ -161,7 +171,7 @@ func (x *SyncAllStoppedPluginProcessV2InfoReq) AutoConvert() {
 
 // Validate check body.
 func (x *SyncAllStoppedPluginProcessV2InfoReq) Validate() error {
-	return nil
+	return validateSyncTenantID(x.GetTenantId())
 }
 
 // AutoConvert auto convert.
@@ -172,18 +182,20 @@ func (x *CorrectUnknownProcessStatusReq) Validate() error {
 	if len(x.HostIds) == 0 {
 		return errors.New("host_ids is required")
 	}
-	return nil
+	return validateSyncTenantID(x.GetTenantId())
 }
 
 // AutoConvert auto convert.
 func (x *CorrectAllUnknownProcessStatusReq) AutoConvert() {}
 
 // Validate check body.
-func (x *CorrectAllUnknownProcessStatusReq) Validate() error { return nil }
+func (x *CorrectAllUnknownProcessStatusReq) Validate() error {
+	return validateSyncTenantID(x.GetTenantId())
+}
 
 // Validate check body.
 func (x *EnsureDefaultPluginReq) Validate() error {
-	return nil
+	return validateSyncTenantID(x.GetTenantId())
 }
 
 // AutoConvert auto convert.
@@ -193,7 +205,7 @@ func (x *EnsureDefaultPluginReq) AutoConvert() {
 
 // Validate check body.
 func (x *SyncSharedReleasesReq) Validate() error {
-	return nil
+	return validateSyncTenantID(x.GetTenantId())
 }
 
 // AutoConvert auto convert.
@@ -207,15 +219,15 @@ func (x *CleanOrphanProcessReq) AutoConvert() {
 
 // Validate check body.
 func (x *CleanOrphanProcessReq) Validate() error {
-	return nil
+	return validateSyncTenantID(x.GetTenantId())
 }
 
 // AutoConvert applies request defaults.
 func (x *CleanUnboundFilesReq) AutoConvert() {
-	// Intentionally empty: cleanup uses the authenticated tenant.
+	// Intentionally empty: the target tenant has no default.
 }
 
-// Validate accepts an empty cleanup request.
+// Validate checks the cleanup target tenant ID.
 func (x *CleanUnboundFilesReq) Validate() error {
-	return nil
+	return validateSyncTenantID(x.GetTenantId())
 }

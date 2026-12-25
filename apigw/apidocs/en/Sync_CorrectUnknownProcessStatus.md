@@ -1,8 +1,8 @@
 ### Description
 
-- API Version: v3.0.1-alpha.90+.
-- Required Permission: system_access (System Access).
-- Function: Asynchronously check plugin process status expiry for the specified hosts in the current tenant and mark expired statuses as `unknown`.
+- API Version: v3.0.1-alpha.141+.
+- Required Permissions: Both system_access (System Access) and platform_manage (Platform Management). The platform resource type is `platform_resource`, and the resource ID is `scheduler_workflow` (Scheduled Workflow Management).
+- Function: Asynchronously check plugin process status expiry for the specified hosts in the target tenant and mark expired statuses as `unknown`.
 
 ### Behavior
 
@@ -19,13 +19,19 @@ POST /api/v3/sync/gse/plugin/process/correct_unknown_status
 ### Input Parameters
 
 | Parameter Name | Parameter Type | Required | Description |
-|---------------|----------------|----------|-------------|
-| host_ids | int64 array | Yes | Nonempty list of host IDs in the current tenant |
+| --- | --- | --- | --- |
+| tenant_id | string | Yes | Target tenant ID. Must not be empty. |
+| host_ids | int64 array | Yes | List of host IDs in the target tenant. At least one host ID is required. |
+
+- Authorization uses the caller's tenant and user identity. The request body field `tenant_id` selects only the tenant in which the task runs and does not change the user identity.
+- Single-tenant mode: Both the caller and target tenants must be `default`.
+- Multi-tenant mode: Only the `system` tenant can call this API. The target tenant must exist and be enabled in the local Node Manager tenant directory.
 
 ### Request Example
 
 ```json
 {
+  "tenant_id": "default",
   "host_ids": [
     101,
     102
@@ -64,3 +70,10 @@ POST /api/v3/sync/gse/plugin/process/correct_unknown_status
 | Parameter Name | Parameter Type | Description |
 |---------------|----------------|-------------|
 | trigger_id | string | Trigger ID of this asynchronous correction task |
+
+### Change History
+
+| Version | Scope | Target | Action | Description |
+| --- | --- | --- | --- | --- |
+| v3.0.1-alpha.141+ | Input | `tenant_id` | Added | The request body must specify the target tenant ID. It no longer defaults to the caller's tenant. |
+| v3.0.1-alpha.141+ | Behavior | Tenant restrictions | Modified | In single-tenant mode, only `default` can call this API and must target itself. In multi-tenant mode, only `system` can call this API, and the target must exist and be enabled in the local tenant directory. |

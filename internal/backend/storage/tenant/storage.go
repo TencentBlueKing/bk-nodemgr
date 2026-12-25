@@ -33,6 +33,7 @@ import (
 const StorageName = "tenant"
 
 const (
+	metricOperationIsTenantEnabled       = "is_tenant_enabled"
 	metricOperationListEnabledTenantIDs  = "list_enabled_tenant_ids"
 	metricOperationListAllEnabledTenants = "list_all_enabled_tenants"
 	metricOperationListAllTenants        = "list_all_tenants"
@@ -79,6 +80,18 @@ func (s *Storage) initDao() error {
 	s.daoTenant = tenantDao.New(s.Database)
 
 	return nil
+}
+
+// IsTenantEnabled reports whether the tenant exists and is enabled.
+func (s *Storage) IsTenantEnabled(nCtx contextx.IContext, tenantID string) (bool, error) {
+	var enabled bool
+	err := s.WrapFn(nCtx, metricOperationIsTenantEnabled, func(ctx contextx.IContext) error {
+		var err error
+		enabled, err = s.isTenantEnabled(ctx, tenantID)
+		return err
+	})
+
+	return enabled, err
 }
 
 // ListEnabledTenantIDs lists all enabled tenant IDs.
