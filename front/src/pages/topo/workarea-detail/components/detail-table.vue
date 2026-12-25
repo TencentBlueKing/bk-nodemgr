@@ -324,9 +324,10 @@
 </template>
 
 <script lang="ts" setup>
-import { Button, Checkbox, Dropdown, Popover, Tag } from 'bkui-vue';
+import { Button, Checkbox, Dropdown, Popover, rootProviderKey, Tag, useGlobalConfig } from 'bkui-vue';
+import { en, zhCn } from 'bkui-vue/lib/locale';
 import { debounce } from 'lodash';
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, provide, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { RouterLink, useRoute } from 'vue-router';
 
@@ -385,7 +386,11 @@ const props = defineProps({
 });
 const emit = defineEmits(['update:searchSelectValue', 'selectChange', 'getData', 'excludedIdsChange', 'updateCrossPage', 'updateSearchSelectData', 'authClick', 'assignUnit', 'opsSetting']);
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+provide(rootProviderKey, reactive({
+  ...useGlobalConfig().value,
+  locale: computed(() => (locale.value === 'en-US' ? en : zhCn)),
+}));
 const route = useRoute();
 const workAreaId = Number(route.params.workarea);
 const list = ref<Host[]>([]);

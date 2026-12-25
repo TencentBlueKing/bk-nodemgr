@@ -1636,6 +1636,7 @@ installProxy:
   assignUnitFailed: Failed to assign network unit
 route:
   agentStatus: Agent Management
+  proxyStatus: Proxy Management
   installAgent: Install Agent
   installReinstallAgent: Install/Reinstall Agent
   assignUnit: Assign Network Unit
