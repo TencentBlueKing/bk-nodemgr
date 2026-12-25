@@ -1170,7 +1170,6 @@ type ValidationRules = Record<string, IValidate[]>;
 const tableData = defineModel<Array<ReturnType<typeof getInitData>>>('data');
 const props = defineProps({
   requireInstallMethod: { type: Boolean, default: false },
-  directInstall: { type: Boolean, default: false },
   data: { type: Array, default: () => [] as any[] },
   maxHeight: { type: Number, default: 300 },
   releaseType: { type: String, default: 'agent' },
@@ -1320,7 +1319,7 @@ const rules: ValidationRules = {
 const dualStackLoginIpRules = [
   { validator: isValidLoginIp, message: t('platform.nodeMan.agentProperties.invalidLoginIp') },
 ];
-const supportsIPv6Login = (osType?: string) => props.directInstall && osType === 'linux';
+const supportsIPv6Login = (osType?: string) => osType === 'linux';
 const getLoginIpRules = (osType?: string) => (supportsIPv6Login(osType) ? dualStackLoginIpRules : rules.login_ip);
 
 const { contentRef } = useFullScreen();

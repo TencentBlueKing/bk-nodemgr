@@ -141,7 +141,6 @@
               :max-height="520"
               v-model:data="formData.info"
               :current-settings="settings"
-              :direct-install="directInstall"
               :require-install-method="hasHistoricalPrefill"
             >
               <UploadExcel @upload="handleUpload" v-if="activeInstallType === 'import'"></UploadExcel>
@@ -517,8 +516,6 @@ const handleSingleChange = (id: string, rows: any[]) => {
 
 // 管控单元下拉列表获取
 const networkUnitList = ref<NetworkUnitBrief[]>([]);
-const directInstall = computed(() => networkUnitList.value.some(unit => unit.is_direct
-  && String(unit.bk_networkunit_id) === String(formData.bk_networkunit_id)));
 const getNetworkUnitList = async () => {
   const res = await TopoService.NetworkUnitListBrief({
     exact_include_conditions: {
