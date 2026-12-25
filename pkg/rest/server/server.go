@@ -27,6 +27,7 @@ import (
 	"net"
 	"net/http"
 	"path"
+	"strconv"
 	"sync"
 	"time"
 
@@ -274,7 +275,7 @@ func (svr *Server) Start() error {
 }
 
 func (svr *Server) startToListenIPV4() error {
-	addr := fmt.Sprintf("%s:%d", svr.opts.IP, svr.opts.Port)
+	addr := net.JoinHostPort(svr.opts.IP, strconv.Itoa(svr.opts.Port))
 
 	// tls server.
 	if svr.opts.TLSConfig.IsEnabled() {
@@ -285,7 +286,7 @@ func (svr *Server) startToListenIPV4() error {
 }
 
 func (svr *Server) startToListenIPV6() error {
-	addr := fmt.Sprintf("[%s]:%d", svr.opts.IPV6, svr.opts.Port)
+	addr := net.JoinHostPort(svr.opts.IPV6, strconv.Itoa(svr.opts.Port))
 
 	// tls server.
 	if svr.opts.TLSConfig.IsEnabled() {
