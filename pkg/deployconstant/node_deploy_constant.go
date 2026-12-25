@@ -305,6 +305,12 @@ func (conf NodeDeployConf) getWindowsDefaultPluginIPCPort() string {
 	return nodeWindowsPluginIPCPort
 }
 
+// FormatGSEAccessEndpoint joins a bare IP address and port for GSE access channels.
+// GSE expects 2001:db8::1:28925 and rejects the bracketed [2001:db8::1]:28925 produced by net.JoinHostPort.
+func FormatGSEAccessEndpoint(ip string, port int64) string {
+	return fmt.Sprintf("%s:%d", ip, port)
+}
+
 // NodeEventDataIDConf defines event data-id configuration for node rendering.
 type NodeEventDataIDConf struct {
 	AgentBaseAlarmEventDataID int64

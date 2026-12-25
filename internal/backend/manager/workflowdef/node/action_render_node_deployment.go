@@ -762,9 +762,9 @@ func (act *actionRenderNodeDeployment) renderLogicSettingNetwork(std *nodeUtils.
 
 			nodeConf.PreSetting[GseTemplateKeyAccessClusterEndpoints] = strings.Join(clusters, ",")
 			nodeConf.PreSetting[GseTemplateKeyAccessFileEndpoints] =
-				fmt.Sprintf("%s:%v", advertiseIP, nodeConf.PreSetting[GseTemplateKeyFileAgentBindPort])
+				deployconstant.FormatGSEAccessEndpoint(advertiseIP, deployConstant.FileAgentBindPort)
 			nodeConf.PreSetting[GseTemplateKeyAccessDataEndpoints] =
-				fmt.Sprintf("%s:%v", advertiseIP, nodeConf.PreSetting[GseTemplateKeyDataAgentBindPort])
+				deployconstant.FormatGSEAccessEndpoint(advertiseIP, deployConstant.DataAgentBindPort)
 
 			nodeConf.PreSetting[GseDataProxyEndpoints] = strings.Join(datas, ",")
 

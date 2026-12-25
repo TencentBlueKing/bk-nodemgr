@@ -28,6 +28,7 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/accesspoint"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/host"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/deployconstant"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/criteria"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
@@ -103,15 +104,15 @@ func (s *Storage) getV4AgentAccessEndpoints(
 	dataMap := make(map[string]struct{})
 	for _, host := range hosts {
 		if host.Dynamic.ProxySupportCluster() {
-			clusterMap[fmt.Sprintf("%s:%d", host.Dynamic.AdvertiseIP, host.Dynamic.ProxyClusterPort)] = struct{}{}
+			clusterMap[deployconstant.FormatGSEAccessEndpoint(host.Dynamic.AdvertiseIP, host.Dynamic.ProxyClusterPort)] = struct{}{}
 		}
 
 		if host.Dynamic.ProxySupportFile() {
-			fileMap[fmt.Sprintf("%s:%d", host.Dynamic.AdvertiseIP, host.Dynamic.ProxyFilePort)] = struct{}{}
+			fileMap[deployconstant.FormatGSEAccessEndpoint(host.Dynamic.AdvertiseIP, host.Dynamic.ProxyFilePort)] = struct{}{}
 		}
 
 		if host.Dynamic.ProxySupportData() {
-			dataMap[fmt.Sprintf("%s:%d", host.Dynamic.AdvertiseIP, host.Dynamic.ProxyDataPort)] = struct{}{}
+			dataMap[deployconstant.FormatGSEAccessEndpoint(host.Dynamic.AdvertiseIP, host.Dynamic.ProxyDataPort)] = struct{}{}
 		}
 	}
 
@@ -188,15 +189,15 @@ func (s *Storage) getV6AgentAccessEndpoints(
 	dataMap := make(map[string]struct{})
 	for _, host := range hosts {
 		if host.Dynamic.ProxySupportCluster() {
-			clusterMap[fmt.Sprintf("%s:%d", host.Dynamic.AdvertiseIPV6, host.Dynamic.ProxyClusterPort)] = struct{}{}
+			clusterMap[deployconstant.FormatGSEAccessEndpoint(host.Dynamic.AdvertiseIPV6, host.Dynamic.ProxyClusterPort)] = struct{}{}
 		}
 
 		if host.Dynamic.ProxySupportFile() {
-			fileMap[fmt.Sprintf("%s:%d", host.Dynamic.AdvertiseIPV6, host.Dynamic.ProxyFilePort)] = struct{}{}
+			fileMap[deployconstant.FormatGSEAccessEndpoint(host.Dynamic.AdvertiseIPV6, host.Dynamic.ProxyFilePort)] = struct{}{}
 		}
 
 		if host.Dynamic.ProxySupportData() {
-			dataMap[fmt.Sprintf("%s:%d", host.Dynamic.AdvertiseIPV6, host.Dynamic.ProxyDataPort)] = struct{}{}
+			dataMap[deployconstant.FormatGSEAccessEndpoint(host.Dynamic.AdvertiseIPV6, host.Dynamic.ProxyDataPort)] = struct{}{}
 		}
 	}
 

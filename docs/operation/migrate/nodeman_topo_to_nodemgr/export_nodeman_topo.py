@@ -224,6 +224,7 @@ class ExportHandler(object):
             if port is None:
                 return None
             servers = json_column(ap_record[source_field], [])
+            # GSE requires unbracketed IPv6:port for all three access channels.
             endpoints[channel] = [
                 f"{server['outer_ip']}:{port}" for server in servers if server.get("outer_ip")
             ]
