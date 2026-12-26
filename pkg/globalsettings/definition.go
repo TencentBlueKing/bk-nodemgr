@@ -31,6 +31,10 @@ const (
 	CleanTriggerIntervalSecond = "clean_trigger_interval_second"
 	// CloudSGInspectIntervalSecond defines the interval of the read-only cloud security group inspection.
 	CloudSGInspectIntervalSecond = "cloud_sg_inspect_interval_second"
+	// CMDBTopoCacheTTLSeconds controls business topology caching. Zero bypasses the cache.
+	CMDBTopoCacheTTLSeconds = "cmdb_topo_cache_ttl_seconds"
+	// CMDBTopoCacheTTLSecondsDefault preserves the five-minute topology cache lifetime.
+	CMDBTopoCacheTTLSecondsDefault = "300"
 	// NetworkUnitSegmentRules defines the setting name for network unit segment rules.
 	NetworkUnitSegmentRules = "networkunit_segment_rules"
 	// PluginCompatibilityModePolicy defines the setting name for plugin compatibility mode policy.
@@ -172,6 +176,10 @@ func PreDefinition() []*types.GlobalSettings {
 		{
 			SettingName: CloudSGInspectIntervalSecond,
 			Value:       scheduler.Every1h,
+		},
+		{
+			SettingName: CMDBTopoCacheTTLSeconds,
+			Value:       CMDBTopoCacheTTLSecondsDefault,
 		},
 		{
 			SettingName: PluginCompatibilityModePolicy,

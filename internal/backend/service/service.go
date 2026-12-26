@@ -26,6 +26,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"math"
 	"net"
 	"runtime"
 	"strconv"
@@ -548,12 +549,53 @@ func (svc *Service) newCMDBHandler() (cmdb.IHandler, error) {
 			VirtualUserConfig: virtualUserConfig,
 		},
 		cmdb.WithCache(rediscache.NewRedisCache(svc.Cap.RedisClient, rediscache.DefaultTimeout)),
+		cmdb.WithTopoCacheTTL(newCMDBTopoCacheTTL(globalsettings.Get)),
 	)
 	if err != nil {
 		return nil, err
 	}
 
 	return cmdbHandler, nil
+}
+
+// Read lazily because global settings are registered after the CMDB handler.
+func newCMDBTopoCacheTTL(get func(contextx.IContext, string, string) string) func(contextx.IContext) time.Duration {
+	// Share one setting across tenants and limit MongoDB reads to one per refresh interval per backend.
+	const (
+		refreshInterval = 5 * time.Second
+		// Preserve the original five-minute TTL even if the predefined default is malformed.
+		fallbackTTLSeconds = 300
+	)
+	var (
+		mu        sync.Mutex
+		refreshAt time.Time
+		ttl       time.Duration
+	)
+
+	return func(nCtx contextx.IContext) time.Duration {
+		mu.Lock()
+		defer mu.Unlock()
+		if time.Now().Before(refreshAt) {
+			return ttl
+		}
+
+		// Bound the delay for topology requests waiting on a settings refresh.
+		ctx, cancel := contextx.WithTimeout(contextx.WithoutCancel(nCtx), time.Second)
+		defer cancel()
+		value := get(ctx, globalsettings.CMDBTopoCacheTTLSeconds, "")
+		seconds, err := strconv.ParseInt(value, 10, 64)
+		if err != nil || seconds < 0 || seconds > math.MaxInt64/int64(time.Second) {
+			logger.G.Sys().With("setting", globalsettings.CMDBTopoCacheTTLSeconds,
+				"default_seconds", globalsettings.CMDBTopoCacheTTLSecondsDefault).
+				Warn("missing or invalid CMDB topology cache TTL, using default")
+			seconds = conv.ToInt64Default(globalsettings.CMDBTopoCacheTTLSecondsDefault, fallbackTTLSeconds)
+		}
+
+		ttl = time.Duration(seconds) * time.Second
+		refreshAt = time.Now().Add(refreshInterval)
+
+		return ttl
+	}
 }
 
 func (svc *Service) newGSEHandler() (gse.IHandler, error) {
