@@ -141,20 +141,10 @@ type ApplicationRUM struct {
 	Token    string `yaml:"token" usage:"RUM collector token"`
 }
 
-// Validate checks the fixed upstream URL without including sensitive input in errors.
+// Validate requires a collector endpoint when browser reporting is enabled.
 func (rum *ApplicationRUM) Validate() error {
-	if !rum.Enabled {
-		return nil
-	}
-
-	endpoint, err := url.Parse(rum.Endpoint)
-	if err != nil || endpoint.Hostname() == "" || endpoint.User != nil || strings.ContainsAny(rum.Endpoint, "?#*") ||
-		strings.HasSuffix(endpoint.Host, ":") || criteria.Scheme(endpoint.Scheme).Validate() != nil {
-
-		return errors.New("rum.endpoint must be an HTTP(S) URL without credentials, query or fragment")
-	}
-	if strings.ContainsAny(rum.Token, " \t\r\n") {
-		return errors.New("RUM token must not contain whitespace")
+	if rum.Enabled && strings.TrimSpace(rum.Endpoint) == "" {
+		return errors.New("rum.endpoint is required when RUM is enabled")
 	}
 
 	return nil
