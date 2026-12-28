@@ -313,8 +313,6 @@ application:
 
 `endpoint` 填写 Application 可访问的完整上报 URL，不含凭证、查询参数或片段。蓝鲸 RUM 使用上例中的 `/v1/rum`；标准 OTLP/HTTP Trace 接收端通常使用 `/v1/traces`。
 
-**升级注意**：Application 不再自动追加 `/v1/rum`。如果原来只填写了蓝鲸 RUM 的基础地址，升级时请在原地址后补上 `/v1/rum`。
-
 需要鉴权时请使用 HTTPS，`token` 填写仅有 RUM 写入权限的原始 Token，不含 `Bearer` 前缀。无需鉴权时可省略 `token`。
 
 Helm 会将 `token` 写入 Application ConfigMap。请限制配置的读取权限，不要将真实 Token 提交到仓库。
