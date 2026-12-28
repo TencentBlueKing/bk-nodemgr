@@ -53,6 +53,9 @@ const (
 	defaultApplicationFrontOpsOutBandProtocols               = "[]"
 	defaultApplicationFrontUnassignedNetworkAreaID     int64 = -1
 
+	defaultApplicationRUMAppName     = "bk-nodemgr"
+	defaultApplicationRUMEnvironment = "production"
+
 	defaultApplicationBackendTraceServiceName     = "application-client-backend"
 	defaultApplicationUserManagerTraceServiceName = "application-client-usermanager"
 	defaultApplicationFileTraceServiceName        = "application-client-file"
@@ -136,9 +139,11 @@ func (n *Notice) Validate() error {
 
 // ApplicationRUM configures the optional browser reporting proxy.
 type ApplicationRUM struct {
-	Enabled  bool   `yaml:"enabled" usage:"enable browser RUM reporting"`
-	Endpoint string `yaml:"endpoint" usage:"full collector URL for RUM reports"`
-	Token    string `yaml:"token" usage:"RUM collector token"`
+	Enabled     bool   `yaml:"enabled" usage:"enable browser RUM reporting"`
+	AppName     string `yaml:"appName" usage:"application name registered with RUM"`
+	Environment string `yaml:"environment" usage:"deployment environment for browser RUM reports"`
+	Endpoint    string `yaml:"endpoint" usage:"full collector URL for RUM reports"`
+	Token       string `yaml:"token" usage:"RUM collector token"`
 }
 
 // Validate requires a collector endpoint when browser reporting is enabled.
@@ -272,6 +277,10 @@ func NewApplicationService() *ApplicationService {
 		},
 		Access: Access{
 			VirtualUser: defaultAccessVirtualUser,
+		},
+		RUM: ApplicationRUM{
+			AppName:     defaultApplicationRUMAppName,
+			Environment: defaultApplicationRUMEnvironment,
 		},
 		Notice: Notice{
 			Enabled: false, // Disabled by default, must be explicitly enabled

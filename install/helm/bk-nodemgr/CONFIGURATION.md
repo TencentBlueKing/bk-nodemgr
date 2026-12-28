@@ -307,9 +307,13 @@ application:
   config:
     rum:
       enabled: true
+      appName: "bk-nodemgr-staging"
+      environment: "staging"
       endpoint: "https://collector.example.com/v1/rum"
       token: "<token>"
 ```
+
+`appName` 填写蓝鲸 RUM 登记的应用名（`app_name`），不是展示别名，默认值为 `bk-nodemgr`。`environment` 填写实际部署环境，默认值为 `production`。Application 将这两项和当前发布版本注入页面，请勿在其中填写敏感信息。
 
 `endpoint` 填写 Application 可访问的完整上报 URL，可包含采集端要求的查询参数。蓝鲸 RUM 使用上例中的 `/v1/rum`；标准 OTLP/HTTP Trace 接收端通常使用 `/v1/traces`。
 
@@ -319,7 +323,7 @@ Helm 会将 `token` 写入 Application ConfigMap。请限制配置的读取权�
 
 使用 Docker Compose 时，在生成配置前修改 `install/docker-compose/bk-nodemgr/templates/config/bk-nodemgr-application.yml.tpl` 中的 `rum` 配置；二进制部署修改 Application 配置中的同名字段。
 
-启用后无需重新构建前端。浏览器以 `bk-nodemgr` 为应用名，向站点根路径下的 `rum/v1/rum` 发送 POST 请求。入口代理需将该路径转发至 Application，并保留外部 Host。上报沿用 Application 基础服务的认证配置，由 Application 向 Collector 注入凭证。登录后可在浏览器网络面板确认上报返回 `204`，请求中不应出现 Collector 地址或 Token。旧版前端构建变量 `BK_RUM_APP_NAME`、`BK_RUM_ENDPOINT`、`BK_RUM_TOKEN` 不再生效。
+调整应用名或环境无需重新构建前端。启用后，浏览器向站点根路径下的 `rum/v1/rum` 发送 POST 请求。入口代理需将该路径转发至 Application，并保留外部 Host。上报沿用 Application 基础服务的认证配置，由 Application 向 Collector 注入凭证。登录后可在浏览器网络面板确认上报返回 `204`，请求中不应出现 Collector 地址或 Token。旧版前端构建变量 `BK_RUM_APP_NAME`、`BK_RUM_ENDPOINT`、`BK_RUM_TOKEN` 不再生效。
 
 ## Application 登录接口
 

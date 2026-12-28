@@ -241,6 +241,8 @@ func (svc *Service) initialCapability() error {
 			UnassignedNetworkAreaID:     svc.conf.Front.UnassignedNetworkAreaID,
 			EnableNotice:                svc.conf.Notice.Enabled,
 			EnableRUM:                   svc.conf.RUM.Enabled,
+			RUMAppName:                  svc.conf.RUM.AppName,
+			RUMEnvironment:              svc.conf.RUM.Environment,
 			BKIamSystemIDBKNodemgr:      svc.conf.IAMV3.SystemID,
 			BKIamSystemIDBKCmdb:         svc.conf.IAMV3.CMDBSystemID,
 		},

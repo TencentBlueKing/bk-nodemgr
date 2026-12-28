@@ -22,6 +22,8 @@
         const BK_TENANT_MODE = '{{ .BK_TENANT_MODE }}'                         // 租户模式
         const ENABLE_NOTICE = '{{ .ENABLE_NOTICE }}'                           // 通知功能开关
         const ENABLE_RUM = '{{ .ENABLE_RUM }}'                                 // RUM reporting switch
+        const RUM_APP_NAME = '{{ .RUM_APP_NAME }}'                             // Registered RUM application name
+        const RUM_ENVIRONMENT = '{{ .RUM_ENVIRONMENT }}'                       // RUM deployment environment
         const APP_VERSION = '{{ .APP_VERSION }}'                               // 版本
         const LOGIN_NAME = '{{ .LOGIN_NAME }}'                                 // 当前登录用户名, 可直接用于展示
         const WINDOWS_WMI_PORT_DEFAULT = '{{ .WINDOWS_WMI_PORT_DEFAULT }}'     // Windows WMI 默认端口
@@ -53,6 +55,8 @@
           BK_TENANT_MODE,
           ENABLE_NOTICE,
           ENABLE_RUM,
+          RUM_APP_NAME,
+          RUM_ENVIRONMENT,
           APP_VERSION,
           LOGIN_NAME,
           WINDOWS_WMI_PORT_DEFAULT,
