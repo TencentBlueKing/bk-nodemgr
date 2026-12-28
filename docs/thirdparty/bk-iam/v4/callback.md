@@ -8,40 +8,29 @@
 
 ## 调用方向与身份
 
-IAM 调用 System 注册的 `callback_url`，通过同一个专用 `POST` 接口查询不同资源类型。接口按 `method` 分发，不与普通业务 API 共用访问逻辑。
+以下说明适用于默认的 `api-gateway` 模式。其他认证方式见[配置与路由](integration.md#配置与路由)。
 
-| 项目       | 官方摘录要求                                                                          |
-| ---------- | ------------------------------------------------------------------------------------- |
-| 认证头     | `Authorization: Basic base64(username:password)`                                      |
-| 用户名     | `bk_iam`                                                                              |
-| 密码       | 系统注册时生成的 token，不是 app_secret                                               |
-| token 查询 | `GET /api/v1/open/rbac/model/systems/{system_id}/auth-token/`；读取 `data.auth_token` |
-| 请求追踪   | 记录请求头 `X-Request-Id`，响应头返回同一值                                           |
-| 成功封装   | HTTP 2xx，返回 `data`                                                                 |
-| 失败封装   | HTTP 非 2xx，返回 `error.code` 和 `error.message`                                     |
+System 的 `callback_url` 应指向节点管理蓝鲸网关的 `POST /api/v3/iam/v4/resource`。权限中心（`bk_iam_v4`）和审计中心（`bk_audit`）分别使用自己的应用身份，通过 `X-Bkapi-Authorization` 调用网关，不再使用系统 token。
 
-两段调用使用不同身份：
-
-- 接入系统获取 token：使用配置中的 System ID，复用项目已有的网关应用认证封装。
-- IAM 调用 callback：使用 `bk_iam` 与该 System 的 token 做 Basic Auth；System ID 来自服务端配置，不由 callback 请求体选择。
-
-token 查询需设置超时并校验响应包含非空 `data.auth_token`，不能把缺失值默认为空串后参与认证。开发指南建议缓存 token；缓存策略不改变凭据校验要求，获取失败不能放行请求。
+- 网关资源应关闭公开和自助申请，开启应用认证与资源权限校验，仅向上述两个应用授权。
+- Backend 使用网关公钥验证 `X-Bkapi-JWT`，要求 `app.verified` 为 `true` 且 `app.app_code` 非空。应用授权由网关控制，Backend 不要求用户身份，也不接受 Basic Auth 作为替代。
+- 单租户模式使用固定租户 `default`；多租户模式要求网关传递合法的 `X-Bk-Tenant-Id`。
 
 ## 请求分发与响应
 
-处理顺序为：校验 Basic Auth、解析 JSON、校验 `type` 与 `method`、定位资源 Provider、执行查询、封装响应。`type` 是已注册的 ResourceType ID，`method` 是请求体中的查询操作，不是 HTTP method。
+Backend 先确定租户并校验网关应用身份，再解析 JSON、校验 `type` 与 `method`、定位资源 Provider、执行查询并封装响应。`type` 是已注册的 ResourceType ID，`method` 是请求体中的查询操作，不是 HTTP method。
 
-官方 callback 参考实现使用以下状态与错误码：
+节点管理的回调接口使用以下状态与错误码：
 
 | 结果                                    | HTTP status | 响应                          |
 | --------------------------------------- | ----------- | ----------------------------- |
 | 查询成功                                | 200         | `data`                        |
 | JSON 无法解析，或缺少 `type` / `method` | 400         | `error.code=INVALID_ARGUMENT` |
-| Basic Auth 校验失败                     | 401         | `error.code=UNAUTHENTICATED`  |
+| 租户或网关应用认证失败                  | 401         | Backend 通用认证错误          |
 | 资源类型未注册，或查询操作不支持        | 404         | `error.code=NOT_FOUND`        |
 | 查询执行异常                            | 500         | `error.code=INTERNAL`         |
 
-错误必须体现在 HTTP status，不能统一返回 HTTP 200 再在正文放业务错误码。成功和失败响应都在 header 中回传请求的 `X-Request-Id`。
+认证失败时，Backend 返回通用 HTTP 401，正文包含 `request_id`。认证通过后，回调在成功和失败响应头中均回传 `X-Request-Id`，并通过 HTTP 状态码区分查询结果。
 
 最小失败响应：
 
@@ -155,4 +144,4 @@ token 查询需设置超时并校验响应包含非空 `data.auth_token`，不�
 - 校验 JSON 顶层为对象，`type`、`method` 为非空字符串，并校验 `filter`、`page`、`requires` 的类型，避免参数错误退化成内部异常。
 - `list_instance` 校验页码、页大小与父资源字段；不依赖示例中的缺省页大小，查询应有稳定排序。
 - `fetch_instance_info` 不得因 `filter.ids` 缺失或为空而移除 ID 限制、查询全部资源。空数组、缺失实例、非法父资源及越界页的具体响应仍需核实目标协议。
-- 区分凭据不匹配与 token 服务不可用，两者都不能放行；依赖故障不能仅作为用户凭据错误处理。错误响应不直接暴露内部异常文本或凭据。
+- 缺少有效的网关签名或应用未获授权时拒绝回调，不回退到 Basic Auth。错误响应不直接暴露内部异常文本或凭据。

@@ -106,7 +106,7 @@ message IAMV4ResourceCallbackReq {
 
 // IAMV4ResourceCallbackError describes a non-200 IAM V4 callback error.
 message IAMV4ResourceCallbackError {
-  // code is INVALID_ARGUMENT, UNAUTHENTICATED, NOT_FOUND, or INTERNAL.
+  // 认证通过后的回调错误码：INVALID_ARGUMENT、NOT_FOUND 或 INTERNAL。
   string code = 1;
   string message = 2;
 }
@@ -121,10 +121,7 @@ message IAMV4ResourceCallbackResp {
   IAMV4ResourceCallbackError error = 2;
 }
 
-// IAM service provides IAM resource callback APIs.
-// These APIs are called by BlueKing IAM to query resource information.
-// Authentication: Basic Auth with system_id as username and system token as
-// password.
+// 提供 IAM 资源查询回调，IAM V3 使用 Basic Auth，IAM V4 默认使用网关应用认证。
 service IAM {
   // 处理 IAM 资源查询回调，按请求中的资源类型和方法返回对应资源信息。
   rpc IAMResourceCallback(IAMResourceCallbackReq)
@@ -135,8 +132,9 @@ service IAM {
     };
   }
 
-  // 处理 IAM V4 资源查询回调，使用 Basic Auth 认证。
-  // 认证用户名为 bk_iam，密码为 IAM V4 系统 Token。
+  // 通过蓝鲸网关查询 IAM V4 资源实例列表和详情。
+  // 由网关向 bk_iam_v4 和 bk_audit 授权，无需用户身份。认证失败时返回通用 HTTP
+  // 401。
   rpc IAMV4ResourceCallback(IAMV4ResourceCallbackReq)
       returns (IAMV4ResourceCallbackResp) {
     option (google.api.http) = {

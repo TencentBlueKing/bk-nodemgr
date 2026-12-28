@@ -62,7 +62,7 @@ func LoadBasicSystemAPIs(rg *gin.RouterGroup, capability *options.Capability, mi
 	// enable middlewares.
 	h.rg.Use(middlewares...)
 
-	// IAM callbacks keep the default middlewares but use their own Basic Auth.
+	// IAM callbacks keep the default middlewares but handle authentication separately.
 	iam.Load(h.rg, capability)
 
 	h.rg.Use(h.middlewareSystemAccess)

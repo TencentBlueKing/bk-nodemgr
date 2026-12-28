@@ -14,10 +14,16 @@ bk-nodemgr 的 IAM V4 配置、模型对应关系与运行时行为。IAM 接入
 | 版本选择          | `iamV3.enable` 与 `iamV4.enable` 不允许同时开启；均关闭时使用 NoOp authorizer，不代表通过了 IAM 鉴权            | [配置](../../../../pkg/config/backend.go)、[装配](../../../../internal/backend/service/service.go)                                   |
 | V4 身份与地址     | `iamV4.systemID`、`endpoints`、APIGateway 应用身份配置；启用时要求 `callbackPath` 非空                          | [Backend 配置](../../../../pkg/config/backend.go)、[客户端配置](../../../../pkg/thirdparty/iamv4/types.go)                           |
 | API 前缀          | client 以 `/api` 为 base URL，子路径从 `/v1/...` 开始；endpoint 不应再重复附带该 `/api` 层                      | [client](../../../../pkg/thirdparty/iamv4/iamv4.go)                                                                                  |
-| callback 路由     | `POST /api/v3/iam/v4/resource`，由 Basic API 路由入口加载，校验 `bk_iam` 与系统 token                           | [API 入口](../../../../internal/backend/router/api-v3/api-v3.go)、[V4 路由](../../../../internal/backend/router/api-v3/iam/v4/v4.go) |
-| callback 注册地址 | System 的 `callback_url` 必须能从 IAM 到达该路由；`callbackPath` 当前不驱动路由注册，不能只改配置就假定路由变化 | [路由](../../../../internal/backend/router/api-v3/iam/v4/v4.go)、[配置传递](../../../../internal/backend/service/service.go)         |
+| callback 路由     | `POST /api/v3/iam/v4/resource`，认证方式由 `basicServer.authIdentity` 决定                           | [API 入口](../../../../internal/backend/router/api-v3/api-v3.go)、[V4 路由](../../../../internal/backend/router/api-v3/iam/v4/v4.go) |
+| callback 注册地址 | System 的 `callback_url` 应指向节点管理的网关地址；`callbackPath` 当前不驱动路由注册，不能只改配置就假定路由变化 | [路由](../../../../internal/backend/router/api-v3/iam/v4/v4.go)、[配置传递](../../../../internal/backend/service/service.go)         |
 
-项目不在此固定某个内网环境地址。联调前分别验证 API endpoint 与 callback 的反向可达性，不能用单向 API 调用成功代替 callback 验证。
+`iamV4.enable` 控制是否注册回调，认证方式沿用 Backend 的 `basicServer.authIdentity`：
+
+- `api-gateway`（默认）：使用 `basicServer.jwtServerConfig.publicKeyPem` 验证网关应用身份，不要求用户。生产环境接入权限中心和审计中心时使用此模式。
+- `rest-server`：校验节点管理内部凭据和租户头，不能用网关 JWT 替代内部凭据。
+- `none`：不校验调用方身份，租户固定为 `default`。仅用于隔离调试，不适用于生产或多租户环境。
+
+联调时分别验证权限中心资源选择和审计中心资产拉取，不能用节点管理主动调用 IAM 成功代替回调验证。
 
 ## 模型映射
 
@@ -89,7 +95,7 @@ flowchart TD
 | Role 注册字段     | 原文 `action_ids` 与 `actions` 示例冲突，资源层级配置字段缺失                                                      | 获取目标环境 Role 注册/更新 Schema；确认后再定义项目角色模板              |
 | callback 分页     | 摘录使用 `page/page_size`；V4 路由复用的 [转换器](../../../../pkg/proto/backend/api/v3/iam.go)读取 `offset/limit`  | 用目标 IAM 的真实 callback 请求核对分页、总数及翻页结果；不能只验证第一页 |
 | callback 属性选择 | [请求表与参考实现](callback.md#fetch_instance_info)均使用顶层 `requires`；当前路由只向 Dispatcher 传递 filter/page | 核对属性选择的传递，验证 `display_name`、拓扑按需查询与默认属性查询       |
-| callback 响应     | 摘录要求 `data` / `error` 与 `X-Request-Id`；当前路由使用项目 REST 包装，Basic Auth 失败使用 `code/message`        | 对照真实 HTTP 状态、封装与 Request ID；路由存在不等于协议兼容             |
+| callback 响应     | 认证失败时返回 Backend 通用 HTTP 401；认证通过后使用 `data` / `error` 并回传 `X-Request-Id`        | 对照真实 HTTP 状态、封装与 Request ID；路由存在不等于协议兼容             |
 | 鉴权拓扑          | 摘录要求拓扑授权携带 `resource.attributes._bk_iam_path_`；当前 V4 wire `Resource` 仅包含 `id`                      | 确认目标 IAM 是否仍要求属性，以及父级授权对子资源鉴权的结果               |
 | 批量与关系查询    | 摘录无完整 Schema，`relations/*` 与当前 `relation/authorized-resources/` 不同                                      | 核实具体路径、批量限制、逐项结果、`"*"` 和父级返回语义                    |
 | 业务资源模型      | 运行时存在 CMDB `biz` 资源，但本地 V4 Provider 只有四类资源                                                        | 确认 V4 中业务资源归属、跨系统引用和对应 Action/Role 注册方式             |
@@ -101,7 +107,7 @@ flowchart TD
 - [ ] 核实 API endpoint 前缀、应用身份、System ID，以及 IAM 到 callback 的反向访问。
 - [ ] 验证 callback 认证失败、分页、父级过滤、关键字搜索、实例详情与响应封装。
 - [ ] 验证父资源与关键字取交集、`count` 为过滤后的总数，以及 `requires` 的按需属性查询。
-- [ ] 验证空 ID 列表不会触发全量查询，缺失或空 token 不会通过认证；成功和失败响应均回传 `X-Request-Id`。
+- [ ] 验证空 ID 列表不会触发全量查询；在 `api-gateway` 模式下，仅提供 Basic Auth 或缺少有效网关 JWT 的请求应被拒绝；认证通过后的成功和失败响应均回传 `X-Request-Id`。
 - [ ] 验证直接鉴权的允许、拒绝、调用失败，以及父级授权对子实例的判断。
 - [ ] 验证批量结果、授权范围全量标记、父级展开和请求范围交集。
 - [ ] 验证权限拒绝中的申请 URL；URL 获取失败不能放行请求。

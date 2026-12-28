@@ -24,7 +24,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"regexp"
 
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/auth/v4/provider"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/options"
@@ -32,9 +31,6 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
 	protoBackend "github.com/TencentBlueKing/bk-nodemgr/pkg/proto/backend/api/v3"
 	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/tenant"
-	apigwheader "github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/apigw/header"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/iamv4"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 	"github.com/gin-gonic/gin"
 )
@@ -42,67 +38,23 @@ import (
 const requestIDHeader = "X-Request-Id"
 
 type handler struct {
-	rg           *gin.RouterGroup
-	dispatcher   provider.IDispatcher
-	iamV4Handler iamv4.IHandler
+	rg         *gin.RouterGroup
+	dispatcher provider.IDispatcher
 }
 
 func newHandler(rg *gin.RouterGroup, capability *options.Capability) *handler {
-	return &handler{rg: rg.Group("/v4"), dispatcher: capability.AuthProviderV4Handler, iamV4Handler: capability.IAMV4Handler}
+	return &handler{rg: rg.Group("/v4"), dispatcher: capability.AuthProviderV4Handler}
 }
 
 // Load registers the dedicated IAM V4 callback transport.
 func Load(rg *gin.RouterGroup, capability *options.Capability) {
-	if capability.IAMV4Handler == nil {
+	if capability.IAMV4CallbackAuthIdentity == nil {
 		return
 	}
+
 	h := newHandler(rg, capability)
-	h.rg.Use(h.basicAuthMiddleware())
+	h.rg.Use(restserver.MiddlewareAuth(capability.IAMV4CallbackAuthIdentity))
 	h.rg.POST("/resource", h.handleResourceCallback)
-}
-
-func (h *handler) basicAuthMiddleware() gin.HandlerFunc {
-	tenantIDPattern := regexp.MustCompile(restserver.TenantIDRegexp)
-	return func(gCtx *gin.Context) {
-		gCtx.Header(requestIDHeader, gCtx.GetHeader(requestIDHeader))
-		rCtx, err := restserver.GenRestContext(gCtx)
-		if err != nil {
-			callbackError(gCtx, contextx.FromContext(gCtx.Request.Context()), http.StatusInternalServerError, err)
-			return
-		}
-		var tenantID string
-		switch tenant.GetMode() {
-		case tenant.ModeSingle:
-			tenantID = tenant.SingleModeTenantID
-		case tenant.ModeMultiple:
-			tenantID = gCtx.GetHeader(apigwheader.BKGWTenantIDKey)
-			if !tenantIDPattern.MatchString(tenantID) {
-				callbackError(gCtx, rCtx, http.StatusBadRequest, fmt.Errorf("invalid tenant id"))
-				return
-			}
-		default:
-			callbackError(gCtx, rCtx, http.StatusInternalServerError, fmt.Errorf("invalid tenant mode"))
-			return
-		}
-		// Token validation and downstream GenRestContext must use the same tenant.
-		rCtx.Data().SetTenantID(tenantID)
-		ctx := contextx.From(rCtx, contextx.WithTenantID(tenantID))
-		username, password, ok := gCtx.Request.BasicAuth()
-		if !ok {
-			callbackError(gCtx, ctx, http.StatusUnauthorized, iamv4.ErrInvalidCredentials)
-			return
-		}
-		if err := h.iamV4Handler.IsBasicAuthAllowed(ctx, username, password); err != nil {
-			status := http.StatusInternalServerError
-			if errors.Is(err, iamv4.ErrInvalidCredentials) {
-				status = http.StatusUnauthorized
-			}
-			callbackError(gCtx, ctx, status, err)
-
-			return
-		}
-		gCtx.Next()
-	}
 }
 
 func callbackError(gCtx *gin.Context, ctx contextx.IContext, status int, err error) {
@@ -110,18 +62,15 @@ func callbackError(gCtx *gin.Context, ctx contextx.IContext, status int, err err
 	switch status {
 	case http.StatusBadRequest:
 		code, message = "INVALID_ARGUMENT", "invalid callback arguments"
-	case http.StatusUnauthorized:
-		code, message = "UNAUTHENTICATED", "invalid callback credentials"
-		gCtx.Header("WWW-Authenticate", `Basic realm="IAM"`)
 	case http.StatusNotFound:
 		code, message = "NOT_FOUND", "resource type or method not found"
 	}
 	logger.G.Biz(ctx).WithErr(err).With("request-id", gCtx.GetHeader(requestIDHeader)).Error("IAM V4 callback failed")
-	gCtx.Header(requestIDHeader, gCtx.GetHeader(requestIDHeader))
 	gCtx.AbortWithStatusJSON(status, gin.H{"error": gin.H{"code": code, "message": message}})
 }
 
 func (h *handler) handleResourceCallback(gCtx *gin.Context) {
+	gCtx.Header(requestIDHeader, gCtx.GetHeader(requestIDHeader))
 	rCtx, err := restserver.GenRestContext(gCtx)
 	if err != nil {
 		callbackError(gCtx, contextx.FromContext(gCtx.Request.Context()), http.StatusInternalServerError, err)
