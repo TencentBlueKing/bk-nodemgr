@@ -20,11 +20,8 @@ package iamv4
 
 import (
 	"crypto/md5" //nolint:gosec // MD5 is used for cache key generation, not security
-	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"time"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
@@ -32,10 +29,6 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/cache"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
-
-// IAM docs recommend caching queried system token, but token query protocol exposes no expiration;
-// this 1min value is a conservative bk-nodemgr local TTL, not official IAM token lifetime.
-const systemTokenCacheExpiration = time.Minute
 
 // defaultAuthCacheExpiration is only the container default of the auth result cache; entries are
 // always written with the caller-provided TTL via SetWithExpiration.
@@ -49,13 +42,9 @@ const defaultAuthCacheCleanupInterval = 10 * time.Minute
 // authCacheAllowedValue is the cached representation of an allowed auth result.
 const authCacheAllowedValue = "1"
 
-// ErrInvalidCredentials identifies callback credential mismatches, not token-service failures.
-var ErrInvalidCredentials = errors.New("invalid IAM v4 callback credentials")
-
 // IHandler combines all IAM v4 runtime operations without HTTP details.
 type IHandler interface {
 	IHandlerAuth
-	IHandlerToken
 	IHandlerRole
 }
 
@@ -80,14 +69,6 @@ type IHandlerAuth interface {
 	GetApplyURL(ctx contextx.IContext, req types.IAMApplyRequest) (string, error)
 }
 
-// IHandlerToken retrieves system tokens and validates callback credentials.
-type IHandlerToken interface {
-	// GetToken retrieves the IAM v4 callback token for the current context.
-	GetToken(ctx contextx.IContext) (string, error)
-	// IsBasicAuthAllowed checks if basic authentication credentials are valid.
-	IsBasicAuthAllowed(ctx contextx.IContext, username, password string) error
-}
-
 // IHandlerRole grants IAM v4 roles independently of read-only permission checks.
 type IHandlerRole interface {
 	GrantRole(ctx contextx.IContext, req types.IAMRoleGrantRequest) error
@@ -95,9 +76,8 @@ type IHandlerRole interface {
 
 // Handler is the Handler of IAM v4.
 type Handler struct {
-	cli        *cli
-	tokenCache cache.ICache
-	authCache  cache.ICache
+	cli       *cli
+	authCache cache.ICache
 }
 
 var _ IHandler = (*Handler)(nil)
@@ -110,9 +90,8 @@ func New(c *restclient.Capability, conf *Config) (*Handler, error) {
 	}
 
 	return &Handler{
-		cli:        cli,
-		tokenCache: cache.NewMemoryCache(systemTokenCacheExpiration),
-		authCache:  cache.NewMemoryCacheWithConfig(defaultAuthCacheExpiration, defaultAuthCacheCleanupInterval),
+		cli:       cli,
+		authCache: cache.NewMemoryCacheWithConfig(defaultAuthCacheExpiration, defaultAuthCacheCleanupInterval),
 	}, nil
 }
 
@@ -279,7 +258,7 @@ func (h *Handler) ListAuthorizedResources(
 func (h *Handler) GetApplyURL(ctx contextx.IContext, req types.IAMApplyRequest) (string, error) {
 	permissions := make([]ApplyPermission, 0, len(req.Actions))
 	for _, action := range req.Actions {
-		resources := make([]ApplyResource, 0)
+		resources := make([]ApplyResource, 0, len(action.RelatedResourceTypes))
 		for _, rt := range action.RelatedResourceTypes {
 			resources = append(resources, toApplyResources(rt.Instances)...)
 		}
@@ -316,54 +295,4 @@ func toApplyResources(instances []types.IAMApplyResourceInstance) []ApplyResourc
 	}
 
 	return resources
-}
-
-// GetToken retrieves the IAM token for the current context.
-func (h *Handler) GetToken(ctx contextx.IContext) (string, error) {
-	cacheKey := fmt.Sprintf("iamv4:system-token:%s:%s", h.cli.config.SystemID, ctx.TenantID())
-	data, err := h.tokenCache.Get(ctx, cacheKey)
-	if err != nil {
-		return h.refreshSystemToken(ctx, cacheKey)
-	}
-
-	token := string(data)
-	if token == "" {
-		return h.refreshSystemToken(ctx, cacheKey)
-	}
-
-	return token, nil
-}
-
-func (h *Handler) refreshSystemToken(ctx contextx.IContext, cacheKey string) (string, error) {
-	token, err := h.cli.getToken(ctx, h.cli.config.SystemID)
-	if err != nil {
-		return "", fmt.Errorf("failed to refresh IAM v4 system token: %w", err)
-	}
-	if token == "" {
-		return "", fmt.Errorf("IAM v4 system token is empty")
-	}
-
-	if err := h.tokenCache.SetWithExpiration(ctx, cacheKey, []byte(token), systemTokenCacheExpiration); err != nil {
-		return "", err
-	}
-
-	return token, nil
-}
-
-// IsBasicAuthAllowed checks if basic authentication credentials are valid.
-func (h *Handler) IsBasicAuthAllowed(ctx contextx.IContext, username, password string) error {
-	if subtle.ConstantTimeCompare([]byte(username), []byte("bk_iam")) != 1 {
-		return ErrInvalidCredentials
-	}
-
-	token, err := h.GetToken(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to get IAM v4 system token: %w", err)
-	}
-
-	if subtle.ConstantTimeCompare([]byte(password), []byte(token)) != 1 {
-		return ErrInvalidCredentials
-	}
-
-	return nil
 }

@@ -224,8 +224,3 @@ type ApplyURLRequest struct {
 type ApplyURLResponse struct {
 	URL string `json:"url"`
 }
-
-// TokenResponse is the response for retrieving IAM v4 system auth token.
-type TokenResponse struct {
-	AuthToken string `json:"auth_token"`
-}

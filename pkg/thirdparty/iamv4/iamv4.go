@@ -238,26 +238,3 @@ func (c *cli) getApplyURL(ctx contextx.IContext, req ApplyURLRequest) (string, e
 
 	return resp.Data.URL, nil
 }
-
-func (c *cli) getToken(ctx contextx.IContext, systemID string) (string, error) {
-	resp := new(BaseBroker[TokenResponse])
-	header, err := c.getHeader(ctx)
-	if err != nil {
-		return "", err
-	}
-
-	err = c.client.Get().
-		SubResourcef("/v1/open/rbac/model/systems/%s/auth-token/", systemID).
-		WithContext(ctx).
-		WithHeaders(header).
-		Do().Into(resp)
-	if err != nil {
-		return "", err
-	}
-
-	if err := resp.IsFailed(); err != nil {
-		return "", fmt.Errorf("get token failed: %w", err)
-	}
-
-	return resp.Data.AuthToken, nil
-}
