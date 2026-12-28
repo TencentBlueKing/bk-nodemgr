@@ -1302,6 +1302,15 @@ func (svc *Service) registerBasicServer() error {
 		return fmt.Errorf("failed to new open auth identity: %w", err)
 	}
 
+	var iamV4Auth gin.HandlerFunc
+	if svc.conf.IAMV4.Enable {
+		pem, err := base64.StdEncoding.DecodeString(svc.conf.BasicServer.JWTServerConfig.PublicKeyPem)
+		if err != nil {
+			return fmt.Errorf("failed to decode IAM v4 callback gateway public key: %w", err)
+		}
+		iamV4Auth = restserver.MiddlewareAuth(apigwserver.NewBKGWJWTAuthIdentityAppStateWithoutUser(pem))
+	}
+
 	server, err := restserver.NewServer(
 		svc.ctx,
 		restserver.Options{
@@ -1316,9 +1325,7 @@ func (svc *Service) registerBasicServer() error {
 			TraceSampleRate:  svc.conf.BasicServer.TraceSampleRate,
 		},
 		restserver.WithPing(),
-		withAPIV3BasicSystem(svc.Cap,
-			restserver.MiddlewareAuth(systemAuthIdentity, restserver.WithSkipPathPrefixes("/api/v3/iam")),
-		),
+		withAPIV3BasicSystem(svc.Cap, restserver.MiddlewareAuth(systemAuthIdentity), iamV4Auth),
 		withAPIV3BasicOpen(svc.Cap,
 			restserver.MiddlewareAuth(openAuthIdentity),
 		),
@@ -1460,9 +1467,9 @@ func withMetrics(_ *options.Capability) restserver.OptionFunc {
 }
 
 // withAPIV3BasicSystem load api v3 basic.
-func withAPIV3BasicSystem(capability *options.Capability, middleware ...gin.HandlerFunc) restserver.OptionFunc {
+func withAPIV3BasicSystem(capability *options.Capability, systemAuth, iamV4Auth gin.HandlerFunc) restserver.OptionFunc {
 	return func(rg *gin.RouterGroup) {
-		backendapiv3.LoadBasicSystemAPIs(rg, capability, middleware...)
+		backendapiv3.LoadBasicSystemAPIs(rg, capability, systemAuth, iamV4Auth)
 	}
 }
 

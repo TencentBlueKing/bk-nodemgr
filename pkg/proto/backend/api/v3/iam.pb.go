@@ -590,7 +590,7 @@ func (x *IAMV4ResourceCallbackReq) GetRequires() []string {
 // IAMV4ResourceCallbackError describes a non-200 IAM V4 callback error.
 type IAMV4ResourceCallbackError struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// code is INVALID_ARGUMENT, UNAUTHENTICATED, NOT_FOUND, or INTERNAL.
+	// 认证通过后的回调错误码：INVALID_ARGUMENT、NOT_FOUND 或 INTERNAL。
 	Code          string `protobuf:"bytes,1,opt,name=code,proto3" json:"code"`
 	Message       string `protobuf:"bytes,2,opt,name=message,proto3" json:"message"`
 	unknownFields protoimpl.UnknownFields
