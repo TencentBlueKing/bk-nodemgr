@@ -60,6 +60,14 @@ externalMongodb:
 {{- $_ := set $tracing "otlpInsecure" true }}
 {{- $_ := set $config "tracing" $tracing }}
 {{- end }}
+{{- $rum := deepCopy (dig "rum" dict $config) }}
+{{- if not (hasKey $rum "enabled") }}
+{{- $_ := set $rum "enabled" $gatewayEnabled }}
+{{- end }}
+{{- if and $gatewayEnabled (dig "enabled" false $rum) (eq (trim (dig "endpoint" "" $rum)) "") }}
+{{- $_ := set $rum "endpoint" (printf "http://%s.%s.svc.cluster.local:4318/v1/traces" (index $serviceNames "opentelemetry-gateway") .Values.namespaces.monitoring) }}
+{{- end }}
+{{- $_ := set $config "rum" $rum }}
 {{- $log := deepCopy (dig "log" dict $config) }}
 {{- $_ := set $log "alsoToStderr" true }}
 {{- $_ := set $config "log" $log }}

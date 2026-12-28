@@ -204,14 +204,20 @@ Grafana 默认配置：
 - `path` 使用 `global.ingress.grafanaPath`。
 - TLS secret 使用 `global.ingress.tlsSecretName`；为空时不渲染 TLS。
 
-`monitoring.enabled` 只控制内置自监控体系，外部 Trace 采集独立生效：
+`monitoring.enabled` 只控制内置自监控体系。启用自监控或配置外部 Trace 采集端时，Helmfile 会启用 Gateway。浏览器 RUM 默认跟随服务端 Trace，**所有外部 Trace 采集端也会收到浏览器数据**。
 
-| `monitoring.enabled` | `opentelemetryGateway.exporters` | Trace 上报目标 |
+| `monitoring.enabled` | `opentelemetryGateway.exporters` | Trace 和 RUM 默认上报目标 |
 | --- | --- | --- |
 | `true` | 空 | 内置 Tempo |
 | `true` | 非空 | 内置 Tempo + 外部采集端 |
-| `false` | 空 | 不自动启用 Trace 上报 |
+| `false` | 空 | 不自动启用 Trace 和 RUM 上报 |
 | `false` | 非空 | 仅外部采集端（保留 Gateway） |
+
+Application 默认通过 OTLP/HTTP 将 RUM 转发到 Gateway 的 `4318` 端口，路径为 `/v1/traces`。可在 `env.yaml` 中通过 `application.config.rum` 单独控制：
+
+- `enabled: false`：关闭浏览器上报，不影响服务端 Trace。
+- `enabled: true`：未填写 `endpoint` 时使用 Gateway；Gateway 未启用时必须填写完整上报 URL。
+- 指定 `endpoint` 时，Application 只向该地址转发，不再经过默认 Gateway。蓝鲸 RUM 的地址和 `token` 示例见 [Application 浏览器 RUM 上报](../../helm/bk-nodemgr/CONFIGURATION.md#application-浏览器-rum-上报)。
 
 Gateway 启用时，`file`、`backend`、`application` 的 tracing 自动指向它。HTTP 服务端、Workflow、内部服务调用、第三方服务调用、文件存储与下载及 Global Trace 的缺省采样率为 `1`；MongoDB、Redis 的缺省采样率为 `0`。仅对相应服务支持的组件生效，不会启用原本关闭的业务功能。用户在 `env.yaml` 的 `<service>.config.<component>.traceSampleRate` 中显式配置的值（包括 `0`）优先，Global Trace 使用 `<service>.config.tracing.globalService.traceSampleRate`；原生 overrides 仍可覆盖最终值。
 

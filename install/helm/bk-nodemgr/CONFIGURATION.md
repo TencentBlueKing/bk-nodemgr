@@ -300,7 +300,7 @@ externalRedis:
 
 ## Application 浏览器 RUM 上报
 
-RUM 默认关闭。使用 Helm 或 Helmfile 时，配置 `application.config.rum`：
+直接使用 Helm 部署时，RUM 默认关闭。使用 Helmfile 部署时，RUM 默认[跟随 Trace Gateway](../../helmfile/bk-nodemgr/README.md#自监控-release)。如需单独指定采集端，配置 `application.config.rum`：
 
 ```yaml
 application:
