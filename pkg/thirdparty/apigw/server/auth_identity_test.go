@@ -35,13 +35,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAppOnlyAuthIdentity(t *testing.T) {
+func TestBKGWJWTAuthIdentityAppStateWithoutUser(t *testing.T) {
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	require.NoError(t, err)
 	der, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
 	require.NoError(t, err)
 	publicKey := pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})
-	identity := NewBKGWJWTAuthIdentityAppOnly(publicKey, "iam", "audit")
+	identity := NewBKGWJWTAuthIdentityAppStateWithoutUser(publicKey)
 	otherKey, err := rsa.GenerateKey(rand.Reader, 2048)
 	require.NoError(t, err)
 	sign := func(appCode string, verified bool, ttl time.Duration, signer *rsa.PrivateKey) string {
@@ -64,7 +64,8 @@ func TestAppOnlyAuthIdentity(t *testing.T) {
 		{"audit without user", sign("audit", true, time.Minute, key), true},
 		{"missing token", "", false},
 		{"unverified", sign("iam", false, time.Minute, key), false},
-		{"other application", sign("other", true, time.Minute, key), false},
+		{"missing app code", sign("", true, time.Minute, key), false},
+		{"another verified application", sign("other", true, time.Minute, key), true},
 		{"wrong signer", sign("iam", true, time.Minute, otherKey), false},
 		{"expired", sign("iam", true, -time.Minute, key), false},
 	} {
@@ -72,15 +73,17 @@ func TestAppOnlyAuthIdentity(t *testing.T) {
 			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
 			ctx.Request = httptest.NewRequest(http.MethodPost, "/", nil)
 			ctx.Request.Header.Set(apigwheader.BKGWJWTTokenKey, tc.token)
+			ctx.Request.Header.Set(apigwheader.BKGWTenantIDKey, "tenant-a")
 			req := restserver.NewRequest(ctx)
-			req.Data().SetTenantID("tenant-a")
 			err := identity.Verify(req)
 			if !tc.allowed {
 				require.Error(t, err)
+				require.Empty(t, req.Data().GetTenantID())
 				return
 			}
 			require.NoError(t, err)
-			require.Equal(t, "tenant-a", req.Data().GetTenantID())
+			require.Equal(t, "default", req.Data().GetTenantID())
+			require.Empty(t, req.Data().GetBKUsername())
 		})
 	}
 }

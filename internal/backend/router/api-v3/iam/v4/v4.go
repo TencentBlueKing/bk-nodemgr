@@ -24,7 +24,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"regexp"
 
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/auth/v4/provider"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/options"
@@ -32,8 +31,6 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
 	protoBackend "github.com/TencentBlueKing/bk-nodemgr/pkg/proto/backend/api/v3"
 	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/tenant"
-	apigwheader "github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/apigw/header"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 	"github.com/gin-gonic/gin"
 )
@@ -51,45 +48,8 @@ func newHandler(rg *gin.RouterGroup, capability *options.Capability) *handler {
 
 // Load registers the dedicated IAM V4 callback transport.
 func Load(rg *gin.RouterGroup, capability *options.Capability) {
-	// Only the IAM V4 authorizer wires a callback verifier.
-	if capability.IAMV4CallbackAPIGWAuth == nil {
-		return
-	}
 	h := newHandler(rg, capability)
-	h.rg.Use(gatewayAuthMiddleware(capability.IAMV4CallbackAPIGWAuth))
 	h.rg.POST("/resource", h.handleResourceCallback)
-}
-
-func gatewayAuthMiddleware(gateway restserver.IAuthIdentity) gin.HandlerFunc {
-	tenantIDPattern := regexp.MustCompile(restserver.TenantIDRegexp)
-	return func(gCtx *gin.Context) {
-		gCtx.Header(requestIDHeader, gCtx.GetHeader(requestIDHeader))
-		rCtx, err := restserver.GenRestContext(gCtx)
-		if err != nil {
-			callbackError(gCtx, contextx.FromContext(gCtx.Request.Context()), http.StatusInternalServerError, err)
-			return
-		}
-		var tenantID string
-		switch tenant.GetMode() {
-		case tenant.ModeSingle:
-			tenantID = tenant.SingleModeTenantID
-		case tenant.ModeMultiple:
-			tenantID = gCtx.GetHeader(apigwheader.BKGWTenantIDKey)
-			if !tenantIDPattern.MatchString(tenantID) {
-				callbackError(gCtx, rCtx, http.StatusBadRequest, fmt.Errorf("invalid tenant id"))
-				return
-			}
-		default:
-			callbackError(gCtx, rCtx, http.StatusInternalServerError, fmt.Errorf("invalid tenant mode"))
-			return
-		}
-		rCtx.Data().SetTenantID(tenantID)
-		if err := gateway.Verify(rCtx); err != nil {
-			callbackError(gCtx, rCtx, http.StatusUnauthorized, err)
-			return
-		}
-		gCtx.Next()
-	}
 }
 
 func callbackError(gCtx *gin.Context, ctx contextx.IContext, status int, err error) {
@@ -97,17 +57,15 @@ func callbackError(gCtx *gin.Context, ctx contextx.IContext, status int, err err
 	switch status {
 	case http.StatusBadRequest:
 		code, message = "INVALID_ARGUMENT", "invalid callback arguments"
-	case http.StatusUnauthorized:
-		code, message = "UNAUTHENTICATED", "invalid callback credentials"
 	case http.StatusNotFound:
 		code, message = "NOT_FOUND", "resource type or method not found"
 	}
 	logger.G.Biz(ctx).WithErr(err).With("request-id", gCtx.GetHeader(requestIDHeader)).Error("IAM V4 callback failed")
-	gCtx.Header(requestIDHeader, gCtx.GetHeader(requestIDHeader))
 	gCtx.AbortWithStatusJSON(status, gin.H{"error": gin.H{"code": code, "message": message}})
 }
 
 func (h *handler) handleResourceCallback(gCtx *gin.Context) {
+	gCtx.Header(requestIDHeader, gCtx.GetHeader(requestIDHeader))
 	rCtx, err := restserver.GenRestContext(gCtx)
 	if err != nil {
 		callbackError(gCtx, contextx.FromContext(gCtx.Request.Context()), http.StatusInternalServerError, err)

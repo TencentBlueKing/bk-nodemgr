@@ -7,8 +7,7 @@ The V4 resource callback uses independent JSON DTOs and supports only `list_inst
 | HTTP status | `error.code`       | Scenario                                                                   | `error.message`                     |
 | ----------- | ------------------ | -------------------------------------------------------------------------- | ----------------------------------- |
 | 200         | Not present        | Query succeeded                                                            | Not present                         |
-| 400         | `INVALID_ARGUMENT` | Invalid tenant, JSON, pagination, IDs or filters                           | `invalid callback arguments`        |
-| 401         | `UNAUTHENTICATED`  | Invalid gateway JWT or unauthorized application                                  | `invalid callback credentials`      |
+| 400         | `INVALID_ARGUMENT` | Invalid JSON, pagination, IDs or filters                                   | `invalid callback arguments`        |
 | 404         | `NOT_FOUND`        | Unsupported callback method or unregistered resource type                  | `resource type or method not found` |
 | 500         | `INTERNAL`         | Context, provider, storage or response serialization failure               | `resource query failed`             |
 
@@ -16,7 +15,7 @@ Success is `{"data": ...}`: `list_instance` returns `{"count": ..., "results": [
 
 ## Authentication Order
 
-The router resolves the tenant before verifying the gateway JWT. Single-tenant mode uses the fixed tenant; multi-tenant mode validates the tenant header first. Invalid multi-tenant input returns 400, even if credentials are missing. Only verified `bk_iam_v4` and `bk_audit` applications are accepted. Missing or invalid JWTs and unauthorized applications return 401 without a Basic Auth challenge.
+The gateway grants resource access to `bk_iam_v4` and `bk_audit`. Backend verifies the signed application identity without requiring a user. Single-tenant mode uses `default`; multi-tenant mode requires a valid `X-Bk-Tenant-Id`. Authentication failures, including invalid tenant headers, return the standard Backend HTTP 401 response with `request_id` before the callback runs. The mapping above applies only after authentication.
 
 ## Argument Validation
 
@@ -34,9 +33,9 @@ Provider validation uses `ErrInvalidArgument`; unregistered resource types use `
 
 ## Implementation References
 
-- [V4 router](../../../router/api-v3/iam/v4/v4.go): `gatewayAuthMiddleware`, `handleResourceCallback`, `callbackError`.
+- [V4 router](../../../router/api-v3/iam/v4/v4.go): `handleResourceCallback`, `callbackError`.
 - [Typed query interfaces](iface.go): `IQueryHandler`, `IInstanceLister`, `IAttributeEnricher`.
 - [Provider contracts](provider.go): `ErrInvalidArgument`, `ErrNotFound`, `MaxListInstancePageSize`, `MaxFetchInstanceIDs`, `Request`, `InstanceInfo.MarshalJSON`, `BuildIAMPath`.
 - [Query handler](handler.go): `ListInstance`, `FetchInstanceInfo`, `FetchResourceAttributes`.
 - [V4 authorizer](../auth_iamv4.go): `NewProviderHandler`, `listAllResourceIDs`.
-- [Gateway application identity](../../../../../pkg/thirdparty/apigw/server/auth_identity.go): `NewBKGWJWTAuthIdentityAppOnly`.
+- [Gateway application identity](../../../../../pkg/thirdparty/apigw/server/auth_identity.go): `NewBKGWJWTAuthIdentityAppStateWithoutUser`.

@@ -22,37 +22,52 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"slices"
 
 	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/tenant"
 	apigwheader "github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/apigw/header"
 )
 
-type appOnlyAuthIdentity struct {
-	pem             []byte
-	allowedAppCodes []string
+var _ restserver.IAuthIdentity = (*BKGWJWTAuthIdentityAppStateWithoutUser)(nil)
+
+// BKGWJWTAuthIdentityAppStateWithoutUser authenticates a gateway application without a user identity.
+type BKGWJWTAuthIdentityAppStateWithoutUser struct {
+	pem []byte
 }
 
-// NewBKGWJWTAuthIdentityAppOnly authenticates gateway applications without requiring a user identity.
-func NewBKGWJWTAuthIdentityAppOnly(pem []byte, allowedAppCodes ...string) restserver.IAuthIdentity {
-	return &appOnlyAuthIdentity{pem: pem, allowedAppCodes: allowedAppCodes}
+// NewBKGWJWTAuthIdentityAppStateWithoutUser creates an identity for application requests without a user.
+func NewBKGWJWTAuthIdentityAppStateWithoutUser(pem []byte) *BKGWJWTAuthIdentityAppStateWithoutUser {
+	return &BKGWJWTAuthIdentityAppStateWithoutUser{pem: pem}
 }
 
-// Verify checks the signed application identity without changing the callback tenant.
-func (identity *appOnlyAuthIdentity) Verify(r restserver.IRequest) error {
+// Verify validates the gateway application and sets only the request tenant.
+func (identity *BKGWJWTAuthIdentityAppStateWithoutUser) Verify(r restserver.IRequest) error {
 	if r == nil {
 		return errors.New("missing gateway request")
 	}
-	claims := new(bkAppOnlyClaims)
+
+	var tenantID string
+	switch tenant.GetMode() {
+	case tenant.ModeSingle:
+		tenantID = tenant.SingleModeTenantID
+	case tenant.ModeMultiple:
+		tenantID = r.GetRequestHeader(apigwheader.BKGWTenantIDKey)
+		if !regexp.MustCompile(TenantIDRegexp).MatchString(tenantID) {
+			return errors.New("failed to set tenant id: invalid tenant id")
+		}
+	default:
+		return errors.New("invalid tenant mode")
+	}
+
+	claims := new(bkAppStateWithoutUserClaims)
 	if err := parseToken(r.GetRequestHeader(apigwheader.BKGWJWTTokenKey), identity.pem, claims); err != nil {
 		return fmt.Errorf("failed to verify gateway application token: %w", err)
 	}
-	if err := claims.App.Validate(); err != nil {
-		return fmt.Errorf("invalid gateway application: %w", err)
+	if err := claims.Validate(); err != nil {
+		return fmt.Errorf("failed to verify gateway application: %w", err)
 	}
-	if !claims.App.Verified || !slices.Contains(identity.allowedAppCodes, claims.App.AppCode) {
-		return errors.New("gateway application is not authorized")
-	}
+
+	r.Data().SetTenantID(tenantID)
 
 	return nil
 }

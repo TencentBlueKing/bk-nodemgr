@@ -11,7 +11,8 @@
 System 的 `callback_url` 应指向节点管理蓝鲸网关的 `POST /api/v3/iam/v4/resource`。权限中心（`bk_iam_v4`）和审计中心（`bk_audit`）分别使用自己的应用身份，通过 `X-Bkapi-Authorization` 调用网关，不再使用系统 token。
 
 - 网关资源应关闭公开和自助申请，开启应用认证与资源权限校验，仅向上述两个应用授权。
-- Backend 使用网关公钥验证 `X-Bkapi-JWT`，要求 `app.verified` 为 `true` 且 `app.app_code` 为上述应用之一。不要求用户身份，也不接受 Basic Auth 作为替代。
+- Backend 使用网关公钥验证 `X-Bkapi-JWT`，要求 `app.verified` 为 `true` 且 `app.app_code` 非空。应用授权由网关控制，Backend 不要求用户身份，也不接受 Basic Auth 作为替代。
+- 单租户模式使用固定租户 `default`；多租户模式要求网关传递合法的 `X-Bk-Tenant-Id`。
 
 ## 请求分发与响应
 
@@ -23,11 +24,11 @@ Backend 先确定租户并校验网关应用身份，再解析 JSON、校验 `ty
 | --------------------------------------- | ----------- | ----------------------------- |
 | 查询成功                                | 200         | `data`                        |
 | JSON 无法解析，或缺少 `type` / `method` | 400         | `error.code=INVALID_ARGUMENT` |
-| 网关 JWT 无效或应用身份不符合要求       | 401         | `error.code=UNAUTHENTICATED`  |
+| 租户或网关应用认证失败                  | 401         | Backend 通用认证错误          |
 | 资源类型未注册，或查询操作不支持        | 404         | `error.code=NOT_FOUND`        |
 | 查询执行异常                            | 500         | `error.code=INTERNAL`         |
 
-错误必须体现在 HTTP status，不能统一返回 HTTP 200 再在正文放业务错误码。成功和失败响应都在 header 中回传请求的 `X-Request-Id`。
+认证失败时，Backend 返回通用 HTTP 401，正文包含 `request_id`。认证通过后，回调在成功和失败响应头中均回传 `X-Request-Id`，并通过 HTTP 状态码区分查询结果。
 
 最小失败响应：
 

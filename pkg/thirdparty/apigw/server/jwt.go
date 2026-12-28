@@ -57,10 +57,22 @@ func (u *user) Validate() error {
 	return nil
 }
 
-// bkAppOnlyClaims represents callbacks that authenticate an application without a user.
-type bkAppOnlyClaims struct {
+// bkAppStateWithoutUserClaims contains only the signed application identity.
+type bkAppStateWithoutUserClaims struct {
 	App app `json:"app"`
 	jwt.RegisteredClaims
+}
+
+// Validate requires an application authenticated by the gateway.
+func (claims *bkAppStateWithoutUserClaims) Validate() error {
+	if err := claims.App.Validate(); err != nil {
+		return err
+	}
+	if !claims.App.Verified {
+		return errors.New("gateway application is not verified")
+	}
+
+	return nil
 }
 
 // bkAppStateClaims jwt certification for application states.
