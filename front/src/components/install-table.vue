@@ -1306,7 +1306,7 @@ const rules: ValidationRules = {
   ],
   os_type: [{ validator: (val: string) => val, message: t('components.installTable.osTypeValidMessage') }],
   login_ip: [
-    { validator: VALIDATE_REGEX.IPV4, message: t('components.installTable.loginIPValidMessage') },
+    { validator: isValidLoginIp, message: t('platform.nodeMan.agentProperties.invalidLoginIp') },
   ],
   login_port: [
     { validator: VALIDATE_REGEX.PORT, message: t('components.installTable.portValidMessage') },
@@ -1316,14 +1316,9 @@ const rules: ValidationRules = {
   credit: [{ validator: (val: string) => val, message: t('components.installTable.passwordKeyValidMessage') }],
 };
 
-const dualStackLoginIpRules = [
-  { validator: isValidLoginIp, message: t('platform.nodeMan.agentProperties.invalidLoginIp') },
+const proxyIPv4Rules = [
+  { validator: VALIDATE_REGEX.IPV4, message: t('components.installTable.loginIPValidMessage') },
 ];
-const supportsIPv6Login = (row?: ReturnType<typeof getInitData>) => row?.os_type === 'linux'
-  || row?.os_type === 'windows';
-const getLoginIpRules = (row?: ReturnType<typeof getInitData>) => (
-  supportsIPv6Login(row) ? dualStackLoginIpRules : rules.login_ip
-);
 
 const { contentRef } = useFullScreen();
 const xTableRef = ref();
@@ -1449,14 +1444,13 @@ const handleChangeMode = (val: string, row: any, rowIndex: number) => {
 };
 
 const handleInstallMethodChange = (val: string, row: any, rowIndex: number) => {
-  if (row.login_ip) handleFieldBlur(rowIndex, 'login_ip', row.login_ip);
   if (!val) return;
   Object.assign(row, { login_port: getDefaultPort(row.os_type, val) });
   handleFieldBlur(rowIndex, 'login_port', row.login_port);
 };
 
 const handleChangeIPv4 = (val: string, row: any, rowIndex: number) => {
-  if (supportsIPv6Login(row) && row.login_ip?.includes(':')) return;
+  if (row.login_ip?.includes(':')) return;
   if (new RegExp(VALIDATE_REGEX.IPV4).test(val)) {
     row.login_ip = val;
     handleFieldBlur(rowIndex, 'login_ip', val);
@@ -1504,7 +1498,6 @@ const handleChangeOsType = (val: string, row: any, rowIndex: number) => {
     handleFieldBlur(rowIndex, 'login_port', window.PROJECT_CONFIG.UNIX_SSH_PORT_DEFAULT);
     handleFieldBlur(rowIndex, 'login_user', 'root');
   }
-  if (row.login_ip) handleFieldBlur(rowIndex, 'login_ip', row.login_ip);
   syncSudoState(row);
 };
 
@@ -1691,7 +1684,7 @@ const handleFieldBlur = (rowIndex: number, field: string, value: any) => {
     }
   }
 
-  const fieldRules = field === 'login_ip' ? getLoginIpRules(tableData.value?.[rowIndex]) : rules[field];
+  const fieldRules = rules[field];
   if (fieldRules) {
     if (!validateItemData(value, fieldRules)) {
       setError(rowIndex, field, fieldRules[0].message);
@@ -1748,12 +1741,14 @@ const tableValidate = async () => {
       if (row.bk_networkunit_id && isProxyDirectNetworkUnit(row.bk_networkunit_id)) {
         setError(i, 'bk_networkunit_id', t('topoManager.installProxy.form.tip')); rowValid = false;
       }
-      if (settings.checked.includes('export_ip')) {
-        if (!row.export_ip) { setError(i, 'export_ip', t('validate.required')); rowValid = false; }
-        else if (!validateItemData(row.export_ip, rules.login_ip)) { setError(i, 'export_ip', rules.login_ip[0].message); rowValid = false; }
+      if (settings.checked.includes('export_ip') && !validateItemData(row.export_ip, proxyIPv4Rules)) {
+        setError(i, 'export_ip', row.export_ip ? proxyIPv4Rules[0].message : t('validate.required'));
+        rowValid = false;
       }
-      if (settings.checked.includes('advertise_ip') && row.advertise_ip) {
-        if (!validateItemData(row.advertise_ip, rules.login_ip)) { setError(i, 'advertise_ip', rules.login_ip[0].message); rowValid = false; }
+      if (settings.checked.includes('advertise_ip') && row.advertise_ip
+        && !validateItemData(row.advertise_ip, proxyIPv4Rules)) {
+        setError(i, 'advertise_ip', proxyIPv4Rules[0].message);
+        rowValid = false;
       }
     }
 
@@ -1767,9 +1762,8 @@ const tableValidate = async () => {
         rowValid = false;
       }
       if (type.value !== 'manual' && settings.checked.includes('login_ip')) {
-        const loginIpRules = getLoginIpRules(row);
-        if (!validateItemData(row.login_ip, loginIpRules)) {
-          setError(i, 'login_ip', row.login_ip ? loginIpRules[0].message : t('validate.required'));
+        if (!validateItemData(row.login_ip, rules.login_ip)) {
+          setError(i, 'login_ip', row.login_ip ? rules.login_ip[0].message : t('validate.required'));
           rowValid = false;
         }
       }
