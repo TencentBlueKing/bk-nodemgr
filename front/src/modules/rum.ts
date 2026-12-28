@@ -1,11 +1,14 @@
 import { getSiteURL } from '@/common/site';
 import type { UserModule } from '@/types';
 
-export const install: UserModule = async () => {
+export const install: UserModule = async ({ app }) => {
   if (window.PROJECT_CONFIG?.ENABLE_RUM !== 'true') return;
 
   try {
-    const { BkRumWeb } = await import('@blueking/rum-web');
+    const [{ BkRumWeb }, { vueRouterSource }] = await Promise.all([
+      import('@blueking/rum-web'),
+      import('@blueking/rum-web/vue-router'),
+    ]);
     new BkRumWeb({
       application: {
         name: window.PROJECT_CONFIG.RUM_APP_NAME,
@@ -15,6 +18,7 @@ export const install: UserModule = async () => {
       // The SDK appends /v1/rum to the same-origin Application proxy path.
       transport: { endpoint: `${getSiteURL()}rum` },
       tracking: {
+        view: { source: vueRouterSource(app.config.globalProperties.$router) },
         blankScreen: { rootSelector: '#app' },
       },
     });
