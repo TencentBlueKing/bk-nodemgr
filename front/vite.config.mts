@@ -10,7 +10,7 @@ import Vue from '@vitejs/plugin-vue';
 import VueJsx from '@vitejs/plugin-vue-jsx';
 
 export default ({ mode }: { mode: string }) => {
-  const env = loadEnv(mode, process.cwd(), ['BK_', 'ENABLE_RUM']);
+  const env = loadEnv(mode, process.cwd(), ['BK_', 'ENABLE_RUM', 'RUM_APP_NAME', 'RUM_ENVIRONMENT']);
   const trimmedSite = (env.BK_SITE_URL || '').trim().replace(/^\/+|\/+$/g, '');
   const siteURL = trimmedSite ? `/${trimmedSite}/` : '/';
   const sitePrefix = trimmedSite ? `/${trimmedSite}` : '';

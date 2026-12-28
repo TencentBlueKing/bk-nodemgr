@@ -148,6 +148,8 @@ func (h *handler) Index(ctx *gin.Context) {
 		"UNASSIGNED_NETWORK_AREA_ID":     h.frontSetting.UnassignedNetworkAreaID(),
 		"ENABLE_NOTICE":                  h.frontSetting.EnableNotice(),
 		"ENABLE_RUM":                     h.frontSetting.EnableRUM(),
+		"RUM_APP_NAME":                   h.frontSetting.RUMAppName(),
+		"RUM_ENVIRONMENT":                h.frontSetting.RUMEnvironment(),
 		"APP_VERSION":                    version.VERSION,
 		"LOGIN_NAME":                     loginName,
 		"BK_IAM_SYSTEM_ID_BK_NODEMGR":    h.frontSetting.BKIamSystemIDBKNodemgr(),

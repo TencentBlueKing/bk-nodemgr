@@ -1227,6 +1227,9 @@ application:
     ## Browser RUM reporting.
     rum:
       enabled: false
+      # Public application name and environment reported by the browser.
+      appName: "bk-nodemgr"
+      environment: "production"
       # Full collector URL including the report path (e.g. /v1/rum or /v1/traces). Use HTTPS with a token.
       endpoint: ""
       # Optional RUM collector token without the Bearer prefix.

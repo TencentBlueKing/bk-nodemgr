@@ -18,6 +18,8 @@ declare interface Window {
     BK_USER_WEB_URL: string,
     ENABLE_NOTICE: string,
     ENABLE_RUM: string,
+    RUM_APP_NAME: string,
+    RUM_ENVIRONMENT: string,
     APP_VERSION: string,
     LOGIN_NAME: string,
     WINDOWS_WMI_PORT_DEFAULT: string,

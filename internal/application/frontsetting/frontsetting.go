@@ -100,6 +100,12 @@ type IFrontSetting interface {
 	// EnableRUM reports whether the same-origin reporting proxy is enabled.
 	EnableRUM() bool
 
+	// RUMAppName returns the application name registered with RUM.
+	RUMAppName() string
+
+	// RUMEnvironment returns the deployment environment for browser reports.
+	RUMEnvironment() string
+
 	// BKIamSystemIDBKNodemgr the front setting field.
 	BKIamSystemIDBKNodemgr() string
 
@@ -135,8 +141,10 @@ type FrontSetting struct {
 	opsOutBandProtocols         string
 	unassignedNetworkAreaID     int64
 
-	enableNotice bool
-	enableRUM    bool
+	enableNotice   bool
+	enableRUM      bool
+	rumAppName     string
+	rumEnvironment string
 
 	bkIamSystemIDBKNodemgr string
 	bkIamSystemIDBKCmdb    string
@@ -201,6 +209,12 @@ type Option struct {
 	// EnableRUM controls browser reporting through Application.
 	EnableRUM bool
 
+	// RUMAppName is the application name registered with RUM.
+	RUMAppName string
+
+	// RUMEnvironment identifies the deployment environment for browser reports.
+	RUMEnvironment string
+
 	// BKIamSystemIDBKNodemgr is the bk iam system id.
 	BKIamSystemIDBKNodemgr string
 
@@ -249,6 +263,8 @@ func NewFrontSetting(opt Option) (*FrontSetting, error) {
 		unassignedNetworkAreaID:     opt.UnassignedNetworkAreaID,
 		enableNotice:                opt.EnableNotice,
 		enableRUM:                   opt.EnableRUM,
+		rumAppName:                  opt.RUMAppName,
+		rumEnvironment:              opt.RUMEnvironment,
 		bkIamSystemIDBKNodemgr:      opt.BKIamSystemIDBKNodemgr,
 		bkIamSystemIDBKCmdb:         opt.BKIamSystemIDBKCmdb,
 	}, nil
@@ -385,6 +401,16 @@ func (setting *FrontSetting) BKAppNavOpenSourceURL() string {
 // EnableRUM reports whether the browser should load the RUM SDK.
 func (setting *FrontSetting) EnableRUM() bool {
 	return setting.enableRUM
+}
+
+// RUMAppName returns the application name registered with RUM.
+func (setting *FrontSetting) RUMAppName() string {
+	return setting.rumAppName
+}
+
+// RUMEnvironment returns the deployment environment for browser reports.
+func (setting *FrontSetting) RUMEnvironment() string {
+	return setting.rumEnvironment
 }
 
 // EnableNotice get enable notice.

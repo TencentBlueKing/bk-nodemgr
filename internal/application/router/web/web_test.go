@@ -63,6 +63,8 @@ func (testFrontSetting) OpsOutBandProtocols() string          { return "[]" }
 func (testFrontSetting) UnassignedNetworkAreaID() int64       { return -1 }
 func (testFrontSetting) EnableNotice() bool                   { return false }
 func (testFrontSetting) EnableRUM() bool                      { return false }
+func (testFrontSetting) RUMAppName() string                   { return "" }
+func (testFrontSetting) RUMEnvironment() string               { return "" }
 func (testFrontSetting) BKIamSystemIDBKNodemgr() string       { return "" }
 func (testFrontSetting) BKIamSystemIDBKCmdb() string          { return "" }
 
