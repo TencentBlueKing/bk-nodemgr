@@ -33,6 +33,9 @@ const (
 	// CCResourcePoolBusinessID describe the resource pool business id.
 	CCResourcePoolBusinessID = 1
 
+	// dataStatusDisabled marks an archived business in CMDB.
+	dataStatusDisabled = "disabled"
+
 	// CCPageSizeLimit describe the max page size.
 	CCPageSizeLimit = 500
 
@@ -149,6 +152,7 @@ type HostInfo struct {
 type BusinessInfo struct {
 	BKBizID           int64  `json:"bk_biz_id"`
 	BKBizName         string `json:"bk_biz_name"`
+	BKDataStatus      string `json:"bk_data_status"`
 	BKBizMaintainer   string `json:"bk_biz_maintainer"`
 	BKBizProducer     string `json:"bk_biz_producer"`
 	BKBizDeveloper    string `json:"bk_biz_developer"`
@@ -294,6 +298,12 @@ type SearchBusinessReq struct {
 
 	// Fields ...
 	Fields []string `json:"fields"`
+
+	Condition struct {
+		BKDataStatus struct {
+			NotIn []string `json:"$nin"`
+		} `json:"bk_data_status"`
+	} `json:"condition,omitzero"`
 }
 
 // SearchBusinessResp describe the response data of search_business.

@@ -36,9 +36,10 @@ var _ base.IData = &Business{}
 // Business represents a business under a tenant.
 // BizID should be the unique key.
 type Business struct {
-	TenantID string `json:"tenant_id" bson:"tenant_id"`
-	BizID    int64  `json:"biz_id" bson:"biz_id"`
-	BizName  string `json:"biz_name" bson:"biz_name"`
+	TenantID   string `json:"tenant_id" bson:"tenant_id"`
+	BizID      int64  `json:"biz_id" bson:"biz_id"`
+	BizName    string `json:"biz_name" bson:"biz_name"`
+	IsArchived bool   `json:"is_archived" bson:"is_archived"`
 }
 
 // UniqueFields unique fields of the table.

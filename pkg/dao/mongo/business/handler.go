@@ -122,9 +122,10 @@ func (h *Handler) List(nCtx contextx.IContext, page types.Page, opts ...OptFn) (
 	data := make([]*types.Business, len(bizs))
 	for idx, biz := range bizs {
 		data[idx] = &types.Business{
-			TenantID: biz.TenantID,
-			BizID:    biz.BizID,
-			BizName:  biz.BizName,
+			TenantID:   biz.TenantID,
+			BizID:      biz.BizID,
+			BizName:    biz.BizName,
+			IsArchived: biz.IsArchived,
 		}
 	}
 
@@ -150,9 +151,10 @@ func (h *Handler) UpsertMany(nCtx contextx.IContext, bizs ...*types.Business) er
 		}
 
 		data[idx] = &Business{
-			TenantID: biz.TenantID,
-			BizID:    biz.BizID,
-			BizName:  biz.BizName,
+			TenantID:   biz.TenantID,
+			BizID:      biz.BizID,
+			BizName:    biz.BizName,
+			IsArchived: biz.IsArchived,
 		}
 
 		if err := base.CheckTenantIDMatched(tenantID, data[idx].TenantID); err != nil {
