@@ -339,6 +339,8 @@ func (h *Handler) SearchBusiness(nCtx contextx.IContext, page types.Page) ([]*ty
 		},
 		Fields: nil,
 	}
+	// An empty $nin overrides CMDB's default archive filter and also matches records without a status.
+	req.Condition.BKDataStatus.NotIn = []string{}
 
 	resp, err := h.cli.searchBusiness(nCtx, req)
 	if err != nil {
@@ -348,9 +350,10 @@ func (h *Handler) SearchBusiness(nCtx contextx.IContext, page types.Page) ([]*ty
 	bizs := make([]*types.Business, len(resp.Info))
 	for idx, business := range resp.Info {
 		bizs[idx] = &types.Business{
-			TenantID: nCtx.TenantID(),
-			BizID:    business.BKBizID,
-			BizName:  business.BKBizName,
+			TenantID:   nCtx.TenantID(),
+			BizID:      business.BKBizID,
+			BizName:    business.BKBizName,
+			IsArchived: business.BKDataStatus == dataStatusDisabled,
 		}
 	}
 

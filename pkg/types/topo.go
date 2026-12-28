@@ -32,6 +32,9 @@ type Business struct {
 	// biz-id is the unique identifier for a business.
 	BizID   int64
 	BizName string
+
+	// IsArchived is false for legacy businesses without an archive status.
+	IsArchived bool
 }
 
 // NetworkArea represents a network-area. In which IPs will not be duplicated.
