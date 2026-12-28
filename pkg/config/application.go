@@ -134,6 +134,36 @@ func (n *Notice) Validate() error {
 	return n.APIGatewayClient.Validate()
 }
 
+// ApplicationRUM configures the optional browser reporting proxy.
+type ApplicationRUM struct {
+	Enabled  bool   `yaml:"enabled" usage:"enable browser RUM reporting"`
+	Endpoint string `yaml:"endpoint" usage:"collector base URL without /v1/rum"`
+	// Token is supplied separately from the application ConfigMap.
+	Token string `yaml:"-" json:"-"`
+}
+
+// Validate checks the fixed upstream URL without including sensitive input in errors.
+func (rum *ApplicationRUM) Validate() error {
+	if !rum.Enabled {
+		return nil
+	}
+
+	endpoint, err := url.Parse(rum.Endpoint)
+	if err != nil || endpoint.Hostname() == "" || endpoint.User != nil || strings.ContainsAny(rum.Endpoint, "?#*") ||
+		strings.HasSuffix(endpoint.Host, ":") || criteria.Scheme(endpoint.Scheme).Validate() != nil {
+
+		return errors.New("rum.endpoint must be an HTTP(S) base URL without credentials, query or fragment")
+	}
+	if strings.HasSuffix(strings.TrimRight(endpoint.Path, "/"), "/v1/rum") {
+		return errors.New("rum.endpoint must not include /v1/rum")
+	}
+	if strings.ContainsAny(rum.Token, " \t\r\n") {
+		return errors.New("RUM token must not contain whitespace")
+	}
+
+	return nil
+}
+
 // ApplicationWiki controls whether application serves the embedded product Wiki; disabled by default.
 type ApplicationWiki struct {
 	Enabled bool `yaml:"enabled" usage:"enable embedded product Wiki"`
@@ -189,6 +219,7 @@ type ApplicationService struct {
 	Front              Front              `yaml:"front" usage:"front config of application service"`
 	Web                ApplicationWeb     `yaml:"web" usage:"web entry config of application service"`
 	Wiki               ApplicationWiki    `yaml:"wiki" usage:"embedded product Wiki settings"`
+	RUM                ApplicationRUM     `yaml:"rum" usage:"browser RUM reporting proxy"`
 	Backend            Backend            `yaml:"backend" usage:"backend gateway config"`
 	UserManager        UserManager        `yaml:"userManager" usage:"user manager config of application service"`
 	Access             Access             `yaml:"access" usage:"access config of application service"`
@@ -386,6 +417,11 @@ func (svc *ApplicationService) LoadFromFile(path string) error {
 		svc.RunMode = *legacy.LegacyMode
 	}
 
+	// Only the reporting proxy needs the optional collector credential.
+	if svc.RUM.Enabled {
+		svc.RUM.Token = os.Getenv("BK_NODEMGR_APPLICATION_RUM_TOKEN")
+	}
+
 	// load kms secret.
 	if svc.KMS.Enabled {
 		if err := svc.KMS.ParseApplicationServiceConfig(svc); err != nil {
@@ -480,6 +516,10 @@ func (svc *ApplicationService) Validate() error {
 func (svc *ApplicationService) validateWebEntry() error {
 	if err := svc.Front.Validate(); err != nil {
 		return fmt.Errorf("failed to validate front config: %w", err)
+	}
+
+	if err := svc.RUM.Validate(); err != nil {
+		return fmt.Errorf("failed to validate RUM config: %w", err)
 	}
 
 	if err := svc.Web.Validate(); err != nil {

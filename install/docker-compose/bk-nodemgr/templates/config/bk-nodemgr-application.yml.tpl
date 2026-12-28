@@ -9,6 +9,12 @@ tenantMode: single
 web:
   allowedLoginRedirectOrigins: []
 
+# Browser reporting proxy. Set the collector base URL without /v1/rum.
+# Pass the optional BK_NODEMGR_APPLICATION_RUM_TOKEN in the Compose process environment.
+rum:
+  enabled: false
+  endpoint: ""
+
 # Serve the embedded product Wiki at /wiki/ only when explicitly enabled.
 wiki:
   enabled: false

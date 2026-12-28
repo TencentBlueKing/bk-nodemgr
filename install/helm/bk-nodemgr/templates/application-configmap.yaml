@@ -39,6 +39,10 @@ data:
 
     wiki: {{ .Values.application.config.wiki | toYaml | nindent 6 }}
 
+    rum:
+      enabled: {{ .Values.application.config.rum.enabled }}
+      endpoint: {{ .Values.application.config.rum.endpoint | quote }}
+
     front: {{ .Values.application.config.front | toYaml | nindent 6 }}
 
     backend: {{ .Values.application.config.backend | toYaml | nindent 6 }}

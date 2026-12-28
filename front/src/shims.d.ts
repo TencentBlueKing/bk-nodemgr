@@ -17,6 +17,7 @@ declare interface Window {
     BK_TENANT_MODE: string,
     BK_USER_WEB_URL: string,
     ENABLE_NOTICE: string,
+    ENABLE_RUM: string,
     APP_VERSION: string,
     LOGIN_NAME: string,
     WINDOWS_WMI_PORT_DEFAULT: string,

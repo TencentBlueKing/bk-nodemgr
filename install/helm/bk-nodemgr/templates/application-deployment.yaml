@@ -104,6 +104,13 @@ spec:
           env:
             - name: NODEMAN-MODULE
               value: application
+            {{- if and .Values.application.config.rum.enabled .Values.application.config.rum.tokenSecretName }}
+            - name: BK_NODEMGR_APPLICATION_RUM_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.application.config.rum.tokenSecretName | quote }}
+                  key: token
+            {{- end }}
             {{- if .Values.kms.enabled }}
             - name: BK_NODEMGR_KMS_PRIVATE_KEY_GLOBAL
               valueFrom:
