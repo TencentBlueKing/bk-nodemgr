@@ -26,7 +26,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/config"
@@ -62,7 +61,7 @@ func NewProxy(conf config.ApplicationRUM) (*Proxy, error) {
 	}
 
 	return &Proxy{
-		endpoint: strings.TrimRight(conf.Endpoint, "/") + "/v1/rum",
+		endpoint: conf.Endpoint,
 		token:    conf.Token,
 		limiter:  limiter,
 		inFlight: make(chan struct{}, maxInFlight),
