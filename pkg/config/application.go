@@ -137,7 +137,7 @@ func (n *Notice) Validate() error {
 // ApplicationRUM configures the optional browser reporting proxy.
 type ApplicationRUM struct {
 	Enabled  bool   `yaml:"enabled" usage:"enable browser RUM reporting"`
-	Endpoint string `yaml:"endpoint" usage:"collector base URL without /v1/rum"`
+	Endpoint string `yaml:"endpoint" usage:"full collector URL for RUM reports"`
 	Token    string `yaml:"token" usage:"RUM collector token"`
 }
 
@@ -151,10 +151,7 @@ func (rum *ApplicationRUM) Validate() error {
 	if err != nil || endpoint.Hostname() == "" || endpoint.User != nil || strings.ContainsAny(rum.Endpoint, "?#*") ||
 		strings.HasSuffix(endpoint.Host, ":") || criteria.Scheme(endpoint.Scheme).Validate() != nil {
 
-		return errors.New("rum.endpoint must be an HTTP(S) base URL without credentials, query or fragment")
-	}
-	if strings.HasSuffix(strings.TrimRight(endpoint.Path, "/"), "/v1/rum") {
-		return errors.New("rum.endpoint must not include /v1/rum")
+		return errors.New("rum.endpoint must be an HTTP(S) URL without credentials, query or fragment")
 	}
 	if strings.ContainsAny(rum.Token, " \t\r\n") {
 		return errors.New("RUM token must not contain whitespace")

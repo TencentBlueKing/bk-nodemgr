@@ -9,7 +9,7 @@ tenantMode: single
 web:
   allowedLoginRedirectOrigins: []
 
-# Browser reporting proxy. Set the collector base URL without /v1/rum.
+# Browser reporting proxy. Set the full collector URL including the report path (e.g. /v1/rum or /v1/traces).
 rum:
   enabled: false
   endpoint: ""

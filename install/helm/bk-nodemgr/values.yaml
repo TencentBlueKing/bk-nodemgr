@@ -1227,7 +1227,7 @@ application:
     ## Browser RUM reporting.
     rum:
       enabled: false
-      # Collector base URL without /v1/rum. Use HTTPS for authenticated reporting.
+      # Full collector URL including the report path (e.g. /v1/rum or /v1/traces). Use HTTPS with a token.
       endpoint: ""
       # Optional RUM collector token without the Bearer prefix.
       token: ""
