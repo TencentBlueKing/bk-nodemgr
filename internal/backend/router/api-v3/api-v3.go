@@ -56,13 +56,16 @@ func newHandler(rg *gin.RouterGroup, capability *options.Capability) *handler {
 }
 
 // LoadBasicSystemAPIs register the basic apis.
-func LoadBasicSystemAPIs(rg *gin.RouterGroup, capability *options.Capability, systemAuth, iamV4Auth gin.HandlerFunc) {
+func LoadBasicSystemAPIs(rg *gin.RouterGroup, capability *options.Capability, middlewares ...gin.HandlerFunc) {
 	h := newHandler(rg, capability)
 
-	// IAM callbacks authenticate independently of user-based system access.
-	iam.Load(h.rg, capability, iamV4Auth)
+	// enable middlewares.
+	h.rg.Use(middlewares...)
 
-	h.rg.Use(systemAuth, h.middlewareSystemAccess)
+	// IAM callbacks keep the default middlewares but handle authentication separately.
+	iam.Load(h.rg, capability)
+
+	h.rg.Use(h.middlewareSystemAccess)
 
 	sync.Load(h.rg, capability)
 	node.Load(h.rg, capability)

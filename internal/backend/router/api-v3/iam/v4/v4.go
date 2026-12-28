@@ -48,7 +48,12 @@ func newHandler(rg *gin.RouterGroup, capability *options.Capability) *handler {
 
 // Load registers the dedicated IAM V4 callback transport.
 func Load(rg *gin.RouterGroup, capability *options.Capability) {
+	if capability.IAMV4CallbackAPIGWAuth == nil {
+		return
+	}
+
 	h := newHandler(rg, capability)
+	h.rg.Use(restserver.MiddlewareAuth(capability.IAMV4CallbackAPIGWAuth))
 	h.rg.POST("/resource", h.handleResourceCallback)
 }
 

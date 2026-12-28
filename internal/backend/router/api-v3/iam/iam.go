@@ -22,7 +22,7 @@ package iam
 import (
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/options"
 	iamv3 "github.com/TencentBlueKing/bk-nodemgr/internal/backend/router/api-v3/iam/v3"
-	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/router/api-v3/iam/v4"
+	iamv4 "github.com/TencentBlueKing/bk-nodemgr/internal/backend/router/api-v3/iam/v4"
 	"github.com/gin-gonic/gin"
 )
 
@@ -39,14 +39,13 @@ func newHandler(rg *gin.RouterGroup) *handler {
 	}
 }
 
-// Load registers V3 with Basic Auth and V4 only when its gateway middleware is configured.
-func Load(rg *gin.RouterGroup, capability *options.Capability, v4Auth gin.HandlerFunc) {
+// Load registers the IAM resource callback routes.
+func Load(rg *gin.RouterGroup, capability *options.Capability) {
 	h := newHandler(rg)
+
+	// Load IAM v3 routes
 	iamv3.Load(h.rg, capability)
 
-	if v4Auth == nil {
-		return
-	}
-	h.rg.Use(v4Auth)
-	v4.Load(h.rg, capability)
+	// Load IAM v4 routes
+	iamv4.Load(h.rg, capability)
 }
