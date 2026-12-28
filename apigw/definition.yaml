@@ -39,10 +39,18 @@ stages:
 resource_docs:
   basedir: "/data/apidocs/"
 
-# 主动授权，网关主动给应用，添加访问网关所有资源的权限
+# 主动授权：本应用按网关授权，权限中心和审计中心按资源授权。
 grant_permissions:
   - bk_app_code: "{{ settings.BK_APP_CODE }}"
     grant_dimension: "gateway"
+  - bk_app_code: "bk_iam_v4"
+    grant_dimension: "resource"
+    resource_names:
+      - "IAM_IAMV4ResourceCallback"
+  - bk_app_code: "bk_audit"
+    grant_dimension: "resource"
+    resource_names:
+      - "IAM_IAMV4ResourceCallback"
 
 related_apps:
   - "{{ settings.BK_APP_CODE }}" # 环境变量方式："{{ environ.BK_APP_CODE }}"

@@ -2717,10 +2717,14 @@ apigwSync:
     grant_permissions:
       - bk_app_code: "bk-nodemgr"
         grant_dimension: "gateway"
-#     - bk_app_code: "bk-demo"
-#       grant_dimension: "resource"
-#       resource_names:
-#         - "resource_name_1"
+      - bk_app_code: "bk_iam_v4"
+        grant_dimension: "resource"
+        resource_names:
+          - "IAM_IAMV4ResourceCallback"
+      - bk_app_code: "bk_audit"
+        grant_dimension: "resource"
+        resource_names:
+          - "IAM_IAMV4ResourceCallback"
 
 initPackages:
   enabled: false

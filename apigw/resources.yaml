@@ -31598,6 +31598,8 @@ paths:
                   data:
                     description: Callback result; list_instance returns an object with count and results, while fetch_instance_info returns an array of instance objects with flattened attributes.
           description: A successful response.
+        '401':
+          description: Tenant or application authentication failed. The backend returns its standard authentication error with request_id.
         default:
           content:
             application/json:
@@ -31609,7 +31611,7 @@ paths:
                     properties:
                       code:
                         type: string
-                        description: INVALID_ARGUMENT (400), UNAUTHENTICATED (401), NOT_FOUND (404), or INTERNAL (500).
+                        description: INVALID_ARGUMENT (400), NOT_FOUND (404), or INTERNAL (500).
                       message:
                         type: string
           description: An IAM V4 callback error response.
@@ -31680,7 +31682,7 @@ paths:
                     type: string
                   description: Top-level attribute selection for fetch_instance_info only. Omitted or empty selects all supported attributes; unknown attributes are ignored and id is always returned.
         required: true
-        description: IAM V4 resource callback request. Authentication uses Basic Auth with username bk_iam and the IAM V4 system token as password. Multi-tenant mode requires X-Bk-Tenant-Id; the callback echoes X-Request-Id in the response header.
+        description: IAM V4 resource callback request. Use X-Bkapi-Authorization with an application authorized for this resource. No user identity is required. Multi-tenant mode requires X-Bk-Tenant-Id. After authentication, the callback echoes X-Request-Id in the response header.
       x-bk-apigateway-resource:
         isPublic: false
         allowApplyPermission: false
@@ -31695,8 +31697,8 @@ paths:
         pluginConfigs: []
         authConfig:
           userVerifiedRequired: false
-          appVerifiedRequired: false
-          resourcePermissionRequired: false
+          appVerifiedRequired: true
+          resourcePermissionRequired: true
           oauth2PublicClientEnabled: false
           oauth2PersonalClientEnabled: false
         descriptionEn: Provide Node Manager resource instance lists and details to BlueKing IAM V4 callbacks.
