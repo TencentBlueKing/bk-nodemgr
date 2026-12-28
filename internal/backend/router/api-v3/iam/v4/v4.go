@@ -34,7 +34,6 @@ import (
 	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/tenant"
 	apigwheader "github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/apigw/header"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/iamv4"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 	"github.com/gin-gonic/gin"
 )
@@ -42,36 +41,26 @@ import (
 const requestIDHeader = "X-Request-Id"
 
 type handler struct {
-	rg           *gin.RouterGroup
-	dispatcher   provider.IDispatcher
-	iamV4Handler iamv4.IHandler
+	rg         *gin.RouterGroup
+	dispatcher provider.IDispatcher
 }
 
 func newHandler(rg *gin.RouterGroup, capability *options.Capability) *handler {
-	return &handler{rg: rg.Group("/v4"), dispatcher: capability.AuthProviderV4Handler, iamV4Handler: capability.IAMV4Handler}
+	return &handler{rg: rg.Group("/v4"), dispatcher: capability.AuthProviderV4Handler}
 }
 
 // Load registers the dedicated IAM V4 callback transport.
 func Load(rg *gin.RouterGroup, capability *options.Capability) {
-	if capability.IAMV4Handler == nil {
-		return
-	}
-	// Never expose a callback without a verifier, even if startup validation was skipped.
-	if capability.IAMV4DisableBasicAuth && capability.IAMV4CallbackAPIGWAuth == nil {
+	// Only the IAM V4 authorizer wires a callback verifier.
+	if capability.IAMV4CallbackAPIGWAuth == nil {
 		return
 	}
 	h := newHandler(rg, capability)
-	h.rg.Use(callbackContextMiddleware())
-	if gateway := capability.IAMV4CallbackAPIGWAuth; gateway != nil {
-		h.rg.Use(gatewayAuthMiddleware(gateway))
-	}
-	if !capability.IAMV4DisableBasicAuth {
-		h.rg.Use(h.basicAuthMiddleware())
-	}
+	h.rg.Use(gatewayAuthMiddleware(capability.IAMV4CallbackAPIGWAuth))
 	h.rg.POST("/resource", h.handleResourceCallback)
 }
 
-func callbackContextMiddleware() gin.HandlerFunc {
+func gatewayAuthMiddleware(gateway restserver.IAuthIdentity) gin.HandlerFunc {
 	tenantIDPattern := regexp.MustCompile(restserver.TenantIDRegexp)
 	return func(gCtx *gin.Context) {
 		gCtx.Header(requestIDHeader, gCtx.GetHeader(requestIDHeader))
@@ -94,46 +83,9 @@ func callbackContextMiddleware() gin.HandlerFunc {
 			callbackError(gCtx, rCtx, http.StatusInternalServerError, fmt.Errorf("invalid tenant mode"))
 			return
 		}
-		// Token validation and downstream GenRestContext must use the same tenant.
 		rCtx.Data().SetTenantID(tenantID)
-		gCtx.Next()
-	}
-}
-
-func gatewayAuthMiddleware(gateway restserver.IAuthIdentity) gin.HandlerFunc {
-	return func(gCtx *gin.Context) {
-		rCtx, err := restserver.GenRestContext(gCtx)
-		if err != nil {
-			callbackError(gCtx, contextx.FromContext(gCtx.Request.Context()), http.StatusInternalServerError, err)
-			return
-		}
 		if err := gateway.Verify(rCtx); err != nil {
 			callbackError(gCtx, rCtx, http.StatusUnauthorized, err)
-			return
-		}
-		gCtx.Next()
-	}
-}
-
-func (h *handler) basicAuthMiddleware() gin.HandlerFunc {
-	return func(gCtx *gin.Context) {
-		rCtx, err := restserver.GenRestContext(gCtx)
-		if err != nil {
-			callbackError(gCtx, contextx.FromContext(gCtx.Request.Context()), http.StatusInternalServerError, err)
-			return
-		}
-		username, password, ok := gCtx.Request.BasicAuth()
-		if !ok {
-			callbackError(gCtx, rCtx, http.StatusUnauthorized, iamv4.ErrInvalidCredentials)
-			return
-		}
-		if err := h.iamV4Handler.IsBasicAuthAllowed(rCtx, username, password); err != nil {
-			status := http.StatusInternalServerError
-			if errors.Is(err, iamv4.ErrInvalidCredentials) {
-				status = http.StatusUnauthorized
-			}
-			callbackError(gCtx, rCtx, status, err)
-
 			return
 		}
 		gCtx.Next()
@@ -147,9 +99,6 @@ func callbackError(gCtx *gin.Context, ctx contextx.IContext, status int, err err
 		code, message = "INVALID_ARGUMENT", "invalid callback arguments"
 	case http.StatusUnauthorized:
 		code, message = "UNAUTHENTICATED", "invalid callback credentials"
-		if errors.Is(err, iamv4.ErrInvalidCredentials) {
-			gCtx.Header("WWW-Authenticate", `Basic realm="IAM"`)
-		}
 	case http.StatusNotFound:
 		code, message = "NOT_FOUND", "resource type or method not found"
 	}

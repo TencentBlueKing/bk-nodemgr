@@ -127,10 +127,8 @@ type Capability struct {
 	IAMV3Handler iamv3.IHandler
 	// IAMV4Handler the IAM v4 handler.
 	IAMV4Handler iamv4.IHandler
-	// IAMV4CallbackAPIGWAuth verifies gateway application identities when configured.
+	// IAMV4CallbackAPIGWAuth verifies callback applications when IAM V4 is enabled.
 	IAMV4CallbackAPIGWAuth restserver.IAuthIdentity
-	// IAMV4DisableBasicAuth retires Basic Auth for gateway-authenticated callbacks.
-	IAMV4DisableBasicAuth bool
 
 	// MonitorHandler the monitor handler.
 	MonitorHandler monitor.IHandler

@@ -55,42 +55,6 @@ func TestUserManagerValidateForTenantMode(t *testing.T) {
 	}
 }
 
-func TestIAMV4CallbackAuth(t *testing.T) {
-	for _, tc := range []struct {
-		name         string
-		settings     string
-		disableAPIGW bool
-		disableBasic bool
-	}{
-		{name: "legacy config", disableAPIGW: true},
-		{name: "both required", settings: "  disableAPIGWAuth: false"},
-		{name: "gateway only", settings: "  disableAPIGWAuth: false\n  disableBasicAuth: true", disableBasic: true},
-		{name: "neither", settings: "  disableBasicAuth: true", disableAPIGW: true, disableBasic: true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "backend.yaml")
-			content := `iamV4:
-  enable: true
-  endpoints: ["https://iam.example.com"]
-  appCode: bk_nodemgr
-  appSecret: app-secret
-  authMode: un
-  callbackPath: /api/v3/iam/v4/resource
-` + tc.settings
-			require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
-			svc := NewBackendService()
-			require.NoError(t, svc.LoadFromFile(path))
-			assert.Equal(t, tc.disableAPIGW, svc.IAMV4.DisableAPIGWAuth)
-			assert.Equal(t, tc.disableBasic, svc.IAMV4.DisableBasicAuth)
-			if tc.disableAPIGW && tc.disableBasic {
-				require.ErrorContains(t, svc.IAMV4.Validate(), "cannot both be true")
-				return
-			}
-			require.NoError(t, svc.IAMV4.Validate())
-		})
-	}
-}
-
 func TestServicesLoadLegacyUsername(t *testing.T) {
 	assert.False(t, NewBackendService().UserManager.UseLegacyUsername)
 	assert.False(t, NewApplicationService().UserManager.UseLegacyUsername)

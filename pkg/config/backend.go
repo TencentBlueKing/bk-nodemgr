@@ -492,8 +492,7 @@ func NewBackendService() *BackendService {
 			},
 		},
 		IAMV4: IAMV4{
-			SystemID:         defaultIAMV3SystemID,
-			DisableAPIGWAuth: true,
+			SystemID: defaultIAMV3SystemID,
 			APIGatewayClient: APIGatewayClient{
 				TraceService: TraceService{
 					TraceServiceName: defaultBackendIAMV4TraceServiceName,
@@ -816,7 +815,7 @@ func (svc *BackendService) Validate() error {
 		return fmt.Errorf("failed to validate IAM v4 config: %w", err)
 	}
 
-	if svc.IAMV4.Enable && !svc.IAMV4.DisableAPIGWAuth && svc.BasicServer.AuthIdentity != AuthIdentityAPIGW {
+	if svc.IAMV4.Enable && svc.BasicServer.AuthIdentity != AuthIdentityAPIGW {
 		return fmt.Errorf("IAM v4 gateway authentication requires basicServer.authIdentity to be api-gateway")
 	}
 
@@ -1253,10 +1252,6 @@ func (conf IAMV3) Validate() error {
 
 // Validate validates the config.
 func (conf IAMV4) Validate() error {
-	if conf.DisableAPIGWAuth && conf.DisableBasicAuth {
-		return fmt.Errorf("iamV4.disableAPIGWAuth and iamV4.disableBasicAuth cannot both be true")
-	}
-
 	if !conf.Enable {
 		return nil
 	}

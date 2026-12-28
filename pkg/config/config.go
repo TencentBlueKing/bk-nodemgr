@@ -1312,10 +1312,6 @@ type IAMV4 struct {
 	SystemID string `yaml:"systemID" usage:"system ID registered in IAM v4"`
 	// CallbackPath is the callback path for IAM resource provider.
 	CallbackPath string `yaml:"callbackPath" usage:"callback path for IAM resource provider"`
-	// DisableAPIGWAuth keeps legacy callbacks working until the gateway starts verifying applications.
-	DisableAPIGWAuth bool `yaml:"disableAPIGWAuth" usage:"disable gateway JWT verification for IAM v4 callbacks"`
-	// DisableBasicAuth allows gateway-only callbacks after migration.
-	DisableBasicAuth bool `yaml:"disableBasicAuth" usage:"disable Basic Auth for IAM v4 callbacks"`
 }
 
 // Downloader defines the shared remote package downloader configuration.

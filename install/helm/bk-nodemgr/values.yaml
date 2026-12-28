@@ -2236,10 +2236,6 @@ backend:
       authMode: "un"
       systemID: "bk_nodemgr"
       callbackPath: "/api/v3/iam/v4/resource"
-      # Temporary callback migration switches. All enabled checks must pass; never disable both.
-      # Enable gateway JWT verification before disabling Basic Auth.
-      disableAPIGWAuth: true
-      disableBasicAuth: false
 
     ## defines the file related settings.
     file:

@@ -81,14 +81,6 @@ func (h *fakeIAMV4Handler) GetApplyURL(_ contextx.IContext, _ types.IAMApplyRequ
 	return "", nil
 }
 
-func (h *fakeIAMV4Handler) GetToken(_ contextx.IContext) (string, error) {
-	return "", nil
-}
-
-func (h *fakeIAMV4Handler) IsBasicAuthAllowed(_ contextx.IContext, _, _ string) error {
-	return nil
-}
-
 func (h *fakeIAMV4Handler) GrantRole(_ contextx.IContext, _ types.IAMRoleGrantRequest) error {
 	return nil
 }

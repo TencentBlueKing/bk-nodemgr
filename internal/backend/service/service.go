@@ -677,16 +677,13 @@ func (svc *Service) newAuthorizer() (auth.IAuthorizer, error) {
 		if err != nil {
 			return nil, fmt.Errorf("failed to create IAM v4 handler: %w", err)
 		}
+		pem, err := base64.StdEncoding.DecodeString(svc.conf.BasicServer.JWTServerConfig.PublicKeyPem)
+		if err != nil {
+			return nil, fmt.Errorf("failed to decode IAM v4 callback gateway public key: %w", err)
+		}
 		svc.Cap.IAMV3Handler = iamv3.NewDisabledHandler()
 		svc.Cap.IAMV4Handler = iamHandler
-		if !svc.conf.IAMV4.DisableAPIGWAuth {
-			pem, err := base64.StdEncoding.DecodeString(svc.conf.BasicServer.JWTServerConfig.PublicKeyPem)
-			if err != nil {
-				return nil, fmt.Errorf("failed to decode IAM v4 callback gateway public key: %w", err)
-			}
-			svc.Cap.IAMV4CallbackAPIGWAuth = apigwserver.NewBKGWJWTAuthIdentityAppOnly(pem, "bk_iam_v4", "bk_audit")
-		}
-		svc.Cap.IAMV4DisableBasicAuth = svc.conf.IAMV4.DisableBasicAuth
+		svc.Cap.IAMV4CallbackAPIGWAuth = apigwserver.NewBKGWJWTAuthIdentityAppOnly(pem, "bk_iam_v4", "bk_audit")
 		svc.Cap.ManagerRoleGranter = v4.NewManagerRoleGranter(iamHandler)
 
 		return v4.NewIAMV4Authorizer(
