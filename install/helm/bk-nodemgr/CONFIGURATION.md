@@ -311,7 +311,7 @@ application:
       token: "<token>"
 ```
 
-`endpoint` 填写 Application 可访问的完整上报 URL，不含凭证、查询参数或片段。蓝鲸 RUM 使用上例中的 `/v1/rum`；标准 OTLP/HTTP Trace 接收端通常使用 `/v1/traces`。
+`endpoint` 填写 Application 可访问的完整上报 URL，可包含采集端要求的查询参数。蓝鲸 RUM 使用上例中的 `/v1/rum`；标准 OTLP/HTTP Trace 接收端通常使用 `/v1/traces`。
 
 需要鉴权时请使用 HTTPS，`token` 填写仅有 RUM 写入权限的原始 Token，不含 `Bearer` 前缀。无需鉴权时可省略 `token`。
 
