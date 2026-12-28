@@ -1319,8 +1319,11 @@ const rules: ValidationRules = {
 const dualStackLoginIpRules = [
   { validator: isValidLoginIp, message: t('platform.nodeMan.agentProperties.invalidLoginIp') },
 ];
-const supportsIPv6Login = (osType?: string) => osType === 'linux';
-const getLoginIpRules = (osType?: string) => (supportsIPv6Login(osType) ? dualStackLoginIpRules : rules.login_ip);
+const supportsIPv6Login = (row?: ReturnType<typeof getInitData>) => row?.os_type === 'linux'
+  || (row?.os_type === 'windows' && row.install_method === 'wmi');
+const getLoginIpRules = (row?: ReturnType<typeof getInitData>) => (
+  supportsIPv6Login(row) ? dualStackLoginIpRules : rules.login_ip
+);
 
 const { contentRef } = useFullScreen();
 const xTableRef = ref();
@@ -1446,13 +1449,14 @@ const handleChangeMode = (val: string, row: any, rowIndex: number) => {
 };
 
 const handleInstallMethodChange = (val: string, row: any, rowIndex: number) => {
+  if (row.login_ip) handleFieldBlur(rowIndex, 'login_ip', row.login_ip);
   if (!val) return;
   Object.assign(row, { login_port: getDefaultPort(row.os_type, val) });
   handleFieldBlur(rowIndex, 'login_port', row.login_port);
 };
 
 const handleChangeIPv4 = (val: string, row: any, rowIndex: number) => {
-  if (supportsIPv6Login(row.os_type) && row.login_ip?.includes(':')) return;
+  if (supportsIPv6Login(row) && row.login_ip?.includes(':')) return;
   if (new RegExp(VALIDATE_REGEX.IPV4).test(val)) {
     row.login_ip = val;
     handleFieldBlur(rowIndex, 'login_ip', val);
@@ -1500,6 +1504,7 @@ const handleChangeOsType = (val: string, row: any, rowIndex: number) => {
     handleFieldBlur(rowIndex, 'login_port', window.PROJECT_CONFIG.UNIX_SSH_PORT_DEFAULT);
     handleFieldBlur(rowIndex, 'login_user', 'root');
   }
+  if (row.login_ip) handleFieldBlur(rowIndex, 'login_ip', row.login_ip);
   syncSudoState(row);
 };
 
@@ -1686,7 +1691,7 @@ const handleFieldBlur = (rowIndex: number, field: string, value: any) => {
     }
   }
 
-  const fieldRules = field === 'login_ip' ? getLoginIpRules(tableData.value?.[rowIndex]?.os_type) : rules[field];
+  const fieldRules = field === 'login_ip' ? getLoginIpRules(tableData.value?.[rowIndex]) : rules[field];
   if (fieldRules) {
     if (!validateItemData(value, fieldRules)) {
       setError(rowIndex, field, fieldRules[0].message);
@@ -1762,7 +1767,7 @@ const tableValidate = async () => {
         rowValid = false;
       }
       if (type.value !== 'manual' && settings.checked.includes('login_ip')) {
-        const loginIpRules = getLoginIpRules(row.os_type);
+        const loginIpRules = getLoginIpRules(row);
         if (!validateItemData(row.login_ip, loginIpRules)) {
           setError(i, 'login_ip', row.login_ip ? loginIpRules[0].message : t('validate.required'));
           rowValid = false;
