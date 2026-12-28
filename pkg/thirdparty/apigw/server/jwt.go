@@ -57,6 +57,24 @@ func (u *user) Validate() error {
 	return nil
 }
 
+// bkAppStateWithoutUserClaims contains only the signed application identity.
+type bkAppStateWithoutUserClaims struct {
+	App app `json:"app"`
+	jwt.RegisteredClaims
+}
+
+// Validate requires an application authenticated by the gateway.
+func (claims *bkAppStateWithoutUserClaims) Validate() error {
+	if err := claims.App.Validate(); err != nil {
+		return err
+	}
+	if !claims.App.Verified {
+		return errors.New("gateway application is not verified")
+	}
+
+	return nil
+}
+
 // bkAppStateClaims jwt certification for application states.
 type bkAppStateClaims struct {
 	App  app  `json:"app"`
@@ -134,8 +152,7 @@ func parseToken(token string, pem []byte, claims jwt.Claims) error {
 		return errors.New("can not get token from parse with claims")
 	}
 
-	_, ok := tokenClaims.Claims.(jwt.Claims)
-	if !ok {
+	if tokenClaims.Claims == nil {
 		return errors.New("token claims type error")
 	}
 
