@@ -1320,7 +1320,7 @@ const dualStackLoginIpRules = [
   { validator: isValidLoginIp, message: t('platform.nodeMan.agentProperties.invalidLoginIp') },
 ];
 const supportsIPv6Login = (row?: ReturnType<typeof getInitData>) => row?.os_type === 'linux'
-  || (row?.os_type === 'windows' && row.install_method === 'wmi');
+  || row?.os_type === 'windows';
 const getLoginIpRules = (row?: ReturnType<typeof getInitData>) => (
   supportsIPv6Login(row) ? dualStackLoginIpRules : rules.login_ip
 );
