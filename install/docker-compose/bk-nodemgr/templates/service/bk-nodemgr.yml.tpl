@@ -84,8 +84,6 @@ services:
   nodemgr:
     image: __BK_NODEMGR_SERVICE_IMAGE__
     container_name: bk-nodemgr-service
-    environment:
-      - BK_NODEMGR_APPLICATION_RUM_TOKEN
     restart: always
     privileged: true
     ports:

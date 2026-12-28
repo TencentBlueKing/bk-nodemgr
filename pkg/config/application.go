@@ -138,8 +138,7 @@ func (n *Notice) Validate() error {
 type ApplicationRUM struct {
 	Enabled  bool   `yaml:"enabled" usage:"enable browser RUM reporting"`
 	Endpoint string `yaml:"endpoint" usage:"collector base URL without /v1/rum"`
-	// Token is supplied separately from the application ConfigMap.
-	Token string `yaml:"-" json:"-"`
+	Token    string `yaml:"token" usage:"RUM collector token"`
 }
 
 // Validate checks the fixed upstream URL without including sensitive input in errors.
@@ -415,11 +414,6 @@ func (svc *ApplicationService) LoadFromFile(path string) error {
 	}
 	if legacy.RunMode == nil && legacy.LegacyMode != nil {
 		svc.RunMode = *legacy.LegacyMode
-	}
-
-	// Only the reporting proxy needs the optional collector credential.
-	if svc.RUM.Enabled {
-		svc.RUM.Token = os.Getenv("BK_NODEMGR_APPLICATION_RUM_TOKEN")
 	}
 
 	// load kms secret.

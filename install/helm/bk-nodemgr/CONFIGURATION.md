@@ -308,12 +308,14 @@ application:
     rum:
       enabled: true
       endpoint: "https://collector.example.com"
-      tokenSecretName: "nodemgr-rum"
+      token: "<token>"
 ```
 
-`endpoint` 填写 Application 可访问的 Collector 基础地址，不含 `/v1/rum`、凭证、查询参数或片段。需要鉴权时请使用 HTTPS，并在 Application 所在命名空间预先创建 Secret，键名为 `token`，值为仅有 RUM 写入权限的原始 Token（不含 `Bearer ` 前缀）。无需鉴权时省略 `tokenSecretName`。更新 Secret 后需重启 Application。
+`endpoint` 填写 Application 可访问的 Collector 基础地址，不含 `/v1/rum`、凭证、查询参数或片段。需要鉴权时请使用 HTTPS，`token` 填写仅有 RUM 写入权限的原始 Token，不含 `Bearer` 前缀。无需鉴权时可省略 `token`。
 
-使用 Docker Compose 时，在生成配置前修改 `install/docker-compose/bk-nodemgr/templates/config/bk-nodemgr-application.yml.tpl` 中的 `rum.enabled` 和 `rum.endpoint`；二进制部署修改 Application 配置中的同名字段。需要鉴权时通过 Compose 或 Application 进程环境传入 `BK_NODEMGR_APPLICATION_RUM_TOKEN`。
+Helm 会将 `token` 写入 Application ConfigMap。请限制配置的读取权限，不要将真实 Token 提交到仓库。
+
+使用 Docker Compose 时，在生成配置前修改 `install/docker-compose/bk-nodemgr/templates/config/bk-nodemgr-application.yml.tpl` 中的 `rum` 配置；二进制部署修改 Application 配置中的同名字段。
 
 启用后无需重新构建前端。浏览器以 `bk-nodemgr` 为应用名，向站点根路径下的 `rum/v1/rum` 发送 POST 请求。入口代理需将该路径转发至 Application，并保留外部 Host。上报沿用 Application 基础服务的认证配置，由 Application 向 Collector 注入凭证。登录后可在浏览器网络面板确认上报返回 `204`，请求中不应出现 Collector 地址或 Token。旧版前端构建变量 `BK_RUM_APP_NAME`、`BK_RUM_ENDPOINT`、`BK_RUM_TOKEN` 不再生效。
 

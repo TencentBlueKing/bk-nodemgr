@@ -1224,13 +1224,13 @@ application:
     web:
       allowedLoginRedirectOrigins: []
 
-    ## Browser RUM reporting is independent of monitoring.enabled.
+    ## Browser RUM reporting.
     rum:
       enabled: false
       # Collector base URL without /v1/rum. Use HTTPS for authenticated reporting.
       endpoint: ""
-      # Optional existing Secret containing the raw bearer token under the key "token".
-      tokenSecretName: ""
+      # Optional RUM collector token without the Bearer prefix.
+      token: ""
 
     ## Serve the embedded product Wiki at /wiki/ only when explicitly enabled.
     wiki:
