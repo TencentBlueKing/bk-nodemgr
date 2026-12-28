@@ -300,7 +300,7 @@ externalRedis:
 
 ## Application 浏览器 RUM 上报
 
-RUM 默认关闭，独立于 `monitoring.enabled`。使用 Helm 或 Helmfile 时，在 Application 所在环境配置：
+RUM 默认关闭。使用 Helm 或 Helmfile 时，配置 `application.config.rum`：
 
 ```yaml
 application:
