@@ -1,8 +1,8 @@
 ### Description
 
-- API Version: v3.0.1-alpha.83+.
-- Required Permission: none.
-- Function: Provide Node Manager resource instance lists and details to BlueKing IAM V4 callbacks, dispatching requests by resource type and callback method.
+- API Version: v3.0.1-alpha.143+.
+- Required Permission: The calling application must have access to the `IAM_IAMV4ResourceCallback` resource on BlueKing API Gateway. No user identity is required.
+- Function: Allow IAM V4 (`bk_iam_v4`) and the Audit Center (`bk_audit`) to list Node Manager resource instances and retrieve their details.
 
 ### URL
 
@@ -12,12 +12,12 @@ POST /api/v3/iam/v4/resource
 
 #### Request Headers
 
-| Parameter      | Type   | Required    | Description                                                                                                                     |
-| -------------- | ------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Authorization  | string | Yes         | Basic Auth credentials. The username must be `bk_iam`, and the password must be the IAM V4 system token for the current tenant. |
-| Content-Type   | string | Yes         | `application/json`.                                                                                                             |
-| X-Bk-Tenant-Id | string | Conditional | Required and must be a valid tenant ID in multi-tenant mode; single-tenant mode uses the fixed system tenant.                   |
-| X-Request-Id   | string | No          | Request trace identifier. The callback echoes the received value in both successful and failed response headers.                |
+| Parameter             | Type   | Required    | Description                                                                                                               |
+| --------------------- | ------ | ----------- | ------------------------------------------------------------------------------------------------------------------------- |
+| X-Bkapi-Authorization | string | Yes         | BlueKing API Gateway authentication information generated with the calling application's own credentials.                 |
+| Content-Type          | string | Yes         | `application/json`.                                                                                                       |
+| X-Bk-Tenant-Id        | string | Conditional | Supply a valid tenant ID in multi-tenant mode. Single-tenant mode uses the fixed tenant `default`.                         |
+| X-Request-Id          | string | No          | Request trace identifier. After authentication, the callback echoes it in the headers of both success and error responses. |
 
 #### Request Body
 
@@ -128,6 +128,10 @@ The following examples show request bodies; callers must also supply the headers
 
 ### Response Parameters
 
+The backend returns HTTP 401 if application identity verification fails or if the tenant ID is missing or invalid in multi-tenant mode. The response body includes `request_id` and does not use the callback error format below.
+
+The following fields apply to callback responses after authentication.
+
 | Parameter | Type         | Description                                                                                                                               |
 | --------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | data      | object/array | Returned on success. An object with `count` and `results` for `list_instance`, or an array of instance details for `fetch_instance_info`. |
@@ -154,15 +158,23 @@ Supported attributes are flattened into each instance object, without a nested `
 
 #### error
 
-| HTTP Status | error.code       | Description                                                                                             |
-| ----------- | ---------------- | ------------------------------------------------------------------------------------------------------- |
-| 400         | INVALID_ARGUMENT | Invalid JSON, arguments, pagination, or tenant ID in multi-tenant mode.                                 |
-| 401         | UNAUTHENTICATED  | Missing or invalid Basic Auth credentials. The response includes `WWW-Authenticate: Basic realm="IAM"`. |
-| 404         | NOT_FOUND        | Unregistered resource type or unsupported callback method.                                              |
-| 500         | INTERNAL         | Internal errors such as token lookup, storage query, or serialization failures.                         |
+| HTTP Status | error.code       | Description                                                |
+| ----------- | ---------------- | ---------------------------------------------------------- |
+| 400         | INVALID_ARGUMENT | Invalid JSON, request arguments, or pagination parameters.  |
+| 404         | NOT_FOUND        | Unregistered resource type or unsupported callback method. |
+| 500         | INTERNAL         | Internal errors such as query or serialization failures.   |
 
 ### Notes
 
-- This is a dedicated IAM V4 callback endpoint, not intended for normal business users. It is registered only when the service has an IAM V4 handler configured.
-- APIGW user verification, application verification, and resource permission checks are disabled, but the backend still validates dedicated Basic Auth credentials.
-- V4 reports failures through HTTP status codes and `error.code`/`error.message`, not the V3 top-level `code`/`message` fields. Pagination does not use V3 `offset`/`limit` either.
+- This endpoint is registered only when IAM V4 callbacks are enabled. The gateway resource is private and does not accept self-service access requests. A gateway administrator must grant access.
+- The gateway verifies the application identity and resource permission, then injects `X-Bkapi-JWT` when forwarding the request to the backend. Callers do not need to generate this header.
+- After authentication, V4 reports callback failures through HTTP status codes and `error.code`/`error.message`, not the V3 top-level `code`/`message` fields. Pagination does not use V3 `offset`/`limit` either.
+
+### Change History
+
+| Version | Scope | Target | Action | Description |
+| --- | --- | --- | --- | --- |
+| v3.0.1-alpha.143+ | Input | `X-Bkapi-Authorization` | Added | Use the calling application's own credentials to access the gateway. |
+| v3.0.1-alpha.143+ | Input | `Authorization` | Removed | The callback no longer uses Basic Auth with the IAM V4 system token. |
+| v3.0.1-alpha.143+ | Response | HTTP 401 | Modified | Application identity or tenant verification failures return a standard authentication error with `request_id`. |
+| v3.0.1-alpha.143+ | Permission | `IAM_IAMV4ResourceCallback` | Modified | The gateway verifies application identity and resource permission without requiring a user identity. |
