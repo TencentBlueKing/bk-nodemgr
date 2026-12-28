@@ -172,6 +172,26 @@ func TestRoundRobinSelector_Select(t *testing.T) {
 	}
 }
 
+// TestRoundRobinSelector_Select_MissingIPV6 checks the tie-break order for a shared IPv4 address and port.
+func TestRoundRobinSelector_Select_MissingIPV6(t *testing.T) {
+	endpoints := []Endpoint{
+		{IPV4: "127.0.0.1", IPV6: "fe80::1", Port: 8080},
+		{IPV4: "127.0.0.1", Port: 8080},
+		{IPV4: "127.0.0.1", IPV6: "2001:db8::1", Port: 8080},
+	}
+
+	selector := NewRoundRobinSelector()
+	for i, want := range []string{"[2001:db8::1]:8080", "", "[fe80::1]:8080"} {
+		ep, err := selector.Select(endpoints)
+		if err != nil {
+			t.Fatalf("RoundRobinSelector.Select() error = %v", err)
+		}
+		if got := ep.GetIPV6Address(); got != want {
+			t.Errorf("selection %d: GetIPV6Address() = %q, want %q", i, got, want)
+		}
+	}
+}
+
 // TestSelectEndpoints test SelectEndpoints function.
 func TestSelectEndpoints(t *testing.T) {
 	tests := []struct {

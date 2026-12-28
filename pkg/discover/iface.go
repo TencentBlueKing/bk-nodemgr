@@ -109,15 +109,13 @@ func (ep *Endpoint) GetIPV4Address() string {
 	return net.JoinHostPort(ep.IPV4, strconv.Itoa(ep.Port))
 }
 
-// GetIPV6Address returns the ipv6 address of the service.
+// GetIPV6Address returns the service's IPv6 address and port, or an empty string if IPv6 is absent.
 func (ep *Endpoint) GetIPV6Address() string {
-	host := ep.IPV6
-	if host == "" {
-		// Preserve the selector's tie-break key for IPv4-only endpoints.
-		host = "[]"
+	if ep.IPV6 == "" {
+		return ""
 	}
 
-	return net.JoinHostPort(host, strconv.Itoa(ep.Port))
+	return net.JoinHostPort(ep.IPV6, strconv.Itoa(ep.Port))
 }
 
 // ServiceName the name of service to register.
