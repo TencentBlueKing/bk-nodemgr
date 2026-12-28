@@ -121,7 +121,7 @@ message IAMV4ResourceCallbackResp {
   IAMV4ResourceCallbackError error = 2;
 }
 
-// 提供 IAM 资源查询回调，IAM V3 使用 Basic Auth，IAM V4 使用网关应用认证。
+// 提供 IAM 资源查询回调，IAM V3 使用 Basic Auth，IAM V4 默认使用网关应用认证。
 service IAM {
   // 处理 IAM 资源查询回调，按请求中的资源类型和方法返回对应资源信息。
   rpc IAMResourceCallback(IAMResourceCallbackReq)

@@ -15,7 +15,7 @@ Success is `{"data": ...}`: `list_instance` returns `{"count": ..., "results": [
 
 ## Authentication Order
 
-The gateway grants resource access to `bk_iam_v4` and `bk_audit`. Backend verifies the signed application identity without requiring a user. Single-tenant mode uses `default`; multi-tenant mode requires a valid `X-Bk-Tenant-Id`. Authentication failures, including invalid tenant headers, return the standard Backend HTTP 401 response with `request_id` before the callback runs. The mapping above applies only after authentication.
+Callbacks use `basicServer.authIdentity`. In the default `api-gateway` mode, the gateway grants resource access to `bk_iam_v4` and `bk_audit`. Backend verifies the signed application identity without requiring a user. In this mode, single-tenant deployments use `default` and multi-tenant deployments require a valid `X-Bk-Tenant-Id`. The `rest-server` mode requires internal credentials and a tenant header. The `none` mode skips identity verification and always uses `default`. Authentication failures return the standard Backend HTTP 401 response with `request_id` before the callback runs. The mapping above applies only after authentication.
 
 ## Argument Validation
 

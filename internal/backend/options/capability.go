@@ -127,8 +127,8 @@ type Capability struct {
 	IAMV3Handler iamv3.IHandler
 	// IAMV4Handler the IAM v4 handler.
 	IAMV4Handler iamv4.IHandler
-	// IAMV4CallbackAPIGWAuth is nil when IAM V4 callbacks are disabled.
-	IAMV4CallbackAPIGWAuth restserver.IAuthIdentity
+	// IAMV4CallbackAuthIdentity is nil when IAM V4 callbacks are disabled.
+	IAMV4CallbackAuthIdentity restserver.IAuthIdentity
 
 	// MonitorHandler the monitor handler.
 	MonitorHandler monitor.IHandler

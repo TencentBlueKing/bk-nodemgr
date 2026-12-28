@@ -1219,6 +1219,19 @@ func newSystemAuthIdentity(conf config.HTTPServer) (restserver.IAuthIdentity, er
 	}
 }
 
+func newSystemAuthIdentityWithoutUser(conf config.HTTPServer) (restserver.IAuthIdentity, error) {
+	if conf.AuthIdentity != config.AuthIdentityAPIGW {
+		return newSystemAuthIdentity(conf)
+	}
+
+	publickeyPem, err := base64.StdEncoding.DecodeString(conf.JWTServerConfig.PublicKeyPem)
+	if err != nil {
+		return nil, fmt.Errorf("failed to decode publickey: %w", err)
+	}
+
+	return apigwserver.NewBKGWJWTAuthIdentityAppStateWithoutUser(publickeyPem), nil
+}
+
 func newOpenAuthIdentity(conf config.HTTPServer) (restserver.IAuthIdentity, error) {
 	switch conf.AuthIdentity {
 	case config.AuthIdentityNone:
@@ -1303,11 +1316,10 @@ func (svc *Service) registerBasicServer() error {
 	}
 
 	if svc.conf.IAMV4.Enable {
-		pem, err := base64.StdEncoding.DecodeString(svc.conf.BasicServer.JWTServerConfig.PublicKeyPem)
+		svc.Cap.IAMV4CallbackAuthIdentity, err = newSystemAuthIdentityWithoutUser(svc.conf.BasicServer)
 		if err != nil {
-			return fmt.Errorf("failed to decode IAM v4 callback gateway public key: %w", err)
+			return fmt.Errorf("failed to create IAM v4 callback auth identity: %w", err)
 		}
-		svc.Cap.IAMV4CallbackAPIGWAuth = apigwserver.NewBKGWJWTAuthIdentityAppStateWithoutUser(pem)
 	}
 
 	server, err := restserver.NewServer(

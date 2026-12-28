@@ -815,10 +815,6 @@ func (svc *BackendService) Validate() error {
 		return fmt.Errorf("failed to validate IAM v4 config: %w", err)
 	}
 
-	if svc.IAMV4.Enable && svc.BasicServer.AuthIdentity != AuthIdentityAPIGW {
-		return fmt.Errorf("IAM v4 gateway authentication requires basicServer.authIdentity to be api-gateway")
-	}
-
 	if svc.IAMV3.Enable && svc.IAMV4.Enable {
 		return fmt.Errorf("iamV3 and iamV4 cannot be enabled at the same time")
 	}

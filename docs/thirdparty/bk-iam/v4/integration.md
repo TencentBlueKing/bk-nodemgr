@@ -14,10 +14,16 @@ bk-nodemgr 的 IAM V4 配置、模型对应关系与运行时行为。IAM 接入
 | 版本选择          | `iamV3.enable` 与 `iamV4.enable` 不允许同时开启；均关闭时使用 NoOp authorizer，不代表通过了 IAM 鉴权            | [配置](../../../../pkg/config/backend.go)、[装配](../../../../internal/backend/service/service.go)                                   |
 | V4 身份与地址     | `iamV4.systemID`、`endpoints`、APIGateway 应用身份配置；启用时要求 `callbackPath` 非空                          | [Backend 配置](../../../../pkg/config/backend.go)、[客户端配置](../../../../pkg/thirdparty/iamv4/types.go)                           |
 | API 前缀          | client 以 `/api` 为 base URL，子路径从 `/v1/...` 开始；endpoint 不应再重复附带该 `/api` 层                      | [client](../../../../pkg/thirdparty/iamv4/iamv4.go)                                                                                  |
-| callback 路由     | `POST /api/v3/iam/v4/resource`，网关仅授权 `bk_iam_v4` 和 `bk_audit`，Backend 校验应用身份，不要求用户                           | [API 入口](../../../../internal/backend/router/api-v3/api-v3.go)、[V4 路由](../../../../internal/backend/router/api-v3/iam/v4/v4.go) |
+| callback 路由     | `POST /api/v3/iam/v4/resource`，认证方式由 `basicServer.authIdentity` 决定                           | [API 入口](../../../../internal/backend/router/api-v3/api-v3.go)、[V4 路由](../../../../internal/backend/router/api-v3/iam/v4/v4.go) |
 | callback 注册地址 | System 的 `callback_url` 应指向节点管理的网关地址；`callbackPath` 当前不驱动路由注册，不能只改配置就假定路由变化 | [路由](../../../../internal/backend/router/api-v3/iam/v4/v4.go)、[配置传递](../../../../internal/backend/service/service.go)         |
 
-启用 IAM V4 时，Backend 必须将 `basicServer.authIdentity` 设为 `api-gateway`，并配置对应网关的 `basicServer.jwtServerConfig.publicKeyPem`。联调时分别验证权限中心资源选择和审计中心资产拉取，不能用节点管理主动调用 IAM 成功代替回调验证。
+`iamV4.enable` 控制是否注册回调，认证方式沿用 Backend 的 `basicServer.authIdentity`：
+
+- `api-gateway`（默认）：使用 `basicServer.jwtServerConfig.publicKeyPem` 验证网关应用身份，不要求用户。生产环境接入权限中心和审计中心时使用此模式。
+- `rest-server`：校验节点管理内部凭据和租户头，不能用网关 JWT 替代内部凭据。
+- `none`：不校验调用方身份，租户固定为 `default`。仅用于隔离调试，不适用于生产或多租户环境。
+
+联调时分别验证权限中心资源选择和审计中心资产拉取，不能用节点管理主动调用 IAM 成功代替回调验证。
 
 ## 模型映射
 
@@ -101,7 +107,7 @@ flowchart TD
 - [ ] 核实 API endpoint 前缀、应用身份、System ID，以及 IAM 到 callback 的反向访问。
 - [ ] 验证 callback 认证失败、分页、父级过滤、关键字搜索、实例详情与响应封装。
 - [ ] 验证父资源与关键字取交集、`count` 为过滤后的总数，以及 `requires` 的按需属性查询。
-- [ ] 验证空 ID 列表不会触发全量查询，仅提供 Basic Auth 或缺少有效的网关 JWT 时请求被拒绝；认证通过后的成功和失败响应均回传 `X-Request-Id`。
+- [ ] 验证空 ID 列表不会触发全量查询；在 `api-gateway` 模式下，仅提供 Basic Auth 或缺少有效网关 JWT 的请求应被拒绝；认证通过后的成功和失败响应均回传 `X-Request-Id`。
 - [ ] 验证直接鉴权的允许、拒绝、调用失败，以及父级授权对子实例的判断。
 - [ ] 验证批量结果、授权范围全量标记、父级展开和请求范围交集。
 - [ ] 验证权限拒绝中的申请 URL；URL 获取失败不能放行请求。

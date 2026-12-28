@@ -8,6 +8,8 @@
 
 ## 调用方向与身份
 
+以下说明适用于默认的 `api-gateway` 模式。其他认证方式见[配置与路由](integration.md#配置与路由)。
+
 System 的 `callback_url` 应指向节点管理蓝鲸网关的 `POST /api/v3/iam/v4/resource`。权限中心（`bk_iam_v4`）和审计中心（`bk_audit`）分别使用自己的应用身份，通过 `X-Bkapi-Authorization` 调用网关，不再使用系统 token。
 
 - 网关资源应关闭公开和自助申请，开启应用认证与资源权限校验，仅向上述两个应用授权。
