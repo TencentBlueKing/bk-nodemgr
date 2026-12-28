@@ -24,8 +24,53 @@ import (
 	"regexp"
 
 	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/tenant"
 	apigwheader "github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/apigw/header"
 )
+
+var _ restserver.IAuthIdentity = (*BKGWJWTAuthIdentityAppStateWithoutUser)(nil)
+
+// BKGWJWTAuthIdentityAppStateWithoutUser authenticates a gateway application without a user identity.
+type BKGWJWTAuthIdentityAppStateWithoutUser struct {
+	pem []byte
+}
+
+// NewBKGWJWTAuthIdentityAppStateWithoutUser creates an identity for application requests without a user.
+func NewBKGWJWTAuthIdentityAppStateWithoutUser(pem []byte) *BKGWJWTAuthIdentityAppStateWithoutUser {
+	return &BKGWJWTAuthIdentityAppStateWithoutUser{pem: pem}
+}
+
+// Verify validates the gateway application and sets only the request tenant.
+func (identity *BKGWJWTAuthIdentityAppStateWithoutUser) Verify(r restserver.IRequest) error {
+	if r == nil {
+		return errors.New("missing gateway request")
+	}
+
+	var tenantID string
+	switch tenant.GetMode() {
+	case tenant.ModeSingle:
+		tenantID = tenant.SingleModeTenantID
+	case tenant.ModeMultiple:
+		tenantID = r.GetRequestHeader(apigwheader.BKGWTenantIDKey)
+		if !regexp.MustCompile(TenantIDRegexp).MatchString(tenantID) {
+			return errors.New("failed to set tenant id: invalid tenant id")
+		}
+	default:
+		return errors.New("invalid tenant mode")
+	}
+
+	claims := new(bkAppStateWithoutUserClaims)
+	if err := parseToken(r.GetRequestHeader(apigwheader.BKGWJWTTokenKey), identity.pem, claims); err != nil {
+		return fmt.Errorf("failed to verify gateway application token: %w", err)
+	}
+	if err := claims.Validate(); err != nil {
+		return fmt.Errorf("failed to verify gateway application: %w", err)
+	}
+
+	r.Data().SetTenantID(tenantID)
+
+	return nil
+}
 
 var _ restserver.IAuthIdentity = (*BKGWJWTAuthIdentityAppState)(nil)
 
