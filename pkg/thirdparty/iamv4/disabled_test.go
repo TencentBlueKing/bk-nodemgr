@@ -70,18 +70,6 @@ func TestDisabledHandler(t *testing.T) {
 			t.Fatalf("ListAuthorizedResources() = %v, %v; want nil, ErrDisabled", results, err)
 		}
 	})
-	t.Run("GetToken", func(t *testing.T) {
-		token, err := h.GetToken(ctx)
-		if token != "" || !errors.Is(err, ErrDisabled) {
-			t.Fatalf("GetToken() = %q, %v; want empty token, ErrDisabled", token, err)
-		}
-	})
-	t.Run("IsBasicAuthAllowed", func(t *testing.T) {
-		err := h.IsBasicAuthAllowed(ctx, "anyone", "anything")
-		if !errors.Is(err, ErrDisabled) || errors.Is(err, ErrInvalidCredentials) {
-			t.Fatalf("IsBasicAuthAllowed() = %v; want ErrDisabled, not ErrInvalidCredentials", err)
-		}
-	})
 	t.Run("GetApplyURL", func(t *testing.T) {
 		url, err := h.GetApplyURL(ctx, types.IAMApplyRequest{
 			SystemID: "bk_nodemgr", Actions: []types.IAMApplyAction{{ID: "host_view"}},

@@ -67,16 +67,6 @@ func (h *DisabledHandler) ListAuthorizedResources(
 	return nil, ErrDisabled
 }
 
-// GetToken returns an empty token and ErrDisabled.
-func (h *DisabledHandler) GetToken(_ contextx.IContext) (string, error) {
-	return "", ErrDisabled
-}
-
-// IsBasicAuthAllowed returns ErrDisabled regardless of the credentials.
-func (h *DisabledHandler) IsBasicAuthAllowed(_ contextx.IContext, _, _ string) error {
-	return ErrDisabled
-}
-
 // GetApplyURL returns an empty URL and ErrDisabled.
 func (h *DisabledHandler) GetApplyURL(_ contextx.IContext, _ types.IAMApplyRequest) (string, error) {
 	return "", ErrDisabled
