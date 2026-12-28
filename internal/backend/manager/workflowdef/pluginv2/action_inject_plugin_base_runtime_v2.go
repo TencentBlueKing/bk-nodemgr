@@ -227,7 +227,7 @@ func (act *actionInjectPluginBaseRuntimeV2) injectBaseRuntime(std *pluginV2Utils
 		PluginIPC:             pluginIPC,
 		HostIDPath:            pluginConstant.HostIDPath,
 		LogDir:                logDir,
-		DataDir:               pluginConstant.GeneratePluginV2DataDir(),
+		DataDir:               pluginConstant.GeneratePluginV2DataDir(std.DeployInfo().Process.PluginName),
 		RunDir:                pluginConstant.GeneratePluginV2RunDir(),
 		ConfigDir:             pluginConstant.GeneratePluginV2ConfigDir(),
 		SubConfigDir:          pluginConstant.GeneratePluginV2SubConfigDir(std.DeployInfo().Process.PluginName),
@@ -257,8 +257,12 @@ func (conf pluginV2DeployConf) GeneratePluginV2HomeDir() string {
 	return pluginV2HomeDir
 }
 
-// GeneratePluginV2DataDir returns the custom data directory or derives it from the plugin v2 home directory.
-func (conf pluginV2DeployConf) GeneratePluginV2DataDir() string {
+// GeneratePluginV2DataDir prefers the plugin override over the shared V2 data directory.
+func (conf pluginV2DeployConf) GeneratePluginV2DataDir(pluginName string) string {
+	if dir := conf.PluginOverrides[pluginName].V2DataDir; dir != "" {
+		return dir
+	}
+
 	return conv.NonEmptyOr(conf.V2DataDir, tool.JoinPath(conf.OsType, conf.GeneratePluginV2HomeDir(), pluginV2DataDirName))
 }
 

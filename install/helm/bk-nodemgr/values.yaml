@@ -2089,9 +2089,16 @@ backend:
           # the compatibility install; non-empty paths are used as-is.
           v2RunDir: ""
           v2DataDir: ""
-          # All V3 plugins use this absolute path as-is. Set it to the existing V2 data directory
-          # to reuse data during migration, or leave it empty to keep <pluginHome>/data.
+          # Leave empty to keep each V3 plugin's <pluginHome>/data separate from V2 data.
+          # Sharing the V2 directory globally can break installation of plugins such as bkmonitorbeat.
           v3DataDir: ""
+          # Key by plugin name, not package name. Empty fields inherit the settings above.
+          pluginOverrides: {}
+          # To share a directory for just one plugin, replace the empty map above with:
+          # pluginOverrides:
+          #   example_plugin:
+          #     v2DataDir: /data/example_plugin
+          #     v3DataDir: /data/example_plugin
       - # defines the gse deploy related settings.
         generation: 2
         osType: "windows"
@@ -2130,9 +2137,11 @@ backend:
           # the compatibility install; non-empty paths are used as-is.
           v2RunDir: ""
           v2DataDir: ""
-          # All V3 plugins use this absolute path as-is. Set it to the existing V2 data directory
-          # to reuse data during migration, or leave it empty to keep <pluginHome>/data.
+          # Leave empty to keep each V3 plugin's <pluginHome>/data separate from V2 data.
+          # Sharing the V2 directory globally can break installation of plugins such as bkmonitorbeat.
           v3DataDir: ""
+          # Key by plugin name, not package name. Empty fields inherit the settings above.
+          pluginOverrides: {}
       - # defines the gse deploy related settings.
         generation: 2
         osType: "aix"
@@ -2158,9 +2167,11 @@ backend:
           # the compatibility install; non-empty paths are used as-is.
           v2RunDir: ""
           v2DataDir: ""
-          # All V3 plugins use this absolute path as-is. Set it to the existing V2 data directory
-          # to reuse data during migration, or leave it empty to keep <pluginHome>/data.
+          # Leave empty to keep each V3 plugin's <pluginHome>/data separate from V2 data.
+          # Sharing the V2 directory globally can break installation of plugins such as bkmonitorbeat.
           v3DataDir: ""
+          # Key by plugin name, not package name. Empty fields inherit the settings above.
+          pluginOverrides: {}
 
     # defines the access settings.
     access:

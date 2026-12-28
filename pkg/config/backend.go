@@ -1190,6 +1190,14 @@ type GSEDeployPluginCustom struct {
 	V2RunDir        string                    `yaml:"v2RunDir" usage:"run dir of plugin v2 compatibility install"`
 	V2DataDir       string                    `yaml:"v2DataDir" usage:"data dir of plugin v2 compatibility install"`
 	V3DataDir       string                    `yaml:"v3DataDir" usage:"shared data directory for v3 plugins"`
+
+	PluginOverrides map[string]GSEDeployPluginOverride `yaml:"pluginOverrides" usage:"overrides by plugin name"`
+}
+
+// GSEDeployPluginOverride defines per-plugin settings. Empty fields inherit the corresponding pluginCustom values.
+type GSEDeployPluginOverride struct {
+	V2DataDir string `yaml:"v2DataDir" usage:"data dir of plugin v2 compatibility install"`
+	V3DataDir string `yaml:"v3DataDir" usage:"data dir of plugin v3 install"`
 }
 
 // Validate validates the config.
