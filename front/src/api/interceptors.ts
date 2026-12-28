@@ -22,8 +22,6 @@ const interceptorsReq: Function[] = [];
 const interceptorsRes: Array<ResCallback> = [];
 const interceptorsResError: Function[] = [];
 
-const OriginFetch = window.fetch;
-
 let seq = 0;
 /** 生成 UUID v4 格式的唯一请求 ID（时间戳+序号+随机数），确保不重复 */
 function genUUID(): string {
@@ -57,7 +55,7 @@ function fetch<T, C extends Config>(input: RequestInfo | URL, init: Partial<C>) 
       'cess-Control-Allow-Origin': '*',
     };
     defaultHeaders[BK_REQUEST_ID_HEADER_KEY] = requestID;
-    const request = OriginFetch(
+    const request = window.fetch(
       input,
       merge(
         {
