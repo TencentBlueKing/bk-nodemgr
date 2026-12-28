@@ -55,6 +55,15 @@ export default ({ mode }: { mode: string }) => {
             referer: env.BK_API_BASE_URL,
           },
         },
+        // RUM 上报本地代理：dev 下 SDK 以同源相对路径 /bk-rum 上报，由 dev server 转发到真实 Collector，规避 CORS。
+        ...(env.BK_RUM_ENDPOINT?.trim() ? {
+          '/bk-rum': {
+            target: env.BK_RUM_ENDPOINT.trim(),
+            changeOrigin: true,
+            secure: true,
+            rewrite: rumPath => rumPath.replace(/^\/bk-rum/, ''),
+          },
+        } : {}),
       },
     },
 
