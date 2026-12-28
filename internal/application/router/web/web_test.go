@@ -62,6 +62,7 @@ func (testFrontSetting) UnixSSHPortDefault() int              { return 36000 }
 func (testFrontSetting) OpsOutBandProtocols() string          { return "[]" }
 func (testFrontSetting) UnassignedNetworkAreaID() int64       { return -1 }
 func (testFrontSetting) EnableNotice() bool                   { return false }
+func (testFrontSetting) EnableRUM() bool                      { return false }
 func (testFrontSetting) BKIamSystemIDBKNodemgr() string       { return "" }
 func (testFrontSetting) BKIamSystemIDBKCmdb() string          { return "" }
 

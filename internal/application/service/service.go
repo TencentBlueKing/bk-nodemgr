@@ -37,6 +37,7 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/internal/application/router/admin"
 	applicationapiv3 "github.com/TencentBlueKing/bk-nodemgr/internal/application/router/api-v3"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/application/router/healthz"
+	"github.com/TencentBlueKing/bk-nodemgr/internal/application/router/rum"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/application/router/web"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/application/router/wiki"
 	"github.com/TencentBlueKing/bk-nodemgr/internal/application/storage/cptemplate"
@@ -239,6 +240,7 @@ func (svc *Service) initialCapability() error {
 			OpsOutBandProtocols:         svc.conf.Front.OpsOutBandProtocols,
 			UnassignedNetworkAreaID:     svc.conf.Front.UnassignedNetworkAreaID,
 			EnableNotice:                svc.conf.Notice.Enabled,
+			EnableRUM:                   svc.conf.RUM.Enabled,
 			BKIamSystemIDBKNodemgr:      svc.conf.IAMV3.SystemID,
 			BKIamSystemIDBKCmdb:         svc.conf.IAMV3.CMDBSystemID,
 		},
@@ -598,6 +600,14 @@ func (svc *Service) registerBasicServer() error {
 		return fmt.Errorf("failed to new auth identity: %w", err)
 	}
 
+	var rumProxy *rum.Proxy
+	if svc.conf.RUM.Enabled {
+		rumProxy, err = rum.NewProxy(svc.conf.RUM)
+		if err != nil {
+			return fmt.Errorf("failed to initialize RUM proxy: %w", err)
+		}
+	}
+
 	server, err := restserver.NewServer(
 		svc.ctx,
 		restserver.Options{
@@ -620,6 +630,7 @@ func (svc *Service) registerBasicServer() error {
 		restserver.WithPing(),
 		withWeb(svc.Cap),
 		withWiki(svc.conf.Wiki.Enabled),
+		withRUM(rumProxy, restserver.MiddlewareAuth(authIdentity)),
 		withAPIV3Basic(svc.Cap,
 			restserver.MiddlewareAuth(authIdentity),
 		),
@@ -667,6 +678,15 @@ func withWiki(enabled bool) restserver.OptionFunc {
 		}
 
 		wiki.Load(rg)
+	}
+}
+
+// withRUM registers the optional same-origin browser reporting proxy.
+func withRUM(proxy *rum.Proxy, auth gin.HandlerFunc) restserver.OptionFunc {
+	return func(rg *gin.RouterGroup) {
+		if proxy != nil {
+			proxy.Load(rg, auth)
+		}
 	}
 }
 

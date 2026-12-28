@@ -298,6 +298,27 @@ externalRedis:
 
 自监控组件的配置、采集链路、存储限制及验证要求见 [自监控指南](MONITORING.md)。
 
+## Application 浏览器 RUM 上报
+
+RUM 默认关闭。使用 Helm 或 Helmfile 时，配置 `application.config.rum`：
+
+```yaml
+application:
+  config:
+    rum:
+      enabled: true
+      endpoint: "https://collector.example.com"
+      token: "<token>"
+```
+
+`endpoint` 填写 Application 可访问的 Collector 基础地址，不含 `/v1/rum`、凭证、查询参数或片段。需要鉴权时请使用 HTTPS，`token` 填写仅有 RUM 写入权限的原始 Token，不含 `Bearer` 前缀。无需鉴权时可省略 `token`。
+
+Helm 会将 `token` 写入 Application ConfigMap。请限制配置的读取权限，不要将真实 Token 提交到仓库。
+
+使用 Docker Compose 时，在生成配置前修改 `install/docker-compose/bk-nodemgr/templates/config/bk-nodemgr-application.yml.tpl` 中的 `rum` 配置；二进制部署修改 Application 配置中的同名字段。
+
+启用后无需重新构建前端。浏览器以 `bk-nodemgr` 为应用名，向站点根路径下的 `rum/v1/rum` 发送 POST 请求。入口代理需将该路径转发至 Application，并保留外部 Host。上报沿用 Application 基础服务的认证配置，由 Application 向 Collector 注入凭证。登录后可在浏览器网络面板确认上报返回 `204`，请求中不应出现 Collector 地址或 Token。旧版前端构建变量 `BK_RUM_APP_NAME`、`BK_RUM_ENDPOINT`、`BK_RUM_TOKEN` 不再生效。
+
 ## Application 登录接口
 
 `application.config.bkSaaS.bkLogin.useLegacyAPI` 默认为 `false`。保持默认值且 `authType=bk_token` 时，所有租户模式均使用 `/open/bk-tokens/userinfo/`，需要配置可访问该接口的 `endpoints` 和网关应用凭证 `appCode`、`appSecret`，以及所选 `authMode` 所需的认证参数。`loginURL` 仍用于浏览器登录跳转，不能代替 API 网关地址。

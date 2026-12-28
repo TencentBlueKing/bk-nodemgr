@@ -9,6 +9,12 @@ tenantMode: single
 web:
   allowedLoginRedirectOrigins: []
 
+# Browser reporting proxy. Set the collector base URL without /v1/rum.
+rum:
+  enabled: false
+  endpoint: ""
+  token: ""
+
 # Serve the embedded product Wiki at /wiki/ only when explicitly enabled.
 wiki:
   enabled: false

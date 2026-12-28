@@ -147,6 +147,7 @@ func (h *handler) Index(ctx *gin.Context) {
 		"OPS_OUT_BAND_PROTOCOLS":         h.frontSetting.OpsOutBandProtocols(),
 		"UNASSIGNED_NETWORK_AREA_ID":     h.frontSetting.UnassignedNetworkAreaID(),
 		"ENABLE_NOTICE":                  h.frontSetting.EnableNotice(),
+		"ENABLE_RUM":                     h.frontSetting.EnableRUM(),
 		"APP_VERSION":                    version.VERSION,
 		"LOGIN_NAME":                     loginName,
 		"BK_IAM_SYSTEM_ID_BK_NODEMGR":    h.frontSetting.BKIamSystemIDBKNodemgr(),

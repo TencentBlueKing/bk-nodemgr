@@ -1224,6 +1224,14 @@ application:
     web:
       allowedLoginRedirectOrigins: []
 
+    ## Browser RUM reporting.
+    rum:
+      enabled: false
+      # Collector base URL without /v1/rum. Use HTTPS for authenticated reporting.
+      endpoint: ""
+      # Optional RUM collector token without the Bearer prefix.
+      token: ""
+
     ## Serve the embedded product Wiki at /wiki/ only when explicitly enabled.
     wiki:
       enabled: false

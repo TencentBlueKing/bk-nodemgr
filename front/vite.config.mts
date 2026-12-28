@@ -10,7 +10,7 @@ import Vue from '@vitejs/plugin-vue';
 import VueJsx from '@vitejs/plugin-vue-jsx';
 
 export default ({ mode }: { mode: string }) => {
-  const env = loadEnv(mode, process.cwd(), 'BK_');
+  const env = loadEnv(mode, process.cwd(), ['BK_', 'ENABLE_RUM']);
   const trimmedSite = (env.BK_SITE_URL || '').trim().replace(/^\/+|\/+$/g, '');
   const siteURL = trimmedSite ? `/${trimmedSite}/` : '/';
   const sitePrefix = trimmedSite ? `/${trimmedSite}` : '';
@@ -55,20 +55,17 @@ export default ({ mode }: { mode: string }) => {
             referer: env.BK_API_BASE_URL,
           },
         },
-        // RUM 上报本地代理：dev 下 SDK 以同源相对路径 /bk-rum 上报，由 dev server 转发到真实 Collector，规避 CORS。
-        ...(env.BK_RUM_ENDPOINT?.trim() ? {
-          '/bk-rum': {
-            target: env.BK_RUM_ENDPOINT.trim(),
-            changeOrigin: true,
-            secure: true,
-            rewrite: rumPath => rumPath.replace(/^\/bk-rum/, ''),
-          },
-        } : {}),
+        [`${sitePrefix}/rum/`]: {
+          target: env.BK_API_BASE_URL,
+          changeOrigin: true,
+          secure: true,
+          ...(stripSitePrefix ? { rewrite: stripSitePrefix } : {}),
+        },
       },
     },
 
-    // 环境变量前缀
-    envPrefix: 'BK_',
+    // Only expose the public build settings used by the browser, not all BK_ variables.
+    envPrefix: ['BK_NODE_ENV', 'BK_API_PREFIX', 'BK_SHARED_RES_BASE_JS_URL'],
 
     // 路径别名
     resolve: {

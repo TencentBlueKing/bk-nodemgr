@@ -97,6 +97,9 @@ type IFrontSetting interface {
 	// EnableNotice the front setting field.
 	EnableNotice() bool
 
+	// EnableRUM reports whether the same-origin reporting proxy is enabled.
+	EnableRUM() bool
+
 	// BKIamSystemIDBKNodemgr the front setting field.
 	BKIamSystemIDBKNodemgr() string
 
@@ -133,6 +136,7 @@ type FrontSetting struct {
 	unassignedNetworkAreaID     int64
 
 	enableNotice bool
+	enableRUM    bool
 
 	bkIamSystemIDBKNodemgr string
 	bkIamSystemIDBKCmdb    string
@@ -194,6 +198,9 @@ type Option struct {
 	// EnableNotice controls whether the notice feature is enabled.
 	EnableNotice bool
 
+	// EnableRUM controls browser reporting through Application.
+	EnableRUM bool
+
 	// BKIamSystemIDBKNodemgr is the bk iam system id.
 	BKIamSystemIDBKNodemgr string
 
@@ -241,6 +248,7 @@ func NewFrontSetting(opt Option) (*FrontSetting, error) {
 		opsOutBandProtocols:         opt.OpsOutBandProtocols,
 		unassignedNetworkAreaID:     opt.UnassignedNetworkAreaID,
 		enableNotice:                opt.EnableNotice,
+		enableRUM:                   opt.EnableRUM,
 		bkIamSystemIDBKNodemgr:      opt.BKIamSystemIDBKNodemgr,
 		bkIamSystemIDBKCmdb:         opt.BKIamSystemIDBKCmdb,
 	}, nil
@@ -372,6 +380,11 @@ func (setting *FrontSetting) BKSharedResBaseJSURL() string {
 // BKAppNavOpenSourceURL get bk app nav open source url.
 func (setting *FrontSetting) BKAppNavOpenSourceURL() string {
 	return setting.bkAppNavOpenSourceURL
+}
+
+// EnableRUM reports whether the browser should load the RUM SDK.
+func (setting *FrontSetting) EnableRUM() bool {
+	return setting.enableRUM
 }
 
 // EnableNotice get enable notice.
