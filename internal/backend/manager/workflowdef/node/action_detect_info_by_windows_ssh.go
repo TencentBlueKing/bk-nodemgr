@@ -175,8 +175,6 @@ func (act *actionDetectInfoByWindowsSSH) Do(ctx *action.InstanceContext) (err er
 
 			return nil
 		}(),
-		Ciphers: sshx.WindowsCompatibleCiphers(),
-		MACs:    sshx.WindowsCompatibleMACs(),
 	}
 
 	client, err := sshx.NewClient(std.Context(), sshConfig, sshx.DefaultTimeout)

@@ -18,7 +18,13 @@
 
 package sshx
 
-import "testing"
+import (
+	"slices"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"golang.org/x/crypto/ssh"
+)
 
 func TestConfig_getAddr(t *testing.T) {
 	for _, tt := range []struct {
@@ -35,5 +41,75 @@ func TestConfig_getAddr(t *testing.T) {
 				t.Errorf("getAddr() = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestApplyAllAlgorithms(t *testing.T) {
+	var client ssh.ClientConfig
+	applyAllAlgorithms(&client)
+	secure := ssh.SupportedAlgorithms()
+	insecure := ssh.InsecureAlgorithms()
+	for _, tc := range []struct {
+		name string
+		got  []string
+		want []string
+	}{
+		{name: "key exchanges", got: client.KeyExchanges, want: append(secure.KeyExchanges, insecure.KeyExchanges...)},
+		{name: "ciphers", got: client.Ciphers, want: append(secure.Ciphers, insecure.Ciphers...)},
+		{name: "MACs", got: client.MACs, want: append(secure.MACs, insecure.MACs...)},
+		{name: "host key algorithms", got: client.HostKeyAlgorithms, want: append(secure.HostKeys, insecure.HostKeys...)},
+	} {
+		if !slices.Equal(tc.got, tc.want) {
+			t.Errorf("unexpected %s: %v", tc.name, tc.got)
+		}
+	}
+}
+
+func TestSetAllowInsecureAlgorithms(t *testing.T) {
+	algorithmPolicy.Lock()
+	algorithmPolicy.configured = true
+	algorithmPolicy.allowInsecure = true
+	algorithmPolicy.Unlock()
+	t.Cleanup(func() {
+		algorithmPolicy.Lock()
+		algorithmPolicy.configured = true
+		algorithmPolicy.allowInsecure = false
+		algorithmPolicy.Unlock()
+	})
+	require.NoError(t, SetAllowInsecureAlgorithms(true))
+	require.ErrorContains(t, SetAllowInsecureAlgorithms(false), "already initialized")
+	var client ssh.ClientConfig
+	applyConfiguredAlgorithms(&client)
+	require.True(t, slices.Equal(client.Ciphers, append(ssh.SupportedAlgorithms().Ciphers, ssh.InsecureAlgorithms().Ciphers...)))
+	require.True(t, slices.Equal(client.KeyExchanges, append(ssh.SupportedAlgorithms().KeyExchanges, ssh.InsecureAlgorithms().KeyExchanges...)))
+	require.True(t, slices.Equal(client.MACs, append(ssh.SupportedAlgorithms().MACs, ssh.InsecureAlgorithms().MACs...)))
+	require.True(t, slices.Equal(client.HostKeyAlgorithms, append(ssh.SupportedAlgorithms().HostKeys, ssh.InsecureAlgorithms().HostKeys...)))
+
+	algorithmPolicy.Lock()
+	algorithmPolicy.configured = false
+	algorithmPolicy.allowInsecure = false
+	algorithmPolicy.Unlock()
+	require.NoError(t, SetAllowInsecureAlgorithms(false))
+	require.NoError(t, SetAllowInsecureAlgorithms(false))
+	require.ErrorContains(t, SetAllowInsecureAlgorithms(true), "already initialized")
+	applyConfiguredAlgorithms(&client)
+	require.True(t, slices.Equal(client.Ciphers, ssh.SupportedAlgorithms().Ciphers))
+}
+
+func TestApplySecureAlgorithms(t *testing.T) {
+	var client ssh.ClientConfig
+	applySecureAlgorithms(&client)
+	want := ssh.SupportedAlgorithms()
+	if !slices.Equal(client.KeyExchanges, want.KeyExchanges) {
+		t.Errorf("unexpected key exchanges: %v", client.KeyExchanges)
+	}
+	if !slices.Equal(client.Ciphers, want.Ciphers) {
+		t.Errorf("unexpected ciphers: %v", client.Ciphers)
+	}
+	if !slices.Equal(client.MACs, want.MACs) {
+		t.Errorf("unexpected MACs: %v", client.MACs)
+	}
+	if !slices.Equal(client.HostKeyAlgorithms, want.HostKeys) {
+		t.Errorf("unexpected host key algorithms: %v", client.HostKeyAlgorithms)
 	}
 }

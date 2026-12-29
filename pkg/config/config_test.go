@@ -884,6 +884,22 @@ func TestFileService_DownloaderUseEnvProxyDefaultsAndOverride(t *testing.T) {
 	assert.True(t, loaded.Downloader.UseEnvProxy)
 }
 
+func TestServicesSSHXConfig(t *testing.T) {
+	backend := NewBackendService()
+	assert.False(t, backend.SSHX.AllowInsecureAlgorithms)
+	require.NoError(t, backend.SSHX.Validate())
+	relay := NewRelayService()
+	assert.False(t, relay.SSHX.AllowInsecureAlgorithms)
+	require.NoError(t, relay.SSHX.Validate())
+
+	configPath := filepath.Join(t.TempDir(), "config.yaml")
+	require.NoError(t, os.WriteFile(configPath, []byte("sshx:\n  allowInsecureAlgorithms: true\n"), 0o600))
+	require.NoError(t, backend.LoadFromFile(configPath))
+	assert.True(t, backend.SSHX.AllowInsecureAlgorithms)
+	require.NoError(t, relay.LoadFromFile(configPath))
+	assert.True(t, relay.SSHX.AllowInsecureAlgorithms)
+}
+
 func TestWindowsInstallMethodDefault(t *testing.T) {
 	svc := NewApplicationService()
 	require.Equal(t, "wmi", svc.Front.WindowsInstallMethodDefault)

@@ -29,6 +29,7 @@ import (
 	"path"
 	"runtime/debug"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
@@ -98,8 +99,6 @@ type Config struct {
 	Password   string
 	AuthMethod AuthMethod
 	PrivateKey []byte
-	Ciphers    []string
-	MACs       []string
 }
 
 // Validate validate the config.
@@ -150,27 +149,56 @@ func (conf *Config) getAddr() string {
 // DefaultTimeout is the default timeout for building the connection.
 const DefaultTimeout = 30 * time.Second
 
-// WindowsCompatibleCiphers returns SSH ciphers for legacy Windows SSH servers.
-//
-// Keep the default secure cipher order first, then append aes128-cbc because
-// some old Windows SSH services only advertise CBC ciphers.
-func WindowsCompatibleCiphers() []string {
-	var conf ssh.Config
-	conf.SetDefaults()
-
-	return append(conf.Ciphers, ssh.InsecureCipherAES128CBC)
+func applySecureAlgorithms(client *ssh.ClientConfig) {
+	secure := ssh.SupportedAlgorithms()
+	client.KeyExchanges = secure.KeyExchanges
+	client.Ciphers = secure.Ciphers
+	client.MACs = secure.MACs
+	client.HostKeyAlgorithms = secure.HostKeys
 }
 
-// WindowsCompatibleMACs returns SSH MACs for legacy Windows SSH servers.
-//
-// Use non-ETM MACs because some old Windows SSH services close the connection
-// after KEX when CBC is combined with ETM MACs.
-func WindowsCompatibleMACs() []string {
-	return []string{
-		ssh.HMACSHA256,
-		ssh.HMACSHA512,
-		ssh.HMACSHA1,
+func applyAllAlgorithms(client *ssh.ClientConfig) {
+	secure := ssh.SupportedAlgorithms()
+	insecure := ssh.InsecureAlgorithms()
+	client.KeyExchanges = append(secure.KeyExchanges, insecure.KeyExchanges...)
+	client.Ciphers = append(secure.Ciphers, insecure.Ciphers...)
+	client.MACs = append(secure.MACs, insecure.MACs...)
+	client.HostKeyAlgorithms = append(secure.HostKeys, insecure.HostKeys...)
+}
+
+var algorithmPolicy = struct {
+	sync.RWMutex
+	configured    bool
+	allowInsecure bool
+}{}
+
+// SetAllowInsecureAlgorithms configures the SSH algorithms advertised by clients.
+// It must be called during service initialization.
+func SetAllowInsecureAlgorithms(allowInsecure bool) error {
+	algorithmPolicy.Lock()
+	defer algorithmPolicy.Unlock()
+	if algorithmPolicy.configured {
+		if algorithmPolicy.allowInsecure == allowInsecure {
+			return nil
+		}
+
+		return fmt.Errorf("ssh algorithm policy already initialized")
 	}
+	algorithmPolicy.configured = true
+	algorithmPolicy.allowInsecure = allowInsecure
+
+	return nil
+}
+
+func applyConfiguredAlgorithms(client *ssh.ClientConfig) {
+	algorithmPolicy.RLock()
+	allowInsecure := algorithmPolicy.allowInsecure
+	algorithmPolicy.RUnlock()
+	if allowInsecure {
+		applyAllAlgorithms(client)
+		return
+	}
+	applySecureAlgorithms(client)
 }
 
 // NewClient new a ssh client.
@@ -196,12 +224,7 @@ func NewClient(ctx context.Context, config *Config, timeout time.Duration) (*Cli
 		},
 		Timeout: timeout,
 	}
-	if len(config.Ciphers) > 0 {
-		sshConf.Config.Ciphers = config.Ciphers
-	}
-	if len(config.MACs) > 0 {
-		sshConf.Config.MACs = config.MACs
-	}
+	applyConfiguredAlgorithms(sshConf)
 
 	switch config.AuthMethod {
 	case AuthMethodPassword:

@@ -188,6 +188,7 @@ type BackendService struct {
 	NodeEventDataID    NodeEventDataID    `yaml:"nodeEventDataID" usage:"node event data-id config"`
 	Jinja2x            Jinja2x            `yaml:"jinja2x" usage:"embedded jinja2 renderer config"`
 	WMI                WMI                `yaml:"wmi" usage:"embedded WMI HTTP service config"`
+	SSHX               SSHX               `yaml:"sshx" usage:"SSH client algorithm policy"`
 	Workflow           Workflow           `yaml:"workflow" usage:"workflow config of backend service"`
 	InfoServer         HTTPServer         `yaml:"infoServer" usage:"info server config of backend service"`
 	AdminServer        HTTPServer         `yaml:"adminServer" usage:"admin server config of backend service"`
@@ -516,6 +517,7 @@ func NewBackendService() *BackendService {
 			TraceService: TraceService{TraceServiceName: defaultBackendWMITraceServiceName},
 			PortRange:    WMIPortRange{Start: defaultWMIStartPort, End: defaultWMIEndPort},
 		},
+		SSHX: SSHX{AllowInsecureAlgorithms: false},
 		Jinja2x: Jinja2x{
 			TraceService: TraceService{TraceServiceName: defaultBackendJinja2xTraceServiceName},
 			PortRange:    Jinja2xPortRange{Start: defaultBackendJinja2xStartPort, End: defaultBackendJinja2xEndPort},
@@ -729,6 +731,10 @@ func (svc *BackendService) Validate() error {
 
 	if err := svc.WMI.Validate(); err != nil {
 		return fmt.Errorf("failed to validate WMI config: %w", err)
+	}
+
+	if err := svc.SSHX.Validate(); err != nil {
+		return fmt.Errorf("failed to validate SSH client config: %w", err)
 	}
 
 	if err := svc.Jinja2x.Validate(); err != nil {

@@ -1238,6 +1238,16 @@ const (
 	defaultWMIEndPort   = 28169
 )
 
+// SSHX configures the SSH algorithms advertised by the SSH client.
+type SSHX struct {
+	AllowInsecureAlgorithms bool `yaml:"allowInsecureAlgorithms" usage:"allow insecure SSH algorithms in addition to secure algorithms"`
+}
+
+// Validate validates the SSH client configuration.
+func (conf SSHX) Validate() error {
+	return nil
+}
+
 // WMI configures the embedded WMI HTTP service.
 type WMI struct {
 	TraceService `yaml:",inline"`

@@ -14,6 +14,12 @@
 
 主要用于服务发现，最低版本`>=3.0`，建议使用`>=3.5.6`
 
+## 目标主机 SSH 兼容性
+
+通过 SSH 探测或安装节点时，Backend 和 Relay 的 SSH 握手算法由部署配置 `sshx.allowInsecureAlgorithms` 统一控制。默认为 `false`，仅使用安全算法；设为 `true` 会同时启用全部算法（含已知不安全算法），需在部署或升级时重启相应服务生效。部署或升级前，按目标主机的操作系统和 SSH 服务版本选取代表性主机，验证实际使用的连接路径。
+
+若出现 `ssh: no common algorithm`，少量主机可按 [SSH 连接 FAQ](../faq/ssh.md) 升级目标主机的 SSH 服务；批量受影响时，参见 [多台低版本操作系统主机 SSH 算法协商失败](troubleshooting/ssh_algorithm_negotiation.md)。
+
 ## 第三方资源与权限申请
 
 安装前请为 `bk-nodemgr` 按 [第三方 APIGateway 资源使用清单](installation/thirdparty_apigateway_permission.md) 申请权限。
@@ -96,6 +102,9 @@ config:
     port: 28104
     authIdentity: none
 
+  # 目标主机 SSH 算法策略。false: 仅使用安全算法（默认）；true: 同时允许全部算法。
+  sshx:
+    allowInsecureAlgorithms: false
   # 服务实例配置
   workflow:
     workerNum: 4096 # 单台Pod的工作流上限, 直接影响Pod的服务效率

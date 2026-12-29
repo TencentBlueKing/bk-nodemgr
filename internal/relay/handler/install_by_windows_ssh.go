@@ -131,8 +131,6 @@ func generateWindowsSSHClient(
 		IP:      ip,
 		Port:    port,
 		User:    user,
-		Ciphers: sshx.WindowsCompatibleCiphers(),
-		MACs:    sshx.WindowsCompatibleMACs(),
 	}
 
 	switch loginMode {

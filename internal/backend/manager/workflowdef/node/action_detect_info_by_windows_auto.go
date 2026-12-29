@@ -185,8 +185,6 @@ func (act *actionDetectInfoByWindowsAuto) detectByWindowsSSH(std *nodeUtils.Node
 
 			return nil
 		}(),
-		Ciphers: sshx.WindowsCompatibleCiphers(),
-		MACs:    sshx.WindowsCompatibleMACs(),
 	}, sshx.DefaultTimeout)
 	if err != nil {
 		return windowsSSHDetectResult{}, fmt.Errorf("failed to generate new ssh client: %w", err)

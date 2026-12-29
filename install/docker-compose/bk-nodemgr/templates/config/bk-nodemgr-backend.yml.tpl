@@ -12,6 +12,10 @@ wiki:
   application:
     prefixURL: ""
 
+# SSH algorithm policy. false allows only secure algorithms; true allows all algorithms, including insecure ones.
+sshx:
+  allowInsecureAlgorithms: false
+
 # infoServer defines self info http server settings.
 infoServer:
   # listening IP and Port.
