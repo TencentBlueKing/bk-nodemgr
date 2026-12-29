@@ -26,6 +26,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"math"
 	"net"
 	"runtime"
 	"strconv"
@@ -75,6 +76,7 @@ import (
 	restclient "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/client"
 	restdiscovery "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/discovery"
 	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/cache"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/criteria"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/crypter"
@@ -122,6 +124,9 @@ const (
 	mongoMaxPoolSize     = uint64(500)
 	mongoMinPoolSize     = uint64(5)
 	mongoMaxConnIdleTime = 3 * time.Minute
+
+	// Limit global setting reads to one refresh per backend every five seconds.
+	cmdbTopoTTLRefreshInterval = 5 * time.Second
 
 	serverName        = "backend"
 	jinja2xServerName = "backend-jinja2x"
@@ -541,6 +546,7 @@ func (svc *Service) newCMDBHandler() (cmdb.IHandler, error) {
 		return nil, fmt.Errorf("failed to new apigw client for cmdb: %w", err)
 	}
 
+	ttlCache := cache.NewMemoryCache(cmdbTopoTTLRefreshInterval)
 	cmdbHandler, err := cmdb.New(
 		apiGwClientCapability,
 		&cmdb.Config{
@@ -548,12 +554,41 @@ func (svc *Service) newCMDBHandler() (cmdb.IHandler, error) {
 			VirtualUserConfig: virtualUserConfig,
 		},
 		cmdb.WithCache(rediscache.NewRedisCache(svc.Cap.RedisClient, rediscache.DefaultTimeout)),
+		cmdb.WithTopoCacheTTL(func(nCtx contextx.IContext) (time.Duration, error) {
+			data, err := ttlCache.GetOrLoad(nCtx, globalsettings.CMDBTopoCacheTTLSeconds, loadCMDBTopoCacheTTL)
+			if err != nil {
+				return 0, fmt.Errorf("failed to load CMDB topology cache TTL: %w", err)
+			}
+
+			seconds, err := conv.ToInt64(string(data))
+			if err != nil {
+				return 0, fmt.Errorf("failed to parse CMDB topology cache TTL: %w", err)
+			}
+
+			return time.Duration(seconds) * time.Second, nil
+		}),
 	)
 	if err != nil {
 		return nil, err
 	}
 
 	return cmdbHandler, nil
+}
+
+func loadCMDBTopoCacheTTL(ctx context.Context) ([]byte, error) {
+	// Bound the shared refresh independently of the initiating request's lifetime.
+	refreshCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+	defer cancel()
+
+	const settingName = globalsettings.CMDBTopoCacheTTLSeconds
+	value := globalsettings.Get(contextx.FromContext(refreshCtx), settingName, "")
+	seconds, err := conv.ToInt64(value)
+	if err != nil || seconds < 0 || seconds > math.MaxInt64/int64(time.Second) {
+		logger.G.Sys().With("setting", settingName).Warn("missing or invalid CMDB topology cache TTL, using default")
+		value = globalsettings.CMDBTopoCacheTTLSecondsDefault
+	}
+
+	return []byte(value), nil
 }
 
 func (svc *Service) newGSEHandler() (gse.IHandler, error) {
