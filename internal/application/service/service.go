@@ -604,13 +604,13 @@ func (svc *Service) registerBasicServer() error {
 	}
 
 	var rumProxy *rum.Proxy
-	var traceSkipConfigs []restserver.TraceSkipConfig
+	var traceSkipConfigs []restserver.SkipConfig
 	if svc.conf.RUM.Enabled {
 		rumProxy, err = rum.NewProxy(svc.conf.RUM)
 		if err != nil {
 			return fmt.Errorf("failed to initialize RUM proxy: %w", err)
 		}
-		traceSkipConfigs = []restserver.TraceSkipConfig{
+		traceSkipConfigs = []restserver.SkipConfig{
 			{Path: rum.ReportPath, Methods: []string{http.MethodPost}},
 		}
 	}

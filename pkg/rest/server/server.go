@@ -153,8 +153,10 @@ type Options struct {
 	ShutdownTimeout  time.Duration
 	TraceServiceName string
 	TraceSampleRate  float64
-	// TraceSkipConfigs adds server-specific exclusions to the default HEAD rule.
-	TraceSkipConfigs []TraceSkipConfig
+	// TraceSkipConfigs adds server tracing exclusions to the default HEAD rule.
+	TraceSkipConfigs []SkipConfig
+	// LogSkipConfigs adds exclusions to the default request and response log rules.
+	LogSkipConfigs []SkipConfig
 }
 
 // NewServer creates a new restful API server.
@@ -192,30 +194,23 @@ func NewServer(ctx context.Context, opts Options, apiOptFns ...OptionFunc) (*Ser
 	// Set authentication middleware.
 	svr.engine.Use(MiddlewareContext())
 
-	traceSkipConfigs := make([]TraceSkipConfig, 0, 1+len(opts.TraceSkipConfigs))
-	traceSkipConfigs = append(traceSkipConfigs, TraceSkipConfig{Path: "*", Methods: []string{http.MethodHead}})
-	traceSkipConfigs = append(traceSkipConfigs, opts.TraceSkipConfigs...)
+	traceSkip := newSkipRules([]SkipConfig{
+		{Path: "*", Methods: []string{http.MethodHead}},
+	}, opts.TraceSkipConfigs)
 	// nolint: contextcheck
-	svr.engine.Use(middlewareTracing(svr.tracerSvc, traceSkipConfigs)...)
+	svr.engine.Use(middlewareTracing(svr.tracerSvc, traceSkip)...)
 
 	// Set request id middleware.
 	svr.engine.Use(MiddlewareSetRequestID(opts.RequestIDSetter))
 
-	// Set received log middleware.
-	svr.engine.Use(middlewareReceivedLog([]logSkipConfig{
+	logSkip := newSkipRules([]SkipConfig{
 		{Path: "/ping", Methods: allMethods()},
 		{Path: "/healthz", Methods: allMethods()},
 		{Path: "/metrics", Methods: allMethods()},
 		{Path: "/", Methods: []string{http.MethodHead}},
-	}))
-
-	// Set done log middleware.
-	svr.engine.Use(middlewareReturnedLog([]logSkipConfig{
-		{Path: "/ping", Methods: allMethods()},
-		{Path: "/healthz", Methods: allMethods()},
-		{Path: "/metrics", Methods: allMethods()},
-		{Path: "/", Methods: []string{http.MethodHead}},
-	}))
+	}, opts.LogSkipConfigs)
+	svr.engine.Use(middlewareReceivedLog(logSkip))
+	svr.engine.Use(middlewareReturnedLog(logSkip))
 
 	// Set metrics monitor.
 	svr.metrics = restmetrics.NewMonitor("server_"+opts.Name,
