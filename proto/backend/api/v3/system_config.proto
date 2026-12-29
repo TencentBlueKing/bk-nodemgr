@@ -65,8 +65,20 @@ message SystemConfig {
     // 安装器管理的防火墙功能：gse、nodemgr；空数组表示不管理规则。不返回允许访问的
     // IP/CIDR。
     repeated string firewall_features = 12;
+    // 插件 V3 安装的数据目录；为空表示未配置覆盖值。
+    string v3_data_dir = 13;
+    // 按插件名（非插件包名）配置的数据目录覆盖值。
+    map<string, SystemConfigPluginOverride> plugin_overrides = 14;
   }
   repeated GSEDeployConfig gse_deploy_configs = 8;
+}
+
+// 单个插件的数据目录覆盖值，空字段沿用对应版本的通用配置。
+message SystemConfigPluginOverride {
+  // 插件 V2 兼容安装的数据目录。
+  string v2_data_dir = 1;
+  // 插件 V3 安装的数据目录。
+  string v3_data_dir = 2;
 }
 
 // 查询 Backend 业务配置，无筛选参数。

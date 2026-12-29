@@ -88,6 +88,28 @@
                 <dd>{{ item.v2_run_dir || t('platform.systemConfig.noOverride') }}</dd>
                 <dt>{{ t('platform.systemConfig.v2DataDir') }}</dt>
                 <dd>{{ item.v2_data_dir || t('platform.systemConfig.noOverride') }}</dd>
+                <dt>{{ t('platform.systemConfig.v3DataDir') }}</dt>
+                <dd>{{ item.v3_data_dir || t('platform.systemConfig.noOverride') }}</dd>
+                <dt>{{ t('platform.systemConfig.pluginOverrides') }}</dt>
+                <dd>
+                  <table v-if="Object.keys(item.plugin_overrides ?? {}).length" class="plugin-overrides">
+                    <thead>
+                      <tr>
+                        <th>{{ t('platform.systemConfig.pluginName') }}</th>
+                        <th>{{ t('platform.systemConfig.v2DataDir') }}</th>
+                        <th>{{ t('platform.systemConfig.v3DataDir') }}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="(override, pluginName) in item.plugin_overrides" :key="pluginName">
+                        <td>{{ pluginName }}</td>
+                        <td>{{ override.v2_data_dir || t('platform.systemConfig.inheritDataDir') }}</td>
+                        <td>{{ override.v3_data_dir || t('platform.systemConfig.inheritDataDir') }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <template v-else>{{ t('platform.systemConfig.noOverride') }}</template>
+                </dd>
                 <dt>{{ t('platform.systemConfig.zoneID') }}</dt>
                 <dd>{{ item.zone_id || t('platform.systemConfig.noOverride') }}</dd>
                 <dt>{{ t('platform.systemConfig.cityID') }}</dt>
@@ -236,6 +258,25 @@ onMounted(loadSystemConfig);
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.plugin-overrides {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.plugin-overrides th,
+.plugin-overrides td {
+  padding: 8px 12px;
+  border: 1px solid #dcdee5;
+}
+
+.plugin-overrides th {
+  background: #f5f7fa;
+  font-weight: normal;
+  text-align: left;
 }
 
 .deploy-config + .deploy-config {

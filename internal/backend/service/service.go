@@ -495,6 +495,14 @@ func (svc *Service) initialSystemConfig() {
 			proxyMode = types.SystemConfigHTTPProxyModeSpecified
 		}
 
+		pluginOverrides := make(map[string]types.SystemConfigPluginOverride, len(conf.PluginCustom.PluginOverrides))
+		for pluginName, override := range conf.PluginCustom.PluginOverrides {
+			pluginOverrides[pluginName] = types.SystemConfigPluginOverride{
+				V2DataDir: override.V2DataDir,
+				V3DataDir: override.V3DataDir,
+			}
+		}
+
 		deployConfigs = append(deployConfigs, types.SystemConfigGSEDeploy{
 			Generation:       conf.Generation,
 			OSType:           conf.OsType,
@@ -504,6 +512,8 @@ func (svc *Service) initialSystemConfig() {
 			HostIDPath:       conf.PluginCustom.HostIDPath,
 			V2RunDir:         conf.PluginCustom.V2RunDir,
 			V2DataDir:        conf.PluginCustom.V2DataDir,
+			V3DataDir:        conf.PluginCustom.V3DataDir,
+			PluginOverrides:  pluginOverrides,
 			ZoneID:           conf.Custom.ZoneID,
 			CityID:           conf.Custom.CityID,
 			HTTPProxyMode:    proxyMode,

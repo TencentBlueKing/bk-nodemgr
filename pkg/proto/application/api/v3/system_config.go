@@ -46,18 +46,27 @@ func (x *GetSystemConfigResp) ConvertSystemConfigFromTypes(value types.SystemCon
 		},
 		CloudSecurityGroup: &SystemConfig_CloudSecurityGroup{Enabled: value.CloudSecurityGroup.Enabled},
 		GseDeployConfigs: conv.SliceToSlice(value.GSEDeployConfigs, func(conf types.SystemConfigGSEDeploy) *SystemConfig_GSEDeployConfig {
+			pluginOverrides := make(map[string]*SystemConfigPluginOverride, len(conf.PluginOverrides))
+			for pluginName, override := range conf.PluginOverrides {
+				pluginOverrides[pluginName] = &SystemConfigPluginOverride{
+					V2DataDir: override.V2DataDir,
+					V3DataDir: override.V3DataDir,
+				}
+			}
 			return &SystemConfig_GSEDeployConfig{
-				Generation:     conf.Generation,
-				OsType:         conf.OSType,
-				BaseWorkDir:    conf.BaseWorkDir,
-				BaseDeployDir:  conf.BaseDeployDir,
-				ExtraConfigDir: conf.ExtraConfigDir,
-				HostIdPath:     conf.HostIDPath,
-				V2RunDir:       conf.V2RunDir,
-				V2DataDir:      conf.V2DataDir,
-				ZoneId:         conf.ZoneID,
-				CityId:         conf.CityID,
-				HttpProxyMode:  string(conf.HTTPProxyMode),
+				Generation:      conf.Generation,
+				OsType:          conf.OSType,
+				BaseWorkDir:     conf.BaseWorkDir,
+				BaseDeployDir:   conf.BaseDeployDir,
+				ExtraConfigDir:  conf.ExtraConfigDir,
+				HostIdPath:      conf.HostIDPath,
+				V2RunDir:        conf.V2RunDir,
+				V2DataDir:       conf.V2DataDir,
+				V3DataDir:       conf.V3DataDir,
+				PluginOverrides: pluginOverrides,
+				ZoneId:          conf.ZoneID,
+				CityId:          conf.CityID,
+				HttpProxyMode:   string(conf.HTTPProxyMode),
 				FirewallFeatures: conv.SliceToSlice(conf.FirewallFeatures, func(feature types.FirewallFeature) string {
 					return string(feature)
 				}),

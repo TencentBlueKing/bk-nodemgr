@@ -20,6 +20,7 @@
 package systemconfig
 
 import (
+	"maps"
 	"slices"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
@@ -51,6 +52,7 @@ func (s *systemConfig) Get() types.SystemConfig {
 func cloneDeployConfigs(configs []types.SystemConfigGSEDeploy) []types.SystemConfigGSEDeploy {
 	cloned := slices.Clone(configs)
 	for i := range cloned {
+		cloned[i].PluginOverrides = maps.Clone(cloned[i].PluginOverrides)
 		cloned[i].FirewallFeatures = slices.Clone(cloned[i].FirewallFeatures)
 	}
 
