@@ -127,6 +127,7 @@ func generateWindowsSSHClient(
 ) (*sshx.Client, error) {
 
 	sshConf := &sshx.Config{
+		Windows: true,
 		Network: sshx.NetworkTCP,
 		IP:      ip,
 		Port:    port,

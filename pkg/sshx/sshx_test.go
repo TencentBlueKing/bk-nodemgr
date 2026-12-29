@@ -67,19 +67,24 @@ func TestApplyAllAlgorithms(t *testing.T) {
 
 func TestSetAllowInsecureAlgorithms(t *testing.T) {
 	algorithmPolicy.Lock()
-	algorithmPolicy.configured = true
-	algorithmPolicy.allowInsecure = true
+	configured, allowInsecure := algorithmPolicy.configured, algorithmPolicy.allowInsecure
+	algorithmPolicy.configured = false
+	algorithmPolicy.allowInsecure = false
 	algorithmPolicy.Unlock()
 	t.Cleanup(func() {
 		algorithmPolicy.Lock()
-		algorithmPolicy.configured = true
-		algorithmPolicy.allowInsecure = false
+		algorithmPolicy.configured = configured
+		algorithmPolicy.allowInsecure = allowInsecure
 		algorithmPolicy.Unlock()
 	})
 	require.NoError(t, SetAllowInsecureAlgorithms(true))
+	var windows ssh.ClientConfig
+	applyConfiguredAlgorithms(&windows, true)
+	require.True(t, slices.Contains(windows.Ciphers, ssh.InsecureCipherAES128CBC))
+	require.True(t, slices.Equal(windows.MACs, []string{ssh.HMACSHA256, ssh.HMACSHA512, ssh.HMACSHA1}))
 	require.ErrorContains(t, SetAllowInsecureAlgorithms(false), "already initialized")
 	var client ssh.ClientConfig
-	applyConfiguredAlgorithms(&client)
+	applyConfiguredAlgorithms(&client, false)
 	require.True(t, slices.Equal(client.Ciphers, append(ssh.SupportedAlgorithms().Ciphers, ssh.InsecureAlgorithms().Ciphers...)))
 	require.True(t, slices.Equal(client.KeyExchanges, append(ssh.SupportedAlgorithms().KeyExchanges, ssh.InsecureAlgorithms().KeyExchanges...)))
 	require.True(t, slices.Equal(client.MACs, append(ssh.SupportedAlgorithms().MACs, ssh.InsecureAlgorithms().MACs...)))
@@ -92,8 +97,12 @@ func TestSetAllowInsecureAlgorithms(t *testing.T) {
 	require.NoError(t, SetAllowInsecureAlgorithms(false))
 	require.NoError(t, SetAllowInsecureAlgorithms(false))
 	require.ErrorContains(t, SetAllowInsecureAlgorithms(true), "already initialized")
-	applyConfiguredAlgorithms(&client)
+	applyConfiguredAlgorithms(&client, false)
 	require.True(t, slices.Equal(client.Ciphers, ssh.SupportedAlgorithms().Ciphers))
+	require.True(t, slices.Equal(client.MACs, ssh.SupportedAlgorithms().MACs))
+	applyConfiguredAlgorithms(&windows, true)
+	require.True(t, slices.Equal(windows.MACs, client.MACs))
+	require.True(t, slices.Equal(windows.Ciphers, client.Ciphers))
 }
 
 func TestApplySecureAlgorithms(t *testing.T) {

@@ -92,6 +92,7 @@ func (net Network) Validate() error {
 
 // Config this is the config for sshx handler.
 type Config struct {
+	Windows    bool // True for Windows targets; other targets use the standard SSH policy.
 	Network    Network
 	IP         string
 	Port       int
@@ -190,15 +191,20 @@ func SetAllowInsecureAlgorithms(allowInsecure bool) error {
 	return nil
 }
 
-func applyConfiguredAlgorithms(client *ssh.ClientConfig) {
+func applyConfiguredAlgorithms(client *ssh.ClientConfig, windows bool) {
 	algorithmPolicy.RLock()
 	allowInsecure := algorithmPolicy.allowInsecure
 	algorithmPolicy.RUnlock()
-	if allowInsecure {
-		applyAllAlgorithms(client)
+	if !allowInsecure {
+		applySecureAlgorithms(client)
 		return
 	}
-	applySecureAlgorithms(client)
+
+	applyAllAlgorithms(client)
+	if windows {
+		// Some legacy Windows SSH servers disconnect after KEX when CBC is paired with an ETM MAC.
+		client.MACs = []string{ssh.HMACSHA256, ssh.HMACSHA512, ssh.HMACSHA1}
+	}
 }
 
 // NewClient new a ssh client.
@@ -224,7 +230,7 @@ func NewClient(ctx context.Context, config *Config, timeout time.Duration) (*Cli
 		},
 		Timeout: timeout,
 	}
-	applyConfiguredAlgorithms(sshConf)
+	applyConfiguredAlgorithms(sshConf, config.Windows)
 
 	switch config.AuthMethod {
 	case AuthMethodPassword:
