@@ -153,6 +153,8 @@ type Options struct {
 	ShutdownTimeout  time.Duration
 	TraceServiceName string
 	TraceSampleRate  float64
+	// TraceSkipConfigs adds server-specific exclusions to the default HEAD rule.
+	TraceSkipConfigs []TraceSkipConfig
 }
 
 // NewServer creates a new restful API server.
@@ -190,10 +192,11 @@ func NewServer(ctx context.Context, opts Options, apiOptFns ...OptionFunc) (*Ser
 	// Set authentication middleware.
 	svr.engine.Use(MiddlewareContext())
 
+	traceSkipConfigs := make([]TraceSkipConfig, 0, 1+len(opts.TraceSkipConfigs))
+	traceSkipConfigs = append(traceSkipConfigs, TraceSkipConfig{Path: "*", Methods: []string{http.MethodHead}})
+	traceSkipConfigs = append(traceSkipConfigs, opts.TraceSkipConfigs...)
 	// nolint: contextcheck
-	svr.engine.Use(middlewareTracing(svr.tracerSvc, []traceSkipConfig{
-		{Path: "*", Methods: []string{http.MethodHead}},
-	})...)
+	svr.engine.Use(middlewareTracing(svr.tracerSvc, traceSkipConfigs)...)
 
 	// Set request id middleware.
 	svr.engine.Use(MiddlewareSetRequestID(opts.RequestIDSetter))

@@ -24,6 +24,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -603,10 +604,14 @@ func (svc *Service) registerBasicServer() error {
 	}
 
 	var rumProxy *rum.Proxy
+	var traceSkipConfigs []restserver.TraceSkipConfig
 	if svc.conf.RUM.Enabled {
 		rumProxy, err = rum.NewProxy(svc.conf.RUM)
 		if err != nil {
 			return fmt.Errorf("failed to initialize RUM proxy: %w", err)
+		}
+		traceSkipConfigs = []restserver.TraceSkipConfig{
+			{Path: rum.ReportPath, Methods: []string{http.MethodPost}},
 		}
 	}
 
@@ -621,6 +626,7 @@ func (svc *Service) registerBasicServer() error {
 			ShutdownTimeout:  time.Duration(svc.conf.BasicServer.GracefulShutdownTimeoutSec) * time.Second,
 			TraceServiceName: svc.conf.BasicServer.TraceServiceName,
 			TraceSampleRate:  svc.conf.BasicServer.TraceSampleRate,
+			TraceSkipConfigs: traceSkipConfigs,
 			RequestIDSetter:  bksaasheader.NewBKSaasRequestIDSetter(),
 			StaticOptions: restserver.NewStaticOptions(svc.conf.BasicServer.StaticDir).
 				WithHTMLs("index.html").

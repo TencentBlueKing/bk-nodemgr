@@ -349,13 +349,13 @@ func middlewareReturnedLog(skipConfigs []logSkipConfig) gin.HandlerFunc {
 	}
 }
 
-// traceSkipConfig defines HTTP server tracing skip rules.
-type traceSkipConfig struct {
+// TraceSkipConfig defines HTTP server tracing skip rules.
+type TraceSkipConfig struct {
 	Path    string   // Exact URL path, or "*" for all paths.
 	Methods []string // Methods to skip. An empty list skips no methods.
 }
 
-func middlewareTracing(tracerSvc tracing.IService, skipConfigs []traceSkipConfig) []gin.HandlerFunc {
+func middlewareTracing(tracerSvc tracing.IService, skipConfigs []TraceSkipConfig) []gin.HandlerFunc {
 	return []gin.HandlerFunc{
 		otelgin.Middleware(tracerSvc.ServiceName(),
 			otelgin.WithTracerProvider(tracerSvc.TracerProvider()),
