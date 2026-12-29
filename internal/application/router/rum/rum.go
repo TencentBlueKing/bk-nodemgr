@@ -21,14 +21,19 @@ package rum
 
 import (
 	"bytes"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"syscall"
 	"time"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/config"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
+	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/ratelimit"
 	"github.com/gin-gonic/gin"
 )
@@ -43,28 +48,39 @@ const (
 
 // Proxy accepts only the SDK's JSON trace export, not arbitrary collector requests.
 type Proxy struct {
-	endpoint string
-	token    string
-	client   *http.Client
-	limiter  ratelimit.ILimiter
-	inFlight chan struct{}
-	origin   http.CrossOriginProtection
+	endpoint   string
+	token      string
+	client     *http.Client
+	limiter    ratelimit.ILimiter
+	logLimiter ratelimit.ILimiter
+	inFlight   chan struct{}
+	origin     http.CrossOriginProtection
 }
 
 // NewProxy creates a process-local proxy for a validated collector configuration.
 func NewProxy(conf config.ApplicationRUM) (*Proxy, error) {
-	limiter, err := ratelimit.NewMemory().NewLimiter("rum", ratelimit.TokenBucketRule{
+	limits := ratelimit.NewMemory()
+	limiter, err := limits.NewLimiter("rum", ratelimit.TokenBucketRule{
 		Limit: reportsPerSec, Interval: time.Second, Burst: reportsPerSec,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create RUM limiter: %w", err)
 	}
 
+	// Bound log volume during collector outages independently of report admission.
+	logLimiter, err := limits.NewLimiter("rum-log", ratelimit.TokenBucketRule{
+		Limit: 1, Interval: time.Second, Burst: 1,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to create RUM log limiter: %w", err)
+	}
+
 	return &Proxy{
-		endpoint: conf.Endpoint,
-		token:    conf.Token,
-		limiter:  limiter,
-		inFlight: make(chan struct{}, maxInFlight),
+		endpoint:   conf.Endpoint,
+		token:      conf.Token,
+		limiter:    limiter,
+		logLimiter: logLimiter,
+		inFlight:   make(chan struct{}, maxInFlight),
 		client: &http.Client{
 			Timeout: reportTimeout,
 			// Never follow a collector redirect with the report or the server credential.
@@ -141,8 +157,10 @@ func (p *Proxy) report(ctx *gin.Context) {
 		req.Header.Set("Authorization", "Bearer "+p.token)
 	}
 
+	start := time.Now()
 	resp, err := p.client.Do(req)
 	if err != nil {
+		p.logForwardFailure(ctx, time.Since(start), 0, err)
 		ctx.Status(http.StatusBadGateway)
 
 		return
@@ -151,9 +169,58 @@ func (p *Proxy) report(ctx *gin.Context) {
 
 	// The exporter only needs a success status. Never expose upstream bodies or headers.
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		p.logForwardFailure(ctx, time.Since(start), resp.StatusCode, nil)
 		ctx.Status(http.StatusBadGateway)
 
 		return
 	}
 	ctx.Status(http.StatusNoContent)
+}
+
+func (p *Proxy) logForwardFailure(ctx *gin.Context, cost time.Duration, status int, cause error) {
+	allowed, err := p.logLimiter.Allow(ctx.Request.Context())
+	if err != nil || !allowed {
+		return
+	}
+
+	rCtx, err := restserver.GenRestContext(ctx)
+	if err != nil {
+		logger.G.Sys().WithErr(err).Error("failed to get RUM request context")
+
+		return
+	}
+	log := logger.G.Biz(rCtx).WithDuration(cost)
+	if cause != nil {
+		log.WithErr(collectorError(cause)).Error("failed to forward RUM report")
+
+		return
+	}
+	log.With("upstream-status", status).Error("failed to forward RUM report")
+}
+
+// HTTP errors may include the collector URL, query credentials or untrusted response text.
+// Only retain known safe diagnostics, never the formatted error chain.
+func collectorError(err error) error {
+	var (
+		dnsErr  *net.DNSError
+		certErr *tls.CertificateVerificationError
+		netErr  net.Error
+		opErr   *net.OpError
+		errno   syscall.Errno
+	)
+	switch {
+	case errors.As(err, &dnsErr):
+		return errors.New("DNS lookup failed")
+	case errors.As(err, &certErr):
+		return errors.New("TLS certificate verification failed")
+	case errors.As(err, &netErr) && netErr.Timeout():
+		return errors.New("collector request timed out")
+	case errors.As(err, &errno):
+		return errno
+	case errors.As(err, &opErr) && opErr.Op == "remote error":
+		// crypto/tls wraps the peer's TLS alert in a remote operation error.
+		return opErr.Err
+	default:
+		return fmt.Errorf("collector request failed (%T)", errors.Unwrap(err))
+	}
 }
