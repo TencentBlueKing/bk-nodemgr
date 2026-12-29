@@ -183,6 +183,9 @@ func (act *actionDetectInfoBySSH) Do(ctx *action.InstanceContext) (err error) {
 
 		return fmt.Errorf("failed to generate new ssh client: %w", err)
 	}
+	defer func() {
+		_ = client.Close()
+	}()
 
 	osType, cpuArch, err := act.detectInfo(std.InstanceData(), client)
 	if err != nil {
