@@ -143,7 +143,7 @@ gseDeployConfs:
 
 只有插件开启兼容性安装时才会生效。插件安装或升级请求命中兼容性策略（或节点安装携带兼容性安装选项）后，部署参数会带上 `EnableCompatibilityMode=true`，backend 会额外触发 `ensure_plugin_v2` 流程，只有该流程在注入插件 V2 基础运行时时读取这两个字段。
 
-普通的「安装插件」流程（插件 V3）不读取它们，目录仍按 `<baseDeployDir>/<env>/plugin/<plugin_group>/<plugin_name>/run` 和 `.../data` 生成。
+普通安装（插件 V3）不读取这两个字段。运行目录为 `<baseDeployDir>/<env>/plugin/<plugin_group>/<plugin_name>/run`，数据目录默认为同级的 `data`，可通过 `v3DataDir` 修改。
 
 ### 配置的是最终目录，不是父目录
 
@@ -154,19 +154,35 @@ gseDeployConfs:
 - 该值作为最终目录直接使用，不会再追加 `<env>`、`plugins` 等层级
 - 不再受 `baseDeployDir`、`PluginRuntime.BaseDeployDir` 等部署目录配置影响
 
-因此同一 `generation` + `osType` 下所有兼容性安装会共享同一个 `v2RunDir` 和 `v2DataDir`。`v2RunDir` 中的 pid 文件按插件包名区分（`<plugin_pkg_name>.pid`），不会直接冲突；`v2DataDir` 则完全共享，需要确认插件不会写入同名文件，或迁移目标本身就是统一目录。
+同一 `generation` + `osType` 下，兼容性安装默认共用运行目录和数据目录。运行目录中的 pid 文件按插件包名区分（`<plugin_pkg_name>.pid`）。共用数据目录时，需要确认插件不会写入同名文件。
+
+### 如何只让指定插件复用 V2 数据？
+
+建议保持 V2 和 V3 数据目录分离。通用的 `v2DataDir` 和 `v3DataDir` 指向同一目录，可能导致 `bkmonitorbeat` 等插件安装失败。仅为需要复用数据的插件设置 `pluginOverrides`，键为**插件名**（`PluginName`），不是插件包名（`PluginPkgName`）。
+
+下面的配置中，只有 `example_plugin` 的 V3 安装复用 V2 数据目录。其他 V3 插件仍使用各自的 `<pluginHome>/data`。
+
+```yaml
+pluginCustom:
+  v2DataDir: /data/bknm-plugin-v2/data
+  v3DataDir: ""
+  pluginOverrides:
+    example_plugin:
+      v3DataDir: /data/bknm-plugin-v2/data
+```
 
 ### 优先级
 
-这两个字段没有网络单元级别的覆盖项，优先级只有两级：
+`pluginOverrides` 只支持 `v2DataDir` 和 `v3DataDir`。两个字段分别取值，未配置或留空时依次回退。非空值须填写目标主机上的绝对路径。
 
-| 配置项      | 优先级                                                                              |
-| ----------- | ----------------------------------------------------------------------------------- |
-| `v2RunDir`  | 非空的 `pluginCustom.v2RunDir` ＞ `<baseDeployDir>/<env>/plugins/run`               |
-| `v2DataDir` | 非空的 `pluginCustom.v2DataDir` ＞ `<baseDeployDir>/<env>/plugins/data`             |
-| `logDir`    | 网络单元 `PluginRuntime.LogDir` ＞ 非空的 `pluginCustom.logDir` ＞ 内置默认日志目录 |
+| 配置项      | 优先级（从高到低）                                                                                                    |
+| ----------- | --------------------------------------------------------------------------------------------------------------------- |
+| `v2RunDir`  | `pluginCustom.v2RunDir` ＞ `<baseDeployDir>/<env>/plugins/run`                                                        |
+| `v2DataDir` | `pluginCustom.pluginOverrides.<插件名>.v2DataDir` ＞ `pluginCustom.v2DataDir` ＞ `<baseDeployDir>/<env>/plugins/data` |
+| `v3DataDir` | `pluginCustom.pluginOverrides.<插件名>.v3DataDir` ＞ `pluginCustom.v3DataDir` ＞ `<pluginHome>/data`                  |
+| `logDir`    | 网络单元 `PluginRuntime.LogDir` ＞ 非空的 `pluginCustom.logDir` ＞ 内置默认日志目录                                   |
 
-`logDir` 的适用范围与上面两个字段不同：兼容性安装的日志目录取自节点部署配置，配置 `pluginCustom.logDir` 不会改变兼容性安装的日志路径。
+表中的 `logDir` 优先级仅适用于 V3。兼容性安装的日志目录取自节点部署配置，配置 `pluginCustom.logDir` 不会改变兼容性安装的日志路径。
 
 ### 一个可直接参考的 demo
 
@@ -182,7 +198,7 @@ gseDeployConfs:
       v2DataDir: "/data/bknm-plugin-v2/data"
 ```
 
-配置本身不会让插件进入兼容性安装，是否安装插件 V2 仍由兼容性策略决定。改动只影响之后执行的兼容性安装流程；已部署插件记录的目录不会自动迁移。
+是否安装插件 V2 仍由兼容性策略决定。修改配置并重启 Backend 后，新配置在后续部署时生效，不会自动迁移已部署插件的数据。
 
 ## 5. 如何做到项目无损升级？
 

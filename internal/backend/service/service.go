@@ -298,15 +298,23 @@ func (svc *Service) initialStaticsConfigs() error {
 			return fmt.Errorf("failed to set node deploy conf: %w", err)
 		}
 
+		pluginCustom := svc.conf.GSEDeployConfs[idx].PluginCustom
 		pluginDeployConf := deployconstant.PluginDeployConf{
 			DeployConf:      deployConf,
-			LogDir:          svc.conf.GSEDeployConfs[idx].PluginCustom.LogDir,
-			HostIDPath:      svc.conf.GSEDeployConfs[idx].PluginCustom.HostIDPath,
-			HostIDPushMode:  deployconstant.HostIDPushMode(svc.conf.GSEDeployConfs[idx].PluginCustom.HostIDPushMode),
-			CommonConstants: svc.conf.GSEDeployConfs[idx].PluginCustom.CommonConstants,
-			V2RunDir:        svc.conf.GSEDeployConfs[idx].PluginCustom.V2RunDir,
-			V2DataDir:       svc.conf.GSEDeployConfs[idx].PluginCustom.V2DataDir,
-			V3DataDir:       svc.conf.GSEDeployConfs[idx].PluginCustom.V3DataDir,
+			LogDir:          pluginCustom.LogDir,
+			HostIDPath:      pluginCustom.HostIDPath,
+			HostIDPushMode:  deployconstant.HostIDPushMode(pluginCustom.HostIDPushMode),
+			CommonConstants: pluginCustom.CommonConstants,
+			V2RunDir:        pluginCustom.V2RunDir,
+			V2DataDir:       pluginCustom.V2DataDir,
+			V3DataDir:       pluginCustom.V3DataDir,
+			PluginOverrides: make(map[string]deployconstant.PluginDeployOverride, len(pluginCustom.PluginOverrides)),
+		}
+		for pluginName, override := range pluginCustom.PluginOverrides {
+			pluginDeployConf.PluginOverrides[pluginName] = deployconstant.PluginDeployOverride{
+				V2DataDir: override.V2DataDir,
+				V3DataDir: override.V3DataDir,
+			}
 		}
 		if err := deployconstant.SetPluginDeployConf(pluginDeployConf); err != nil {
 			return fmt.Errorf("failed to set pluginStg deploy conf: %w", err)

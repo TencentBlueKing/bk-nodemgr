@@ -77,7 +77,16 @@ type PluginDeployConf struct {
 	V2RunDir  string
 	V2DataDir string
 
-	// V3DataDir lets V3 plugins reuse an existing V2 data directory without moving files.
+	// V3DataDir is the shared data directory for V3 plugins without an override.
+	V3DataDir string
+
+	// PluginOverrides is keyed by plugin name, not package name.
+	PluginOverrides map[string]PluginDeployOverride
+}
+
+// PluginDeployOverride holds the deployment settings for one plugin.
+type PluginDeployOverride struct {
+	V2DataDir string
 	V3DataDir string
 }
 
@@ -93,6 +102,15 @@ func (conf PluginDeployConf) Validate() error {
 
 	if err := ValidateDeployDir(conf.OsType, conf.V3DataDir); err != nil {
 		return fmt.Errorf("invalid pluginCustom.v3DataDir: %w", err)
+	}
+
+	for pluginName, override := range conf.PluginOverrides {
+		if err := ValidateDeployDir(conf.OsType, override.V2DataDir); err != nil {
+			return fmt.Errorf("invalid pluginCustom.pluginOverrides[%q].v2DataDir: %w", pluginName, err)
+		}
+		if err := ValidateDeployDir(conf.OsType, override.V3DataDir); err != nil {
+			return fmt.Errorf("invalid pluginCustom.pluginOverrides[%q].v3DataDir: %w", pluginName, err)
+		}
 	}
 
 	return nil
@@ -177,8 +195,11 @@ func (conf PluginDeployConf) GeneratePluginRunDir(pluginGroup, pluginName string
 	return tool.JoinPath(conf.OsType, conf.GeneratePluginHomeDir(pluginGroup, pluginName), pluginRunDirName)
 }
 
-// GeneratePluginDataDir returns the configured shared directory or the plugin's own data directory.
+// GeneratePluginDataDir prefers the plugin override, then the shared V3 directory, then the plugin's own data directory.
 func (conf PluginDeployConf) GeneratePluginDataDir(pluginGroup, pluginName string) string {
+	if dir := conf.PluginOverrides[pluginName].V3DataDir; dir != "" {
+		return dir
+	}
 	if conf.V3DataDir != "" {
 		return conf.V3DataDir
 	}
