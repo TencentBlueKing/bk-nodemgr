@@ -388,6 +388,7 @@ import {
 import { debounce } from 'lodash';
 import {
   computed,
+  nextTick,
   onBeforeUnmount,
   onMounted,
   reactive,
@@ -1337,7 +1338,7 @@ const serviceCaller = {
 };
 
 // 获取statistics
-const statistics = ref<IWorkflowStatisticsInfo>({
+const createEmptyStatistics = (workflowId = ''): IWorkflowStatisticsInfo => ({
   failed_count: 0,
   init_count: 0,
   launched_count: 0,
@@ -1346,8 +1347,9 @@ const statistics = ref<IWorkflowStatisticsInfo>({
   terminated_count: 0,
   timeout_count: 0,
   total_count: 0,
-  workflow_id: '',
+  workflow_id: workflowId,
 });
+const statistics = ref<IWorkflowStatisticsInfo>(createEmptyStatistics());
 const getStatistics = async () => {
   // 没有taskId，不请求statistics
   if (!route.params.taskId) return;
@@ -1825,9 +1827,11 @@ watch(
   },
   { immediate: true }
 );
+let isRestoringFromUrl = false;
 watch(
   () => searchSelectValue,
   async () => {
+    if (isRestoringFromUrl) return;
     // 搜索条件变化：全量数据集合已变，复制缓存失效
     clearCrossPageAllOperations();
     await getOperateList();
@@ -1863,6 +1867,7 @@ watch(() => tableData.value, async () => {
 watch(
   () => needInterval.value,
   async () => {
+    if (isRestoringFromUrl) return;
     if (!needInterval.value) {
       stop();
       await updataCurrentTaskInfo();
@@ -1893,7 +1898,10 @@ watch(
   },
 );
 
-onMounted(async () => {
+const initStatusFilterFromQuery = () => {
+  // loadTaskDetail already reloads the task and operations for this route.
+  isRestoringFromUrl = true;
+  searchSelectValue.value = [];
   if (route.query.status) {
     searchSelectValue.value.push({
       id: 'state',
@@ -1904,6 +1912,11 @@ onMounted(async () => {
       }],
     });
   }
+  nextTick(() => {
+    isRestoringFromUrl = false;
+  });
+};
+const loadTaskDetail = async () => {
   await updataCurrentTaskInfo();
   await getOperateList();
   await Promise.all([getNetworkAreaList(), getNetworkUnitList()]);
@@ -1913,6 +1926,32 @@ onMounted(async () => {
   if (currentTaskStatus.value === 'running' && needInterval.value) {
     start();
   }
+};
+// 同一路由下 :taskId 变化会复用组件实例，需重置状态并重新加载
+watch(
+  () => route.params.taskId,
+  async (taskId, oldTaskId) => {
+    if (!taskId || taskId === oldTaskId) return;
+    stop();
+    nodeManageStore.updateCurrentRowData({ workflow_id: String(taskId) } as NodeWorkflowInfo);
+    initStatusFilterFromQuery();
+    pagination.current = 1;
+    pagination.count = 0;
+    radioGroupValue.value = 'all';
+    tableData.value = [];
+    distinctStates.value = [];
+    subTasksStatus.value = [];
+    statistics.value = createEmptyStatistics(String(taskId));
+    selectedKeys.value.clear();
+    excludedIds.value.clear();
+    isCrossPageSelection.value = false;
+    clearCrossPageAllOperations();
+    await loadTaskDetail();
+  },
+);
+onMounted(async () => {
+  initStatusFilterFromQuery();
+  await loadTaskDetail();
 });
 onBeforeUnmount(() => {
   stop();
