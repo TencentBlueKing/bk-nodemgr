@@ -81,8 +81,7 @@ func Load(rg *gin.RouterGroup, capability *options.Capability) {
 }
 
 func (h *handler) checkSyncManagePermission(rCtx restserver.IContext) error {
-	resources := auth.BuildPlatformResources(types.PlatformResourceSchedulerWorkflow)
-	if err := h.authorizer.Check(rCtx, auth.ActionPlatformManage, resources); err != nil {
+	if err := auth.CheckPlatformManage(rCtx, h.authorizer, types.PlatformResourceSchedulerWorkflow); err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to manage platform sync, permission denied")
 		return resterrf.ErrWrap(resterrf.PermissionDenied, err)
 	}

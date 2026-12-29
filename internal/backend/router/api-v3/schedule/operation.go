@@ -32,16 +32,7 @@ import (
 )
 
 func (h *handler) checkScheduleManagePermission(rCtx restserver.IContext) error {
-	platformTenantID := tenant.SystemTenantID
-	if tenant.GetMode() == tenant.ModeSingle {
-		platformTenantID = tenant.SingleModeTenantID
-	}
-	if rCtx.TenantID() != platformTenantID {
-		return resterrf.ErrWrap(resterrf.PermissionDenied,
-			fmt.Errorf("only tenant(%s) can manage schedule workflows", platformTenantID))
-	}
-	resources := auth.BuildPlatformResources(types.PlatformResourceSchedulerWorkflow)
-	if err := h.authorizer.Check(rCtx, auth.ActionPlatformManage, resources); err != nil {
+	if err := auth.CheckPlatformManage(rCtx, h.authorizer, types.PlatformResourceSchedulerWorkflow); err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to query schedule workflow, permission denied")
 		return resterrf.ErrWrap(resterrf.PermissionDenied, err)
 	}

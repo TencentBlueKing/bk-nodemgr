@@ -59,8 +59,7 @@ func (h *handler) ListGlobalSettings(rCtx restserver.IContext) (interface{}, err
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	resources := auth.BuildPlatformResources(types.PlatformResourceGlobalSettings)
-	if err := h.authorizer.Check(rCtx, auth.ActionPlatformManage, resources); err != nil {
+	if err := auth.CheckPlatformManage(rCtx, h.authorizer, types.PlatformResourceGlobalSettings); err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to list global settings, permission denied")
 		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, err)
 	}

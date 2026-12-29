@@ -197,7 +197,14 @@ import PermissionDialog from '@/components/permission-dialog.vue';
 import type { NavItem } from '@/composables/use-menu';
 import useMenu from '@/composables/use-menu';
 import usePlatform from '@/composables/use-platform';
-import { getModuleAuthorizedItems, getPageAuthorizedItems, matchPageAuth, PAGE_AUTH_CONFIG, shouldDeferBizAuthCheck } from '@/constants/auth';
+import {
+  getModuleAuthorizedItems,
+  getPageAuthorizedItems,
+  isPlatformManagementTenant,
+  matchPageAuth,
+  PAGE_AUTH_CONFIG,
+  shouldDeferBizAuthCheck,
+} from '@/constants/auth';
 import BkUserDisplayName from '@blueking/bk-user-display-name';
 import BkLoginUserinfo, { ActionItem } from '@blueking/login-userinfo';
 import('@blueking/login-userinfo/vue3/vue3.css');
@@ -547,7 +554,9 @@ watch(
   { immediate: true },
 );
 onBeforeMount(async () => {
-  void authStore.fetchAuthorized(getModuleAuthorizedItems('platformManager'), 'platformManager');
+  if (isPlatformManagementTenant) {
+    void authStore.fetchAuthorized(getModuleAuthorizedItems('platformManager'), 'platformManager');
+  }
   userStore.getUser();
   // 获取平台配置信息
   await getPlatformInfo();

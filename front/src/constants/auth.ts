@@ -142,23 +142,18 @@ export const AUTHORIZED_MODULE_ITEMS: Record<string, AuthorizedItem[]> = {
   ],
 };
 
-const SCHEDULER_TENANT_BY_MODE: Record<string, string> = {
-  single: 'default',
-  multiple: 'system',
-};
-const SCHEDULER_RESOURCE_ID = 'scheduler_workflow';
-const schedulerTenantId = SCHEDULER_TENANT_BY_MODE[window.PROJECT_CONFIG?.BK_TENANT_MODE];
-const showScheduler = !!schedulerTenantId && window.PROJECT_CONFIG?.BK_TENANT === schedulerTenantId;
+const tenantMode = window.PROJECT_CONFIG?.BK_TENANT_MODE;
+const tenantId = window.PROJECT_CONFIG?.BK_TENANT;
+export const isPlatformManagementTenant = (tenantMode === 'single' && tenantId === 'default')
+  || (tenantMode === 'multiple' && tenantId === 'system');
 
-export const PLATFORM_ROUTE_RESOURCE_MAP: Record<string, string> = {
+export const PLATFORM_ROUTE_RESOURCE_MAP: Record<string, string> = isPlatformManagementTenant ? {
   systemConfig: 'system_config',
-  ...(showScheduler ? {
-    schedulerWorkflow: SCHEDULER_RESOURCE_ID,
-    schedulerDetail: SCHEDULER_RESOURCE_ID,
-  } : {}),
+  schedulerWorkflow: 'scheduler_workflow',
+  schedulerDetail: 'scheduler_workflow',
   globalSettings: 'global_settings',
   cloudSecurityGroup: 'cloud_security_group',
-};
+} : {};
 
 /**
  * 菜单路由名 → 所需 action 的映射

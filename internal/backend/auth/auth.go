@@ -46,3 +46,12 @@ type IAuthorizer interface {
 	// ListAuthorizedInstances returns the auth-domain authorized scope for one action and resource type.
 	ListAuthorizedInstances(ctx contextx.IContext, action Action, resourceType types.AuthResourceType) (AuthorizedScope, error)
 }
+
+// CheckPlatformManage checks the caller tenant before IAM can grant access or generate an apply URL.
+func CheckPlatformManage(ctx contextx.IContext, authorizer IAuthorizer, resource types.PlatformResource) error {
+	if !IsPlatformManagementTenant(ctx.TenantID()) {
+		return PermissionDeniedError{}
+	}
+
+	return authorizer.Check(ctx, ActionPlatformManage, BuildPlatformResources(resource))
+}

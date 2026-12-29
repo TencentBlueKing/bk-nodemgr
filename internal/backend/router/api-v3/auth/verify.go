@@ -61,9 +61,11 @@ func (h *handler) verifyItems(
 	rCtx restserver.IContext, actionResources map[auth.Action][]types.AuthResource,
 ) ([]*types.AuthVerifyResult, error) {
 
-	err := h.authorizer.CheckMany(rCtx, actionResources)
+	if _, ok := actionResources[auth.ActionPlatformManage]; ok && !auth.IsPlatformManagementTenant(rCtx.TenantID()) {
+		return nil, auth.PermissionDeniedError{}
+	}
 
-	if err != nil {
+	if err := h.authorizer.CheckMany(rCtx, actionResources); err != nil {
 		return nil, err
 	}
 
