@@ -39,6 +39,9 @@ import (
 )
 
 const (
+	// ReportPath is the same-origin endpoint for browser RUM reports.
+	ReportPath = "/rum/v1/rum"
+
 	// Bound buffering and upstream work per Application replica, without queuing reports.
 	maxReportBytes = 1 << 20
 	maxInFlight    = 16
@@ -91,7 +94,7 @@ func NewProxy(conf config.ApplicationRUM) (*Proxy, error) {
 
 // Load registers the reporting route with the Application's basic server authentication.
 func (p *Proxy) Load(rg *gin.RouterGroup, auth gin.HandlerFunc) {
-	rg.POST("/rum/v1/rum", p.admit, auth, p.report)
+	rg.POST(ReportPath, p.admit, auth, p.report)
 }
 
 func (p *Proxy) admit(ctx *gin.Context) {

@@ -23,7 +23,6 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 
@@ -244,10 +243,33 @@ func NewRequestIDSetter() *RequestIDSetter {
 	return &RequestIDSetter{}
 }
 
-// logSkipConfig defines log skip configuration.
-type logSkipConfig struct {
-	Path    string
-	Methods []string // Methods to skip. Use allMethods() to skip all HTTP methods.
+// SkipConfig excludes matching requests from access logs or server tracing.
+type SkipConfig struct {
+	Path    string   // Exact URL path, or "*" for all paths.
+	Methods []string // Methods to skip. An empty list skips no methods.
+}
+
+type skipRules map[string]map[string]struct{}
+
+func newSkipRules(defaults, extra []SkipConfig) skipRules {
+	rules := make(skipRules, len(defaults)+len(extra))
+	for _, config := range append(defaults, extra...) {
+		if rules[config.Path] == nil {
+			rules[config.Path] = make(map[string]struct{})
+		}
+		for _, method := range config.Methods {
+			rules[config.Path][method] = struct{}{}
+		}
+	}
+
+	return rules
+}
+
+func (rules skipRules) matches(req *http.Request) bool {
+	_, exact := rules[req.URL.Path][req.Method]
+	_, wildcard := rules["*"][req.Method]
+
+	return exact || wildcard
 }
 
 // allMethods returns all HTTP methods.
@@ -267,31 +289,17 @@ func allMethods() []string {
 
 // middlewareReceivedLog prints log when received request.
 // nolint: contextcheck
-func middlewareReceivedLog(skipConfigs []logSkipConfig) gin.HandlerFunc {
-	pathMethodMap := make(map[string]map[string]struct{})
-	for _, config := range skipConfigs {
-		methodMap := make(map[string]struct{})
-		for _, method := range config.Methods {
-			methodMap[method] = struct{}{}
-		}
-		pathMethodMap[config.Path] = methodMap
-	}
-
+func middlewareReceivedLog(skip skipRules) gin.HandlerFunc {
 	return func(gCtx *gin.Context) {
-		path := gCtx.Request.URL.Path
-		method := gCtx.Request.Method
+		if skip.matches(gCtx.Request) {
+			gCtx.Next()
 
-		methodMap, pathExists := pathMethodMap[path]
-		if pathExists {
-			if _, methodExists := methodMap[method]; methodExists {
-				gCtx.Next()
-
-				return
-			}
+			return
 		}
 
 		rCtx, _ := GenRestContext(gCtx)
-		fullPath := path
+		method := gCtx.Request.Method
+		fullPath := gCtx.Request.URL.Path
 		raw := gCtx.Request.URL.RawQuery
 
 		if raw != "" {
@@ -308,33 +316,19 @@ func middlewareReceivedLog(skipConfigs []logSkipConfig) gin.HandlerFunc {
 
 // middlewareReturnedLog prints log when returned response.
 // nolint: contextcheck
-func middlewareReturnedLog(skipConfigs []logSkipConfig) gin.HandlerFunc {
-	pathMethodMap := make(map[string]map[string]struct{})
-	for _, config := range skipConfigs {
-		methodMap := make(map[string]struct{})
-		for _, method := range config.Methods {
-			methodMap[method] = struct{}{}
-		}
-		pathMethodMap[config.Path] = methodMap
-	}
-
+func middlewareReturnedLog(skip skipRules) gin.HandlerFunc {
 	return func(gCtx *gin.Context) {
 		start := time.Now()
 
 		gCtx.Next()
 
-		urlPath := gCtx.Request.URL.Path
-		method := gCtx.Request.Method
-
-		methodMap, pathExists := pathMethodMap[urlPath]
-		if pathExists {
-			if _, methodExists := methodMap[method]; methodExists {
-				return
-			}
+		if skip.matches(gCtx.Request) {
+			return
 		}
 
 		rCtx, _ := GenRestContext(gCtx)
-		fullPath := urlPath
+		method := gCtx.Request.Method
+		fullPath := gCtx.Request.URL.Path
 		raw := gCtx.Request.URL.RawQuery
 
 		if raw != "" {
@@ -349,29 +343,13 @@ func middlewareReturnedLog(skipConfigs []logSkipConfig) gin.HandlerFunc {
 	}
 }
 
-// traceSkipConfig defines HTTP server tracing skip rules.
-type traceSkipConfig struct {
-	Path    string   // Exact URL path, or "*" for all paths.
-	Methods []string // Methods to skip. An empty list skips no methods.
-}
-
-func middlewareTracing(tracerSvc tracing.IService, skipConfigs []traceSkipConfig) []gin.HandlerFunc {
+func middlewareTracing(tracerSvc tracing.IService, skip skipRules) []gin.HandlerFunc {
 	return []gin.HandlerFunc{
 		otelgin.Middleware(tracerSvc.ServiceName(),
 			otelgin.WithTracerProvider(tracerSvc.TracerProvider()),
 			otelgin.WithPropagators(tracerSvc.TracerPropagator()),
 			otelgin.WithFilter(func(req *http.Request) bool {
-				for _, config := range skipConfigs {
-					if config.Path != "*" && config.Path != req.URL.Path {
-						continue
-					}
-
-					if slices.Contains(config.Methods, req.Method) {
-						return false
-					}
-				}
-
-				return true
+				return !skip.matches(req)
 			}),
 		),
 		func(gCtx *gin.Context) {
