@@ -28,6 +28,7 @@ import (
 	"net"
 	"path"
 	"runtime/debug"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -202,8 +203,21 @@ func applyConfiguredAlgorithms(client *ssh.ClientConfig, windows bool) {
 
 	applyAllAlgorithms(client)
 	if windows {
-		// Some legacy Windows SSH servers disconnect after KEX when CBC is paired with an ETM MAC.
-		client.MACs = []string{ssh.HMACSHA256, ssh.HMACSHA512, ssh.HMACSHA1}
+		prioritizeWindowsMACs(client.MACs)
+	}
+}
+
+// Prefer non-ETM MACs for legacy Windows servers that disconnect with CBC and ETM.
+// Keep all other advertised MACs in their original order as fallbacks.
+func prioritizeWindowsMACs(macs []string) {
+	for _, preferred := range []string{ssh.HMACSHA256, ssh.HMACSHA512, ssh.HMACSHA1} {
+		i := slices.Index(macs, preferred)
+		if i < 0 {
+			continue
+		}
+		copy(macs[1:i+1], macs[:i])
+		macs[0] = preferred
+		macs = macs[1:]
 	}
 }
 

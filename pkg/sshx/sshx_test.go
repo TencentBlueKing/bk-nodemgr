@@ -81,7 +81,13 @@ func TestSetAllowInsecureAlgorithms(t *testing.T) {
 	var windows ssh.ClientConfig
 	applyConfiguredAlgorithms(&windows, true)
 	require.True(t, slices.Contains(windows.Ciphers, ssh.InsecureCipherAES128CBC))
-	require.True(t, slices.Equal(windows.MACs, []string{ssh.HMACSHA256, ssh.HMACSHA512, ssh.HMACSHA1}))
+	wantMACs := []string{ssh.HMACSHA256, ssh.HMACSHA512, ssh.HMACSHA1}
+	for _, mac := range append(ssh.SupportedAlgorithms().MACs, ssh.InsecureAlgorithms().MACs...) {
+		if !slices.Contains(wantMACs, mac) {
+			wantMACs = append(wantMACs, mac)
+		}
+	}
+	require.Equal(t, wantMACs, windows.MACs)
 	require.ErrorContains(t, SetAllowInsecureAlgorithms(false), "already initialized")
 	var client ssh.ClientConfig
 	applyConfiguredAlgorithms(&client, false)
