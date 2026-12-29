@@ -17,7 +17,7 @@
         <span
           class="text-[16px] text-[#FAFBFD] cursor-pointer"
           @click="handleGotoHome"
-        >{{ platformConfig.i18n.productName || platformConfig.productName }}</span
+        >{{ appName }}</span
         >
       </template>
       <template #header>
@@ -176,9 +176,10 @@
 </template>
 
 <script setup lang="ts">
-import { Dropdown, Menu, Navigation } from 'bkui-vue';
+import { Dropdown, Menu, Navigation, rootProviderKey, useGlobalConfig } from 'bkui-vue';
+import { en, zhCn } from 'bkui-vue/lib/locale';
 import { debounce } from 'lodash';
-import { computed, onBeforeMount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeMount, onMounted, provide, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
@@ -226,7 +227,12 @@ import { useNodeManageStore } from '@/stores/node-manage';
 import { usePermissionStore } from '@/stores/permission';
 import useUserStore from '@/stores/user';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+provide(rootProviderKey, reactive({
+  ...useGlobalConfig().value,
+  locale: computed(() => (locale.value === 'en-US' ? en : zhCn)),
+}));
+
 const mainStore = useMainStore();
 const authStore = useAuthStore();
 const nodeManageStore = useNodeManageStore();
@@ -253,8 +259,8 @@ if (window.PROJECT_CONFIG.BK_USER_WEB_URL && window.PROJECT_CONFIG.BK_TENANT) {
 const { navData, subMenuData } = useMenu();
 
 // 蓝鲸平台相关配置hook
-const { platformConfig, getPlatformInfo } = usePlatform();
-const appName = computed(() => platformConfig.i18n.productName);
+const { platformConfig, platformI18n, getPlatformInfo } = usePlatform();
+const appName = computed(() => platformI18n.value.productName);
 const currentMainMenu = computed(() => (route.meta.mainMenu || (route.query.mainMenu as string)));
 
 // 跳转首页
@@ -552,7 +558,7 @@ onBeforeMount(async () => {
   // 获取平台配置信息
   await getPlatformInfo();
   // 设置文档标题
-  setDocumentTitle(platformConfig.i18n);
+  setDocumentTitle(platformI18n.value);
   // 设置favicon
   setShortcutIcon(platformConfig.favicon);
 
