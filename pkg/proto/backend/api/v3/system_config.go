@@ -55,18 +55,27 @@ func (x *SystemConfig) ConvertFromTypes(value types.SystemConfig) {
 	x.CloudSecurityGroup = &SystemConfig_CloudSecurityGroup{Enabled: value.CloudSecurityGroup.Enabled}
 	x.GseDeployConfigs = make([]*SystemConfig_GSEDeployConfig, 0, len(value.GSEDeployConfigs))
 	for _, conf := range value.GSEDeployConfigs {
+		pluginOverrides := make(map[string]*SystemConfigPluginOverride, len(conf.PluginOverrides))
+		for pluginName, override := range conf.PluginOverrides {
+			pluginOverrides[pluginName] = &SystemConfigPluginOverride{
+				V2DataDir: override.V2DataDir,
+				V3DataDir: override.V3DataDir,
+			}
+		}
 		x.GseDeployConfigs = append(x.GseDeployConfigs, &SystemConfig_GSEDeployConfig{
-			Generation:     conf.Generation,
-			OsType:         conf.OSType,
-			BaseWorkDir:    conf.BaseWorkDir,
-			BaseDeployDir:  conf.BaseDeployDir,
-			ExtraConfigDir: conf.ExtraConfigDir,
-			HostIdPath:     conf.HostIDPath,
-			V2RunDir:       conf.V2RunDir,
-			V2DataDir:      conf.V2DataDir,
-			ZoneId:         conf.ZoneID,
-			CityId:         conf.CityID,
-			HttpProxyMode:  string(conf.HTTPProxyMode),
+			Generation:      conf.Generation,
+			OsType:          conf.OSType,
+			BaseWorkDir:     conf.BaseWorkDir,
+			BaseDeployDir:   conf.BaseDeployDir,
+			ExtraConfigDir:  conf.ExtraConfigDir,
+			HostIdPath:      conf.HostIDPath,
+			V2RunDir:        conf.V2RunDir,
+			V2DataDir:       conf.V2DataDir,
+			V3DataDir:       conf.V3DataDir,
+			PluginOverrides: pluginOverrides,
+			ZoneId:          conf.ZoneID,
+			CityId:          conf.CityID,
+			HttpProxyMode:   string(conf.HTTPProxyMode),
 			FirewallFeatures: conv.SliceToSlice(conf.FirewallFeatures, func(feature types.FirewallFeature) string {
 				return string(feature)
 			}),
@@ -96,11 +105,19 @@ func (x *SystemConfig) ConvertToTypes() types.SystemConfig {
 			Enabled: x.GetCloudSecurityGroup().GetEnabled(),
 		},
 		GSEDeployConfigs: conv.SliceToSlice(x.GetGseDeployConfigs(), func(conf *SystemConfig_GSEDeployConfig) types.SystemConfigGSEDeploy {
+			pluginOverrides := make(map[string]types.SystemConfigPluginOverride, len(conf.GetPluginOverrides()))
+			for pluginName, override := range conf.GetPluginOverrides() {
+				pluginOverrides[pluginName] = types.SystemConfigPluginOverride{
+					V2DataDir: override.GetV2DataDir(),
+					V3DataDir: override.GetV3DataDir(),
+				}
+			}
 			return types.SystemConfigGSEDeploy{
 				Generation: conf.GetGeneration(), OSType: conf.GetOsType(),
 				BaseWorkDir: conf.GetBaseWorkDir(), BaseDeployDir: conf.GetBaseDeployDir(),
 				ExtraConfigDir: conf.GetExtraConfigDir(), HostIDPath: conf.GetHostIdPath(),
 				V2RunDir: conf.GetV2RunDir(), V2DataDir: conf.GetV2DataDir(),
+				V3DataDir: conf.GetV3DataDir(), PluginOverrides: pluginOverrides,
 				ZoneID: conf.GetZoneId(), CityID: conf.GetCityId(),
 				HTTPProxyMode: types.SystemConfigHTTPProxyMode(conf.GetHttpProxyMode()),
 				FirewallFeatures: conv.SliceToSlice(conf.GetFirewallFeatures(), func(feature string) types.FirewallFeature {

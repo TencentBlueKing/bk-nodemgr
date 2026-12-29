@@ -410,6 +410,10 @@ platform:
     hostIDPath: Plugin Host ID File Path
     v2RunDir: Plugin V2-compatible Run Directory
     v2DataDir: Plugin V2-compatible Data Directory
+    v3DataDir: Plugin V3 Data Directory
+    pluginOverrides: Per-plugin Data Directory Overrides
+    pluginName: Plugin Name
+    inheritDataDir: Inherit general setting
     zoneID: Zone ID
     cityID: City ID
     noOverride: No override configured

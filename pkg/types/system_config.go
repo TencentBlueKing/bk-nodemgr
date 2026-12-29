@@ -73,10 +73,18 @@ type SystemConfigGSEDeploy struct {
 	HostIDPath       string
 	V2RunDir         string
 	V2DataDir        string
+	V3DataDir        string
+	PluginOverrides  map[string]SystemConfigPluginOverride
 	ZoneID           string
 	CityID           string
 	HTTPProxyMode    SystemConfigHTTPProxyMode
 	FirewallFeatures []FirewallFeature
+}
+
+// SystemConfigPluginOverride holds the data directories explicitly configured for one plugin.
+type SystemConfigPluginOverride struct {
+	V2DataDir string
+	V3DataDir string
 }
 
 // SystemConfigHTTPProxyMode describes installer proxy selection without exposing the proxy address.

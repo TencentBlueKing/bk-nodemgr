@@ -410,6 +410,10 @@ platform:
     hostIDPath: 插件主机 ID 文件路径
     v2RunDir: 插件 V2 兼容运行目录
     v2DataDir: 插件 V2 兼容数据目录
+    v3DataDir: 插件 V3 数据目录
+    pluginOverrides: 按插件覆盖数据目录
+    pluginName: 插件名
+    inheritDataDir: 沿用通用配置
     zoneID: 地域标识
     cityID: 城市标识
     noOverride: 未配置覆盖值
