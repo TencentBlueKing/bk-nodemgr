@@ -45022,6 +45022,22 @@ paths:
                             v2_data_dir:
                               type: string
                               title: 插件 V2 兼容安装的数据目录；为空表示未配置覆盖值。
+                            v3_data_dir:
+                              type: string
+                              title: 插件 V3 安装的数据目录；为空表示未配置覆盖值。
+                            plugin_overrides:
+                              type: object
+                              title: 按插件名（非插件包名）配置的数据目录覆盖值。
+                              additionalProperties:
+                                type: object
+                                title: 单个插件的数据目录覆盖值，空字段沿用对应版本的通用配置。
+                                properties:
+                                  v2_data_dir:
+                                    type: string
+                                    title: 插件 V2 兼容安装的数据目录。
+                                  v3_data_dir:
+                                    type: string
+                                    title: 插件 V3 安装的数据目录。
                             host_id_path:
                               type: string
                               title: 插件读取的主机 ID 文件路径；为空表示未配置覆盖值。
@@ -45244,6 +45260,22 @@ paths:
                             v2_data_dir:
                               type: string
                               title: 插件 V2 兼容安装的数据目录；为空表示未配置覆盖值。
+                            v3_data_dir:
+                              type: string
+                              title: 插件 V3 安装的数据目录；为空表示未配置覆盖值。
+                            plugin_overrides:
+                              type: object
+                              title: 按插件名（非插件包名）配置的数据目录覆盖值。
+                              additionalProperties:
+                                type: object
+                                title: 单个插件的数据目录覆盖值，空字段沿用对应版本的通用配置。
+                                properties:
+                                  v2_data_dir:
+                                    type: string
+                                    title: 插件 V2 兼容安装的数据目录。
+                                  v3_data_dir:
+                                    type: string
+                                    title: 插件 V3 安装的数据目录。
                             host_id_path:
                               type: string
                               title: 插件读取的主机 ID 文件路径；为空表示未配置覆盖值。
