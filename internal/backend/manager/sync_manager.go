@@ -25,6 +25,7 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/syncdata"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/logger"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/tenant"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/trigger"
@@ -283,6 +284,46 @@ func (mgr *Manager) LaunchSyncAgentInfo(ctx contextx.IContext, hostIDs ...int64)
 		Info("launched sync agent info task")
 
 	return triggerCtl.GetTriggerID(), nil
+}
+
+// LaunchCorrectArchivedBizHost schedules a full scan when both ID lists are empty.
+func (mgr *Manager) LaunchCorrectArchivedBizHost(ctx contextx.IContext, bizIDs, hostIDs []int64) (string, error) {
+	if (len(bizIDs) == 0) != (len(hostIDs) == 0) {
+		return "", errors.New("archived business correction requires both business and host IDs or neither")
+	}
+	for _, ids := range [][]int64{bizIDs, hostIDs} {
+		for _, id := range ids {
+			if id <= 0 {
+				return "", errors.New("business and host IDs must be positive")
+			}
+		}
+	}
+
+	bizIDs = conv.SliceUnique(bizIDs)
+	hostIDs = conv.SliceUnique(hostIDs)
+	ctl, err := mgr.workflowMgr.CreateTrigger(ctx, trigger.CategoryOnce, trigger.NewMetadataOnce())
+	if err != nil {
+		return "", err
+	}
+
+	def := syncdata.NewOperCorrectArchivedBizHost(syncdata.OperParamCorrectArchivedBizHost{
+		TenantID: ctx.TenantID(),
+		Operator: ctx.BKUsername(),
+		BizIDs:   bizIDs,
+		HostIDs:  hostIDs,
+	})
+	if _, err := ctl.CreateOperation(ctx, def, def.DefaultParameters()); err != nil {
+		return "", err
+	}
+	if err := ctl.ActivateTrigger(ctx); err != nil {
+		return "", err
+	}
+
+	logger.G.Sys().Ctx(ctx).
+		With("tenant-id", ctx.TenantID(), "trigger-id", ctl.GetTriggerID(), "business-count", len(bizIDs), "host-count", len(hostIDs)).
+		Info("launched archived business host correction")
+
+	return ctl.GetTriggerID(), nil
 }
 
 // LaunchSyncCorrectAgentID launch a task to correct agent id.

@@ -27,4 +27,7 @@ const (
 
 	// FieldKeyIsDeleted defines the key of is deleted.
 	FieldKeyIsDeleted = "basic.is_deleted"
+
+	// FieldKeyDeletedAt defines the soft deletion timestamp.
+	FieldKeyDeletedAt = "basic.deleted_at"
 )

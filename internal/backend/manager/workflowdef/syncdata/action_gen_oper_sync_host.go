@@ -19,9 +19,11 @@
 package syncdata
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
+	managerIface "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/iface"
 	syncDataUtils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/syncdata/utils"
 	topoStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/topo"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/globalsettings"
@@ -45,6 +47,7 @@ const (
 // NewActionGenOperSyncHost this action will create host sync operation for all business.
 func NewActionGenOperSyncHost(capability *Capability) action.Definition {
 	return &actionGenOperSyncHost{
+		syncIface:       capability.SyncIface,
 		storageBusiness: capability.StorageTopo,
 		workflowCtl:     capability.WorkflowCtl,
 	}
@@ -56,6 +59,7 @@ type ActionParamGenOperSyncHost struct {
 }
 
 type actionGenOperSyncHost struct {
+	syncIface       managerIface.ISyncManager
 	storageBusiness topoStg.IStorageBusiness
 	workflowCtl     workflow.IController
 }
@@ -116,17 +120,30 @@ func (act *actionGenOperSyncHost) Do(ctx *action.InstanceContext) error {
 		return err
 	}
 
+	// Run both paths independently, including when no active business remains.
+	return errors.Join(act.tryTriggerCorrectArchivedBizHost(std), act.generateSyncHostOperations(std))
+}
+
+func (act *actionGenOperSyncHost) tryTriggerCorrectArchivedBizHost(std *syncDataUtils.SyncDataActionStandarder) error {
+	if _, err := act.syncIface.LaunchCorrectArchivedBizHost(std.Context(), nil, nil); err != nil {
+		return fmt.Errorf("launch archived business host correction: %w", err)
+	}
+
+	return nil
+}
+
+func (act *actionGenOperSyncHost) generateSyncHostOperations(std *syncDataUtils.SyncDataActionStandarder) error {
 	bizs, _, err := act.storageBusiness.ListBusinesses(std.Context(), types.UnlimitedPage())
 	if err != nil {
 		return err
 	}
-	ctx.Data.Log().
+	std.InstanceData().Log().
 		Zh("查询到 %d 个业务需要生成同步主机任务", len(bizs)).
 		En("found %d businesses to generate sync host operations", len(bizs)).
 		Info()
 
 	if len(bizs) == 0 {
-		ctx.Data.Log().
+		std.InstanceData().Log().
 			Zh("没有需要同步主机的业务，跳过生成任务").
 			En("no business needs sync host operation, skip generating operations").
 			Info()
@@ -147,7 +164,7 @@ func (act *actionGenOperSyncHost) Do(ctx *action.InstanceContext) error {
 			globalsettings.OperSyncHostMaxConcurrencyNum, maxConcurrencyNum)
 	}
 
-	ctx.Data.Log().
+	std.InstanceData().Log().
 		Zh("同步主机任务最大并发数为 %d", maxConcurrencyNum).
 		En("sync host operation max concurrency is %d", maxConcurrencyNum).
 		Info()
@@ -167,7 +184,7 @@ func (act *actionGenOperSyncHost) Do(ctx *action.InstanceContext) error {
 
 		return err
 	}
-	ctx.Data.Log().
+	std.InstanceData().Log().
 		Zh("已创建同步主机任务触发器，清理周期为 %.4f 天", cleanPolicyMaxDays).
 		En("created sync host operation trigger, clean policy is %.4f days", cleanPolicyMaxDays).
 		Info()
@@ -178,16 +195,12 @@ func (act *actionGenOperSyncHost) Do(ctx *action.InstanceContext) error {
 	for idx := range bizs {
 		biz := bizs[idx]
 		gp.Go(func() error {
-			if err = act.executeOper(std, trigCtl, biz); err != nil {
-				return err
-			}
-
-			return nil
+			return act.executeOper(std, trigCtl, biz)
 		})
 	}
 
 	if err := gp.Wait(); err != nil {
-		ctx.Data.Log().
+		std.InstanceData().Log().
 			Zh("生成同步主机任务失败").
 			En("failed to generate sync host operations").
 			Error()
@@ -195,7 +208,7 @@ func (act *actionGenOperSyncHost) Do(ctx *action.InstanceContext) error {
 		return fmt.Errorf("failed to generate sync host operations: %w", err)
 	}
 
-	ctx.Data.Log().
+	std.InstanceData().Log().
 		Zh("已生成 %d 个同步主机任务", len(bizs)).
 		En("generated %d sync host operations", len(bizs)).
 		Info()

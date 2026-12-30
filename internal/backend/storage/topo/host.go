@@ -72,8 +72,7 @@ func (s *Storage) UpsertManyHost(nCtx contextx.IContext, hosts ...*types.Host) e
 	}
 
 	return s.WrapFn(nCtx, metricOperationUpsertManyHost, func(nCtx contextx.IContext) error {
-		var err error
-		err = s.daoHost.UpsertMany(nCtx, hosts...)
+		err := s.daoHost.UpsertMany(nCtx, hosts...)
 		if err != nil {
 			return fmt.Errorf("failed to upsert hosts: %w", err)
 		}
@@ -93,8 +92,7 @@ func (s *Storage) CreateManyHost(nCtx contextx.IContext, hosts ...*types.Host) e
 	}
 
 	return s.WrapFn(nCtx, metricOperationCreateManyHost, func(nCtx contextx.IContext) error {
-		var err error
-		err = s.daoHost.CreateMany(nCtx, hosts...)
+		err := s.daoHost.CreateMany(nCtx, hosts...)
 		if err != nil {
 			return fmt.Errorf("failed to create hosts: %w", err)
 		}
@@ -114,8 +112,7 @@ func (s *Storage) UpsertManyHostStatic(nCtx contextx.IContext, hosts ...*types.H
 	}
 
 	return s.WrapFn(nCtx, metricOperationUpsertManyHostStatic, func(nCtx contextx.IContext) error {
-		var err error
-		err = s.daoHost.UpsertStaticMany(nCtx, hosts...)
+		err := s.daoHost.UpsertStaticMany(nCtx, hosts...)
 		if err != nil {
 			return fmt.Errorf("failed to upsert host statics: %w", err)
 		}
@@ -135,8 +132,7 @@ func (s *Storage) UpdateManyHostDynamic(nCtx contextx.IContext, hosts ...*types.
 	}
 
 	return s.WrapFn(nCtx, metricOperationUpdateManyHostDynamic, func(nCtx contextx.IContext) error {
-		var err error
-		err = s.daoHost.UpdateDynamicMany(nCtx, hosts...)
+		err := s.daoHost.UpdateDynamicMany(nCtx, hosts...)
 		if err != nil {
 			return fmt.Errorf("failed to upsert host dynamics: %w", err)
 		}
@@ -405,8 +401,7 @@ func (s *Storage) DeleteManyHost(nCtx contextx.IContext, hostIDs ...int64) error
 	}
 
 	return s.WrapFn(nCtx, metricOperationDeleteManyHost, func(nCtx contextx.IContext) error {
-		var err error
-		err = s.daoHost.DeleteMany(nCtx, hostIDs...)
+		err := s.daoHost.DeleteMany(nCtx, hostIDs...)
 
 		return err
 	})
@@ -464,6 +459,25 @@ func (s *Storage) TouchHostDynamicLastSyncAt(nCtx contextx.IContext, lastSyncAt 
 	})
 }
 
+// UpdateHostBizAndTopo updates hosts still in the expected business.
+func (s *Storage) UpdateHostBizAndTopo(nCtx contextx.IContext, oldBizID int64, hosts ...*types.Host) error {
+	if nCtx == nil {
+		return basestorage.ErrNilContent()
+	}
+
+	if len(hosts) == 0 {
+		return nil
+	}
+
+	return s.WrapFn(nCtx, metricOperationUpdateHostBizAndTopo, func(nCtx contextx.IContext) error {
+		if err := s.daoHost.UpdateBizAndTopo(nCtx, oldBizID, hosts...); err != nil {
+			return fmt.Errorf("update host business and topology: %w", err)
+		}
+
+		return nil
+	})
+}
+
 // UpdateHostStaticFields updates the static fields of a host.
 func (s *Storage) UpdateHostStaticFields(nCtx contextx.IContext, fields types.HostStaticFields, hosts ...*types.Host) error {
 	if nCtx == nil {
@@ -471,8 +485,7 @@ func (s *Storage) UpdateHostStaticFields(nCtx contextx.IContext, fields types.Ho
 	}
 
 	return s.WrapFn(nCtx, metricOperationUpdateHostStaticFields, func(nCtx contextx.IContext) error {
-		var err error
-		err = s.daoHost.UpdateStaticFields(nCtx, fields, hosts...)
+		err := s.daoHost.UpdateStaticFields(nCtx, fields, hosts...)
 		if err != nil {
 			return fmt.Errorf("failed to update host static fields: %w", err)
 		}
@@ -526,8 +539,7 @@ func (s *Storage) UpdateHostDynamicFields(nCtx contextx.IContext, fields types.H
 	}
 
 	return s.WrapFn(nCtx, metricOperationUpdateHostDynamicFields, func(nCtx contextx.IContext) error {
-		var err error
-		err = s.daoHost.UpdateDynamicFields(nCtx, fields, hosts...)
+		err := s.daoHost.UpdateDynamicFields(nCtx, fields, hosts...)
 		if err != nil {
 			return fmt.Errorf("failed to update host dynamic fields: %w", err)
 		}

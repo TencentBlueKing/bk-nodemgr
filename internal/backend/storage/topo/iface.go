@@ -105,6 +105,9 @@ type IStorageNetworkUnit interface {
 
 // IStorageBusiness this interface defines the operations which is only for business.
 type IStorageBusiness interface {
+	// DeleteManyBusiness marks the businesses archived and soft-deletes them.
+	DeleteManyBusiness(nCtx contextx.IContext, bizIDs ...int64) error
+
 	// UpsertManyBusiness updates or inserts a business.
 	UpsertManyBusiness(nCtx contextx.IContext, biz ...*types.Business) error
 
@@ -184,6 +187,9 @@ type IStorageHost interface {
 	ListHostOrderByUpdateTime(nCtx contextx.IContext, page types.Page,
 		conditions ...*types.HostCondition) ([]*types.Host, int64, error)
 
+	// DeleteManyHostByBizID deletes hosts still in the expected business.
+	DeleteManyHostByBizID(nCtx contextx.IContext, bizID int64, hostIDs ...int64) error
+
 	// DeleteManyHost deletes hosts.
 	DeleteManyHost(nCtx contextx.IContext, hostIDs ...int64) error
 
@@ -207,6 +213,9 @@ type IStorageHost interface {
 
 	// FindHostWithDynamic finds hosts with dynamic fields.
 	FindHostWithDynamic(nCtx contextx.IContext, page types.Page, conditions ...*types.HostCondition) ([]*types.Host, error)
+
+	// UpdateHostBizAndTopo updates hosts still in the expected business.
+	UpdateHostBizAndTopo(nCtx contextx.IContext, oldBizID int64, hosts ...*types.Host) error
 
 	// UpdateHostStaticFields updates the static fields of a host.
 	UpdateHostStaticFields(nCtx contextx.IContext, fields types.HostStaticFields, hosts ...*types.Host) error

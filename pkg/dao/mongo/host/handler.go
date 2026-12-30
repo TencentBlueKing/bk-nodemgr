@@ -64,6 +64,9 @@ type IHandler interface {
 	// List lists hosts by page and conditions.
 	List(nCtx contextx.IContext, page types.Page, opts ...OptFn) ([]*types.Host, int64, error)
 
+	// DeleteManyByBizID deletes hosts only if they still belong to the expected business.
+	DeleteManyByBizID(nCtx contextx.IContext, bizID int64, hostIDs ...int64) error
+
 	// DeleteMany deletes hosts by hostIDs.
 	DeleteMany(nCtx contextx.IContext, hostIDs ...int64) error
 
@@ -81,6 +84,9 @@ type IHandler interface {
 
 	// FindWithDynamic finds hosts with dynamic fields.
 	FindWithDynamic(nCtx contextx.IContext, page types.Page, opts ...OptFn) ([]*types.Host, error)
+
+	// UpdateBizAndTopo updates only live hosts still in the expected business.
+	UpdateBizAndTopo(nCtx contextx.IContext, oldBizID int64, hosts ...*types.Host) error
 
 	// UpdateStaticFields updates host static fields.
 	UpdateStaticFields(nCtx contextx.IContext, fields types.HostStaticFields, hosts ...*types.Host) error
@@ -921,29 +927,37 @@ func (h *handler) TouchDynamicLastSyncAt(nCtx contextx.IContext, lastSyncAt time
 	return d.UpdateField(nCtx, filter, FieldKeyDynamicLastSyncAt, lastSyncAt)
 }
 
-// DeleteMany delete many hosts.
+// DeleteMany deletes hosts by ID.
 func (h *handler) DeleteMany(nCtx contextx.IContext, hostIDs ...int64) error {
+	return h.deleteMany(nCtx, hostIDs, nil)
+}
+
+// DeleteManyByBizID protects hosts transferred concurrently with cleanup.
+func (h *handler) DeleteManyByBizID(nCtx contextx.IContext, bizID int64, hostIDs ...int64) error {
+	if bizID <= 0 {
+		return base.ErrInvalidItemInParamList()
+	}
+
+	return h.deleteMany(nCtx, hostIDs, WithStaticBizID(bizID))
+}
+
+func (h *handler) deleteMany(nCtx contextx.IContext, hostIDs []int64, owner OptFn) error {
 	if nCtx == nil {
 		return base.ErrInvalidContext()
 	}
-
 	if err := nCtx.CheckTenantID(); err != nil {
 		return err
 	}
-
-	tenantID := nCtx.TenantID()
-
 	if len(hostIDs) == 0 {
 		return base.ErrEmptyParamData()
 	}
 
-	filter := base.AliveFilter()
-	filter = WithHostID(hostIDs...)(filter)
-	if err := h.tenantDao(tenantID).DeleteMany(nCtx, filter); err != nil {
-		return err
+	filter := WithHostID(hostIDs...)(base.AliveFilter())
+	if owner != nil {
+		filter = owner(filter)
 	}
 
-	return nil
+	return h.tenantDao(nCtx.TenantID()).DeleteMany(nCtx, filter)
 }
 
 // FindWithDynamic finds hosts with dynamic fields.
@@ -977,6 +991,36 @@ func (h *handler) FindWithDynamic(nCtx contextx.IContext, page types.Page, opts 
 	}
 
 	return data, nil
+}
+
+// UpdateBizAndTopo updates only live hosts still in the expected business.
+func (h *handler) UpdateBizAndTopo(nCtx contextx.IContext, oldBizID int64, hosts ...*types.Host) error {
+	if nCtx == nil {
+		return base.ErrInvalidContext()
+	}
+	if err := nCtx.CheckTenantID(); err != nil {
+		return err
+	}
+
+	if oldBizID <= 0 {
+		return base.ErrInvalidItemInParamList()
+	}
+
+	docs := make([]*base.DocumentFieldUpdate, 0, len(hosts))
+	fields := types.HostStaticFields{BizID: true, Topo: true}
+	for _, host := range hosts {
+		if host == nil || host.Static == nil || host.HostID <= 0 || host.Static.BizID <= 0 {
+			return base.ErrInvalidItemInParamList()
+		}
+
+		filter := WithStaticBizID(oldBizID)(base.AliveFilter())
+		docs = append(docs, &base.DocumentFieldUpdate{
+			Filter: WithHostID(host.HostID)(filter),
+			Fields: generateHostStaticUpdates(fields, convertHostFromTypes(host)),
+		})
+	}
+
+	return h.tenantDao(nCtx.TenantID()).UpdateOneFieldBulk(nCtx, docs)
 }
 
 // UpdateStaticFields updates host static fields.
