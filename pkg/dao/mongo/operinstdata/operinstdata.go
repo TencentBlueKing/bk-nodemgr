@@ -173,15 +173,24 @@ func (d *dao) updateField(nCtx contextx.IContext, filter bson.D, field string, v
 	return d.UpdateField(nCtx, filter, field, value)
 }
 
-// updateFields sets multiple fields on the document matched by filter.
+// updateFields sets multiple fields on the document matched by filter, treating nil values as $unset.
 // It reports a missing document so callers cannot mistake a no-op write for success.
 func (d *dao) updateFields(nCtx contextx.IContext, filter bson.D, fields map[string]any) error {
 	set := bson.M{base.FieldKeyIsDeleted: false, base.FieldKeyUpdatedAt: time.Now()}
+	unset := bson.M{}
 	for key, value := range fields {
+		if value == nil {
+			unset[key] = ""
+			continue
+		}
 		set[key] = value
 	}
 
-	result, err := d.client.UpdateOne(nCtx, filter, bson.D{{Key: "$set", Value: set}})
+	update := bson.D{{Key: "$set", Value: set}}
+	if len(unset) > 0 {
+		update = append(update, bson.E{Key: "$unset", Value: unset})
+	}
+	result, err := d.client.UpdateOne(nCtx, filter, update)
 	if err != nil {
 		return err
 	}

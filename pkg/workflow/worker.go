@@ -23,7 +23,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"runtime/debug"
+	"slices"
 	"time"
 
 	"github.com/RichardKnop/machinery/v2/tasks"
@@ -260,6 +262,10 @@ func (mgr *manager) doAction(nCtx contextx.IContext, actionDef action.Definition
 		actionInstData.Content = preActionInstData.Content
 	}
 
+	// Callbacks may add private data while the action runs. Only keys visible
+	// to this action at startup can be removed when it finishes.
+	initialPrivateKeys := slices.Collect(maps.Keys(actionInstData.PrivateData))
+
 	// execute and wait for action done.
 	// nolint: contextcheck
 	executeErr := mgr.executeAndWatchAction(nCtx, actionDef, operInstBriefData, actionInstData)
@@ -282,7 +288,7 @@ func (mgr *manager) doAction(nCtx contextx.IContext, actionDef action.Definition
 
 	// updates action instance private data.
 	if err = mgr.updateOperationInstancePrivateData(
-		nCtx, operationInstanceID, actionDef.Name(), actionInstData.PrivateData); err != nil {
+		nCtx, operationInstanceID, actionDef.Name(), initialPrivateKeys, actionInstData.PrivateData); err != nil {
 		return err
 	}
 
@@ -395,22 +401,24 @@ func (mgr *manager) updateOperationInstancePrivateData(
 	ctx contextx.IContext,
 	operationInstanceID string,
 	actionName string,
+	initialKeys []string,
 	privateData map[string]any) error {
 
-	if len(privateData) == 0 {
-		// no private data to update, skip.
-		logger.G.Sys().Ctx(ctx).
-			With("oper-inst-id", operationInstanceID, "action-name", actionName, "private-data", privateData).
-			Debug("no private data to update")
-
+	if len(initialKeys) == 0 && len(privateData) == 0 {
 		return nil
 	}
 
+	// Explicit nil values remove individual keys in the storage patch.
+	updates := make(map[string]any, len(initialKeys)+len(privateData))
+	for _, key := range initialKeys {
+		updates[key] = nil
+	}
+	maps.Copy(updates, privateData)
+
 	if err := mgr.stgActionInstance.UpsertActionInstancePrivateData(ctx,
-		operationInstanceID, actionName, privateData); err != nil {
+		operationInstanceID, actionName, updates); err != nil {
 		return fmt.Errorf("failed to upsert action instance private data. "+
-			"oper-inst-id(%s), action-name(%s), private-data(%v): %v",
-			operationInstanceID, actionName, privateData, err)
+			"oper-inst-id(%s), action-name(%s): %w", operationInstanceID, actionName, err)
 	}
 
 	return nil
