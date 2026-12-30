@@ -215,6 +215,7 @@ func (mgr *Manager) registerDefSyncData() error {
 		syncdata.NewActionGenOperSyncAgentState(syncdataCap),
 		syncdata.NewActionSyncAgentInfo(syncdataCap),
 		syncdata.NewActionGenOperSyncAgentInfo(syncdataCap),
+		syncdata.NewActionCorrectArchivedBizHost(syncdataCap),
 		syncdata.NewActionSyncCorrectAgentID(syncdataCap),
 		syncdata.NewActionWatchCMDBResource(syncdataCap),
 		syncdata.NewActionSyncAlivePluginProcessInfo(syncdataCap),

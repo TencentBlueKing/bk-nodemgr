@@ -21,6 +21,7 @@ package business
 
 import (
 	"sync"
+	"time"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/base"
@@ -36,6 +37,9 @@ type IHandler interface {
 
 	// List lists business by page and opts.
 	List(nCtx contextx.IContext, page types.Page, opts ...OptFn) ([]*types.Business, int64, error)
+
+	// DeleteMany marks the businesses archived and soft-deletes them in the same write.
+	DeleteMany(nCtx contextx.IContext, bizIDs ...int64) error
 
 	// UpsertMany updates or inserts business.
 	UpsertMany(nCtx contextx.IContext, bizs ...*types.Business) error
@@ -130,6 +134,30 @@ func (h *Handler) List(nCtx contextx.IContext, page types.Page, opts ...OptFn) (
 	}
 
 	return data, num, nil
+}
+
+// DeleteMany marks the businesses archived and soft-deletes them in the same write.
+func (h *Handler) DeleteMany(nCtx contextx.IContext, bizIDs ...int64) error {
+	if nCtx == nil {
+		return base.ErrInvalidContext()
+	}
+	if err := nCtx.CheckTenantID(); err != nil {
+		return err
+	}
+	if len(bizIDs) == 0 {
+		return base.ErrEmptyParamData()
+	}
+
+	updates := []*base.DocumentFieldUpdate{{
+		Filter: WithBizID(bizIDs...)(base.AliveFilter()),
+		Fields: map[string]any{
+			FieldKeyIsArchived:     true,
+			base.FieldKeyIsDeleted: true,
+			base.FieldKeyDeletedAt: time.Now(),
+		},
+	}}
+
+	return h.tenantDao(nCtx.TenantID()).UpdateManyFieldsBulk(nCtx, updates)
 }
 
 // UpsertMany updates or inserts business.

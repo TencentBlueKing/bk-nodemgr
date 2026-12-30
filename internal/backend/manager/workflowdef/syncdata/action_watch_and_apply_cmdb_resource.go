@@ -19,8 +19,11 @@
 package syncdata
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	managerIface "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/iface"
@@ -42,8 +45,11 @@ const (
 	// ActionNameWatchAndApplyCMDBResource defines the action name.
 	ActionNameWatchAndApplyCMDBResource = "watch_and_apply_cmdb_resource"
 
-	cacheExpirationTime = 2 * time.Minute
-	cacheKeyPrefix      = "bknm:backend:cc:resource:cursor:"
+	// Keep unacknowledged corrections longer than the short-lived CMDB cursors.
+	pendingArchiveTTL    = 24 * time.Hour // nolint: mnd
+	pendingArchivePrefix = "bknm:backend:cc:resource:pending_archive:"
+	cacheExpirationTime  = 2 * time.Minute
+	cacheKeyPrefix       = "bknm:backend:cc:resource:cursor:"
 )
 
 // NewActionWatchCMDBResource creates a new action to watch CMDB resource changes.
@@ -130,22 +136,34 @@ func (act *actionWatchAndApplyCMDBResource) Do(ctx *action.InstanceContext) erro
 		return err
 	}
 
+	// The workflow registry shares a definition across tenants. Keep the queue and event state per run.
+	run := *act
+
+	return run.watchAndApply(std)
+}
+
+func (act *actionWatchAndApplyCMDBResource) watchAndApply(std *syncDataUtils.SyncDataActionStandarder) error {
 	act.pendingProcessEvents = safequeue.NewSafeQueue[*types.HostEvent]()
 	act.waitingCreateHostMap = make(map[int64]*types.Host)
 	act.pendingCorrectAgentIDList = make([]int64, 0)
 
+	var hostCursor, relationCursor string
 	gp := gopool.NewPool()
 	gp.Go(func() error {
-		if err := act.watchHostResource(std.Context()); err != nil {
-			return fmt.Errorf("watch host resource failed: %w", err)
+		var watchErr error
+		hostCursor, watchErr = act.watchHostResource(std.Context())
+		if watchErr != nil {
+			return fmt.Errorf("watch host resource failed: %w", watchErr)
 		}
 
 		return nil
 	})
 
 	gp.Go(func() error {
-		if err := act.watchHostRelationResource(std.Context()); err != nil {
-			return fmt.Errorf("watch host relation resource failed: %w", err)
+		var watchErr error
+		relationCursor, watchErr = act.watchHostRelationResource(std.Context())
+		if watchErr != nil {
+			return fmt.Errorf("watch host relation resource failed: %w", watchErr)
 		}
 
 		return nil
@@ -155,31 +173,193 @@ func (act *actionWatchAndApplyCMDBResource) Do(ctx *action.InstanceContext) erro
 		return fmt.Errorf("watch cmdb resource failed: %w", err)
 	}
 
-	if err = act.applyHostEvent(std); err != nil {
+	events, hostIDs := act.drainHostEvents()
+	archived, err := act.archivedOwners(std.Context(), hostIDs)
+	if err != nil {
+		return fmt.Errorf("check archived owners before advancing cursors: %w", err)
+	}
+	pending, err := act.prepareArchiveCorrection(std, archived)
+	if err != nil {
+		return fmt.Errorf("prepare archived host correction before advancing cursors: %w", err)
+	}
+	if err := act.applyHostEvent(std, events, archived); err != nil {
 		return fmt.Errorf("apply host event failed: %w", err)
 	}
 
-	if err = act.tryTriggerCorrectAgentID(std); err != nil {
-		return fmt.Errorf("trigger correct agent id failed: %w", err)
+	// Commit only after the old owners are recoverable, even if trigger creation fails.
+	return errors.Join(
+		act.setCursor(std.Context(), types.HostEventCursor, hostCursor),
+		act.setCursor(std.Context(), types.HostRelationEventCursor, relationCursor),
+		act.tryTriggerCorrectAgentID(std),
+		act.tryTriggerCorrectArchivedBizHost(std, pending),
+	)
+}
+
+type pendingArchiveState struct {
+	Owners    map[int64]int64 `json:"owners,omitempty"`
+	TriggerID string          `json:"trigger_id,omitempty"`
+}
+
+// prepareArchiveCorrection preserves previous business IDs across transfers and failed launches.
+func (act *actionWatchAndApplyCMDBResource) prepareArchiveCorrection(std *syncDataUtils.SyncDataActionStandarder,
+	archived map[int64]int64) (map[int64]int64, error) {
+
+	ctx := std.Context()
+	key := pendingArchivePrefix + ctx.TenantID()
+	state, err := act.loadPendingArchiveCorrection(std, key)
+	if err != nil {
+		return nil, err
+	}
+	if state.TriggerID != "" {
+		// The correction was already launched; clear the marker before accepting new owners.
+		if _, err := act.cache.Delete(ctx, key); err != nil {
+			return nil, fmt.Errorf("clear scheduled archive correction marker: %w", err)
+		}
+		state = pendingArchiveState{}
+	}
+	if len(archived) == 0 {
+		return state.Owners, nil
+	}
+	if state.Owners == nil {
+		state.Owners = make(map[int64]int64)
+	}
+	maps.Copy(state.Owners, archived)
+	raw, err := json.Marshal(state)
+	if err != nil {
+		return nil, fmt.Errorf("encode pending correction: %w", err)
+	}
+	if err := act.cache.SetWithExpiration(ctx, key, raw, pendingArchiveTTL); err != nil {
+		return nil, fmt.Errorf("save pending correction: %w", err)
+	}
+
+	return state.Owners, nil
+}
+
+func (act *actionWatchAndApplyCMDBResource) loadPendingArchiveCorrection(
+	std *syncDataUtils.SyncDataActionStandarder, key string) (pendingArchiveState, error) {
+
+	ctx := std.Context()
+	exists, err := act.cache.Exists(ctx, key)
+	if err != nil {
+		return pendingArchiveState{}, fmt.Errorf("check pending correction: %w", err)
+	}
+	if !exists {
+		return pendingArchiveState{}, nil
+	}
+	raw, err := act.cache.Get(ctx, key)
+	if err != nil {
+		return pendingArchiveState{}, fmt.Errorf("read pending correction: %w", err)
+	}
+	var state pendingArchiveState
+	if err := json.Unmarshal(raw, &state); err != nil || (len(state.Owners) == 0 && state.TriggerID == "") {
+		std.InstanceData().Log().
+			Zh("忽略损坏的待校正归档缓存，等待下一轮重新采集").
+			En("ignoring invalid pending archive correction cache").
+			Warn()
+		if _, delErr := act.cache.Delete(ctx, key); delErr != nil {
+			std.InstanceData().Log().
+				Zh("清理损坏的待校正归档缓存失败：%v", delErr).
+				En("failed to clear invalid pending archive correction cache: %v", delErr).
+				Warn()
+		}
+
+		return pendingArchiveState{}, nil
+	}
+	if len(state.Owners) > 0 {
+		std.InstanceData().Log().
+			Zh("重试上次未完成的归档业务校正，主机 %d", len(state.Owners)).
+			En("retrying pending archive correction for %d hosts", len(state.Owners)).
+			Info()
+	}
+
+	return state, nil
+}
+
+func (act *actionWatchAndApplyCMDBResource) archivedOwners(ctx contextx.IContext, hostIDs []int64) (map[int64]int64, error) {
+	archived := make(map[int64]int64)
+	if len(hostIDs) == 0 {
+		return archived, nil
+	}
+	owners, err := listHostOwners(ctx, act.storageTopo, nil, hostIDs)
+	if err != nil {
+		return nil, err
+	}
+
+	byBusiness := make(map[int64][]int64)
+	for _, host := range owners {
+		if host.Static == nil || host.Static.BizID <= 0 || host.HostID <= 0 {
+			continue
+		}
+		id := host.Static.BizID
+		byBusiness[id] = append(byBusiness[id], host.HostID)
+	}
+	if len(byBusiness) == 0 {
+		return archived, nil
+	}
+
+	businesses, err := act.cmdbHandler.ListBusinessesByID(ctx, slices.Collect(maps.Keys(byBusiness)))
+	if err != nil {
+		return nil, fmt.Errorf("check previous host business status: %w", err)
+	}
+	for _, biz := range businesses {
+		if !biz.IsArchived {
+			continue
+		}
+		for _, id := range byBusiness[biz.BizID] {
+			archived[id] = biz.BizID
+		}
+	}
+
+	return archived, nil
+}
+
+func (act *actionWatchAndApplyCMDBResource) tryTriggerCorrectArchivedBizHost(
+	std *syncDataUtils.SyncDataActionStandarder, pending map[int64]int64,
+) error {
+
+	if len(pending) == 0 {
+		return nil
+	}
+	ctx := std.Context()
+	bizIDs := conv.SliceUnique(slices.Collect(maps.Values(pending)))
+	hostIDs := slices.Collect(maps.Keys(pending))
+	triggerID, err := act.syncIface.LaunchCorrectArchivedBizHost(ctx, bizIDs, hostIDs)
+	if err != nil {
+		return fmt.Errorf("trigger archived business correction for %d hosts, retained for next Watch: %w", len(hostIDs), err)
+	}
+	std.InstanceData().Log().
+		Zh("已触发归档业务主机校正，触发器 %s，业务 %d，主机 %d", triggerID, len(bizIDs), len(hostIDs)).
+		En("scheduled archived business correction, trigger %s, businesses %d, hosts %d", triggerID, len(bizIDs), len(hostIDs)).
+		Info()
+	key := pendingArchivePrefix + ctx.TenantID()
+	if _, err := act.cache.Delete(ctx, key); err != nil {
+		// Keep the launched trigger ID so the next Watch clears the marker without relaunching.
+		raw, marshalErr := json.Marshal(pendingArchiveState{TriggerID: triggerID})
+		if marshalErr != nil {
+			return fmt.Errorf("encode scheduled archive correction marker: %w", marshalErr)
+		}
+		if setErr := act.cache.SetWithExpiration(ctx, key, raw, pendingArchiveTTL); setErr != nil {
+			return fmt.Errorf("clear scheduled archive correction: %w (marker save: %v)", err, setErr)
+		}
 	}
 
 	return nil
 }
 
 // watchHostResource watches the host resource events.
-func (act *actionWatchAndApplyCMDBResource) watchHostResource(ctx contextx.IContext) error {
+func (act *actionWatchAndApplyCMDBResource) watchHostResource(ctx contextx.IContext) (string, error) {
 	cursor, err := act.getCursor(ctx, types.HostEventCursor)
 	if err != nil {
-		return fmt.Errorf("get host event cursor failed: %w", err)
+		return "", fmt.Errorf("get host event cursor failed: %w", err)
 	}
 
 	events, err := act.cmdbHandler.WatchHostResourceEvent(ctx, cursor)
 	if err != nil {
-		return fmt.Errorf("watch host resource event failed: %w", err)
+		return "", fmt.Errorf("watch host resource event failed: %w", err)
 	}
 
 	if len(events) == 0 {
-		return nil
+		return "", nil
 	}
 
 	for _, event := range events {
@@ -190,28 +370,24 @@ func (act *actionWatchAndApplyCMDBResource) watchHostResource(ctx contextx.ICont
 		act.pendingProcessEvents.Enqueue(event)
 	}
 
-	if err := act.setCursor(ctx, types.HostEventCursor, events[len(events)-1].Cursor); err != nil {
-		return fmt.Errorf("set host event cursor failed: %w", err)
-	}
-
-	return nil
+	return events[len(events)-1].Cursor, nil
 }
 
 // watchHostRelationResource watches the host relation resource events.
-func (act *actionWatchAndApplyCMDBResource) watchHostRelationResource(ctx contextx.IContext) error {
+func (act *actionWatchAndApplyCMDBResource) watchHostRelationResource(ctx contextx.IContext) (string, error) {
 	cursor, err := act.getCursor(ctx, types.HostRelationEventCursor)
 	if err != nil {
-		return fmt.Errorf("get host event cursor failed: %w", err)
+		return "", fmt.Errorf("get host relation event cursor failed: %w", err)
 	}
 
 	events, err := act.cmdbHandler.WatchHostRelationResourceEvent(ctx, cursor)
 	if err != nil {
-		return fmt.Errorf("watch host relation resource event failed: %w", err)
+		return "", fmt.Errorf("watch host relation resource event failed: %w", err)
 	}
 
 	eventSize := len(events)
 	if eventSize == 0 {
-		return nil
+		return "", nil
 	}
 
 	for i := 0; i < eventSize; {
@@ -240,23 +416,37 @@ func (act *actionWatchAndApplyCMDBResource) watchHostRelationResource(ctx contex
 		i++
 	}
 
-	if err := act.setCursor(ctx, types.HostRelationEventCursor, events[len(events)-1].Cursor); err != nil {
-		return fmt.Errorf("set host relation event cursor failed: %w", err)
-	}
-
-	return nil
+	return events[len(events)-1].Cursor, nil
 }
 
-// applyHostEvent applies the host event to the watcher.
-func (act *actionWatchAndApplyCMDBResource) applyHostEvent(std *syncDataUtils.SyncDataActionStandarder) error {
+func (act *actionWatchAndApplyCMDBResource) drainHostEvents() ([]*types.HostEvent, []int64) {
+	events := make([]*types.HostEvent, 0, act.pendingProcessEvents.Len())
+	ids := make([]int64, 0, cap(events))
 	for !act.pendingProcessEvents.IsEmpty() {
 		event, ok := act.pendingProcessEvents.Dequeue()
 		if !ok {
 			break
 		}
+		events = append(events, event)
+		if event.Resource == types.ResourceTypeHostRelation || event.EventType == types.EventTypeDelete {
+			ids = append(ids, event.Detail.HostID)
+		}
+	}
 
+	return events, conv.SliceUnique(ids)
+}
+
+// applyHostEvent applies the host events in queue order.
+func (act *actionWatchAndApplyCMDBResource) applyHostEvent(std *syncDataUtils.SyncDataActionStandarder,
+	events []*types.HostEvent, archived map[int64]int64) error {
+
+	for _, event := range events {
 		switch event.Resource {
 		case types.ResourceTypeHost:
+			// Archived hosts must pass the inventory check before local deletion.
+			if event.EventType == types.EventTypeDelete && archived[event.Detail.HostID] > 0 {
+				continue
+			}
 			act.handleHostResource(std, event)
 		case types.ResourceTypeHostRelation:
 			act.handleHostRelationResource(std, event)
@@ -686,6 +876,9 @@ func (act *actionWatchAndApplyCMDBResource) getCursor(ctx contextx.IContext, key
 
 // setCursor sets the cursor for the given key in the cache.
 func (act *actionWatchAndApplyCMDBResource) setCursor(ctx contextx.IContext, key, value string) error {
+	if value == "" {
+		return nil
+	}
 	if key == "" {
 		return errors.New("set cursor to cache, key cannot be empty")
 	}
