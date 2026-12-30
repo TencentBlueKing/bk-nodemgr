@@ -16,6 +16,8 @@ declare module '@blueking/ip-selector/dist/vue3.x' {
     nameStyle?: 'camelCase' | 'kebabCase' | 'PascalCase';
     hostTableDefaultSelectAllMode?: boolean;
     hostTableRenderColumnList?: string[];
+    /** 主机表格搜索栏是否使用 SearchSelect（字段下拉 + 条件标签），默认 false 为普通输入框 */
+    hostSearchSelect?: boolean;
     serviceConfigError?: boolean;
 
     // 拓扑相关

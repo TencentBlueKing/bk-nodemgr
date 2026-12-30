@@ -164,6 +164,8 @@ const IpSelector = createFactory({
   hostTableDefaultSelectAllMode: false,
   // 主机表格每页条数
   hostTablePageSize: 10,
+  // 主机表格搜索栏使用 SearchSelect（字段下拉 + 条件标签），与其他页面搜索栏交互一致
+  hostSearchSelect: true,
   // 主机列表显示列
   hostTableRenderColumnList: ['ip', 'ipv6', 'hostName', 'cloudArea', 'osName', 'cpuArch', 'alive'],
   // 主机预览字段（动态拓扑中库也会用此渲染 node，兼容 node.instance_id / node.object_id）
