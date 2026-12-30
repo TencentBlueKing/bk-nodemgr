@@ -332,13 +332,13 @@ const handleIpSelectorChange = async (value: any) => {
   const previousHosts = new Map(formData.value.selectedHosts
     .map((host: any) => [host.host_id || host.bk_host_id, host]));
   // IP 选择器库回传的 host 可能丢失 bk_networkunit_id：优先回退到 info / 上一次已选值，
-  // 最终以 -1 表示未分配（不能用 0 兜底，否则会被预览当成有效单元 ID 显示成 [0]）
+  // 最终以 -1 表示未分配（0 是合法管控单元 ID，不能当作缺失）
   const prevUnitMap = new Map<number, any>(
     (formData.value.selectedHosts || []).map((h: any) => [h.host_id || h.bk_host_id, h.bk_networkunit_id]),
   );
   const resolveUnitId = (h: any, hostId: number) => {
     const raw = h.bk_networkunit_id ?? h.info?.bk_networkunit_id ?? prevUnitMap.get(hostId);
-    return (raw == null || raw === 0) ? -1 : raw;
+    return (raw == null || raw < 0) ? -1 : raw;
   };
   const mappedHosts = hosts.map((h: any) => {
     const hostId = h.hostId || h.host_id || h.bk_host_id || 0;
@@ -364,10 +364,10 @@ const handleIpSelectorChange = async (value: any) => {
   });
 
   // 跨页全选：IpSelector 库只含已浏览页面的主机，补全缺失字段的 host
-  // 另外 IP 选择器库不识别 bk_networkunit_id，回传时可能丢失（0/-1），
+  // 另外 IP 选择器库不识别 bk_networkunit_id，回传时可能丢失（负数/-1），
   // 需按 host_id 调 host/list 补全真实管控单元 ID（info.bk_networkunit_id）
   const incompleteHosts = mappedHosts.filter(
-    (h: any) => (!h.ip && !h.os_type) || !h.bk_networkunit_id || h.bk_networkunit_id <= 0,
+    (h: any) => (!h.ip && !h.os_type) || h.bk_networkunit_id == null || h.bk_networkunit_id < 0,
   );
   if (incompleteHosts.length > 0) {
     hostDetailLoading.value = true;
@@ -390,9 +390,9 @@ const handleIpSelectorChange = async (value: any) => {
           os_type: detail.os_type || detail.osType || h.os_type || '',
           os_name: detail.os_name || detail.osName || h.os_name || '',
           cpu_arch: detail.cpu_arch || detail.cpuArch || h.cpu_arch || '',
-          bk_networkunit_id: (detail.bk_networkunit_id && detail.bk_networkunit_id > 0)
+          bk_networkunit_id: (detail.bk_networkunit_id != null && detail.bk_networkunit_id >= 0)
             ? detail.bk_networkunit_id
-            : (h.bk_networkunit_id && h.bk_networkunit_id > 0 ? h.bk_networkunit_id : -1),
+            : (h.bk_networkunit_id != null && h.bk_networkunit_id >= 0 ? h.bk_networkunit_id : -1),
           bk_biz_id: detail.bk_biz_id ?? h.bk_biz_id ?? 0,
           meta: detail.meta || h.meta || {},
           cloud_area: detail.cloud_area || detail.cloudArea || h.cloud_area || {},
