@@ -71,20 +71,7 @@ func (r *RoundRobinSelector) Select(endpoints []Endpoint) (Endpoint, error) {
 		return endpoints[0], nil
 	}
 
-	// Create a copy for sorting to avoid modifying the original slice
-	sortedEndpoints := make([]Endpoint, length)
-	copy(sortedEndpoints, endpoints)
-
-	sort.Slice(sortedEndpoints, func(i, j int) bool {
-		iAddr := sortedEndpoints[i].GetIPV4Address()
-		jAddr := sortedEndpoints[j].GetIPV4Address()
-
-		if iAddr == jAddr {
-			return sortedEndpoints[i].GetIPV6Address() < sortedEndpoints[j].GetIPV6Address()
-		}
-
-		return iAddr < jAddr
-	})
+	sortedEndpoints := sortedEndpointCopy(endpoints)
 
 	r.mutex.Lock()
 	defer r.mutex.Unlock()
@@ -122,18 +109,7 @@ func SelectEndpoints(endpoints []Endpoint, count int, selector Selector) ([]Endp
 		return endpoints, nil
 	}
 
-	// Create and sort a copy to avoid modifying the original slice and avoid repeated sorting in the loop
-	sortedEndpoints := make([]Endpoint, len(endpoints))
-	copy(sortedEndpoints, endpoints)
-	sort.Slice(sortedEndpoints, func(i, j int) bool {
-		iAddr := sortedEndpoints[i].GetIPV4Address()
-		jAddr := sortedEndpoints[j].GetIPV4Address()
-		if iAddr == jAddr {
-			return sortedEndpoints[i].GetIPV6Address() < sortedEndpoints[j].GetIPV6Address()
-		}
-
-		return iAddr < jAddr
-	})
+	sortedEndpoints := sortedEndpointCopy(endpoints)
 	selected := make([]Endpoint, 0, count)
 	selectedMap := make(map[string]bool) // Used for deduplication, key is the endpoint address.
 
@@ -157,4 +133,28 @@ func SelectEndpoints(endpoints []Endpoint, count int, selector Selector) ([]Endp
 	}
 
 	return selected, nil
+}
+
+func sortedEndpointCopy(endpoints []Endpoint) []Endpoint {
+	sorted := make([]Endpoint, len(endpoints))
+	copy(sorted, endpoints)
+	sort.Slice(sorted, func(i, j int) bool {
+		left, right := &sorted[i], &sorted[j]
+		if a, b := left.GetIPV4Address(), right.GetIPV4Address(); a != b {
+			return a < b
+		}
+
+		return ipv6SortKey(left) < ipv6SortKey(right)
+	})
+
+	return sorted
+}
+
+func ipv6SortKey(ep *Endpoint) string {
+	if ep.IPV6 == "" {
+		// Ports already match, so [] sorts in the same position as the legacy []:port key.
+		return "[]"
+	}
+
+	return ep.GetIPV6Address()
 }
