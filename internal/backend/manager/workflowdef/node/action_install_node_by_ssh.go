@@ -197,6 +197,9 @@ func (act *actionInstallNodeBySSH) Do(ctx *action.InstanceContext) (err error) {
 	if err != nil {
 		return fmt.Errorf("failed to generate new ssh client: %w", err)
 	}
+	defer func() {
+		_ = client.Close()
+	}()
 
 	// ensure the workspace dir.
 	if err = act.ensureWorkspace(std, client); err != nil {
