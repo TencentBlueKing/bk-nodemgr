@@ -40,6 +40,7 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/relayhandler"
 	restserver "github.com/TencentBlueKing/bk-nodemgr/pkg/rest/server"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/gopool"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/sshx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/system"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/tracing"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/version"
@@ -91,6 +92,9 @@ func NewService(conf *config.RelayService) (*Service, error) {
 
 	if err := wmix.SetPortRange(svc.conf.WMI.PortRange.Start, svc.conf.WMI.PortRange.End); err != nil {
 		return nil, fmt.Errorf("failed to configure WMI service: %w", err)
+	}
+	if err := sshx.SetAllowInsecureAlgorithms(svc.conf.SSHX.AllowInsecureAlgorithms); err != nil {
+		return nil, fmt.Errorf("failed to configure SSH client algorithms: %w", err)
 	}
 
 	if err := svc.initTracing(); err != nil {

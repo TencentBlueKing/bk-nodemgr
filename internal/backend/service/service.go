@@ -80,6 +80,7 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/crypter"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/gopool"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/ssl"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/sshx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/system"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/tenant"
 	apigwclient "github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/apigw/client"
@@ -223,6 +224,9 @@ func (svc *Service) initJinja2xTracing() error {
 func (svc *Service) initialStaticsConfigs() error {
 	if err := wmix.SetPortRange(svc.conf.WMI.PortRange.Start, svc.conf.WMI.PortRange.End); err != nil {
 		return fmt.Errorf("failed to configure WMI service: %w", err)
+	}
+	if err := sshx.SetAllowInsecureAlgorithms(svc.conf.SSHX.AllowInsecureAlgorithms); err != nil {
+		return fmt.Errorf("failed to configure SSH client algorithms: %w", err)
 	}
 
 	if err := jinja2x.SetPortRange(svc.conf.Jinja2x.PortRange.Start, svc.conf.Jinja2x.PortRange.End); err != nil {

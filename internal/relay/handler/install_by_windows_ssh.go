@@ -127,12 +127,11 @@ func generateWindowsSSHClient(
 ) (*sshx.Client, error) {
 
 	sshConf := &sshx.Config{
+		Windows: true,
 		Network: sshx.NetworkTCP,
 		IP:      ip,
 		Port:    port,
 		User:    user,
-		Ciphers: sshx.WindowsCompatibleCiphers(),
-		MACs:    sshx.WindowsCompatibleMACs(),
 	}
 
 	switch loginMode {

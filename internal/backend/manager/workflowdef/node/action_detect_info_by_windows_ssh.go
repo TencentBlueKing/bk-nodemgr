@@ -156,6 +156,7 @@ func (act *actionDetectInfoByWindowsSSH) Do(ctx *action.InstanceContext) (err er
 		Info()
 
 	sshConfig := &sshx.Config{
+		Windows:    true,
 		Network:    sshx.NetworkTCP,
 		IP:         std.DeployInfo().Host.Dynamic.LoginIP,
 		Port:       int(std.DeployInfo().Host.Dynamic.LoginPort),
@@ -175,8 +176,6 @@ func (act *actionDetectInfoByWindowsSSH) Do(ctx *action.InstanceContext) (err er
 
 			return nil
 		}(),
-		Ciphers: sshx.WindowsCompatibleCiphers(),
-		MACs:    sshx.WindowsCompatibleMACs(),
 	}
 
 	client, err := sshx.NewClient(std.Context(), sshConfig, sshx.DefaultTimeout)

@@ -94,6 +94,7 @@ type RelayService struct {
 
 	FileCache RelayFileCache `yaml:"fileCache" usage:"installation package cache config of relay service"`
 	WMI       WMI            `yaml:"wmi" usage:"embedded WMI HTTP service config"`
+	SSHX      SSHX           `yaml:"sshx" usage:"SSH client algorithm policy"`
 
 	Tracing   Tracing   `yaml:"tracing" usage:"tracing config of relay service"`
 	Profiling Profiling `yaml:"profiling" usage:"profiling config of relay service"`
@@ -214,6 +215,7 @@ func NewRelayService() *RelayService {
 			TraceService: TraceService{TraceServiceName: defaultRelayWMITraceServiceName},
 			PortRange:    WMIPortRange{Start: defaultWMIStartPort, End: defaultWMIEndPort},
 		},
+		SSHX: SSHX{AllowInsecureAlgorithms: false},
 		FileCache: RelayFileCache{
 			ExpirationHours: defaultRelayFileCacheExpirationHours,
 			GCIntervalHours: defaultRelayFileCacheGCIntervalHours,
@@ -279,6 +281,10 @@ func (svc *RelayService) Validate() error {
 
 	if err := svc.WMI.Validate(); err != nil {
 		return fmt.Errorf("failed to validate WMI config: %w", err)
+	}
+
+	if err := svc.SSHX.Validate(); err != nil {
+		return fmt.Errorf("failed to validate SSH client config: %w", err)
 	}
 
 	if err := svc.Log.Validate(); err != nil {

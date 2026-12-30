@@ -1808,6 +1808,10 @@ backend:
       traceServiceName: "backend-client-wmix"
       traceSampleRate: 0
 
+    # SSH algorithm policy for host probing and installation. false allows only secure algorithms; true allows all algorithms, including insecure ones.
+    sshx:
+      allowInsecureAlgorithms: false
+
     # Embedded Jinja2 renderer listens only on loopback.
     jinja2x:
       portRange:

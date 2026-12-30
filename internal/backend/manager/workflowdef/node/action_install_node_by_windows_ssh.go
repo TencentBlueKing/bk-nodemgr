@@ -241,6 +241,7 @@ func (act *actionInstallNodeByWindowsSSH) newWindowsSSHClient(std *nodeUtils.Nod
 	}
 
 	client, err := sshx.NewClient(std.Context(), &sshx.Config{
+		Windows:    true,
 		Network:    sshx.NetworkTCP,
 		IP:         std.DeployInfo().Host.Dynamic.LoginIP,
 		Port:       int(std.DeployInfo().Host.Dynamic.LoginPort),
@@ -260,8 +261,6 @@ func (act *actionInstallNodeByWindowsSSH) newWindowsSSHClient(std *nodeUtils.Nod
 
 			return nil
 		}(),
-		Ciphers: sshx.WindowsCompatibleCiphers(),
-		MACs:    sshx.WindowsCompatibleMACs(),
 	}, sshx.DefaultTimeout)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate new ssh client: %w", err)
