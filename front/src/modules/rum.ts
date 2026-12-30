@@ -1,4 +1,4 @@
-import { getSiteURL } from '@/common/site';
+import { getSiteURL, resolveApiURL } from '@/common/site';
 import type { UserModule } from '@/types';
 
 export const install: UserModule = async ({ app }) => {
@@ -9,6 +9,7 @@ export const install: UserModule = async ({ app }) => {
       import('@blueking/rum-web'),
       import('@blueking/rum-web/vue-router'),
     ]);
+    const apiRoot = new URL(resolveApiURL('/api/v3'), window.location.href);
     new BkRumWeb({
       application: {
         name: window.PROJECT_CONFIG.RUM_APP_NAME,
@@ -19,6 +20,9 @@ export const install: UserModule = async ({ app }) => {
       transport: { endpoint: `${getSiteURL()}rum` },
       tracking: {
         view: { source: vueRouterSource(app.config.globalProperties.$router) },
+        request: {
+          allowedTracingUrls: apiRoot.origin === window.location.origin ? [apiRoot.href] : [],
+        },
         blankScreen: { rootSelector: '#app' },
       },
     });

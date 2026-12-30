@@ -21,6 +21,7 @@ package node
 import (
 	"context"
 	"fmt"
+	"net/netip"
 	"time"
 
 	nodeStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/node"
@@ -76,17 +77,9 @@ func (exec *extraExecution) Do(nCtx contextx.IContext, instance *operation.Insta
 		return fmt.Errorf("get node deployment info by token(%s) failed: %w", param.Token, err)
 	}
 
-	innerIP := func() string {
-		if len(info.Host.Static.InnerIPList) == 0 {
-			return ""
-		}
-
-		return info.Host.Static.InnerIPList[0]
-	}()
-
-	lockerName := GenLockerName(
-		info.Host.Static.NetworkAreaID, innerIP, string(info.Host.Static.Addressing),
-	)
+	static := info.Host.Static
+	innerIP := hostLockIP(static.InnerIPList, static.InnerIPV6List)
+	lockerName := GenLockerName(static.NetworkAreaID, innerIP, string(static.Addressing))
 
 	switch instance.Lifecycle.State {
 	case operation.StateLaunched:
@@ -200,6 +193,27 @@ func (exec *extraExecution) Unlock(ctx context.Context, lockerName string, opera
 	}
 
 	return nil
+}
+
+func hostLockIP(innerIPList, innerIPV6List []string) string {
+	// Keep the existing IPv4 lock key for dual-stack hosts.
+	for _, ip := range innerIPList {
+		if ip != "" {
+			return ip
+		}
+	}
+
+	for _, ip := range innerIPV6List {
+		addr, err := netip.ParseAddr(ip)
+		if err != nil {
+			continue
+		}
+		// Equivalent IPv6 spellings must contend for the same lock.
+		return addr.String()
+	}
+
+	// Preserve the lock key for legacy deployments without an inner address.
+	return ""
 }
 
 // GenLockerName generates a unique locker name based on the node deployment info.

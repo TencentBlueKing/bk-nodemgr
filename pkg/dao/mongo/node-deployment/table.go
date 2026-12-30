@@ -54,6 +54,7 @@ type Info struct {
 	NetworkAreaID            int64            `json:"networkarea_id" bson:"networkarea_id"`
 	BizID                    int64            `json:"biz_id" bson:"biz_id"`
 	InnerIPList              []string         `json:"inner_ip_list" bson:"inner_ip_list"`
+	InnerIPV6List            []string         `json:"inner_ip_list_v6" bson:"inner_ip_list_v6"`
 	Addressing               string           `json:"addressing" bson:"addressing"`
 	ExportIP                 string           `json:"export_ip" bson:"export_ip"`
 	ExportIPV6               string           `json:"export_ipv6" bson:"export_ipv6"`
