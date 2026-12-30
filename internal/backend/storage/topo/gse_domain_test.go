@@ -1,3 +1,5 @@
+//go:build integration
+
 /*
  * TencentBlueKing is pleased to support the open source community by making
  * 蓝鲸智云 - 节点管理 (BlueKing - Node Management) available.
@@ -22,7 +24,6 @@ import (
 	"context"
 	"reflect"
 	"slices"
-	"sync"
 	"testing"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
@@ -30,100 +31,97 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
 
-var gsePrepareOnce = sync.Once{}
-var gsePrepareDirectUnitID int64
-var gsePrepareNormalUnitID int64
+func prepareGSEData(t *testing.T, nCtx contextx.IContext) (IStorage, int64, int64) {
+	tenantID := nCtx.TenantID()
 
-func prepareGSEData(t *testing.T, nCtx contextx.IContext) {
-	gsePrepareOnce.Do(func() {
-		tenantID := nCtx.TenantID()
+	// pre insert.
+	h := testClient(t)
 
-		// pre insert.
-		h := testClient(t)
-
-		var apResult *AccessPointResult
-		var err error
-		gsePrepareDirectUnitID, apResult, err = h.CreateNetworkUnit(nCtx, &types.NetworkUnit{
-			TenantID: tenantID,
-			Name:     "direct-unit",
-			IsDirect: true,
-			DirectEndpoints: &types.Endpoints{
-				Cluster: []string{"127.0.0.1:20001", "127.0.0.2:20001"},
-				File:    []string{"127.0.0.3:20002"},
-				Data:    []string{"127.0.0.4:20003"},
-			},
-		}, &types.AccessPoint{
-			TenantID:      tenantID,
-			NetworkAreaID: 0,
-			Name:          "direct-access",
-			Endpoints: types.Endpoints{
-				Cluster: []string{"127.0.0.5", "127.0.0.6"},
-				File:    []string{"127.0.0.7"},
-				Data:    []string{"127.0.0.8"},
-			},
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		gsePrepareDirectUnitID, apResult, err = h.CreateNetworkUnit(nCtx, &types.NetworkUnit{
-			TenantID: tenantID,
-			Name:     "in-direct-unit",
-			IsDirect: false,
-			DirectEndpoints: &types.Endpoints{
-				Cluster: []string{"127.0.0.1:20001", "127.0.0.2:20001"},
-				File:    []string{"127.0.0.3:20002"},
-				Data:    []string{"127.0.0.4:20003"},
-			},
-		}, &types.AccessPoint{
-			TenantID:      tenantID,
-			NetworkAreaID: 0,
-			Name:          "direct-access",
-			Endpoints: types.Endpoints{
-				Cluster: []string{"127.0.0.5", "127.0.0.6"},
-				File:    []string{"127.0.0.7"},
-				Data:    []string{"127.0.0.8"},
-			},
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		directAccessPointID := apResult.Created[0].ID
-		gsePrepareNormalUnitID, _, err = h.CreateNetworkUnit(nCtx, &types.NetworkUnit{
-			TenantID: tenantID,
-			Name:     "normal-unit",
-			IsDirect: false,
-			Links: types.Links{
-				Cluster: &types.Link{NetworkAreaID: 0, NetworkUnitID: gsePrepareDirectUnitID, AccessPointID: directAccessPointID},
-				File:    &types.Link{NetworkAreaID: 0, NetworkUnitID: gsePrepareDirectUnitID, AccessPointID: directAccessPointID},
-				Data:    &types.Link{NetworkAreaID: 0, NetworkUnitID: gsePrepareDirectUnitID, AccessPointID: directAccessPointID},
-			},
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		err = h.UpsertManyHost(nCtx, &types.Host{
-			HostID:   10001,
-			TenantID: tenantID,
-			Static: &types.HostStatic{
-				BizID:         0,
-				NetworkAreaID: 0,
-				InnerIPList:   []string{"127.0.0.9", "127.0.0.10"},
-			},
-			Dynamic: &types.HostDynamic{
-				NetworkUnitID:    gsePrepareNormalUnitID,
-				NodeRole:         types.NodeRoleProxy,
-				ProxyClusterPort: 12001,
-				ProxyFilePort:    12002,
-				ProxyDataPort:    12003,
-			},
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
+	var apResult *AccessPointResult
+	var err error
+	var directUnitID, normalUnitID int64
+	directUnitID, apResult, err = h.CreateNetworkUnit(nCtx, &types.NetworkUnit{
+		TenantID: tenantID,
+		Name:     "direct-unit",
+		IsDirect: true,
+		DirectEndpoints: &types.Endpoints{
+			Cluster: []string{"127.0.0.1:20001", "127.0.0.2:20001"},
+			File:    []string{"127.0.0.3:20002"},
+			Data:    []string{"127.0.0.4:20003"},
+		},
+	}, &types.AccessPoint{
+		TenantID:      tenantID,
+		NetworkAreaID: 0,
+		Name:          "direct-access",
+		Endpoints: types.Endpoints{
+			Cluster: []string{"127.0.0.5", "127.0.0.6"},
+			File:    []string{"127.0.0.7"},
+			Data:    []string{"127.0.0.8"},
+		},
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	directUnitID, apResult, err = h.CreateNetworkUnit(nCtx, &types.NetworkUnit{
+		TenantID: tenantID,
+		Name:     "in-direct-unit",
+		IsDirect: false,
+		DirectEndpoints: &types.Endpoints{
+			Cluster: []string{"127.0.0.1:20001", "127.0.0.2:20001"},
+			File:    []string{"127.0.0.3:20002"},
+			Data:    []string{"127.0.0.4:20003"},
+		},
+	}, &types.AccessPoint{
+		TenantID:      tenantID,
+		NetworkAreaID: 0,
+		Name:          "direct-access",
+		Endpoints: types.Endpoints{
+			Cluster: []string{"127.0.0.5", "127.0.0.6"},
+			File:    []string{"127.0.0.7"},
+			Data:    []string{"127.0.0.8"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	directAccessPointID := apResult.Created[0].ID
+	normalUnitID, _, err = h.CreateNetworkUnit(nCtx, &types.NetworkUnit{
+		TenantID: tenantID,
+		Name:     "normal-unit",
+		IsDirect: false,
+		Links: types.Links{
+			Cluster: &types.Link{NetworkAreaID: 0, NetworkUnitID: directUnitID, AccessPointID: directAccessPointID},
+			File:    &types.Link{NetworkAreaID: 0, NetworkUnitID: directUnitID, AccessPointID: directAccessPointID},
+			Data:    &types.Link{NetworkAreaID: 0, NetworkUnitID: directUnitID, AccessPointID: directAccessPointID},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = h.UpsertManyHost(nCtx, &types.Host{
+		HostID:   10001,
+		TenantID: tenantID,
+		Static: &types.HostStatic{
+			BizID:         0,
+			NetworkAreaID: 0,
+			InnerIPList:   []string{"127.0.0.9", "127.0.0.10"},
+		},
+		Dynamic: &types.HostDynamic{
+			NetworkUnitID:    normalUnitID,
+			NodeRole:         types.NodeRoleProxy,
+			ProxyClusterPort: 12001,
+			ProxyFilePort:    12002,
+			ProxyDataPort:    12003,
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return h, directUnitID, normalUnitID
 }
 
 // Test_storage_GetAgentV4AccessEndpoints test get agent access endpoints.
@@ -131,7 +129,7 @@ func Test_storage_GetAgentV4AccessEndpoints(t *testing.T) {
 	tenant.SetMode(tenant.ModeMultiple)
 	nCtx := contextx.New(context.Background(), contextx.WithTenantID("test"))
 
-	prepareGSEData(t, nCtx)
+	s, directUnitID, normalUnitID := prepareGSEData(t, nCtx)
 
 	type args struct {
 		nCtx   contextx.IContext
@@ -149,7 +147,7 @@ func Test_storage_GetAgentV4AccessEndpoints(t *testing.T) {
 			name: "direct",
 			args: args{
 				nCtx:   nCtx,
-				unitID: gsePrepareDirectUnitID,
+				unitID: directUnitID,
 			},
 			wantClusterEp: []string{"127.0.0.1:20001", "127.0.0.2:20001"},
 			wantFileEp:    []string{"127.0.0.3:20002"},
@@ -160,7 +158,7 @@ func Test_storage_GetAgentV4AccessEndpoints(t *testing.T) {
 			name: "normal",
 			args: args{
 				nCtx:   nCtx,
-				unitID: gsePrepareNormalUnitID,
+				unitID: normalUnitID,
 			},
 			wantClusterEp: []string{"127.0.0.9:12001", "127.0.0.10:12001"},
 			wantFileEp:    []string{"127.0.0.9:12002", "127.0.0.10:12002"},
@@ -171,7 +169,6 @@ func Test_storage_GetAgentV4AccessEndpoints(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := testClient(t)
 			clusterEp, fileEp, dataEp, err := s.GetV4AgentAccessEndpoints(tt.args.nCtx, tt.args.unitID)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("GetAgentV4AccessEndpoints() error = %v, wantErr %v", err, tt.wantErr)
@@ -204,7 +201,7 @@ func Test_storage_GetProxyUpstreamAccessEndpoints(t *testing.T) {
 	tenant.SetMode(tenant.ModeMultiple)
 	nCtx := contextx.New(context.Background(), contextx.WithTenantID("test"))
 
-	prepareGSEData(t, nCtx)
+	s, directUnitID, normalUnitID := prepareGSEData(t, nCtx)
 
 	type args struct {
 		nCtx   contextx.IContext
@@ -222,7 +219,7 @@ func Test_storage_GetProxyUpstreamAccessEndpoints(t *testing.T) {
 			name: "direct",
 			args: args{
 				nCtx:   nCtx,
-				unitID: gsePrepareDirectUnitID,
+				unitID: directUnitID,
 			},
 			wantErr: true,
 		},
@@ -230,7 +227,7 @@ func Test_storage_GetProxyUpstreamAccessEndpoints(t *testing.T) {
 			name: "normal",
 			args: args{
 				nCtx:   nCtx,
-				unitID: gsePrepareNormalUnitID,
+				unitID: normalUnitID,
 			},
 			wantClusterEp: []string{"127.0.0.5", "127.0.0.6"},
 			wantFileEp:    []string{"127.0.0.7"},
@@ -241,7 +238,6 @@ func Test_storage_GetProxyUpstreamAccessEndpoints(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := testClient(t)
 			clusterEp, fileEp, dataEp, err := s.GetProxyUpstreamAccessEndpoints(tt.args.nCtx, tt.args.unitID)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("GetAgentAccessEndpoints() error = %v, wantErr %v", err, tt.wantErr)
@@ -268,7 +264,7 @@ func TestStorage_NeedStaticAccess(t *testing.T) {
 	tenant.SetMode(tenant.ModeMultiple)
 	nCtx := contextx.New(context.Background(), contextx.WithTenantID("test"))
 
-	prepareGSEData(t, nCtx)
+	s, _, _ := prepareGSEData(t, nCtx)
 
 	type args struct {
 		nCtx          contextx.IContext
@@ -292,7 +288,6 @@ func TestStorage_NeedStaticAccess(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := testClient(t)
 			got, err := s.NeedStaticAccess(tt.args.nCtx, tt.args.networkUnitID)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("NeedStaticAccess() error = %v, wantErr %v", err, tt.wantErr)
