@@ -20,11 +20,12 @@ bk-nodemgr-adminclient -> backend admin API
 
 `tenant init` 有两个不同的 tenant 语义：认证 tenant 和目标 tenant。
 
-| 输入                 | 默认值   | 语义                                                               |
-| -------------------- | -------- | ------------------------------------------------------------------ |
-| Backend `tenantMode` | 配置决定 | 决定认证 tenant：`single` 使用 `default`，`multiple` 使用 `system` |
-| `--login-name`       | `admin`  | 认证用户，写入 admin context                                       |
-| `--target-tenant-id` | 无，必填 | 目标 tenant，作为接口 body 中的 `tenant_id` 传给 Backend           |
+| 输入                         | 默认值   | 语义                                                                 |
+| ---------------------------- | -------- | -------------------------------------------------------------------- |
+| Backend `tenantMode`         | 配置决定 | 决定认证 tenant：`single` 使用 `default`，`multiple` 使用 `system`   |
+| Backend `access.virtualUser` | 配置决定 | 初始化请求使用的虚拟用户登录名，在认证 tenant 中解析为 `bk_username` |
+| `--login-name`               | `admin`  | 其他 Backend 管理命令的认证用户；不覆盖 `tenant init` 的虚拟用户身份 |
+| `--target-tenant-id`         | 无，必填 | 目标 tenant，作为接口 body 中的 `tenant_id` 传给 Backend             |
 
 规则：
 
@@ -39,8 +40,10 @@ flowchart TD
     Start[开始] --> Target{是否传入 --target-tenant-id}
     Target -->|否| Reject[拒绝执行并返回非 0]
     Target -->|是| Config[读取 Backend 配置]
-    Config --> Auth[按 tenantMode 推导认证 tenant，并使用 --login-name 生成 admin context]
-    Auth --> API[调用 POST /admin/tenant/init]
+    Config --> Auth[按 tenantMode 推导认证 tenant]
+    Auth --> Resolve[在认证 tenant 中解析配置中的虚拟用户身份]
+    Resolve -->|成功| API[携带已解析身份调用 POST /admin/tenant/init]
+    Resolve -->|失败| Reject
     API --> Body[body.tenant_id = 目标 tenant]
     Body --> UserManager[从 usermanager 校验目标 tenant 存在且启用]
     UserManager --> Storage[同步目标 tenant 到本地 tenant collection]
@@ -52,19 +55,18 @@ flowchart TD
 
 ### Quick Start
 
-使用默认配置和默认认证用户：
+在 Backend 运行 Pod 中，使用默认配置中的虚拟用户：
 
 ```bash
 /bk-nodemgr/bin/bk-nodemgr-adminclient backend tenant init \
   --target-tenant-id example-tenant
 ```
 
-指定配置文件和认证用户：
+指定配置文件（认证身份仍使用该配置中的虚拟用户）：
 
 ```bash
 /bk-nodemgr/bin/bk-nodemgr-adminclient backend \
   -f /bk-nodemgr/etc/backend_conf.yaml \
-  --login-name admin \
   tenant init \
   --target-tenant-id example-tenant
 ```
@@ -77,6 +79,8 @@ flowchart TD
 2. CLI 使用 `adminServer.advertiseIPV4` 和 `adminServer.port` 连接 Backend admin server。
 3. `tenantMode` 决定认证 tenant：`single` 使用 `default`，`multiple` 使用 `system`。
 4. `adminServer.jwtServerConfig.symmetricKey` 用于生成 admin 请求 JWT。
+5. `access.virtualUser` 指定认证虚拟用户的登录名。CLI 复用 `userManager` 配置，在认证 tenant 中取得真实 `bk_username` 后写入 JWT；解析失败时不发送初始化请求。目标 tenant 不参与身份解析。
+6. 旧平台通过现有 `userManager.useLegacyUsername` 配置保留登录名兼容行为；单租户模式本身不代表登录名等于 `bk_username`。
 
 ### 输出与退出码
 
