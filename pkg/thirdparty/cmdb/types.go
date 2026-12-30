@@ -291,6 +291,10 @@ type ListBizHostsResp struct {
 	Info  []*HostInfo `json:"info"`
 }
 
+type businessIDFilter struct {
+	In []int64 `json:"$in"`
+}
+
 // SearchBusinessReq describe the request data of search_business.
 type SearchBusinessReq struct {
 	// Page ...
@@ -300,6 +304,7 @@ type SearchBusinessReq struct {
 	Fields []string `json:"fields"`
 
 	Condition struct {
+		BKBizID      *businessIDFilter `json:"bk_biz_id,omitempty"`
 		BKDataStatus struct {
 			NotIn []string `json:"$nin"`
 		} `json:"bk_data_status"`
@@ -801,7 +806,8 @@ type ListHostsWithoutBusinessReq struct {
 
 // ListHostsWithoutBusinessResp describe the response data of list_host_without_business.
 type ListHostsWithoutBusinessResp struct {
-	Count int         `json:"count"`
+	// An absent count cannot confirm an empty inventory.
+	Count *int        `json:"count"`
 	Info  []*HostInfo `json:"info"`
 }
 
