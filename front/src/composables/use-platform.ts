@@ -1,4 +1,5 @@
 
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { getPlatformConfig, setDocumentTitle, setShortcutIcon } from '@blueking/platform-config';
@@ -7,10 +8,18 @@ import { siteAssetURL } from '@/common/site';
 import { usePlatformConfigStore } from '@/stores/platform-config';
 export default function usePlatform() {
   const platformConfig = usePlatformConfigStore();
+  const { t, locale } = useI18n();
+  const platformI18n = computed(() => {
+    const english = locale.value === 'en-US';
+    return {
+      name: english ? platformConfig.nameEn : platformConfig.name,
+      brandName: english ? platformConfig.brandNameEn : platformConfig.brandName,
+      productName: (english ? platformConfig.productNameEn : platformConfig.productName) || t('platform.title'),
+      footerInfoHTML: english ? platformConfig.footerInfoHTMLEn : platformConfig.footerInfoHTML,
+    };
+  });
 
   async function getPlatformInfo() {
-    const { t } = useI18n();
-
     // 根据环境设置版本信息
     const getVersionByEnv = () => {
       const env = import.meta.env.BK_NODE_ENV;
@@ -61,6 +70,7 @@ export default function usePlatform() {
   };
   return {
     platformConfig,
+    platformI18n,
     getPlatformInfo,
     setDocumentTitle,
     setShortcutIcon,
