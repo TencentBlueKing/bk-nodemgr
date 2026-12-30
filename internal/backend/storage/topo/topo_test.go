@@ -20,101 +20,13 @@
 package topo
 
 import (
-	"context"
-	"os"
 	"reflect"
 	"testing"
 
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	mongohost "github.com/TencentBlueKing/bk-nodemgr/pkg/dao/mongo/host"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
-	"github.com/joho/godotenv"
 	"go.mongodb.org/mongo-driver/bson"
-	"go.mongodb.org/mongo-driver/mongo"
-	"go.mongodb.org/mongo-driver/mongo/options"
 )
-
-// testClient ...
-func testClient(t *testing.T) IStorage {
-	err := godotenv.Load(".env")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	nCtx := contextx.New(context.Background())
-	mongoClient, err := mongo.Connect(
-		nCtx,
-		&options.ClientOptions{
-			Hosts: []string{
-				os.Getenv("MONGO_ADDRESS"),
-			},
-			Auth: &options.Credential{
-				Username:      os.Getenv("MONGO_USER"),
-				Password:      os.Getenv("MONGO_PASSWORD"),
-				AuthSource:    os.Getenv("MONGO_AUTH_SOURCE"),
-				AuthMechanism: os.Getenv("MONGO_AUTH_MECHANISM"),
-			},
-		},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	s, err := NewStorage(mongoClient, "test")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if err = s.Start(nCtx); err != nil {
-		t.Fatal(err)
-	}
-
-	return s
-}
-
-// Test_storage_UpsertManyHost ...
-func Test_storage_UpsertManyHost(t *testing.T) {
-	nCtx := contextx.New(context.Background(), contextx.WithTenantID("single"))
-
-	type args struct {
-		nCtx  contextx.IContext
-		hosts []*types.Host
-	}
-	tests := []struct {
-		name    string
-		args    args
-		wantErr bool
-	}{
-		{
-			name: "nil nCtx",
-			args: args{
-				nCtx:  nil,
-				hosts: nil,
-			},
-			wantErr: true,
-		},
-		{
-			name: "normal",
-			args: args{
-				nCtx: nCtx,
-				hosts: []*types.Host{
-					{
-						TenantID: "single",
-					},
-				},
-			},
-			wantErr: false,
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			ds := testClient(t)
-			if err := ds.UpsertManyHost(tt.args.nCtx, tt.args.hosts...); (err != nil) != tt.wantErr {
-				t.Errorf("UpsertManyHost() error = %v, wantErr %v", err, tt.wantErr)
-			}
-		})
-	}
-}
 
 func Test_convertHostConditionsToOptions_MatchesSetAndModuleInSameTopo(t *testing.T) {
 	opts := convertHostConditionsToOptions(&types.HostCondition{

@@ -1,3 +1,5 @@
+//go:build integration
+
 /*
  * TencentBlueKing is pleased to support the open source community by making
  * 蓝鲸智云 - 节点管理 (BlueKing - Node Management) available.
@@ -20,126 +22,26 @@ package base
 
 import (
 	"context"
-	"os"
 	"testing"
 
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
+	"github.com/TencentBlueKing/bk-nodemgr/testsuite/support"
 	"github.com/google/uuid"
-	"github.com/joho/godotenv"
 	"go.mongodb.org/mongo-driver/bson"
-	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
-const (
-	// FieldKeyTestDataID defines the key of data id field.
-	FieldKeyTestDataID = "data.id"
-
-	// FieldKeyTestDataName defines the key of data name field.
-	FieldKeyTestDataName = "data.name"
-
-	// FieldKeyTestDataEnabled defines the key of data enabled field.
-	FieldKeyTestDataEnabled = "data.enabled"
-
-	// FieldKeyTestDataValue defines the key of data value field.
-	FieldKeyTestDataValue = "data.value"
-)
-
-// TestData represents a test data structure for ORM testing
-type TestData struct {
-	ID      string `json:"id" bson:"id"`
-	Name    string `json:"name" bson:"name"`
-	Value   int    `json:"value" bson:"value"`
-	Enabled bool   `json:"enabled" bson:"enabled"`
-}
-
-// UniqueKey returns the unique key for the test data
-func (d *TestData) UniqueKey() string {
-	return d.ID
-}
-
-// UniqueFields returns the unique fields for the test data
-func (d *TestData) UniqueFields() []string {
-	return []string{FieldKeyTestDataID}
-}
-
-// TestDao implements IDao interface for testing
-type TestDao struct {
-	client     *mongo.Client
-	collection *mongo.Collection
-	tableName  string
-}
-
-// NewTestDao creates a new test DAO
-func NewTestDao(client *mongo.Client, databaseName string) *TestDao {
-	tableName := "test_orm_" + uuid.NewString()[:8]
-	collection := client.Database(databaseName).Collection(tableName)
-
-	return &TestDao{
-		client:     client,
-		collection: collection,
-		tableName:  tableName,
-	}
-}
-
-// GetClient returns the MongoDB collection
-func (d *TestDao) GetClient() *mongo.Collection {
-	return d.collection
-}
-
-// GetTableName returns the table name
-func (d *TestDao) GetTableName() string {
-	return d.tableName
-}
-
-// GetIndexes returns the indexes for the collection
-func (d *TestDao) GetIndexes() []mongo.IndexModel {
-	return []mongo.IndexModel{
-		{
-			Keys: bson.D{{Key: FieldKeyTestDataName, Value: 1}},
-		},
-	}
-}
-
 // testClient creates a test ORM instance
 func testClient(t *testing.T) (*Orm[*TestData, TestData], *TestDao) {
-	err := godotenv.Load(".env")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	nCtx := context.Background()
-	mongoClient, err := mongo.Connect(
-		nCtx,
-		&options.ClientOptions{
-			Hosts: []string{
-				os.Getenv("MONGO_ADDRESS"),
-			},
-			Auth: &options.Credential{
-				Username:      os.Getenv("MONGO_USER"),
-				Password:      os.Getenv("MONGO_PASSWORD"),
-				AuthSource:    os.Getenv("MONGO_AUTH_SOURCE"),
-				AuthMechanism: os.Getenv("MONGO_AUTH_MECHANISM"),
-			},
-		},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	databaseName := os.Getenv("MONGO_DATABASE")
-	if databaseName == "" {
-		databaseName = "test"
-	}
-
-	testDao := NewTestDao(mongoClient, databaseName)
+	client, db := support.RequireMongoDatabase(t)
+	testDao := NewTestDao(client, db.Name())
 	orm := NewOrm[*TestData, TestData](testDao)
 
 	// Clean up test data before running tests
 	cleanupTestData(t, testDao)
 
 	// Ensure indexes (after cleanup to avoid conflicts)
-	err = orm.EnsureIndexes()
+	err := orm.EnsureIndexes()
 	if err != nil {
 		// If it's an index already exists error, we can continue
 		if !isIndexAlreadyExistsError(err) {
