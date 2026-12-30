@@ -100,3 +100,32 @@ func TestHandlerPushActInstPrivateDataFieldScoped(t *testing.T) {
 		require.Nil(mt, mt.GetStartedEvent(), "invalid keys must be rejected without touching mongo")
 	})
 }
+
+func TestHandlerPushActInstPrivateDataUnsetNil(t *testing.T) {
+	mt := mtest.New(t, mtest.NewOptions().ClientType(mtest.Mock))
+
+	mt.Run("nil values unset private data keys", func(mt *mtest.T) {
+		h := &Handler{dao: newDao(mt.DB)}
+		mt.AddMockResponses(
+			mtest.CreateSuccessResponse(bson.E{Key: "n", Value: 1}, bson.E{Key: "nModified", Value: 1}))
+
+		require.NoError(mt, h.PushActInstPrivateData(
+			contextx.Background(), "oper-1", "install", map[string]any{"first": nil}))
+
+		evt := mt.GetStartedEvent()
+		require.NotNil(mt, evt)
+		require.Equal(mt, "update", evt.CommandName)
+		updates, err := evt.Command.Lookup("updates").Array().Values()
+		require.NoError(mt, err)
+		require.Len(mt, updates, 1)
+
+		update := updates[0].Document().Lookup("u").Document()
+		unset := update.Lookup("$unset").Document()
+		_, err = unset.LookupErr(FieldKeyActInstPrivateData("install") + ".first")
+		require.NoError(mt, err)
+
+		set := update.Lookup("$set").Document()
+		_, err = set.LookupErr(FieldKeyActInstPrivateData("install") + ".first")
+		require.Error(mt, err, "unset keys must not also be set")
+	})
+}
