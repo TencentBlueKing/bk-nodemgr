@@ -63,29 +63,6 @@ func prepareGSEData(t *testing.T, nCtx contextx.IContext) (IStorage, int64, int6
 		t.Fatal(err)
 	}
 
-	directUnitID, apResult, err = h.CreateNetworkUnit(nCtx, &types.NetworkUnit{
-		TenantID: tenantID,
-		Name:     "in-direct-unit",
-		IsDirect: false,
-		DirectEndpoints: &types.Endpoints{
-			Cluster: []string{"127.0.0.1:20001", "127.0.0.2:20001"},
-			File:    []string{"127.0.0.3:20002"},
-			Data:    []string{"127.0.0.4:20003"},
-		},
-	}, &types.AccessPoint{
-		TenantID:      tenantID,
-		NetworkAreaID: 0,
-		Name:          "direct-access",
-		Endpoints: types.Endpoints{
-			Cluster: []string{"127.0.0.5", "127.0.0.6"},
-			File:    []string{"127.0.0.7"},
-			Data:    []string{"127.0.0.8"},
-		},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	directAccessPointID := apResult.Created[0].ID
 	normalUnitID, _, err = h.CreateNetworkUnit(nCtx, &types.NetworkUnit{
 		TenantID: tenantID,
@@ -101,22 +78,25 @@ func prepareGSEData(t *testing.T, nCtx contextx.IContext) (IStorage, int64, int6
 		t.Fatal(err)
 	}
 
-	err = h.UpsertManyHost(nCtx, &types.Host{
-		HostID:   10001,
-		TenantID: tenantID,
-		Static: &types.HostStatic{
-			BizID:         0,
-			NetworkAreaID: 0,
-			InnerIPList:   []string{"127.0.0.9", "127.0.0.10"},
-		},
-		Dynamic: &types.HostDynamic{
-			NetworkUnitID:    normalUnitID,
-			NodeRole:         types.NodeRoleProxy,
-			ProxyClusterPort: 12001,
-			ProxyFilePort:    12002,
-			ProxyDataPort:    12003,
-		},
-	})
+	proxies := make([]*types.Host, 0, 2)
+	for index, ip := range []string{"127.0.0.9", "127.0.0.10"} {
+		proxies = append(proxies, &types.Host{
+			HostID:   int64(10001 + index),
+			TenantID: tenantID,
+			Static:   &types.HostStatic{InnerIPList: []string{ip}},
+			Dynamic: &types.HostDynamic{
+				NetworkUnitID:    normalUnitID,
+				NodeRole:         types.NodeRoleProxy,
+				NodeStatus:       types.NodeStatusRunning,
+				AdvertiseIP:      ip,
+				ProxyTags:        []types.ProxyTag{types.ProxyTagClusterTunnel, types.ProxyTagFileTunnel, types.ProxyTagDataTunnel},
+				ProxyClusterPort: 12001,
+				ProxyFilePort:    12002,
+				ProxyDataPort:    12003,
+			},
+		})
+	}
+	err = h.UpsertManyHost(nCtx, proxies...)
 	if err != nil {
 		t.Fatal(err)
 	}
