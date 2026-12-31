@@ -34,7 +34,7 @@
         >
           <TableColumn
             field="host_id"
-            :title="$t('hostID')"
+            :title="$t('common.hostID')"
             min-width="120"
             fixed="left"
           />

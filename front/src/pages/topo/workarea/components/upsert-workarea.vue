@@ -12,7 +12,11 @@
             :label="$t('topoManager.workArea.form.workareaName')"
             property="bk_networkarea_name"
             required>
-            <Input class="w-[432px]" v-model="form.bk_networkarea_name" />
+            <Input
+              class="w-[432px]"
+              v-model="form.bk_networkarea_name"
+              :placeholder="$t('topoManager.workArea.form.workareaNamePlaceholder')"
+            />
           </Form.FormItem>
           <Form.FormItem
             :label="$t('topoManager.workArea.form.vendor')"
@@ -20,6 +24,7 @@
             required>
             <Select
               v-model="form.cloud_vendor"
+              :placeholder="$t('topoManager.workArea.form.vendorPlaceholder')"
               :filterable="false"
             >
               <template #prefix v-if="form.cloud_vendor">

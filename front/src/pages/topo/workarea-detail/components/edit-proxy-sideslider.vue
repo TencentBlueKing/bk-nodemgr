@@ -82,7 +82,7 @@
             </Select>
             <Input
               v-if="formData.login_mode === 'password_vault'"
-              :value="'自动拉取'"
+              :value="t('components.installTable.autoGet')"
               disabled
             ></Input>
             <Upload

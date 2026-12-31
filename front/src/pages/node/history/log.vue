@@ -690,7 +690,7 @@ const initSearchFromRoute = () => {
       const pluginName = hostIdParam.slice(sepIndex + 1);
       conditions.push({
         id: 'plugin_name',
-        name: '插件名',
+        name: t('taskDetail.table.pluginName'),
         values: [{ id: pluginName, name: pluginName }],
       });
     }
@@ -706,10 +706,10 @@ watch(searchSelectValue, () => {
 }, { deep: true });
 const searchSelectData = computed(() => [
   { id: 'ip', name: 'IP', multiple: true },
-  ...(isNode.value ? [] : [{ id: 'plugin_name', name: '插件名' }]),
+  ...(isNode.value ? [] : [{ id: 'plugin_name', name: t('taskDetail.table.pluginName') }]),
   {
     id: 'state',
-    name: '执行状态',
+    name: t('taskDetail.table.status'),
     // 状态选项来自 operationDistinct 接口（全量去重，与后端分页解耦）
     children: distinctStates.value.map((value: string) => ({
       id: value,
@@ -845,18 +845,18 @@ const handleOfflineGuide = () => {
 };
 
 // 重试
-const reTryType = [
+const reTryType = computed(() => [
   {
     id: 'ALL',
-    name: '重新开始执行',
-    tooltip: '重新开始执行完整的任务',
+    name: t('taskDetail.retryType.all'),
+    tooltip: t('taskDetail.retryType.allTooltip'),
   },
   {
     id: 'PARTIAL',
-    name: '最近失败重试',
-    tooltip: '从最近失败的步骤开始重试',
+    name: t('taskDetail.retryType.partial'),
+    tooltip: t('taskDetail.retryType.partialTooltip'),
   },
-];
+]);
 
 const handleRetry = async (row: { operation_id?: string; state: string } | undefined, type: string) => {
   if (!route.params.taskId || !row || !['failed', 'timeout', 'terminated'].includes(row.state)) return;
@@ -1200,7 +1200,7 @@ async function getLog() {
       display_name_zh: actionData.display_name_zh || key,
       display_name_en: actionData.display_name_en || key,
       costTime,
-      state: state || '未知',
+      state: state || t('schedulerWorkflow.states.unknown'),
       sub_workflow_refs: actionData.sub_workflow_refs || [],
     });
   });

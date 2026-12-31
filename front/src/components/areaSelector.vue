@@ -15,7 +15,7 @@
     @change="handleSelectChange"
   >
     <!-- 「不限」使用独立 value，避免与区域列表中 CC 同步的未分配管控区域（ID 由 UNASSIGNED_NETWORK_AREA_ID 配置，可能为 -1）回显冲突 -->
-    <Select.Option v-if="noLimit" id="unlimited" name="不限" value="unlimited"></Select.Option>
+    <Select.Option v-if="noLimit" id="unlimited" :name="t('agentStrategy.form.unlimited')" value="unlimited"></Select.Option>
     <Select.Group :label="$t('topoManager.topo.select.default')">
       <Select.Option
         v-if="defaultArea"

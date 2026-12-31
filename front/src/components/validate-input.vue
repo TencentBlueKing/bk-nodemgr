@@ -9,7 +9,7 @@
         <i
           class="nodeman-icon nc-remind-fill text-[#ea3636]"
           v-bk-tooltips="{
-            content: '不能为空',
+            content: t('components.validateInput.required'),
           }"
         ></i>
       </div>
@@ -26,6 +26,9 @@
 <script lang="ts" setup>
 import { Input } from "bkui-vue";
 import { ref } from "vue";
+import { useI18n } from "vue-i18n";
+
+const { t } = useI18n();
 
 const value = defineModel<number | string>("value");
 

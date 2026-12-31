@@ -1,7 +1,7 @@
 <template>
   <div class="detail-table-wrap">
     <bk-loading
-      title="数据加载中"
+      :title="$t('table.loading')"
       :loading="loading"
       class="w-full mt-[16px]"
     >

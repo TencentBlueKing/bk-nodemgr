@@ -7,6 +7,7 @@ import { AuthService } from '@/api/modules/auth';
 import Fetch from '@/api/fetch';
 import type { AuthVerifyItem, AuthVerifyResp, PageAuthItem } from '@/constants/auth';
 import { getSystemIdForResourceType } from '@/constants/auth';
+import { i18n } from '@/modules/i18n';
 import type { PermissionData } from '@/stores/permission';
 
 const fetch = new Fetch({
@@ -157,7 +158,7 @@ export const useAuthStore = defineStore('auth', () => {
         theme: 'error',
         message: {
           code: errObj.data?.code ?? errObj.code ?? 500,
-          overview: showMessage || '鉴权请求失败',
+          overview: showMessage || i18n.global.t('common.authorizationFailed'),
           suggestion: '',
           type: 'key-value',
           details: {

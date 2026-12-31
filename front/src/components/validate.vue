@@ -24,6 +24,7 @@
 </template>
 <script lang="ts">
 import { computed, defineComponent, PropType, ref, toRefs, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import { Warn } from "bkui-vue/lib/icon";
 export interface IValidate {
   validator: Function | RegExp | string;
@@ -74,6 +75,7 @@ export default defineComponent({
   },
   emits: ["validate"],
   setup(props, ctx) {
+    const { t } = useI18n();
     const { disabled, message, rules, value, meta, required } = toRefs(props);
     const focus = ref(false);
     function handleFocus() {
@@ -88,7 +90,7 @@ export default defineComponent({
       curErrMsg.value = "";
       if (required.value && !value.value && event === "blur") {
         // 必填项校验
-        curErrMsg.value = "必填项";
+        curErrMsg.value = t("validate.required");
         return false;
       }
       if (!rules.value.length || !value.value) return true;

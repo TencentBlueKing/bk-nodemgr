@@ -81,14 +81,14 @@ const buildIpTypeChildren = () => [
 
 // 4 个状态项（全部 / 成功 / 失败 / 超时），每项下挂 IP 类型
 const buildAllStatusChildren = () => [
-  { id: 'all', name: t('platform.nodeMan.taskDetail.status.all'), children: buildIpTypeChildren() },
-  { id: 'success', name: t('platform.nodeMan.taskDetail.status.success'), children: buildIpTypeChildren() },
-  { id: 'failed', name: t('platform.nodeMan.taskDetail.status.failed'), children: buildIpTypeChildren() },
-  { id: 'timeout', name: t('platform.nodeMan.taskDetail.status.timeout'), children: buildIpTypeChildren() },
+  { id: 'all', name: t('taskDetail.status.all'), children: buildIpTypeChildren() },
+  { id: 'success', name: t('taskDetail.status.success'), children: buildIpTypeChildren() },
+  { id: 'failed', name: t('taskDetail.status.failed'), children: buildIpTypeChildren() },
+  { id: 'timeout', name: t('taskDetail.status.timeout'), children: buildIpTypeChildren() },
 ];
 
 // 第一级菜单：勾选IP / 所有IP
-const selectList = [
+const buildSelectList = () => [
   {
     id: 'select',
     name: t('components.copyIpDropdown.checkIp'),
@@ -102,7 +102,7 @@ const selectList = [
 ];
 
 const copylist = computed(() => {
-  const list = props.list.length ? props.list : selectList;
+  const list = props.list.length ? props.list : buildSelectList();
   list.forEach((item: any) => {
     if (item.id === 'select') item.disabled = props.disabled;
     else if (item.id === 'all') item.disabled = false;
@@ -258,7 +258,7 @@ const handleChange = async () => {
       const ipLabel = type.includes('ipv4') ? 'IPv4' : 'IPv6';
       Message({
         theme: 'success',
-        message: `${t('components.copyIpDropdown.success')}（${copyContent.length} 个${ipLabel}）`,
+        message: t('components.copyIpDropdown.success', { count: copyContent.length, ipLabel }),
       });
     } catch (error) {
       Message({ theme: 'error', message: t('components.copyIpDropdown.failed') });
