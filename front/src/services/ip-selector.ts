@@ -241,7 +241,9 @@ export const mapHostItem = (item: any) => {
     cloud_id: networkAreaId,
     biz: { id: bkBizId, name: '' },
     agent_id: state?.bk_agent_id || '',
-    bk_networkunit_id: info?.bk_networkunit_id ?? 0,
+    // 0 is a valid control-unit ID (the "default" unit, counter starts at 0);
+    // a missing field means "unassigned", so fall back to -1 rather than 0.
+    bk_networkunit_id: info?.bk_networkunit_id ?? -1,
     meta: { scope_type: 'biz' as const, scope_id: String(bkBizId || ''), bk_biz_id: bkBizId },
     bk_host_id: bkHostId,
     bk_biz_id: bkBizId,
