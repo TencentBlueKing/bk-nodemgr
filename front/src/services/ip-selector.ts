@@ -8,10 +8,12 @@
  * 2. 插件手动拓扑：不设置策略参数，走通用查询路径
  */
 
-import { userStorage } from '@/common/storage';
+import type { TopoHostExactConditions, TopoHostFuzzyConditions } from '@/@types/topo';
 import { TopoService } from '@/api/modules/topo';
-import { useMainStore } from '@/stores/main';
+import { AGENT_NODE_STATUS_LIST } from '@/common/agent-status';
+import { userStorage } from '@/common/storage';
 import { useAuthStore } from '@/stores/auth';
+import { useMainStore } from '@/stores/main';
 
 // 当前策略类型（由外部设置，影响 node_role 查询条件）
 // 支持 config_policy_agent / config_policy_proxy / agent / proxy 等
@@ -602,53 +604,63 @@ export const fetchTopologyTree = async (node?: any): Promise<ITreeItem[]> => {
   return [];
 };
 
-/**
- * 根据拓扑节点查询主机列表
- * 对接 TopoService.HostList
- *
- * 库传参（camelCase）: { nodeList: [...], pageSize: number, start: number, searchContent?: string }
- * 库期望返回: { data: Host[], total: number }
- */
+interface HostSearchQuery {
+  searchContent?: string;
+  search_content?: string;
+  ipKeyList?: string[];
+  ipv6KeyList?: string[];
+  hostNameKeyList?: string[];
+  osNameKeyList?: string[];
+  alive?: number | string;
+}
+
+const buildHostSearchConditions = (query: HostSearchQuery) => {
+  const exact: Partial<TopoHostExactConditions> = {};
+  const fuzzy: Partial<TopoHostFuzzyConditions> = {};
+  const keyword = (query.searchContent || query.search_content || '').trim();
+  const lower = keyword.toLowerCase();
+
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(keyword)) {
+    fuzzy.bk_host_innerip = [keyword];
+  } else if (keyword.includes(':')) {
+    fuzzy.bk_host_innerip_v6 = [keyword];
+  } else if (OS_TYPE_NAMES.has(lower)) {
+    exact.os_type = [lower];
+  } else if (keyword) {
+    fuzzy.bk_host_name = [keyword];
+  }
+
+  if (query.ipKeyList?.length) fuzzy.bk_host_innerip = query.ipKeyList.map(value => value.trim());
+  if (query.ipv6KeyList?.length) fuzzy.bk_host_innerip_v6 = query.ipv6KeyList.map(value => value.trim());
+  if (query.hostNameKeyList?.length) fuzzy.bk_host_name = query.hostNameKeyList.map(value => value.trim());
+  if (query.osNameKeyList?.length) {
+    // Expand partial OS names to exact values because the API has no fuzzy OS field.
+    const osKeywords = query.osNameKeyList.map(value => value.trim().toLowerCase());
+    const matches = [...OS_TYPE_NAMES].filter(os => osKeywords.some(value => os.includes(value)));
+    exact.os_type = matches.length ? matches : osKeywords;
+  }
+  const { alive } = query;
+  if (alive === 0 || alive === 1 || alive === '0' || alive === '1') {
+    exact.node_status = AGENT_NODE_STATUS_LIST.filter(status => mapAgentAlive(status) === Number(alive));
+  }
+
+  return { exact, fuzzy };
+};
+
+/** Fetch hosts for the selected topology nodes using the IP selector's search conditions. */
 export const fetchHostsByNodes = async (query: any): Promise<any> => {
-  const searchContent = query.searchContent || query.search_content || '';
   const start = query.start ?? 0;
   const pageSize = query.pageSize ?? query.page_size ?? 20;
-
-  // 从选中的拓扑节点提取过滤条件
-  // IpSelector 传入的 nodeList 格式：[{ objectId, instanceId, instanceName, meta }]
-  // 拓扑层级：业务(biz) → 自定义层级 → CMDB Set(set) → CMDB Module(module)
   const nodeList = query.nodeList || query.node_list || [];
-  const exact: Record<string, (string | number)[]> = {};
   const { bizIds, setIds, moduleIds } = resolveHostQueryNodeIDs(nodeList);
+  const { exact, fuzzy } = buildHostSearchConditions(query);
 
   if (bizIds.length > 0) exact.bk_biz_id = bizIds;
   if (setIds.length > 0) exact.bk_set_id = setIds;
   if (moduleIds.length > 0) exact.bk_module_id = moduleIds;
-  // 根据 currentPolicyType 和权限自适应设置 node_role 过滤
   const nodeRoleFilter = resolveNodeRoleFilter();
   if (nodeRoleFilter.length > 0) {
     exact.node_role = nodeRoleFilter;
-  }
-  // 主机查询条件只传当前激活/选中节点所属的业务 ID，不传全部业务
-  // （用户点击某个业务下的节点时，bk_biz_id 应该只有该业务）
-
-  const fuzzy: Record<string, string[]> = {};
-  if (searchContent) {
-    const keyword = searchContent.trim();
-    const lower = keyword.toLowerCase();
-    // 根据输入类型映射到 host/list 接口对应字段：
-    // IPv4 → fuzzy.bk_host_innerip，IPv6 → fuzzy.bk_host_innerip_v6
-    // OS 名称 → exact.os_type（host/list 的 fuzzy 不支持 os_type）
-    // 其余 → fuzzy.bk_host_name
-    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(keyword)) {
-      fuzzy.bk_host_innerip = [keyword];
-    } else if (keyword.includes(':')) {
-      fuzzy.bk_host_innerip_v6 = [keyword];
-    } else if (OS_TYPE_NAMES.has(lower)) {
-      exact.os_type = [lower];
-    } else {
-      fuzzy.bk_host_name = [keyword];
-    }
   }
 
   try {
@@ -684,6 +696,7 @@ export const fetchHostIdsByNodes = async (query: any): Promise<any> => {
   // 拓扑层级：业务(biz) → 自定义层级 → CMDB Set(set) → CMDB Module(module)
   const nodeList = query?.nodeList || query?.node_list || [];
   const { bizIds, setIds, moduleIds } = resolveHostQueryNodeIDs(nodeList);
+  const { exact, fuzzy } = buildHostSearchConditions(query ?? {});
 
   // 统一使用 HostSelectHostID 跨页全选专用接口
   // 后端通过 pageexecutor（5000/页，1分钟超时）自动分片，一次请求即可获取全量
@@ -703,10 +716,12 @@ export const fetchHostIdsByNodes = async (query: any): Promise<any> => {
         node_generation: [],
         bk_set_id: setIds,
         bk_module_id: moduleIds,
+        ...exact,
       },
       fuzzy_include_conditions: {
         bk_host_name: [], dept_name: [], bk_host_innerip: [],
         bk_host_innerip_v6: [], bk_host_outerip: [], bk_host_outerip_v6: [],
+        ...fuzzy,
       },
       exact_exclude_conditions: {
         bk_host_id: [], bk_biz_id: [], bk_networkarea_id: [],

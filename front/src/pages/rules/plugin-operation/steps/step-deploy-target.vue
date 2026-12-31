@@ -633,9 +633,8 @@ defineExpose({ validate, systemData: selectableSystemData });
 
 .deploy-target-wrapper {
   width: 100%;
-  height: 632px;
+  height: 637px;
 }
-
 
 :deep(.ip-selector-agent-status) {
   display: inline-flex;

@@ -27,6 +27,11 @@
 
 /* ========== IP选择器表格样式修复 ========== */
 
+/* Let wrapped search conditions expand the host search bar. */
+.host-search-box .bk-ip-select-search-select {
+  height: auto;
+}
+
 /* 勾选列居中 */
 .ip-selector-agent-status {
   display: flex;

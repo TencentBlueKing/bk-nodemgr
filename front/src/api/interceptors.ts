@@ -47,9 +47,12 @@ function fetch<T, C extends Config>(input: RequestInfo | URL, init: Partial<C>) 
 
   return new Promise<FetchReturnType<T, C>>((resolve, reject) => {
     const controller = new AbortController();
-    const BK_REQUEST_ID_HEADER_KEY = window.PROJECT_CONFIG.BK_REQUEST_ID_HEADER_KEY.includes('BK_REQUEST_ID_HEADER_KEY')
+    // 运行时未注入该配置时（dev 下为空串、部署为未渲染模板）回退到网关默认请求 ID 头，
+    // 否则会生成空 header 名，导致 window.fetch 抛 "Invalid name"
+    const rawRequestIdHeaderKey = window.PROJECT_CONFIG.BK_REQUEST_ID_HEADER_KEY || '';
+    const BK_REQUEST_ID_HEADER_KEY = rawRequestIdHeaderKey.includes('BK_REQUEST_ID_HEADER_KEY')
       ? 'X-Bkapi-Request-Id'
-      : window.PROJECT_CONFIG.BK_REQUEST_ID_HEADER_KEY;
+      : rawRequestIdHeaderKey || 'X-Bkapi-Request-Id';
     const requestID = genUUID();
     const defaultHeaders: Record<string, string> = {
       'cess-Control-Allow-Origin': '*',
