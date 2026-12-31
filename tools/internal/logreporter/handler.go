@@ -33,6 +33,9 @@ import (
 )
 
 const (
+	// The installer needs owner-only access to create and traverse log directories.
+	logDirMode = 0700
+
 	// logFileMode is the permission bits for the log file.
 	// 0600 means read-write for owner only.
 	logFileMode = 0600
@@ -75,9 +78,20 @@ type Handler struct {
 
 // Start starts the logger handler.
 func (lh *Handler) Start() error {
-	err := os.MkdirAll(lh.logDir, logFileMode)
+	err := os.MkdirAll(lh.logDir, logDirMode)
 	if err != nil {
 		return fmt.Errorf("failed to mkdir log dir: %w", err)
+	}
+
+	// MkdirAll leaves existing directories unchanged. Older installers used 0600 for directories too.
+	info, err := os.Lstat(lh.logDir)
+	if err != nil {
+		return fmt.Errorf("failed to inspect log dir: %w", err)
+	}
+	if info.Mode() == os.ModeDir|0600 {
+		if err := os.Chmod(lh.logDir, logDirMode); err != nil {
+			return fmt.Errorf("failed to restore log dir permissions: %w", err)
+		}
 	}
 
 	cleanOldLogFiles(lh.logDir, maxRetainedLogFiles)

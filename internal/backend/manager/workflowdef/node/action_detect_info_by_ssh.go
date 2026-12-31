@@ -34,6 +34,7 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/criteria"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/sshx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/file"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/gse"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/wiki"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/action"
@@ -194,6 +195,9 @@ func (act *actionDetectInfoBySSH) Do(ctx *action.InstanceContext) (err error) {
 
 	std.DeployInfo().Host.Dynamic.NodeOsType = osType
 	std.DeployInfo().Host.Dynamic.NodeCPUArch = cpuArch
+	if err := setSSHAgentOperateUser(std.DeployInfo()); err != nil {
+		return err
+	}
 
 	releaseType, err := types.ConvertNodeRoleToReleaseType(std.DeployInfo().Host.Dynamic.NodeRole)
 	if err != nil {
@@ -249,6 +253,23 @@ func (act *actionDetectInfoBySSH) Do(ctx *action.InstanceContext) (err error) {
 	if err != nil {
 		return err
 	}
+
+	return nil
+}
+
+// Without sudo, the Linux Agent runs as the SSH user. Persist that identity
+// before the plugin workflow reloads the host for file transfers and execution.
+func setSSHAgentOperateUser(info *types.DeploymentInfo) error {
+	host := info.Host.Dynamic
+	if host.NodeRole != types.NodeRoleAgent || host.NodeOsType != criteria.OSLinux || info.InstallOptions.IsSudo {
+		return nil
+	}
+
+	user := gse.OperateUser(host.LoginUser)
+	if err := user.Validate(); err != nil {
+		return fmt.Errorf("invalid SSH user for Linux Agent operations: %w", err)
+	}
+	host.OperateUser = user.String()
 
 	return nil
 }
