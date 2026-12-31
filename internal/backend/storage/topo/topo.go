@@ -36,6 +36,24 @@ import (
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 )
 
+// DeleteManyBusiness marks the businesses archived and soft-deletes them.
+func (s *Storage) DeleteManyBusiness(nCtx contextx.IContext, bizIDs ...int64) error {
+	if nCtx == nil {
+		return basestorage.ErrNilContent()
+	}
+	if len(bizIDs) == 0 {
+		return nil
+	}
+
+	return s.WrapFn(nCtx, metricOperationDeleteManyBusiness, func(nCtx contextx.IContext) error {
+		if err := s.daoBusiness.DeleteMany(nCtx, bizIDs...); err != nil {
+			return fmt.Errorf("failed to delete businesses: %w", err)
+		}
+
+		return nil
+	})
+}
+
 // UpsertManyBusiness updates or inserts many business.
 func (s *Storage) UpsertManyBusiness(nCtx contextx.IContext, biz ...*types.Business) error {
 	if nCtx == nil {

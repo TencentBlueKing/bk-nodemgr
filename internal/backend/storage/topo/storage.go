@@ -40,6 +40,7 @@ import (
 const StorageName = "topo"
 
 const (
+	metricOperationDeleteManyBusiness                        = "delete_many_business"
 	metricOperationUpsertManyBusiness                        = "upsert_many_business"
 	metricOperationListBusiness                              = "list_business"
 	metricOperationListNetworkArea                           = "list_networkarea"
@@ -80,8 +81,10 @@ const (
 	metricOperationCountHostGroupByModuleID                  = "count_host_group_by_module_id"
 	metricOperationDistinctHost                              = "distinct_host"
 	metricOperationRecommendNetworkUnitByNetworkSegment      = "recommend_networkunit_by_network_segment"
+	metricOperationDeleteManyHostByBizID                     = "delete_many_host_by_biz_id"
 	metricOperationDeleteManyHost                            = "delete_many_host"
 	metricOperationFindHostWithDynamic                       = "find_host_with_dynamic"
+	metricOperationUpdateHostBizAndTopo                      = "update_host_biz_and_topo"
 	metricOperationUpdateHostStaticFields                    = "update_host_static_fields"
 	metricOperationUpsertHostTopo                            = "upsert_host_topo"
 	metricOperationPopHostTopo                               = "pop_host_topo"
@@ -359,4 +362,18 @@ func (s *Storage) ExistHost(nCtx contextx.IContext, conditions ...*types.HostCon
 	})
 
 	return exist, err
+}
+
+// DeleteManyHostByBizID deletes hosts still in the expected business.
+func (s *Storage) DeleteManyHostByBizID(nCtx contextx.IContext, bizID int64, hostIDs ...int64) error {
+	if nCtx == nil {
+		return basestorage.ErrNilContent()
+	}
+	if len(hostIDs) == 0 {
+		return nil
+	}
+
+	return s.WrapFn(nCtx, metricOperationDeleteManyHostByBizID, func(nCtx contextx.IContext) error {
+		return s.daoHost.DeleteManyByBizID(nCtx, bizID, hostIDs...)
+	})
 }

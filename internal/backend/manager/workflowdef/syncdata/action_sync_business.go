@@ -19,15 +19,14 @@
 package syncdata
 
 import (
+	"fmt"
 	"time"
-
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 
 	syncDataUtils "github.com/TencentBlueKing/bk-nodemgr/internal/backend/manager/workflowdef/syncdata/utils"
 	topoStg "github.com/TencentBlueKing/bk-nodemgr/internal/backend/storage/topo"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/contextx"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/pageexecutor"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/conv"
-	"github.com/TencentBlueKing/bk-nodemgr/pkg/runtime/gopool"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/thirdparty/cmdb"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
 	"github.com/TencentBlueKing/bk-nodemgr/pkg/workflow/action"
@@ -110,29 +109,51 @@ func (act *actionSyncBusiness) Do(ctx *action.InstanceContext) error {
 		return err
 	}
 
-	gp := gopool.NewPool()
-	gp.SetLimit(10) // nolint: mnd
-
-	executor := pageexecutor.NewPageExecutor[*types.Business](500, 1*time.Hour) // nolint: mnd
-	fn := func(nCtx contextx.IContext, p types.Page) ([]*types.Business, error) {
-		bizs, err := act.cmdbHandler.SearchBusiness(nCtx, p)
-		if err != nil {
-			return nil, err
-		}
-
-		return bizs, nil
-	}
-
-	result, err := executor.Execute(std.Context(), types.UnlimitedPage(), fn)
+	businesses, err := listCMDBBusinesses(std.Context(), act.cmdbHandler, act.Timeout())
 	if err != nil {
 		return err
 	}
 
-	if err = act.storageBusiness.UpsertManyBusiness(std.Context(), result.Items...); err != nil {
+	active := make([]*types.Business, 0, len(businesses))
+	archived := make([]int64, 0, len(businesses))
+	for _, biz := range businesses {
+		if biz.IsArchived {
+			archived = append(archived, biz.BizID)
+
+			continue
+		}
+		active = append(active, biz)
+	}
+
+	if err := deleteArchivedBusinesses(std.Context(), act.storageBusiness, archived); err != nil {
 		return err
+	}
+	if len(active) == 0 {
+		return nil
+	}
+
+	return act.storageBusiness.UpsertManyBusiness(std.Context(), active...)
+}
+
+func deleteArchivedBusinesses(nCtx contextx.IContext, storage topoStg.IStorageBusiness, ids []int64) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	if err := storage.DeleteManyBusiness(nCtx, ids...); err != nil {
+		return fmt.Errorf("delete archived businesses: %w", err)
 	}
 
 	return nil
+}
+
+func listCMDBBusinesses(nCtx contextx.IContext, handler cmdb.IHandler, timeout time.Duration) ([]*types.Business, error) {
+	executor := pageexecutor.NewPageExecutor[*types.Business](cmdb.CCPageSizeLimit, timeout)
+	result, err := executor.Execute(nCtx, types.UnlimitedPage(), handler.SearchBusiness)
+	if err != nil {
+		return nil, fmt.Errorf("list CMDB businesses: %w", err)
+	}
+
+	return result.Items, nil
 }
 
 // DisplayNameZh returns the Chinese display name of the action.

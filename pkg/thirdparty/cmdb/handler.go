@@ -75,6 +75,9 @@ type IBiz interface {
 	// SearchBusiness search business.
 	SearchBusiness(nCtx contextx.IContext, page types.Page) ([]*types.Business, error)
 
+	// ListBusinessesByID returns active and archived businesses for the requested IDs.
+	ListBusinessesByID(nCtx contextx.IContext, bizIDs []int64) ([]*types.Business, error)
+
 	// GetBizBriefCacheTopo gets the business brief cache topology.
 	GetBizBriefCacheTopo(nCtx contextx.IContext, bizID int64) ([]*types.TopoNodeInfo, error)
 }
@@ -331,6 +334,27 @@ func (h *Handler) initEnumKeepers() error {
 
 // SearchBusiness returns a page of CMDB businesses mapped to the current tenant.
 func (h *Handler) SearchBusiness(nCtx contextx.IContext, page types.Page) ([]*types.Business, error) {
+	return h.searchBusiness(nCtx, page, nil)
+}
+
+// ListBusinessesByID limits a Watch lookup to the businesses affected by events.
+func (h *Handler) ListBusinessesByID(nCtx contextx.IContext, bizIDs []int64) ([]*types.Business, error) {
+	if len(bizIDs) == 0 {
+		return nil, errors.New("business IDs are required")
+	}
+
+	result, err := batchexecutor.Collect(nCtx, conv.SliceUnique(bizIDs),
+		func(ctx contextx.IContext, ids []int64) ([]*types.Business, error) {
+			return h.searchBusiness(ctx, types.Page{Limit: CCPageSizeLimit}, ids)
+		}, batchexecutor.WithBatchSize(CCPageSizeLimit), batchexecutor.WithTimeout(ccQueryTimeout))
+	if err != nil {
+		return nil, fmt.Errorf("query CMDB businesses by ID: %w", err)
+	}
+
+	return result.Items, nil
+}
+
+func (h *Handler) searchBusiness(nCtx contextx.IContext, page types.Page, bizIDs []int64) ([]*types.Business, error) {
 	req := &SearchBusinessReq{
 		Page: Page{
 			Start: page.Offset,
@@ -342,19 +366,39 @@ func (h *Handler) SearchBusiness(nCtx contextx.IContext, page types.Page) ([]*ty
 	// An empty $nin overrides CMDB's default archive filter and also matches records without a status.
 	req.Condition.BKDataStatus.NotIn = []string{}
 
+	if len(bizIDs) > 0 {
+		req.Condition.BKBizID = &businessIDFilter{In: bizIDs}
+	}
+
 	resp, err := h.cli.searchBusiness(nCtx, req)
 	if err != nil {
 		return nil, err
 	}
 
-	bizs := make([]*types.Business, len(resp.Info))
-	for idx, business := range resp.Info {
-		bizs[idx] = &types.Business{
+	if resp == nil {
+		return nil, errors.New("missing CMDB business response")
+	}
+
+	bizs := make([]*types.Business, 0, len(resp.Info))
+	for _, business := range resp.Info {
+		if business == nil || business.BKBizID <= 0 {
+			// Full scans use the page length to detect the last page.
+			if len(bizIDs) == 0 {
+				return nil, errors.New("invalid business in CMDB response")
+			}
+
+			continue
+		}
+		bizs = append(bizs, &types.Business{
 			TenantID:   nCtx.TenantID(),
 			BizID:      business.BKBizID,
 			BizName:    business.BKBizName,
 			IsArchived: business.BKDataStatus == dataStatusDisabled,
-		}
+		})
+	}
+	if skipped := len(resp.Info) - len(bizs); skipped > 0 {
+		logger.G.Sys().Ctx(nCtx).With("tenant-id", nCtx.TenantID(), "skipped-count", skipped).
+			Warn("skipped invalid businesses in CMDB lookup by ID")
 	}
 
 	return bizs, nil
@@ -1042,6 +1086,12 @@ type IHost interface {
 	// AddHostToBusinessIdle add host to business idle
 	AddHostToBusinessIdle(nCtx contextx.IContext, bizID int64, hosts ...*types.Host) ([]int64, error)
 
+	// ListExistingHostIDs checks host existence independently of module relations.
+	ListExistingHostIDs(nCtx contextx.IContext, hostIDs []int64) (map[int64]bool, error)
+
+	// FindHostBizRelations resolves host ownership and topology by host ID.
+	FindHostBizRelations(nCtx contextx.IContext, hostIDs []int64) (map[int64]types.HostTopoRelation, error)
+
 	// FindHostWithCondition find host with condition.
 	FindHostWithCondition(nCtx contextx.IContext, page types.Page, cond *types.HostStaticExactCondition) ([]*types.Host, error)
 
@@ -1292,14 +1342,9 @@ func (h *Handler) fillHostTopoRelations(nCtx contextx.IContext, hosts []*types.H
 		return nil
 	}
 
-	relations, err := h.findHostBizRelations(nCtx, hostIDs)
+	relations, err := h.FindHostBizRelations(nCtx, hostIDs)
 	if err != nil {
 		return fmt.Errorf("find host biz relations failed: %w", err)
-	}
-
-	hostBizMap, hostTopoMap, err := buildHostTopoRelationMaps(relations)
-	if err != nil {
-		return err
 	}
 
 	for _, host := range hosts {
@@ -1307,35 +1352,94 @@ func (h *Handler) fillHostTopoRelations(nCtx contextx.IContext, hosts []*types.H
 			continue
 		}
 
-		topo, ok := hostTopoMap[host.HostID]
+		relation, ok := relations[host.HostID]
 		if !ok {
 			host.Static.Topo = nil
 			continue
 		}
 
-		host.Static.BizID = hostBizMap[host.HostID]
-		host.Static.Topo = topo
+		host.Static.BizID = relation.BizID
+		host.Static.Topo = relation.Topo
 	}
 
 	return nil
 }
 
-func buildHostTopoRelationMaps(relations []*HostTopoRelation) (map[int64]int64, map[int64][]*types.HostTopo, error) {
-	hostBizMap := make(map[int64]int64)
-	hostTopoMap := make(map[int64][]*types.HostTopo)
+// ListExistingHostIDs checks the host inventory without requiring a business or module relation.
+func (h *Handler) ListExistingHostIDs(nCtx contextx.IContext, hostIDs []int64) (map[int64]bool, error) {
+	if len(hostIDs) == 0 {
+		return nil, errors.New("host IDs are required")
+	}
+	existing := make(map[int64]bool, len(hostIDs))
+	err := batchexecutor.Execute(nCtx, conv.SliceUnique(hostIDs), func(ctx contextx.IContext, ids []int64) error {
+		return h.checkHostInventory(ctx, ids, existing)
+	}, batchexecutor.WithBatchSize(CCHostIDBatchSize), batchexecutor.WithTimeout(ccQueryTimeout))
+	if err != nil {
+		return nil, fmt.Errorf("check CMDB host inventory: %w", err)
+	}
+
+	return existing, nil
+}
+
+func (h *Handler) checkHostInventory(ctx contextx.IContext, ids []int64, existing map[int64]bool) error {
+	requested := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		if id <= 0 {
+			return errors.New("host IDs must be positive")
+		}
+		requested[id] = true
+	}
+	resp, err := h.cli.listHostsWithoutBusiness(ctx, &ListHostsWithoutBusinessReq{
+		Fields: []ccField{ccFieldBKHostID},
+		Page:   newHostQueryPage(types.Page{Limit: CCPageSizeLimit}),
+		HostPropertyFilter: convHostStaticExactConditionToFilter(&types.HostStaticExactCondition{
+			StaticExactInclude: &types.HostStaticExactFields{HostID: ids},
+		}),
+	})
+	if err != nil {
+		return err
+	}
+	// One page must cover the entire batch before absence can imply deletion.
+	if resp == nil || resp.Info == nil || resp.Count == nil || *resp.Count != len(resp.Info) {
+		return errors.New("incomplete CMDB host inventory response")
+	}
+	for _, host := range resp.Info {
+		if host == nil || !requested[host.BKHostID] || existing[host.BKHostID] {
+			return errors.New("invalid host in CMDB inventory response")
+		}
+		existing[host.BKHostID] = true
+	}
+
+	return nil
+}
+
+// FindHostBizRelations queries CMDB relations directly, including hosts transferred across businesses.
+func (h *Handler) FindHostBizRelations(nCtx contextx.IContext, hostIDs []int64) (map[int64]types.HostTopoRelation, error) {
+	if len(hostIDs) == 0 {
+		return nil, errors.New("host IDs are required")
+	}
+	relations, err := h.findHostBizRelations(nCtx, conv.SliceUnique(hostIDs))
+	if err != nil {
+		return nil, fmt.Errorf("query CMDB host relations: %w", err)
+	}
+
+	return buildHostTopoRelations(relations)
+}
+
+func buildHostTopoRelations(relations []*HostTopoRelation) (map[int64]types.HostTopoRelation, error) {
+	result := make(map[int64]types.HostTopoRelation)
 	hostModuleSetMap := make(map[int64]map[int64]struct{})
 	for _, rel := range relations {
 		if rel == nil {
 			continue
 		}
 
-		bizID, ok := hostBizMap[rel.BKHostID]
+		relation, ok := result[rel.BKHostID]
 		if !ok {
-			hostBizMap[rel.BKHostID] = rel.BKBizID
-			bizID = rel.BKBizID
+			relation = types.HostTopoRelation{HostID: rel.BKHostID, BizID: rel.BKBizID}
 		}
-		if bizID != rel.BKBizID {
-			return nil, nil, fmt.Errorf("host must belong one biz, rel(%+v)", *rel)
+		if relation.BizID != rel.BKBizID {
+			return nil, fmt.Errorf("host must belong one biz, rel(%+v)", *rel)
 		}
 
 		moduleSet, ok := hostModuleSetMap[rel.BKHostID]
@@ -1344,17 +1448,18 @@ func buildHostTopoRelationMaps(relations []*HostTopoRelation) (map[int64]int64, 
 			hostModuleSetMap[rel.BKHostID] = moduleSet
 		}
 		if _, ok := moduleSet[rel.BKModuleID]; ok {
-			return nil, nil, fmt.Errorf("host topo module must be unique, rel(%+v)", *rel)
+			return nil, fmt.Errorf("host topo module must be unique, rel(%+v)", *rel)
 		}
 
 		moduleSet[rel.BKModuleID] = struct{}{}
-		hostTopoMap[rel.BKHostID] = append(hostTopoMap[rel.BKHostID], &types.HostTopo{
+		relation.Topo = append(relation.Topo, &types.HostTopo{
 			SetID:    rel.BKSetID,
 			ModuleID: rel.BKModuleID,
 		})
+		result[rel.BKHostID] = relation
 	}
 
-	return hostBizMap, hostTopoMap, nil
+	return result, nil
 }
 
 func (h *Handler) findHostBizRelations(nCtx contextx.IContext, hostIDs []int64) ([]*HostTopoRelation, error) {
@@ -1365,6 +1470,10 @@ func (h *Handler) findHostBizRelations(nCtx contextx.IContext, hostIDs []int64) 
 			})
 			if err != nil {
 				return nil, err
+			}
+
+			if resp == nil || *resp == nil {
+				return nil, errors.New("missing CMDB host relation response")
 			}
 
 			return *resp, nil

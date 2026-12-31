@@ -174,6 +174,9 @@ type ISyncManager interface {
 	// LaunchSyncAgentInfo launch a task to sync agent info from gse. returns the workflow-id.
 	LaunchSyncAgentInfo(ctx contextx.IContext, hostIDs ...int64) (string, error)
 
+	// LaunchCorrectArchivedBizHost schedules full or event-scoped host correction.
+	LaunchCorrectArchivedBizHost(ctx contextx.IContext, bizIDs, hostIDs []int64) (string, error)
+
 	// LaunchSyncCorrectAgentID launch a task to correct agent id. returns the workflow-id.
 	LaunchSyncCorrectAgentID(ctx contextx.IContext, hostIDs ...int64) (string, error)
 

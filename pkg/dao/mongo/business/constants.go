@@ -21,4 +21,7 @@ package business
 const (
 	// FieldKeyBizID the biz id field key.
 	FieldKeyBizID = "data.biz_id"
+
+	// FieldKeyIsArchived identifies the CMDB archive flag.
+	FieldKeyIsArchived = "data.is_archived"
 )
