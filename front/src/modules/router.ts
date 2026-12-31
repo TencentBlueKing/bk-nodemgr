@@ -9,6 +9,7 @@ import {
   getModuleAuthorizedItems,
   getPageAuthorizedItems,
   handleDeferredBizAuthCheck,
+  isPlatformManagementTenant,
   matchPageAuth,
   PAGE_AUTH_CONFIG,
   PLATFORM_ROUTE_RESOURCE_MAP,
@@ -463,7 +464,9 @@ export const install: UserModule = ({ app }) => {
     const permissionStore = usePermissionStore();
 
     if (to.meta.mainMenu === 'platformManager') {
-      await authStore.fetchAuthorized(getModuleAuthorizedItems('platformManager'), 'platformManager');
+      if (isPlatformManagementTenant) {
+        await authStore.fetchAuthorized(getModuleAuthorizedItems('platformManager'), 'platformManager');
+      }
       const pageName = typeof to.name === 'string' ? to.name : '';
       const resourceId = PLATFORM_ROUTE_RESOURCE_MAP[pageName];
       if (resourceId && authStore.hasAuthorizedResource('platform_manage', resourceId)) return true;

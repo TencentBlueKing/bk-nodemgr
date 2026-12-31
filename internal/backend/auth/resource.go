@@ -18,7 +18,36 @@
 
 package auth
 
-import "github.com/TencentBlueKing/bk-nodemgr/pkg/types"
+import (
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/tenant"
+	"github.com/TencentBlueKing/bk-nodemgr/pkg/types"
+)
+
+// IsPlatformManagementTenant reports whether the caller tenant can request platform permissions.
+func IsPlatformManagementTenant(tenantID string) bool {
+	switch tenant.GetMode() {
+	case tenant.ModeSingle:
+		return tenantID == tenant.SingleModeTenantID
+	case tenant.ModeMultiple:
+		return tenantID == tenant.SystemTenantID
+	default:
+		return false
+	}
+}
+
+// VisiblePlatformResources lists IAM candidates in display order, not the caller's grants.
+func VisiblePlatformResources(tenantID string) []types.PlatformResource {
+	if !IsPlatformManagementTenant(tenantID) {
+		return nil
+	}
+
+	return []types.PlatformResource{
+		types.PlatformResourceSchedulerWorkflow,
+		types.PlatformResourceGlobalSettings,
+		types.PlatformResourceSystemConfig,
+		types.PlatformResourceCloudSecurityGroup,
+	}
+}
 
 // BuildPlatformResources constructs canonical platform resources for permission checks.
 func BuildPlatformResources(platformResources ...types.PlatformResource) []types.AuthResource {

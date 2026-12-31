@@ -53,6 +53,11 @@ func (h *handler) queryAuthorizedScopes(rCtx restserver.IContext, items []*proto
 	for i, item := range items {
 		action := auth.Action(item.GetAction())
 		resourceType := types.AuthResourceType(item.GetResourceType())
+		if (action == auth.ActionPlatformManage || resourceType == types.AuthResourceTypePlatformResource) &&
+			!auth.IsPlatformManagementTenant(rCtx.TenantID()) {
+			// Keep an empty scope at this index, including for callers with legacy grants.
+			continue
+		}
 
 		scope, err := h.authorizer.ListAuthorizedInstances(rCtx, action, resourceType)
 		if err != nil {

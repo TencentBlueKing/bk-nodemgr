@@ -56,16 +56,6 @@ func platformResourceDisplayNames() map[types.PlatformResource]string {
 	}
 }
 
-// allPlatformResources returns the ordered platform capabilities.
-func allPlatformResources() []types.PlatformResource {
-	return []types.PlatformResource{
-		types.PlatformResourceSchedulerWorkflow,
-		types.PlatformResourceGlobalSettings,
-		types.PlatformResourceSystemConfig,
-		types.PlatformResourceCloudSecurityGroup,
-	}
-}
-
 // IAM special attribute keys for resource instance info.
 const (
 	// AttrID represents the resource id.

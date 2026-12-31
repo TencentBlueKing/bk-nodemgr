@@ -149,8 +149,7 @@ func (h *handler) validateCloudSecurityGroupPoolBinding(binding types.CloudSecur
 }
 
 func (h *handler) checkCloudSGManage(rCtx restserver.IContext) error {
-	resources := auth.BuildPlatformResources(types.PlatformResourceCloudSecurityGroup)
-	if err := h.authorizer.Check(rCtx, auth.ActionPlatformManage, resources); err != nil {
+	if err := auth.CheckPlatformManage(rCtx, h.authorizer, types.PlatformResourceCloudSecurityGroup); err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to manage cloud security group, permission denied")
 		return resterrf.ErrWrap(resterrf.PermissionDenied, err)
 	}

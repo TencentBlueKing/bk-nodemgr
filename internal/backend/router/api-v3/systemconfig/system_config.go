@@ -59,8 +59,7 @@ func (h *handler) GetSystemConfig(rCtx restserver.IContext) (interface{}, error)
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	resources := auth.BuildPlatformResources(types.PlatformResourceSystemConfig)
-	if err := h.authorizer.Check(rCtx, auth.ActionPlatformManage, resources); err != nil {
+	if err := auth.CheckPlatformManage(rCtx, h.authorizer, types.PlatformResourceSystemConfig); err != nil {
 		logger.G.Biz(rCtx).WithErr(err).Error("failed to get system config, permission denied")
 		return nil, resterrf.ErrWrap(resterrf.PermissionDenied, err)
 	}
