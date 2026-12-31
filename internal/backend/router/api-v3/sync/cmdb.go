@@ -35,11 +35,12 @@ func (h *handler) SyncCmdbHost(rCtx restserver.IContext) (any, error) {
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	if err := h.checkSyncManagePermission(rCtx); err != nil {
+	syncCtx, err := h.syncExecutionContext(rCtx, req.GetTenantId())
+	if err != nil {
 		return nil, err
 	}
 
-	triggerID, err := h.manager.LaunchSyncBizAndHost(rCtx)
+	triggerID, err := h.manager.LaunchSyncBizAndHost(syncCtx)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).With("trigger-id", triggerID).Error("failed to start sync cmdb host operation")
 
@@ -60,11 +61,12 @@ func (h *handler) SyncCmdbNetworkArea(rCtx restserver.IContext) (any, error) {
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	if err := h.checkSyncManagePermission(rCtx); err != nil {
+	syncCtx, err := h.syncExecutionContext(rCtx, req.GetTenantId())
+	if err != nil {
 		return nil, err
 	}
 
-	triggerID, err := h.manager.LaunchSyncNetworkArea(rCtx)
+	triggerID, err := h.manager.LaunchSyncNetworkArea(syncCtx)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).With("trigger-id", triggerID).Error("failed to start sync cmdb networkarea operation")
 		return nil, resterrf.ErrWrap(resterrf.Aborted, err)

@@ -120,7 +120,7 @@
     },
     "/api/v3/sync/file/clean_unbound": {
       "post": {
-        "summary": "异步清理当前租户超过两个月且无数据库绑定的上传文件、安装包和导出文件。",
+        "summary": "异步清理目标租户超过两个月且无数据库绑定的上传文件、安装包和导出文件。",
         "operationId": "Sync_CleanUnboundFiles",
         "responses": {
           "200": {
@@ -818,6 +818,12 @@
     },
     "v3CleanOrphanProcessReq": {
       "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "title": "必填的目标租户 ID。单租户填 default，多租户填已启用的租户 ID。"
+        }
+      },
       "description": "CleanOrphanProcessReq describes the HTTP request body when clean orphan\nprocess."
     },
     "v3CleanOrphanProcessResp": {
@@ -855,7 +861,13 @@
     },
     "v3CleanUnboundFilesReq": {
       "type": "object",
-      "title": "请求为当前租户发起一次文件制品清理，无需指定租户或文件组。"
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "title": "必填的目标租户 ID。单租户填 default，多租户填已启用的租户 ID。"
+        }
+      },
+      "title": "为目标租户发起一次文件制品清理，无需指定文件组。"
     },
     "v3CleanUnboundFilesResp": {
       "type": "object",
@@ -893,6 +905,12 @@
     },
     "v3CorrectAllUnknownProcessStatusReq": {
       "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "title": "必填的目标租户 ID。单租户填 default，多租户填已启用的租户 ID。"
+        }
+      },
       "description": "CorrectAllUnknownProcessStatusReq describes the HTTP request body when\ncorrecting all unknown process status."
     },
     "v3CorrectAllUnknownProcessStatusResp": {
@@ -937,6 +955,10 @@
             "type": "integer",
             "format": "int64"
           }
+        },
+        "tenant_id": {
+          "type": "string",
+          "title": "必填的目标租户 ID。单租户填 default，多租户填已启用的租户 ID。"
         }
       },
       "description": "CorrectUnknownProcessStatusReq describes the HTTP request body when\ncorrecting unknown process status."
@@ -976,6 +998,12 @@
     },
     "v3EnsureDefaultPluginReq": {
       "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "title": "必填的目标租户 ID。单租户填 default，多租户填已启用的租户 ID。"
+        }
+      },
       "description": "EnsureDefaultPluginReq describes the HTTP request body when ensuring default\nplugins."
     },
     "v3EnsureDefaultPluginResp": {
@@ -1100,6 +1128,10 @@
             "type": "integer",
             "format": "int64"
           }
+        },
+        "tenant_id": {
+          "type": "string",
+          "title": "必填的目标租户 ID。单租户填 default，多租户填已启用的租户 ID。"
         }
       },
       "description": "SyncAgentInfoReq describes the HTTP request body when sync agent info."
@@ -1146,6 +1178,10 @@
             "type": "integer",
             "format": "int64"
           }
+        },
+        "tenant_id": {
+          "type": "string",
+          "title": "必填的目标租户 ID。单租户填 default，多租户填已启用的租户 ID。"
         }
       },
       "description": "SyncAgentStateReq describes the HTTP request body when sync agent state."
@@ -1185,6 +1221,12 @@
     },
     "v3SyncAliveHostAgentInfoReq": {
       "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "title": "必填的目标租户 ID。单租户填 default，多租户填已启用的租户 ID。"
+        }
+      },
       "description": "SyncAliveHostAgentInfoReq describes the HTTP request body when sync alive\nhost agent info."
     },
     "v3SyncAliveHostAgentInfoResp": {
@@ -1229,6 +1271,10 @@
             "type": "integer",
             "format": "int64"
           }
+        },
+        "tenant_id": {
+          "type": "string",
+          "title": "必填的目标租户 ID。单租户填 default，多租户填已启用的租户 ID。"
         }
       },
       "title": "SyncAlivePluginProcessInfoReq describes the HTTP request body when sync alive"
@@ -1276,6 +1322,10 @@
             "format": "int64"
           },
           "title": "host_ids 为待同步的主机 ID 列表。"
+        },
+        "tenant_id": {
+          "type": "string",
+          "title": "必填的目标租户 ID。单租户填 default，多租户填已启用的租户 ID。"
         }
       },
       "title": "同步指定主机上 V2 兼容插件的存活进程信息。"
@@ -1315,6 +1365,12 @@
     },
     "v3SyncAllAgentStateReq": {
       "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "title": "必填的目标租户 ID。单租户填 default，多租户填已启用的租户 ID。"
+        }
+      },
       "description": "SyncAllAgentStateReq describes the HTTP request body when sync all agent\nstate."
     },
     "v3SyncAllAgentStateResp": {
@@ -1352,6 +1408,12 @@
     },
     "v3SyncAllAlivePluginProcessInfoReq": {
       "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "title": "必填的目标租户 ID。单租户填 default，多租户填已启用的租户 ID。"
+        }
+      },
       "title": "SyncAllAlivePluginProcessInfoReq describes the HTTP request body when sync\nall alive"
     },
     "v3SyncAllAlivePluginProcessInfoResp": {
@@ -1389,6 +1451,12 @@
     },
     "v3SyncAllAlivePluginProcessV2InfoReq": {
       "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "title": "必填的目标租户 ID。单租户填 default，多租户填已启用的租户 ID。"
+        }
+      },
       "title": "同步全部主机上 V2 兼容插件的存活进程信息。"
     },
     "v3SyncAllAlivePluginProcessV2InfoResp": {
@@ -1426,6 +1494,12 @@
     },
     "v3SyncAllStoppedPluginProcessInfoReq": {
       "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "title": "必填的目标租户 ID。单租户填 default，多租户填已启用的租户 ID。"
+        }
+      },
       "description": "SyncAllStoppedPluginProcessInfoReq describes the HTTP request body when\nsyncing all stopped plugin process info."
     },
     "v3SyncAllStoppedPluginProcessInfoResp": {
@@ -1463,6 +1537,12 @@
     },
     "v3SyncAllStoppedPluginProcessV2InfoReq": {
       "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "title": "必填的目标租户 ID。单租户填 default，多租户填已启用的租户 ID。"
+        }
+      },
       "title": "同步全部主机上 V2 兼容插件的已停止进程信息。"
     },
     "v3SyncAllStoppedPluginProcessV2InfoResp": {
@@ -1537,6 +1617,12 @@
     },
     "v3SyncCmdbHostReq": {
       "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "title": "必填的目标租户 ID。单租户填 default，多租户填已启用的租户 ID。"
+        }
+      },
       "description": "SyncCmdbHostReq describes the HTTP request body when sync cmdb host."
     },
     "v3SyncCmdbHostResp": {
@@ -1574,6 +1660,12 @@
     },
     "v3SyncCmdbNetworkAreaReq": {
       "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "title": "必填的目标租户 ID。单租户填 default，多租户填已启用的租户 ID。"
+        }
+      },
       "description": "SyncCmdbNetworkAreaReq describes the HTTP request body when sync cmdb\nnetworkarea."
     },
     "v3SyncCmdbNetworkAreaResp": {
@@ -1618,6 +1710,10 @@
             "type": "integer",
             "format": "int64"
           }
+        },
+        "tenant_id": {
+          "type": "string",
+          "title": "必填的目标租户 ID。单租户填 default，多租户填已启用的租户 ID。"
         }
       },
       "description": "SyncCorrectAgentIDReq describes the HTTP request body when correct agent id."
@@ -1657,6 +1753,12 @@
     },
     "v3SyncSharedReleasesReq": {
       "type": "object",
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "title": "必填的目标租户 ID。单租户填 default，多租户填已启用的非 system 租户 ID。"
+        }
+      },
       "description": "SyncSharedReleasesReq describes the HTTP request body when syncing shared\nreleases."
     },
     "v3SyncSharedReleasesResp": {
@@ -1701,6 +1803,10 @@
             "type": "integer",
             "format": "int64"
           }
+        },
+        "tenant_id": {
+          "type": "string",
+          "title": "必填的目标租户 ID。单租户填 default，多租户填已启用的租户 ID。"
         }
       },
       "description": "SyncStoppedPluginProcessInfoReq describes the HTTP request body when syncing\nstopped plugin process info."
@@ -1748,6 +1854,10 @@
             "format": "int64"
           },
           "title": "host_ids 为待同步的主机 ID 列表。"
+        },
+        "tenant_id": {
+          "type": "string",
+          "title": "必填的目标租户 ID。单租户填 default，多租户填已启用的租户 ID。"
         }
       },
       "title": "同步指定主机上 V2 兼容插件的已停止进程信息。"

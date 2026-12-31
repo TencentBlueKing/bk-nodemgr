@@ -35,11 +35,12 @@ func (h *handler) SyncAgentState(rCtx restserver.IContext) (any, error) {
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	if err := h.checkSyncManagePermission(rCtx); err != nil {
+	syncCtx, err := h.syncExecutionContext(rCtx, req.GetTenantId())
+	if err != nil {
 		return nil, err
 	}
 
-	triggerID, err := h.manager.LaunchSyncAgentState(rCtx, req.GetHostIds()...)
+	triggerID, err := h.manager.LaunchSyncAgentState(syncCtx, req.GetHostIds()...)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).With("trigger-id", triggerID).Error("start sync cmdb host operation")
 		return nil, resterrf.ErrWrap(resterrf.Aborted, err)
@@ -60,11 +61,12 @@ func (h *handler) SyncAllAgentState(rCtx restserver.IContext) (any, error) {
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	if err := h.checkSyncManagePermission(rCtx); err != nil {
+	syncCtx, err := h.syncExecutionContext(rCtx, req.GetTenantId())
+	if err != nil {
 		return nil, err
 	}
 
-	triggerID, err := h.manager.LaunchSyncAllAgentState(rCtx)
+	triggerID, err := h.manager.LaunchSyncAllAgentState(syncCtx)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).With("trigger-id", triggerID).Error("start sync all agent state operation")
 		return nil, resterrf.ErrWrap(resterrf.Aborted, err)
@@ -85,11 +87,12 @@ func (h *handler) SyncAgentInfo(rCtx restserver.IContext) (any, error) {
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	if err := h.checkSyncManagePermission(rCtx); err != nil {
+	syncCtx, err := h.syncExecutionContext(rCtx, req.GetTenantId())
+	if err != nil {
 		return nil, err
 	}
 
-	triggerID, err := h.manager.LaunchSyncAgentInfo(rCtx, req.GetHostIds()...)
+	triggerID, err := h.manager.LaunchSyncAgentInfo(syncCtx, req.GetHostIds()...)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).With("trigger-id", triggerID).Error("start sync cmdb host operation")
 		return nil, resterrf.ErrWrap(resterrf.Aborted, err)
@@ -110,11 +113,12 @@ func (h *handler) SyncCorrectAgentID(rCtx restserver.IContext) (any, error) {
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	if err := h.checkSyncManagePermission(rCtx); err != nil {
+	syncCtx, err := h.syncExecutionContext(rCtx, req.GetTenantId())
+	if err != nil {
 		return nil, err
 	}
 
-	triggerID, err := h.manager.LaunchSyncCorrectAgentID(rCtx, req.GetHostIds()...)
+	triggerID, err := h.manager.LaunchSyncCorrectAgentID(syncCtx, req.GetHostIds()...)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).With("trigger-id", triggerID).Error("start sync correct agent id operation")
 		return nil, resterrf.ErrWrap(resterrf.Aborted, err)
@@ -135,11 +139,12 @@ func (h *handler) SyncAliveHostAgentInfo(rCtx restserver.IContext) (any, error) 
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	if err := h.checkSyncManagePermission(rCtx); err != nil {
+	syncCtx, err := h.syncExecutionContext(rCtx, req.GetTenantId())
+	if err != nil {
 		return nil, err
 	}
 
-	triggerID, err := h.manager.LaunchSyncAliveHostAgentInfo(rCtx)
+	triggerID, err := h.manager.LaunchSyncAliveHostAgentInfo(syncCtx)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).With("trigger-id", triggerID).Error("start sync alive host agent info operation")
 		return nil, resterrf.ErrWrap(resterrf.Aborted, err)
@@ -160,11 +165,12 @@ func (h *handler) SyncAlivePluginProcessInfo(rCtx restserver.IContext) (any, err
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	if err := h.checkSyncManagePermission(rCtx); err != nil {
+	syncCtx, err := h.syncExecutionContext(rCtx, req.GetTenantId())
+	if err != nil {
 		return nil, err
 	}
 
-	triggerID, err := h.manager.LaunchSyncAlivePluginProcessInfo(rCtx, req.GetHostIds()...)
+	triggerID, err := h.manager.LaunchSyncAlivePluginProcessInfo(syncCtx, req.GetHostIds()...)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).With("trigger-id", triggerID).Error("start sync alive plugin process info operation")
 		return nil, resterrf.ErrWrap(resterrf.Aborted, err)
@@ -185,11 +191,12 @@ func (h *handler) SyncAllAlivePluginProcessInfo(rCtx restserver.IContext) (any, 
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	if err := h.checkSyncManagePermission(rCtx); err != nil {
+	syncCtx, err := h.syncExecutionContext(rCtx, req.GetTenantId())
+	if err != nil {
 		return nil, err
 	}
 
-	triggerID, err := h.manager.LaunchSyncAllAlivePluginProcessInfo(rCtx)
+	triggerID, err := h.manager.LaunchSyncAllAlivePluginProcessInfo(syncCtx)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).With("trigger-id", triggerID).Error("start sync all alive plugin process info operation")
 		return nil, resterrf.ErrWrap(resterrf.Aborted, err)
@@ -210,11 +217,12 @@ func (h *handler) SyncStoppedPluginProcessInfo(rCtx restserver.IContext) (any, e
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	if err := h.checkSyncManagePermission(rCtx); err != nil {
+	syncCtx, err := h.syncExecutionContext(rCtx, req.GetTenantId())
+	if err != nil {
 		return nil, err
 	}
 
-	triggerID, err := h.manager.LaunchSyncStoppedPluginProcessInfo(rCtx, req.GetHostIds()...)
+	triggerID, err := h.manager.LaunchSyncStoppedPluginProcessInfo(syncCtx, req.GetHostIds()...)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).With("trigger-id", triggerID).Error("start sync stopped plugin process info operation")
 		return nil, resterrf.ErrWrap(resterrf.Aborted, err)
@@ -235,11 +243,12 @@ func (h *handler) SyncAllStoppedPluginProcessInfo(rCtx restserver.IContext) (any
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	if err := h.checkSyncManagePermission(rCtx); err != nil {
+	syncCtx, err := h.syncExecutionContext(rCtx, req.GetTenantId())
+	if err != nil {
 		return nil, err
 	}
 
-	triggerID, err := h.manager.LaunchSyncAllStoppedPluginProcessInfo(rCtx)
+	triggerID, err := h.manager.LaunchSyncAllStoppedPluginProcessInfo(syncCtx)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).With("trigger-id", triggerID).Error("start sync all stopped plugin process info operation")
 		return nil, resterrf.ErrWrap(resterrf.Aborted, err)
@@ -260,11 +269,12 @@ func (h *handler) SyncAlivePluginProcessV2Info(rCtx restserver.IContext) (any, e
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	if err := h.checkSyncManagePermission(rCtx); err != nil {
+	syncCtx, err := h.syncExecutionContext(rCtx, req.GetTenantId())
+	if err != nil {
 		return nil, err
 	}
 
-	triggerID, err := h.manager.LaunchSyncAlivePluginProcessV2Info(rCtx, req.GetHostIds()...)
+	triggerID, err := h.manager.LaunchSyncAlivePluginProcessV2Info(syncCtx, req.GetHostIds()...)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).With("trigger-id", triggerID).Error("start sync alive v2 plugin process info operation")
 		return nil, resterrf.ErrWrap(resterrf.Aborted, err)
@@ -285,11 +295,12 @@ func (h *handler) SyncAllAlivePluginProcessV2Info(rCtx restserver.IContext) (any
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	if err := h.checkSyncManagePermission(rCtx); err != nil {
+	syncCtx, err := h.syncExecutionContext(rCtx, req.GetTenantId())
+	if err != nil {
 		return nil, err
 	}
 
-	triggerID, err := h.manager.LaunchSyncAllAlivePluginProcessV2Info(rCtx)
+	triggerID, err := h.manager.LaunchSyncAllAlivePluginProcessV2Info(syncCtx)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).With("trigger-id", triggerID).Error("start sync all alive v2 plugin process info operation")
 		return nil, resterrf.ErrWrap(resterrf.Aborted, err)
@@ -310,11 +321,12 @@ func (h *handler) SyncStoppedPluginProcessV2Info(rCtx restserver.IContext) (any,
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	if err := h.checkSyncManagePermission(rCtx); err != nil {
+	syncCtx, err := h.syncExecutionContext(rCtx, req.GetTenantId())
+	if err != nil {
 		return nil, err
 	}
 
-	triggerID, err := h.manager.LaunchSyncStoppedPluginProcessV2Info(rCtx, req.GetHostIds()...)
+	triggerID, err := h.manager.LaunchSyncStoppedPluginProcessV2Info(syncCtx, req.GetHostIds()...)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).With("trigger-id", triggerID).Error("start sync stopped v2 plugin process info operation")
 		return nil, resterrf.ErrWrap(resterrf.Aborted, err)
@@ -335,11 +347,12 @@ func (h *handler) SyncAllStoppedPluginProcessV2Info(rCtx restserver.IContext) (a
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	if err := h.checkSyncManagePermission(rCtx); err != nil {
+	syncCtx, err := h.syncExecutionContext(rCtx, req.GetTenantId())
+	if err != nil {
 		return nil, err
 	}
 
-	triggerID, err := h.manager.LaunchSyncAllStoppedPluginProcessV2Info(rCtx)
+	triggerID, err := h.manager.LaunchSyncAllStoppedPluginProcessV2Info(syncCtx)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).With("trigger-id", triggerID).Error("start sync all stopped v2 plugin process info operation")
 		return nil, resterrf.ErrWrap(resterrf.Aborted, err)
@@ -360,11 +373,12 @@ func (h *handler) CorrectUnknownProcessStatus(rCtx restserver.IContext) (any, er
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	if err := h.checkSyncManagePermission(rCtx); err != nil {
+	syncCtx, err := h.syncExecutionContext(rCtx, req.GetTenantId())
+	if err != nil {
 		return nil, err
 	}
 
-	triggerID, err := h.manager.LaunchCorrectUnknownProcessStatus(rCtx, req.GetHostIds()...)
+	triggerID, err := h.manager.LaunchCorrectUnknownProcessStatus(syncCtx, req.GetHostIds()...)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).With("trigger-id", triggerID).Error("start correct unknown process status operation")
 		return nil, resterrf.ErrWrap(resterrf.Aborted, err)
@@ -381,11 +395,12 @@ func (h *handler) CorrectAllUnknownProcessStatus(rCtx restserver.IContext) (any,
 		return nil, resterrf.ErrWrap(resterrf.InvalidParameter, err)
 	}
 
-	if err := h.checkSyncManagePermission(rCtx); err != nil {
+	syncCtx, err := h.syncExecutionContext(rCtx, req.GetTenantId())
+	if err != nil {
 		return nil, err
 	}
 
-	triggerID, err := h.manager.LaunchCorrectAllUnknownProcessStatus(rCtx)
+	triggerID, err := h.manager.LaunchCorrectAllUnknownProcessStatus(syncCtx)
 	if err != nil {
 		logger.G.Biz(rCtx).WithErr(err).With("trigger-id", triggerID).Error("start correct all unknown process status operation")
 		return nil, resterrf.ErrWrap(resterrf.Aborted, err)
