@@ -549,7 +549,7 @@ const statusMap = computed<Record<string, StatusMeta>>(() => ({
   },
 }));
 const operatorMap = computed(() => ({
-  'bk-nodemgr': t('platform.nodeMan.taskHistory.operatorType.system'),
+  'bk-nodemgr': t('common.system'),
 }));
 const typeMap = computed(() => ({
   install_agent: t('platform.nodeMan.taskHistory.taskType.install_agent'),

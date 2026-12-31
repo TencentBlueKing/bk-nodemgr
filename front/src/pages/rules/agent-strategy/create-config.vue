@@ -94,7 +94,7 @@
               <Select v-model="item.cpu_arch" :prefix="t('agentStrategy.form.arch')" auto-focus filterable :disabled="isViewMode">
                 <template #prefix>
                   <div class="w-[65px] text-center text-[#63656E] text-[12px] border-r border-r-[#c4c6cc]">
-                    架<span class="ml-[24px]">构</span>
+                    {{ t('agentStrategy.form.arch') }}
                   </div>
                 </template>
                 <Select.Option :label="t('agentStrategy.form.unlimited')" value="-1"></Select.Option>

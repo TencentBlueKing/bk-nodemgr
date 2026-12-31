@@ -14,17 +14,17 @@
     </Button>
     <template #content>
       <div class="setting-panel">
-        <div class="setting-title">表格设置</div>
+        <div class="setting-title">{{ $t('components.settings.title') }}</div>
         <div class="setting-field-section">
           <div class="setting-field-header">
-            <span class="setting-field-label">字段显示设置</span>
+            <span class="setting-field-label">{{ $t('components.settings.fieldDisplay') }}</span>
             <Checkbox
               v-model="isSelectAll"
               :indeterminate="isIndeterminate"
               @change="handleSelectAll"
               class="setting-select-all"
             >
-              全选
+              {{ $t('components.settings.selectAll') }}
             </Checkbox>
           </div>
           <Checkbox.Group

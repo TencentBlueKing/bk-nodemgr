@@ -1,3 +1,5 @@
+import { provideGlobalConfig } from 'bkui-vue';
+import { en, zhCn } from 'bkui-vue/lib/locale';
 import { ref } from 'vue';
 import type { Locale } from 'vue-i18n';
 import { createI18n } from 'vue-i18n';
@@ -60,6 +62,11 @@ function getCurrentLanguage(): string {
 // Setup i18n
 const install: UserModule = async ({ app }) => {
   app.use(i18n);
+  provideGlobalConfig({
+    get locale() {
+      return i18n.global.locale.value === 'en-US' ? en : zhCn;
+    },
+  }, app);
   // 根据cookie中的语言设置加载对应语言
   const currentLang = getCurrentLanguage();
   try {

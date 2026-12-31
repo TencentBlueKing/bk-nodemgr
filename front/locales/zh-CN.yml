@@ -160,6 +160,7 @@ platform:
       placeholder:
         select: 请选择
         selectBiz: 选择业务
+        selectCloudUnit: 请选择管控单元
       button:
         install: 去安装
       excelImport: 导入
@@ -636,7 +637,9 @@ topoManager:
       create: 新建管控区域
       edit: 编辑管控区域
       workareaName: 管控区域名称
+      workareaNamePlaceholder: 请输入管控区域名称
       vendor: 云服务商
+      vendorPlaceholder: 请选择云服务商
       tips: 创建完管控区域后，仍需要配置管控单元
       success: 管控区域创建成功
       failed: 管控区域创建失败
@@ -793,6 +796,8 @@ topoManager:
         linux: Linux
         windows: Windows
         aix: AIX
+        freebsd: FreeBSD
+        solaris: Solaris
         macos: macOS
         darwin: Darwin
       senior: 高级
@@ -1394,6 +1399,12 @@ agentProxyPkg:
   noDefaultWarning: 以下平台尚未设置默认版本，安装时将无法自动选择最佳版本：
   osArch: 操作系统/架构
 components:
+  settings:
+    title: 表格设置
+    fieldDisplay: 字段显示设置
+    selectAll: 全选
+  validateInput:
+    required: 不能为空
   versionLog:
     overview: 版本概览
     changelog: 更新明细
@@ -1443,7 +1454,7 @@ components:
     workareaAndIpv6: 管控区域+IPv6
     allIps: 所有IP
     empty: 没有可复制的内容
-    success: 复制成功
+    success: '复制成功（{count} 个 {ipLabel}）'
     failed: 复制失败
     notSupport: 当前环境不支持剪贴板操作
     copy: 复制
@@ -1693,6 +1704,11 @@ menu:
   deployStrategyGroup: 部署策略
   pluginPackageMng: 插件包管理
 common:
+  loadDataFailed: 数据加载失败，请重试
+  loginUrlMissing: 未配置登录地址
+  authorizationFailed: 鉴权请求失败
+  loginPopupBlocked: 登录窗口打开失败，请检查浏览器是否拦截了弹出窗口。详情请参考：
+  loginPopupHelp: 在 Chrome 中阻止或允许显示弹出式窗口
   addConfigItem: 添加配置项
   basic: 基础
   script: 脚本

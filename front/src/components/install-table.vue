@@ -1143,6 +1143,7 @@ import { Button, Cascader, InfoBox, Input, Message, Popover, Select, Switcher, U
 import { cloneDeep, debounce, groupBy } from 'lodash';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { i18n } from '@/modules/i18n';
 
 import { VxeColgroup, VxeColumn, VxeTable } from '@blueking/vxe-table';
 
@@ -1180,19 +1181,19 @@ const props = defineProps({
     type: Object,
     default: () => ({
       fields: [
-        { title: '内网 IPv4', field: 'bk_host_innerip' },
-        { title: '内网 IPv6', field: 'bk_host_innerip_v6' },
-        { title: '寻址方式', field: 'bk_addressing' },
-        { title: '操作系统', field: 'os_type' },
-        { title: '登录 IP', field: 'login_ip' },
-        { title: '登录端口', field: 'login_port' },
-        { title: '登录账号', field: 'login_user' },
-        { title: 'sudo 提权', field: 'is_sudo' },
-        { title: '认证方式', field: 'login_mode' },
-        { title: '密码 / 密钥', field: 'credit' },
-        { title: '安装预设插件', field: 'install_pre_ordered_plugins' },
-        { title: '重新注册AgentID', field: 're_register' },
-        { title: '安装方式', field: 'install_method' },
+        { title: i18n.global.t('topoManager.workAreaDetail.table.ipv4'), field: 'bk_host_innerip' },
+        { title: i18n.global.t('topoManager.workAreaDetail.table.ipv6'), field: 'bk_host_innerip_v6' },
+        { title: i18n.global.t('platform.nodeMan.addressing_mode'), field: 'bk_addressing' },
+        { title: i18n.global.t('platform.nodeMan.os_type'), field: 'os_type' },
+        { title: i18n.global.t('installProxy.loginIP'), field: 'login_ip' },
+        { title: i18n.global.t('platform.nodeMan.installAgentPage.loginPort'), field: 'login_port' },
+        { title: i18n.global.t('platform.nodeMan.installAgentPage.loginUser'), field: 'login_user' },
+        { title: i18n.global.t('components.installTable.isSudo'), field: 'is_sudo' },
+        { title: i18n.global.t('platform.nodeMan.installAgentPage.loginMode'), field: 'login_mode' },
+        { title: i18n.global.t('platform.nodeMan.installAgentPage.passwordKey'), field: 'credit' },
+        { title: i18n.global.t('components.installTable.installPreOrderedPlugins'), field: 'install_pre_ordered_plugins' },
+        { title: i18n.global.t('components.installTable.reRegisterAgentId'), field: 're_register' },
+        { title: i18n.global.t('platform.nodeMan.installAgentPage.type'), field: 'install_method' },
       ],
       checked: [
         'bk_host_innerip',

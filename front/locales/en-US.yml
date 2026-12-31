@@ -160,6 +160,7 @@ platform:
       placeholder:
         select: Please select
         selectBiz: Select Business
+        selectCloudUnit: Select a network unit
       button:
         install: Install
       excelImport: Import
@@ -636,7 +637,9 @@ topoManager:
       create: Create Network Area
       edit: Edit Network Area
       workareaName: Network Area Name
+      workareaNamePlaceholder: Enter a network area name
       vendor: Cloud Provider
+      vendorPlaceholder: Select a cloud provider
       tips: After creating a Network Area, you still need to configure Network Units.
       success: Network Area created successfully
       failed: Failed to create Network Area
@@ -793,6 +796,8 @@ topoManager:
         linux: Linux
         windows: Windows
         aix: AIX
+        freebsd: FreeBSD
+        solaris: Solaris
         macos: macOS
         darwin: Darwin
       senior: Advanced
@@ -1182,6 +1187,9 @@ agentStrategy:
     configTip: Switch to enable modification of default config
     versionTip: Editor content changed; saving will upgrade from
     upgradeTo: to
+    selectPlugin: Select Plugin
+    pluginRole: Plugin
+    pluginCustomConfig: Plugin Custom Config
   preview:
     sortConfig: Strategy Sort
     previewStrategy: Strategy Match
@@ -1380,7 +1388,7 @@ agentProxyPkg:
   download: Download
   confirmDisable: Confirm disable this {type} package?
   disableTarget: 'Disable Target: {name}'
-  disableTip: Disabled packages cannot be selected during installation/upgrade.
+  disableTip: 'Disabled packages cannot be selected when installing, reinstalling, or upgrading {type}.'
   confirmDelete: Confirm delete this {type} package?
   deleteTarget: 'Delete Target: {name}'
   deleteTip: This cannot be undone.
@@ -1391,6 +1399,12 @@ agentProxyPkg:
   osArch: OS / Arch
   noDefaultWarning: 'The following platforms have no default version set, which will prevent automatic best-version selection during installation:'
 components:
+  settings:
+    title: Table Settings
+    fieldDisplay: Field Display Settings
+    selectAll: Select All
+  validateInput:
+    required: Required
   versionLog:
     overview: Version Overview
     changelog: Change Details
@@ -1440,7 +1454,7 @@ components:
     workareaAndIpv6: Network Area + IPv6
     allIps: All IPs
     empty: Nothing to copy
-    success: Copied successfully
+    success: 'Copied {count} {ipLabel} address | Copied {count} {ipLabel} addresses'
     failed: Failed to copy
     notSupport: Clipboard not supported
     copy: Copy
@@ -1530,7 +1544,7 @@ components:
     keyfile: Key
     minimum: Keep at least one row
     confirmDeleteRow: Confirm to delete this host?
-    confirmDeleteRowSub: Host {ip} will not be reinstalled after deletion
+    confirmDeleteRowSub: 'Removing host {ip} will exclude it from the {action} operation.'
     either: Required (IPv4 or IPv6)
     passwordVaultDisabled: Password Vault disabled
     selectPlaceholder: Please select
@@ -1636,6 +1650,7 @@ installProxy:
   assignUnitFailed: Failed to assign network unit
 route:
   agentStatus: Agent Management
+  proxyStatus: Proxy Management
   installAgent: Install Agent
   installReinstallAgent: Install/Reinstall Agent
   assignUnit: Assign Network Unit
@@ -1689,6 +1704,11 @@ menu:
   deployStrategyGroup: Deploy Strategy
   pluginPackageMng: Plugin Package
 common:
+  loadDataFailed: Failed to load data. Please try again.
+  loginUrlMissing: The login URL is not configured.
+  authorizationFailed: Authorization request failed.
+  loginPopupBlocked: 'The login window could not open. Check whether your browser is blocking pop-ups. See: '
+  loginPopupHelp: Block or allow pop-ups in Chrome
   addConfigItem: Add Config Item
   basic: Basic
   script: Script

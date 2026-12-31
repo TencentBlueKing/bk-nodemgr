@@ -5,6 +5,7 @@ import { type Config, fetch, interceptors  } from './interceptors';
 
 import { loginModal } from '@/common/auth';
 import { resolveApiURL } from '@/common/site';
+import { i18n } from '@/modules/i18n';
 import { usePermissionStore } from '@/stores/permission';
 
 type HttpMethods = 'GET' | 'POST' | 'PATCH' | 'DELETE' | 'PUT';
@@ -29,7 +30,7 @@ interceptors.response.use(async (response: Response, config: Config) => {
         theme: 'error',
         message: {
           code: response.status,
-          overview: '登录URL为空',
+          overview: i18n.global.t('common.loginUrlMissing'),
           suggestion: '',
         },
       });

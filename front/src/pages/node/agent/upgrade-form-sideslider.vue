@@ -93,7 +93,7 @@
 
           <Form.FormItem
             property="graceful_restart_timeout_sec"
-            :label="$t('platform.nodeMan.agentStatus.gracefulRestartTimeout')"
+            :label="$t('platform.nodeMan.agentNodeStatus.timeout')"
           >
             <Input
               class="w-[200px]"

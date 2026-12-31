@@ -4,6 +4,7 @@ import { h } from 'vue';
 import { showLoginModal } from '@blueking/login-modal';
 
 import { getSiteURL } from '@/common/site';
+import { i18n } from '@/modules/i18n';
 
 const LOGIN_CALLBACK_PATH = 'static/login_success.html';
 const LOGIN_CHANNEL_PREFIX = 'nodemgr:login-success:';
@@ -47,7 +48,8 @@ export const loginModal = async () => {
 
   window.loginModal = await showLoginModal({ loginUrl });
   if (!window.loginModal) {
-    const target =      'https://support.google.com/chrome/answer/95472?hl=zh-Hans&co=GENIE.Platform%3DDesktop';
+    const language = i18n.global.locale.value === 'en-US' ? 'en' : 'zh-Hans';
+    const target = `https://support.google.com/chrome/answer/95472?hl=${language}&co=GENIE.Platform%3DDesktop`;
     InfoBox({
       title: 'HTTP 401: Authorization Required',
       content: h(
@@ -56,7 +58,7 @@ export const loginModal = async () => {
           style: 'color: #000; font-size: 14px; line-height: 1.5; margin-bottom: 10px;',
         },
         [
-          '登录弹出失败，请检查当前浏览器是否设置为阻止弹出窗口，详情请参考：',
+          i18n.global.t('common.loginPopupBlocked'),
           h(
             'a',
             {
@@ -64,7 +66,7 @@ export const loginModal = async () => {
               target: '_blank',
               style: 'color: #3a84ff; text-decoration: underline;',
             },
-            '在 Chrome 中阻止或允许显示弹出式窗口',
+            i18n.global.t('common.loginPopupHelp'),
           ),
         ],
       ),
